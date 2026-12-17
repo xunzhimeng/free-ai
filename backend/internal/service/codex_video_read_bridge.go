@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -573,6 +574,7 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 	rememberOpenAIResponsesClientInstructions(c, body)
 
 	startTime := time.Now()
+	clientStream := gjson.GetBytes(body, "stream").Bool()
 	apiKey := getAPIKeyFromContext(c)
 	if account == nil ||
 		!account.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilityCodexVideoRead) ||
@@ -693,7 +695,7 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 			UpstreamResponseServiceTier:   observedUpstreamResponseServiceTier(c),
 			ServiceTier:                   resolvedOpenAIUpstreamServiceTier(c, lastServiceTier),
 			ReasoningEffort:               lastReasoningEffort,
-			Stream:                        false,
+			Stream:                        clientStream,
 			OpenAIWSMode:                  false,
 			Duration:                      time.Since(startTime),
 			ClientDisconnect:              clientDisconnect,
@@ -1042,16 +1044,201 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 		usageValue = consumedUsage
 	}
 	if c != nil && c.Writer != nil {
-		if lastRespHeader != nil {
-			responseheaders.WriteFilteredHeaders(c.Writer.Header(), lastRespHeader, s.responseHeaderFilter)
+		if clientStream {
+			if err := writeOpenAIVideoSSEResponse(c, lastRespHeader, s.responseHeaderFilter, finalPayload); err != nil {
+				return buildForwardResult(usageValue, strings.TrimSpace(extractOpenAIResponseIDFromJSONBytes(finalPayload)), true), err
+			}
+		} else {
+			if lastRespHeader != nil {
+				responseheaders.WriteFilteredHeaders(c.Writer.Header(), lastRespHeader, s.responseHeaderFilter)
+			}
+			// Ensure Content-Type is explicitly application/json after copying filtered
+			// upstream headers (which may carry text/event-stream from Codex SSE).
+			c.Writer.Header().Set("Content-Type", "application/json")
+			c.Data(http.StatusOK, "application/json", finalPayload)
 		}
-		// Ensure Content-Type is explicitly application/json after copying filtered
-		// upstream headers (which may carry text/event-stream from Codex SSE).
-		c.Writer.Header().Set("Content-Type", "application/json")
-		c.Data(http.StatusOK, "application/json", finalPayload)
 	}
 
 	return buildForwardResult(usageValue, strings.TrimSpace(extractOpenAIResponseIDFromJSONBytes(finalPayload)), false), nil
+}
+
+func writeOpenAIVideoSSEResponse(
+	c *gin.Context,
+	upstreamHeaders http.Header,
+	headerFilter *responseheaders.CompiledHeaderFilter,
+	finalPayload []byte,
+) error {
+	if !c.Writer.Written() {
+		if upstreamHeaders != nil {
+			responseheaders.WriteFilteredHeaders(c.Writer.Header(), upstreamHeaders, headerFilter)
+		}
+		c.Writer.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		c.Writer.Header().Set("Cache-Control", "no-cache")
+		c.Writer.Header().Set("Connection", "keep-alive")
+		c.Writer.Header().Set("X-Accel-Buffering", "no")
+		MarkResponseCommitted(c)
+		c.Status(http.StatusOK)
+	}
+
+	skeleton := append([]byte(nil), finalPayload...)
+	if patched, err := sjson.SetBytes(skeleton, "status", "in_progress"); err == nil {
+		skeleton = patched
+	}
+	if patched, err := sjson.SetRawBytes(skeleton, "output", []byte("[]")); err == nil {
+		skeleton = patched
+	}
+	if patched, err := sjson.SetRawBytes(skeleton, "usage", []byte("null")); err == nil {
+		skeleton = patched
+	}
+
+	seq := 0
+	emit := func(eventName string, payload map[string]any) error {
+		payload["type"] = eventName
+		payload["sequence_number"] = seq
+		seq++
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", eventName, encoded)
+		return err
+	}
+
+	if err := emit("response.created", map[string]any{"response": json.RawMessage(skeleton)}); err != nil {
+		return err
+	}
+	if err := emit("response.in_progress", map[string]any{"response": json.RawMessage(skeleton)}); err != nil {
+		return err
+	}
+
+	for outputIndex, item := range gjson.GetBytes(finalPayload, "output").Array() {
+		addedItem := []byte(item.Raw)
+		itemType := item.Get("type").String()
+		if itemType == "message" {
+			if patched, err := sjson.SetBytes(addedItem, "status", "in_progress"); err == nil {
+				addedItem = patched
+			}
+			if patched, err := sjson.SetRawBytes(addedItem, "content", []byte("[]")); err == nil {
+				addedItem = patched
+			}
+		}
+		if err := emit("response.output_item.added", map[string]any{
+			"output_index": outputIndex,
+			"item":         json.RawMessage(addedItem),
+		}); err != nil {
+			return err
+		}
+
+		if itemType == "message" {
+			itemID := strings.TrimSpace(item.Get("id").String())
+			if itemID == "" {
+				itemID = "msg_" + strconv.Itoa(outputIndex)
+			}
+			for contentIndex, part := range item.Get("content").Array() {
+				switch part.Get("type").String() {
+				case "output_text":
+					text := part.Get("text").String()
+					if err := emit("response.content_part.added", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"content_index": contentIndex,
+						"part": map[string]any{
+							"type":        "output_text",
+							"text":        "",
+							"annotations": []any{},
+						},
+					}); err != nil {
+						return err
+					}
+					if text != "" {
+						if err := emit("response.output_text.delta", map[string]any{
+							"item_id":       itemID,
+							"output_index":  outputIndex,
+							"content_index": contentIndex,
+							"delta":         text,
+						}); err != nil {
+							return err
+						}
+					}
+					if err := emit("response.output_text.done", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"content_index": contentIndex,
+						"text":          text,
+					}); err != nil {
+						return err
+					}
+					if err := emit("response.content_part.done", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"content_index": contentIndex,
+						"part":          json.RawMessage(part.Raw),
+					}); err != nil {
+						return err
+					}
+				case "refusal":
+					refusal := part.Get("refusal").String()
+					if err := emit("response.content_part.added", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"content_index": contentIndex,
+						"part": map[string]any{
+							"type":    "refusal",
+							"refusal": "",
+						},
+					}); err != nil {
+						return err
+					}
+					if refusal != "" {
+						if err := emit("response.refusal.delta", map[string]any{
+							"item_id":       itemID,
+							"output_index":  outputIndex,
+							"content_index": contentIndex,
+							"delta":         refusal,
+						}); err != nil {
+							return err
+						}
+					}
+					if err := emit("response.refusal.done", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"content_index": contentIndex,
+						"refusal":       refusal,
+					}); err != nil {
+						return err
+					}
+					if err := emit("response.content_part.done", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"content_index": contentIndex,
+						"part":          json.RawMessage(part.Raw),
+					}); err != nil {
+						return err
+					}
+				}
+			}
+		}
+
+		if err := emit("response.output_item.done", map[string]any{
+			"output_index": outputIndex,
+			"item":         json.RawMessage(item.Raw),
+		}); err != nil {
+			return err
+		}
+	}
+
+	terminalEvent := "response.completed"
+	if strings.EqualFold(strings.TrimSpace(gjson.GetBytes(finalPayload, "status").String()), "incomplete") {
+		terminalEvent = "response.incomplete"
+	}
+	if err := emit(terminalEvent, map[string]any{"response": json.RawMessage(finalPayload)}); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(c.Writer, "data: [DONE]\n\n"); err != nil {
+		return err
+	}
+	c.Writer.Flush()
+	return nil
 }
 
 func (s *OpenAIGatewayService) prepareOpenAIVideoTurnPayload(
@@ -1758,14 +1945,27 @@ func (s *OpenAIGatewayService) writeOpenAIVideoLocalError(
 	message string,
 	cause error,
 ) error {
-	if c != nil && c.Writer != nil && !c.Writer.Written() {
-		MarkResponseCommitted(c)
-		c.JSON(status, gin.H{
-			"error": gin.H{
-				"type":    errType,
-				"message": message,
-			},
-		})
+	if c != nil && c.Writer != nil {
+		if !c.Writer.Written() {
+			MarkResponseCommitted(c)
+			c.JSON(status, gin.H{
+				"error": gin.H{
+					"type":    errType,
+					"message": message,
+				},
+			})
+		} else if strings.Contains(strings.ToLower(c.Writer.Header().Get("Content-Type")), "text/event-stream") {
+			if payload, err := json.Marshal(map[string]any{
+				"type": "error",
+				"error": map[string]any{
+					"type":    errType,
+					"message": message,
+				},
+			}); err == nil {
+				_, _ = fmt.Fprintf(c.Writer, "event: error\ndata: %s\n\n", payload)
+				c.Writer.Flush()
+			}
+		}
 	}
 	if cause != nil {
 		return cause

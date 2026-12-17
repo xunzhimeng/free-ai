@@ -45,7 +45,7 @@ jq -n --arg id "$file_id" '{
   -H "Content-Type: application/json" --data-binary @-
 ```
 
-仅支持非流式 HTTP、单个视频、一个服务端视频工具和用户文本。不要附加其他工具、前一响应 ID、后台执行或压缩请求。追问可在有效期内重新引用文件，会产生新的上传与推理开销。
+支持流式 SSE（`stream: true`）与非流式 HTTP、单个视频、一个服务端视频工具以及 `developer`/`system`/`assistant`/`user` 对话消息（`tool_choice` 支持缺省、`auto`、`required` 或 `{"type":"video_read"}`），同时支持 `GET /v1/files/{file_id}` 查询暂存文件状态。不要附加其他工具、前一响应 ID、后台执行或压缩请求。追问可在有效期内重新引用文件，会产生新的上传与推理开销。
 
 ## 数据流与边界
 

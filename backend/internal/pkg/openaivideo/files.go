@@ -1088,6 +1088,67 @@ func (s *Store) Lookup(owner OwnerHash, hasOwner bool, id string) ([]byte, bool)
 	return entry.data, true
 }
 
+// Get handles GET /v1/files/:file_id for staged MP4 metadata. Files owned by
+// another caller or expired are reported as not found.
+func (s *Store) Get(c *gin.Context, owner OwnerHash, hasOwner bool) {
+	if !hasOwner {
+		writeFileError(c, http.StatusUnauthorized, "authentication_error", "invalid_api_key", "", "Authenticated caller identity is required")
+		return
+	}
+	if s == nil {
+		writeFileError(c, http.StatusNotFound, "invalid_request_error", "file_not_found", "file_id", "No such File object")
+		return
+	}
+	id := c.Param("file_id")
+	var (
+		found    bool
+		byteLen  int64
+		created  int64
+		expires  int64
+		filename string
+	)
+	if validStoreFileID(id) {
+		s.mu.Lock()
+		s.sweepLocked(s.now())
+		if entry := s.files[id]; entry != nil && entry.owner.matches(owner) {
+			found = true
+			byteLen = int64(len(entry.data))
+			created = entry.created.Unix()
+			expires = entry.expires.Unix()
+			filename = entry.filename
+		}
+		s.mu.Unlock()
+	}
+	if !found {
+		writeFileError(c, http.StatusNotFound, "invalid_request_error", "file_not_found", "file_id", "No such File object")
+		return
+	}
+	doc := ojson.NewDocString(`{}`)
+	for _, kv := range []struct {
+		k string
+		v any
+	}{
+		{"id", id},
+		{"object", "file"},
+		{"bytes", byteLen},
+		{"created_at", created},
+		{"expires_at", expires},
+		{"filename", filename},
+		{"purpose", filePurpose},
+		{"status", "processed"},
+	} {
+		if errSet := doc.Set(kv.k, kv.v); errSet != nil {
+			writeFileError(c, http.StatusInternalServerError, "server_error", "", "", "Failed to build response")
+			return
+		}
+	}
+	if errSet := doc.SetRaw("status_details", "null"); errSet != nil {
+		writeFileError(c, http.StatusInternalServerError, "server_error", "", "", "Failed to build response")
+		return
+	}
+	c.Data(http.StatusOK, "application/json", doc.Bytes())
+}
+
 // Delete handles DELETE /v1/files/:file_id. Files owned by another caller are
 // reported as not found.
 func (s *Store) Delete(c *gin.Context, owner OwnerHash, hasOwner bool) {

@@ -127,7 +127,7 @@ func Reference(body []byte) (string, bool, error) {
 		}
 	}
 	var id string
-	unsupported := errors.New("expected one server video_read tool and one uploaded video in a non-streaming user message with text")
+	unsupported := errors.New("expected one server video_read tool and one uploaded video in a user message with text")
 	invalid := !root.IsObject() || !toolsVal.IsArray() || !root.Get("input").IsArray()
 	for _, m := range root.Get("input").Array() {
 		if !m.IsObject() {
@@ -135,38 +135,100 @@ func Reference(body []byte) (string, bool, error) {
 			continue
 		}
 		kind := m.Get("type").String()
-		if (kind != "" && kind != "message") || m.Get("role").String() != "user" || !m.Get("content").IsArray() {
+		if kind != "" && kind != "message" {
 			invalid = true
+			continue
 		}
-		for _, part := range m.Get("content").Array() {
-			if !part.IsObject() {
-				invalid = true
+		role := m.Get("role").String()
+		content := m.Get("content")
+		switch role {
+		case "user":
+			if !content.IsArray() {
+				if content.Type != ojson.String {
+					invalid = true
+				}
 				continue
 			}
-			switch part.Get("type").String() {
-			case "input_video_reference":
-				if part.Get("execution").String() == "client" && part.Get("file_id").String() == "" {
+			for _, part := range content.Array() {
+				if !part.IsObject() {
 					invalid = true
 					continue
 				}
-				matched = true
-				if id != "" || part.Get("execution").String() != "server" || part.Get("file_id").String() == "" {
+				switch part.Get("type").String() {
+				case "input_video_reference":
+					if part.Get("execution").String() == "client" && part.Get("file_id").String() == "" {
+						invalid = true
+						continue
+					}
+					matched = true
+					if id != "" || part.Get("execution").String() != "server" || part.Get("file_id").String() == "" {
+						invalid = true
+					}
+					id = part.Get("file_id").String()
+				case "input_text":
+					if part.Get("text").Type != ojson.String {
+						invalid = true
+					}
+				default:
 					invalid = true
 				}
-				id = part.Get("file_id").String()
-			case "input_text":
-				if part.Get("text").Type != ojson.String {
-					invalid = true
-				}
-			default:
-				invalid = true
 			}
+		case "developer", "system":
+			if content.Type == ojson.String {
+				continue
+			}
+			if !content.IsArray() {
+				invalid = true
+				continue
+			}
+			for _, part := range content.Array() {
+				if !part.IsObject() {
+					invalid = true
+					continue
+				}
+				switch part.Get("type").String() {
+				case "input_text", "text":
+					if part.Get("text").Type != ojson.String {
+						invalid = true
+					}
+				default:
+					invalid = true
+				}
+			}
+		case "assistant":
+			if content.Type == ojson.String {
+				continue
+			}
+			if !content.IsArray() {
+				invalid = true
+				continue
+			}
+			for _, part := range content.Array() {
+				if !part.IsObject() {
+					invalid = true
+					continue
+				}
+				switch part.Get("type").String() {
+				case "output_text", "text":
+					if part.Get("text").Type != ojson.String {
+						invalid = true
+					}
+				case "refusal":
+					if part.Get("refusal").Type != ojson.String {
+						invalid = true
+					}
+				default:
+					invalid = true
+				}
+			}
+		default:
+			invalid = true
 		}
 	}
 	if !matched {
 		return "", false, nil
 	}
-	if streamVal := root.Get("stream"); streamVal.Exists() && streamVal.Type != ojson.Null && (!streamVal.IsBool() || streamVal.Bool()) {
+	if streamVal := root.Get("stream"); streamVal.Exists() && streamVal.Type != ojson.Null && !streamVal.IsBool() {
 		invalid = true
 	}
 	if bgVal := root.Get("background"); bgVal.Exists() && bgVal.Type != ojson.Null && (!bgVal.IsBool() || bgVal.Bool()) {
@@ -175,14 +237,30 @@ func Reference(body []byte) (string, bool, error) {
 	if incVal := root.Get("include"); incVal.Exists() && incVal.Type != ojson.Null && !incVal.IsArray() {
 		invalid = true
 	}
+	if !validVideoToolChoice(root.Get("tool_choice")) {
+		invalid = true
+	}
 	if len(body) > maxVideoRequestBodyBytes || invalid || id == "" || len(tools) != 1 ||
 		tools[0].Get("type").String() != "video_read" || tools[0].Get("execution").String() != "server" ||
 		root.Get("previous_response_id").String() != "" || root.Get("conversation").Exists() ||
-		root.Get("tool_choice").Exists() || root.Get("functions").Exists() || root.Get("function_call").Exists() ||
+		root.Get("functions").Exists() || root.Get("function_call").Exists() ||
 		!ojson.ValidBytes(body) {
 		return "", true, unsupported
 	}
 	return id, true, nil
+}
+
+func validVideoToolChoice(choice ojson.Result) bool {
+	if !choice.Exists() || choice.Type == ojson.Null {
+		return true
+	}
+	if choice.Type == ojson.String {
+		return choice.String() == "auto" || choice.String() == "required"
+	}
+	if choice.IsObject() {
+		return choice.Get("type").String() == "video_read"
+	}
+	return false
 }
 
 // Viewer uploads a staged video and extracts sampled frames for a single request.

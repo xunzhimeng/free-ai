@@ -181,7 +181,8 @@ func TestVideoUnsupportedAndOrdinary(t *testing.T) {
 	}
 	for _, body := range []string{
 		strings.ReplaceAll(requestBody, "server", "client"),
-		strings.Replace(requestBody, `"model"`, `"stream":true,"model"`, 1),
+		strings.Replace(requestBody, `"model"`, `"stream":"invalid","model"`, 1),
+		strings.Replace(requestBody, `"model"`, `"tool_choice":"none","model"`, 1),
 		strings.Replace(requestBody, "input_text", "input_video_reference", 1),
 		strings.Replace(requestBody, "file-control", "", 1),
 		strings.Replace(requestBody, `"role":"user"`, `"type":"compaction_trigger","role":"user"`, 1),
@@ -192,6 +193,21 @@ func TestVideoUnsupportedAndOrdinary(t *testing.T) {
 	} {
 		if _, matched, err := Reference([]byte(body)); !matched || err == nil {
 			t.Fatal(body)
+		}
+	}
+}
+
+func TestVideoAcceptsStreamingToolChoiceAndMultiTurnInput(t *testing.T) {
+	for _, body := range []string{
+		strings.Replace(requestBody, `"model"`, `"stream":true,"model"`, 1),
+		strings.Replace(requestBody, `"model"`, `"stream":true,"tool_choice":"auto","model"`, 1),
+		strings.Replace(requestBody, `"model"`, `"tool_choice":"required","model"`, 1),
+		strings.Replace(requestBody, `"model"`, `"tool_choice":{"type":"video_read"},"model"`, 1),
+		`{"model":"gpt-6.3-astra","stream":true,"tool_choice":"auto","tools":[{"type":"video_read","execution":"server"}],"input":[{"role":"developer","content":"Be concise."},{"role":"assistant","content":[{"type":"output_text","text":"Ready."}]},{"role":"user","content":[{"type":"input_video_reference","execution":"server","file_id":"file-control"},{"type":"input_text","text":"Describe the clip."}]}]}`,
+	} {
+		id, matched, err := Reference([]byte(body))
+		if !matched || err != nil || id != "file-control" {
+			t.Fatalf("Reference(%s) = (%q, %v, %v), want (file-control, true, nil)", body, id, matched, err)
 		}
 	}
 }

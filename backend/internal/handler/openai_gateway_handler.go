@@ -3603,7 +3603,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		return
 	}
 	if openaivideo.HasBridgeFileReference(firstMessage) {
-		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "Staged video requires non-streaming POST /v1/responses")
+		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "Staged video requires POST /v1/responses")
 		return
 	}
 	if middleware2.CheckGroupSubagentFrame(c, firstMessage) {

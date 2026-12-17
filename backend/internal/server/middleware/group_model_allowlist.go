@@ -194,9 +194,21 @@ func groupModelAllowlistErrorWriter(c *gin.Context) GatewayErrorWriter {
 	}
 }
 
+// VideoBackendHeaderValue returns the explicit video backend selector header
+// value if present (`X-Sub2API-Video-Backend` or `X-Codex-Video-Backend`).
+func VideoBackendHeaderValue(c *gin.Context) string {
+	if c == nil || c.Request == nil {
+		return ""
+	}
+	if v := strings.TrimSpace(c.GetHeader("X-Sub2API-Video-Backend")); v != "" {
+		return v
+	}
+	return strings.TrimSpace(c.GetHeader("X-Codex-Video-Backend"))
+}
+
 // IsExplicitVideoUpload is scoped to the streaming MP4 store. Only its
 // strict multipart parser may consume the body before its upload deadline.
 func IsExplicitVideoUpload(c *gin.Context) bool {
 	return c != nil && c.Request != nil && c.Request.Method == http.MethodPost && c.FullPath() == "/v1/files" &&
-		strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Sub2API-Video-Backend")), "codex")
+		strings.EqualFold(VideoBackendHeaderValue(c), "codex")
 }

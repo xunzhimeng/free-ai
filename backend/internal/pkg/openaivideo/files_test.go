@@ -848,3 +848,35 @@ func TestSharedWorkingLeaseBoundsConcurrentFrameAndReplayMemory(t *testing.T) {
 		t.Fatalf("Connection header = %q, want close", stalledRec.Header().Get("Connection"))
 	}
 }
+
+func TestStoreGetMetadataAndOwnerIsolation(t *testing.T) {
+	fx := mp4Fixtures(t)
+	s := NewStore()
+	defer s.Stop()
+
+	fileID := uploadOK(t, s, alice, fx["faststart"])
+	doGet := func(caller testCaller, id string) *httptest.ResponseRecorder {
+		c, rec := ctxForReq(httptest.NewRequest(http.MethodGet, "/v1/files/"+id, nil))
+		c.Params = gin.Params{{Key: "file_id", Value: id}}
+		owner, ok := caller.owner()
+		s.Get(c, owner, ok)
+		return rec
+	}
+
+	recOwner := doGet(alice, fileID)
+	if recOwner.Code != http.StatusOK {
+		t.Fatalf("owner GET status = %d: %s", recOwner.Code, recOwner.Body.String())
+	}
+	if ojson.GetBytes(recOwner.Body.Bytes(), "id").String() != fileID ||
+		ojson.GetBytes(recOwner.Body.Bytes(), "object").String() != "file" ||
+		ojson.GetBytes(recOwner.Body.Bytes(), "status").String() != "processed" ||
+		ojson.GetBytes(recOwner.Body.Bytes(), "bytes").Int() != int64(len(fx["faststart"])) {
+		t.Fatalf("unexpected GET metadata: %s", recOwner.Body.String())
+	}
+
+	expectError(t, doGet(bob, fileID), http.StatusNotFound, "file_not_found")
+	if del := doDelete(s, alice, fileID); del.Code != http.StatusOK {
+		t.Fatalf("delete status = %d", del.Code)
+	}
+	expectError(t, doGet(alice, fileID), http.StatusNotFound, "file_not_found")
+}

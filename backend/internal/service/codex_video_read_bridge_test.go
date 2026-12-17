@@ -2598,3 +2598,131 @@ func TestVideoReadFreeFastTiersFollowEachTurn(t *testing.T) {
 	require.True(t, freeFast)
 	require.True(t, freeUltrafast)
 }
+
+func TestForwardOpenAICodexVideoReadStreamingSSE(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	videoBytes := testVideoMP4Bytes()
+	const stagedFileID = "file-cvx-11223344556677889900aabbccddeeff"
+	const remoteFileID = "file_remote_stream_01"
+	var codexTurn int
+
+	upstream := &scriptedVideoUpstream{}
+	upstream.handler = func(req *http.Request, body []byte, _ int) (*http.Response, error) {
+		switch {
+		case req.Method == http.MethodPost && req.URL.String() == "https://chatgpt.com/backend-api/files":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body: io.NopCloser(strings.NewReader(
+					`{"status":"success","file_id":"` + remoteFileID + `","upload_url":"https://upload.blob.core.windows.net/videos/clip.mp4?sig=token"}`,
+				)),
+			}, nil
+		case req.Method == http.MethodPut && req.URL.Host == "upload.blob.core.windows.net":
+			return &http.Response{
+				StatusCode: http.StatusCreated,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader("")),
+			}, nil
+		case req.Method == http.MethodPost && req.URL.String() == "https://chatgpt.com/backend-api/files/"+remoteFileID+"/uploaded":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"status":"success","download_url":"https://files.oaiusercontent.com/clip.mp4"}`)),
+			}, nil
+		case req.Method == http.MethodPost && req.URL.String() == chatgptCodexURL:
+			codexTurn++
+			if codexTurn == 1 {
+				sse := "event: response.completed\n" +
+					`data: {"type":"response.completed","response":{"id":"resp_stream_1","object":"response","status":"completed","model":"gpt-5.4","output":[{"id":"fc_1","type":"function_call","call_id":"call_vr_stream","name":"video_read","arguments":"{\"start\":0,\"end\":2,\"fps\":1}"}],"usage":{"input_tokens":100,"output_tokens":20,"total_tokens":120}}}` + "\n\n"
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"text/event-stream; charset=utf-8"}},
+					Body:       io.NopCloser(strings.NewReader(sse)),
+				}, nil
+			}
+			sse := "event: response.completed\n" +
+				`data: {"type":"response.completed","response":{"id":"resp_stream_2","object":"response","status":"completed","model":"gpt-5.4","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Streamed video answer."}]}],"usage":{"input_tokens":200,"output_tokens":30,"total_tokens":230}}}` + "\n\n"
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream; charset=utf-8"}},
+				Body:       io.NopCloser(strings.NewReader(sse)),
+			}, nil
+		case req.URL.String() == "https://chatgpt.com/backend-api/ps/mcp":
+			if req.Method == http.MethodDelete {
+				return &http.Response{StatusCode: http.StatusNoContent, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+			}
+			switch gjson.GetBytes(body, "method").String() {
+			case "initialize":
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/json"}, "Mcp-Session-Id": []string{"mcp-stream-1"}},
+					Body:       io.NopCloser(strings.NewReader(`{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18"}}`)),
+				}, nil
+			case "notifications/initialized":
+				return &http.Response{StatusCode: http.StatusAccepted, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+			case "tools/call":
+				raw, err := json.Marshal(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      1,
+					"result": map[string]any{
+						"isError": false,
+						"content": []map[string]any{
+							{"type": "image", "mimeType": "image/png", "data": testVideoFrameBase64},
+						},
+					},
+				})
+				require.NoError(t, err)
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(bytes.NewReader(raw)),
+				}, nil
+			}
+		}
+		t.Fatalf("unexpected upstream call: %s %s", req.Method, req.URL.String())
+		return nil, nil
+	}
+
+	cfg := &config.Config{}
+	cfg.Gateway.CodexVideoReadBridgeEnabled = true
+	svc := &OpenAIGatewayService{cfg: cfg, httpUpstream: upstream}
+	account := newOAuthVideoAccount(88, nil)
+
+	reqBody := []byte(`{
+		"model": "gpt-5.4",
+		"stream": true,
+		"tool_choice": "auto",
+		"tools": [{"type": "video_read", "execution": "server"}],
+		"input": [
+			{"role": "developer", "content": "Answer briefly."},
+			{"type": "message", "role": "user", "content": [
+				{"type": "input_text", "text": "Inspect this clip."},
+				{"type": "input_video_reference", "execution": "server", "file_id": "` + stagedFileID + `"}
+			]}
+		]
+	}`)
+
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	req := httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(reqBody))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(openaivideo.WithFile(req.Context(), stagedFileID, videoBytes))
+	c.Request = req
+
+	result, err := svc.Forward(req.Context(), c, account, reqBody)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.True(t, result.Stream)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Header().Get("Content-Type"), "text/event-stream")
+	sseOut := rec.Body.String()
+	require.Contains(t, sseOut, "event: response.created\n")
+	require.Contains(t, sseOut, "event: response.in_progress\n")
+	require.Contains(t, sseOut, `"type":"video_read_call"`)
+	require.Contains(t, sseOut, "event: response.output_text.delta\n")
+	require.Contains(t, sseOut, "Streamed video answer.")
+	require.Contains(t, sseOut, "event: response.completed\n")
+	require.Contains(t, sseOut, `"total_tokens":350`)
+	require.Contains(t, sseOut, "data: [DONE]\n\n")
+}

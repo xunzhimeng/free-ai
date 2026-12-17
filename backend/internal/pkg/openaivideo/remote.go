@@ -42,9 +42,10 @@ const (
 
 	mcpProtocolVersion = "2025-06-18"
 	mcpClientName      = "codex-mcp-client"
-	mcpClientVersion   = "0.177.4"
+	mcpClientVersion   = "0.179.0"
 	productSKU         = "codex"
 	originator         = "codex_cli_rs"
+	defaultUASuffix    = " (Ubuntu 22.4.0; x86_64) xterm-256color"
 
 	viewResolution = 360
 	maxFrames      = 12
@@ -100,10 +101,34 @@ type Remote struct {
 	Do                     HTTPDoFunc
 	Token                  string
 	AccountID              string
+	UserAgent              string
+	Originator             string
+	ClientVersion          string
 	FedRAMP                bool
 	HeaderTimeout          time.Duration
 	IdleReadTimeout        time.Duration
 	DisableIdleReadTimeout bool
+}
+
+func (r Remote) effectiveOriginator() string {
+	if value := strings.TrimSpace(r.Originator); value != "" {
+		return value
+	}
+	return originator
+}
+
+func (r Remote) effectiveClientVersion() string {
+	if value := strings.TrimSpace(r.ClientVersion); value != "" {
+		return value
+	}
+	return mcpClientVersion
+}
+
+func (r Remote) effectiveUserAgent() string {
+	if value := strings.TrimSpace(r.UserAgent); value != "" {
+		return value
+	}
+	return r.effectiveOriginator() + "/" + r.effectiveClientVersion() + defaultUASuffix
 }
 
 func (r Remote) effectiveHeaderTimeout() time.Duration {
@@ -340,6 +365,8 @@ func (r Remote) checkReady() error {
 func (r Remote) setAuthHeaders(req *http.Request) {
 	req.Host = "chatgpt.com"
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(r.Token))
+	req.Header.Set("User-Agent", r.effectiveUserAgent())
+	req.Header.Set("originator", r.effectiveOriginator())
 	if accountID := strings.TrimSpace(r.AccountID); accountID != "" {
 		req.Header.Set("ChatGPT-Account-ID", accountID)
 	}
@@ -587,7 +614,7 @@ func (s *mcpSession) initialize(ctx context.Context) error {
 		"params.protocolVersion", mcpProtocolVersion,
 		"params.clientInfo.name", mcpClientName,
 		"params.clientInfo.title", "Codex",
-		"params.clientInfo.version", mcpClientVersion,
+		"params.clientInfo.version", s.remote.effectiveClientVersion(),
 	); err != nil {
 		return err
 	}
@@ -725,7 +752,6 @@ func (s *mcpSession) post(ctx context.Context, body []byte, id string) ([]byte, 
 func (s *mcpSession) setHeaders(req *http.Request) {
 	s.remote.setAuthHeaders(req)
 	req.Header.Set("X-OpenAI-Product-Sku", productSKU)
-	req.Header.Set("originator", originator)
 	if s.sessionID != "" {
 		req.Header.Set("Mcp-Session-Id", s.sessionID)
 	}

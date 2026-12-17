@@ -647,9 +647,13 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 
 	idleTimeout := resolveOpenAIVideoStreamIdleTimeout(s.cfg)
 	drainTimeout := resolveOpenAIVideoDrainTimeout(s.cfg)
+	codexUA, codexOriginator := CodexCanonicalAuthIdentity()
 	remote := openaivideo.Remote{
 		Token:                  token,
 		AccountID:              accountID,
+		UserAgent:              codexUA,
+		Originator:             codexOriginator,
+		ClientVersion:          CodexCanonicalClientVersion(),
 		FedRAMP:                account.IsChatGPTAccountFedRAMP(),
 		HeaderTimeout:          idleTimeout,
 		IdleReadTimeout:        idleTimeout,
@@ -730,6 +734,13 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 
 	withAudio, _ := account.Extra[CodexVideoReadAudioExtraKey].(bool)
 	ctx = openaivideo.WithAudio(ctx, withAudio)
+	stopKeepalive := func() {}
+	if clientStream && c != nil && c.Writer != nil {
+		// 多轮上传、抽帧与推理可能超过反代 60s TTFB 超时；复用请求级 SSE 心跳器，
+		// 首拍延迟 15s 以保留快速错误与 pre-upload failover 的原始 HTTP 状态码。
+		stopKeepalive = startOpenAISSEKeepalive(c, 15*time.Second)
+	}
+	defer stopKeepalive()
 	finalPayload, runErr := openaivideo.Run(ctx, body, remote, func(turnBody []byte, videoTurn *openaivideo.Turn) ([]byte, error) {
 		if workingLease != nil {
 			_ = workingLease.SetInferResponseBytes(0)
@@ -960,6 +971,7 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 		}
 		return turnJSON, nil
 	})
+	stopKeepalive()
 
 	if runErr != nil {
 		if ctx.Err() != nil {
@@ -1076,9 +1088,9 @@ func writeOpenAIVideoSSEResponse(
 		c.Writer.Header().Set("Cache-Control", "no-cache")
 		c.Writer.Header().Set("Connection", "keep-alive")
 		c.Writer.Header().Set("X-Accel-Buffering", "no")
-		MarkResponseCommitted(c)
 		c.Status(http.StatusOK)
 	}
+	MarkResponseCommitted(c)
 
 	skeleton := append([]byte(nil), finalPayload...)
 	if patched, err := sjson.SetBytes(skeleton, "status", "in_progress"); err == nil {
@@ -1215,6 +1227,54 @@ func writeOpenAIVideoSSEResponse(
 					}); err != nil {
 						return err
 					}
+				}
+			}
+		} else if itemType == "reasoning" {
+			itemID := strings.TrimSpace(item.Get("id").String())
+			if itemID == "" {
+				itemID = "rs_" + strconv.Itoa(outputIndex)
+			}
+			for summaryIndex, part := range item.Get("summary").Array() {
+				if part.Get("type").String() != "summary_text" {
+					continue
+				}
+				text := part.Get("text").String()
+				if err := emit("response.reasoning_summary_part.added", map[string]any{
+					"item_id":       itemID,
+					"output_index":  outputIndex,
+					"summary_index": summaryIndex,
+					"part": map[string]any{
+						"type": "summary_text",
+						"text": "",
+					},
+				}); err != nil {
+					return err
+				}
+				if text != "" {
+					if err := emit("response.reasoning_summary_text.delta", map[string]any{
+						"item_id":       itemID,
+						"output_index":  outputIndex,
+						"summary_index": summaryIndex,
+						"delta":         text,
+					}); err != nil {
+						return err
+					}
+				}
+				if err := emit("response.reasoning_summary_text.done", map[string]any{
+					"item_id":       itemID,
+					"output_index":  outputIndex,
+					"summary_index": summaryIndex,
+					"text":          text,
+				}); err != nil {
+					return err
+				}
+				if err := emit("response.reasoning_summary_part.done", map[string]any{
+					"item_id":       itemID,
+					"output_index":  outputIndex,
+					"summary_index": summaryIndex,
+					"part":          json.RawMessage(part.Raw),
+				}); err != nil {
+					return err
 				}
 			}
 		}
@@ -1955,6 +2015,7 @@ func (s *OpenAIGatewayService) writeOpenAIVideoLocalError(
 				},
 			})
 		} else if strings.Contains(strings.ToLower(c.Writer.Header().Get("Content-Type")), "text/event-stream") {
+			MarkResponseCommitted(c)
 			if payload, err := json.Marshal(map[string]any{
 				"type": "error",
 				"error": map[string]any{

@@ -209,13 +209,16 @@ func TestUploadCreatesPutsAndFinalizes(t *testing.T) {
 	if create.Header.Get("Authorization") != "Bearer test-token" || create.Header.Get("ChatGPT-Account-ID") != "acct-1" || create.Host != "chatgpt.com" {
 		t.Fatalf("create auth headers/host = %v / %s", create.Header, create.Host)
 	}
+	if !strings.HasPrefix(create.Header.Get("User-Agent"), "codex_cli_rs/") || create.Header.Get("originator") != "codex_cli_rs" {
+		t.Fatalf("create identity headers = ua:%q originator:%q", create.Header.Get("User-Agent"), create.Header.Get("originator"))
+	}
 
 	put := requests[1]
 	if put.Body != "hello" {
 		t.Fatalf("PUT body = %q", put.Body)
 	}
-	if put.Header.Get("Authorization") != "" || put.Header.Get("ChatGPT-Account-ID") != "" {
-		t.Fatalf("PUT leaked credentials: %v", put.Header)
+	if put.Header.Get("Authorization") != "" || put.Header.Get("ChatGPT-Account-ID") != "" || put.Header.Get("originator") != "" {
+		t.Fatalf("PUT leaked credentials or identity headers: %v", put.Header)
 	}
 	if put.Header.Get("x-ms-blob-type") != "BlockBlob" || put.Header.Get("Content-Type") != "video/mp4" || put.Header.Get("x-ms-meta-purpose") != "codex" {
 		t.Fatalf("PUT headers = %v", put.Header)

@@ -92,3 +92,52 @@ func TestRestartService_NoOpOutsideLinux(t *testing.T) {
 		t.Fatal("must not trigger restart outside linux")
 	}
 }
+
+func TestRestartService_SignalsRestartRequestsChannelWhenObserved(t *testing.T) {
+	origGOOS, origDelay, origSend, origExit := restartGOOS, restartDelay, sendRestart, exitFallback
+	origObserved := restartChannelObserved.Load()
+	drain := func() {
+		for {
+			select {
+			case <-restartRequests:
+			default:
+				return
+			}
+		}
+	}
+	drain()
+	t.Cleanup(func() {
+		drain()
+		restartChannelObserved.Store(origObserved)
+		restartGOOS, restartDelay, sendRestart, exitFallback = origGOOS, origDelay, origSend, origExit
+	})
+
+	var fallbackCalled atomic.Bool
+	restartGOOS = "linux"
+	restartDelay = 5 * time.Millisecond
+	sendRestart = func() error {
+		fallbackCalled.Store(true)
+		return nil
+	}
+	exitFallback = func(int) {
+		fallbackCalled.Store(true)
+	}
+
+	ch := RestartRequests()
+	if err := RestartService(); err != nil {
+		t.Fatalf("RestartService() error = %v", err)
+	}
+	// Second call must coalesce without blocking.
+	if err := RestartService(); err != nil {
+		t.Fatalf("second RestartService() error = %v", err)
+	}
+	select {
+	case <-ch:
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for RestartRequests channel signal")
+	}
+	time.Sleep(25 * time.Millisecond)
+	if fallbackCalled.Load() {
+		t.Fatal("must not invoke SIGTERM/exit fallback when RestartRequests is observed")
+	}
+}

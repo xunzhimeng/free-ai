@@ -5,14 +5,17 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
 
 var (
-	restartGOOS  = runtime.GOOS
-	restartDelay = 100 * time.Millisecond
-	sendRestart  = func() error {
+	restartGOOS            = runtime.GOOS
+	restartDelay           = 100 * time.Millisecond
+	restartRequests        = make(chan struct{}, 1)
+	restartChannelObserved atomic.Bool
+	sendRestart            = func() error {
 		proc, err := os.FindProcess(os.Getpid())
 		if err != nil {
 			return err
@@ -22,6 +25,14 @@ var (
 	exitFallback = os.Exit
 )
 
+// RestartRequests lets the process owner drain HTTP requests, billing workers,
+// and process-owned Redis concurrency slots before returning from main.
+// The supervisor (systemd/Docker) then restarts the exited process.
+func RestartRequests() <-chan struct{} {
+	restartChannelObserved.Store(true)
+	return restartRequests
+}
+
 func triggerGracefulRestart() {
 	if err := sendRestart(); err != nil {
 		log.Printf("Failed to send SIGTERM for graceful restart (%v); falling back to os.Exit(0)", err)
@@ -29,15 +40,27 @@ func triggerGracefulRestart() {
 	}
 }
 
-// RestartService triggers a service restart by sending SIGTERM so the main
-// server runs its graceful drain and cleanup hooks (including releasing
-// process-owned Redis concurrency slots) before exiting for systemd/Docker.
+// RestartService triggers a graceful service restart on Linux so the main
+// server drains active requests and runs cleanup hooks (including billing
+// workers and process-owned Redis concurrency slots) before exiting for
+// systemd/Docker to restart it.
 //
-// Prerequisites:
-//   - Linux OS with systemd (Restart=always) or container supervisor restart policy
+// When the process owner is listening on RestartRequests(), repeated requests
+// coalesce onto that channel without terminating the caller or sending a
+// redundant signal. Otherwise it falls back to delayed SIGTERM (and os.Exit(0)
+// if signaling fails).
 func RestartService() error {
 	if restartGOOS != "linux" {
 		log.Println("Service restart via exit only works on Linux with systemd")
+		return nil
+	}
+
+	if restartChannelObserved.Load() {
+		select {
+		case restartRequests <- struct{}{}:
+			log.Println("Service restart requested, draining active requests")
+		default:
+		}
 		return nil
 	}
 

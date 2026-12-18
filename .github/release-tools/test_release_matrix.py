@@ -53,21 +53,37 @@ class ReleaseMatrixTest(unittest.TestCase):
 
     def test_full_and_simple_matrix_match_existing_targets(self):
         full = release.targets()
-        self.assertEqual(len(full), 5)
-        self.assertNotIn({'goos': 'windows', 'goarch': 'arm64'}, full)
+        self.assertEqual(full, [
+            {'goos': 'linux', 'goarch': 'amd64'},
+            {'goos': 'linux', 'goarch': 'arm64'},
+        ])
+        self.assertTrue(all(target['goos'] == 'linux' for target in full))
         self.assertEqual(release.targets(True), [{'goos': 'linux', 'goarch': 'amd64'}])
+
+    def test_targets_ignore_non_linux_entries_from_older_configs(self):
+        legacy = yaml.safe_load(Path('.goreleaser.yaml').read_text())
+        legacy['builds'][0]['goos'] = ['linux', 'windows', 'darwin']
+        Path('.goreleaser.yaml').write_text(yaml.safe_dump(legacy, sort_keys=False))
+        self.assertEqual(release.targets(), [
+            {'goos': 'linux', 'goarch': 'amd64'},
+            {'goos': 'linux', 'goarch': 'arm64'},
+        ])
 
     def test_leaf_keeps_packaging_and_selects_only_one_target(self):
         original = release.config()
-        release.generate_config(argparse.Namespace(mode='build', simple=False, goos='darwin', goarch='arm64', output='leaf.yaml'))
+        release.generate_config(argparse.Namespace(mode='build', simple=False, goos='linux', goarch='arm64', output='leaf.yaml'))
         leaf = yaml.safe_load(Path('leaf.yaml').read_text())
-        self.assertEqual(leaf['builds'][0]['goos'], ['darwin'])
+        self.assertEqual(leaf['builds'][0]['goos'], ['linux'])
         self.assertEqual(leaf['builds'][0]['goarch'], ['arm64'])
         self.assertEqual(leaf['builds'][0]['ignore'], [])
         self.assertEqual(leaf['archives'], original['archives'])
         self.assertEqual(leaf['release'], original['release'])
         self.assertFalse(leaf['dockers'])
         self.assertIn('{{ .Env.RELEASE_DATE }}', '\n'.join(leaf['builds'][0]['ldflags']))
+        for goos, goarch in (('darwin', 'amd64'), ('darwin', 'arm64'), ('windows', 'amd64')):
+            with self.subTest(goos=goos, goarch=goarch):
+                with self.assertRaisesRegex(ValueError, 'unsupported build target'):
+                    release.generate_config(argparse.Namespace(mode='build', simple=False, goos=goos, goarch=goarch, output='bad.yaml'))
 
     def test_publication_config_has_no_compilation_or_docker_work(self):
         for simple in (False, True):
@@ -84,6 +100,7 @@ class ReleaseMatrixTest(unittest.TestCase):
                     self.assertTrue(data['checksum']['disable'])
                     self.assertTrue(data['release']['skip_upload'])
                 else:
+                    self.assertEqual(data['release']['extra_files'], [{'glob': 'release-input/sub2api_*.tar.gz'}])
                     self.assertEqual(data['checksum']['extra_files'], data['release']['extra_files'])
 
     def test_collect_and_verify_hash_and_source_binding(self):
@@ -159,7 +176,10 @@ class ReleaseMatrixTest(unittest.TestCase):
         output = dict(line.split('=', 1) for line in Path('outputs').read_text().splitlines())
         self.assertEqual(output['dry_run'], 'true')
         self.assertEqual(output['owner_lower'], 'exampleowner')
-        self.assertEqual(len(json.loads(output['matrix'])['include']), 5)
+        self.assertEqual(json.loads(output['matrix'])['include'], [
+            {'goos': 'linux', 'goarch': 'amd64'},
+            {'goos': 'linux', 'goarch': 'arm64'},
+        ])
 
     def test_docker_commands_do_not_publish_during_dry_run(self):
         fake_bin = Path('bin')

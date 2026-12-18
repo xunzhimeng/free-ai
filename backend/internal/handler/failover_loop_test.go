@@ -62,9 +62,48 @@ func TestSameAccountRetryDelayFor(t *testing.T) {
 		require.Equal(t, 500*time.Millisecond, sameAccountRetryDelayFor(nil, 10))
 	})
 
-	t.Run("explicit oauth delay wins", func(t *testing.T) {
-		err := &service.UpstreamFailoverError{SameAccountRetryDelay: 3 * time.Second}
+	t.Run("explicit oauth delay applies exponential backoff across retries", func(t *testing.T) {
+		err := &service.UpstreamFailoverError{
+			SameAccountRetryDelay:    500 * time.Millisecond,
+			SameAccountRetryDeadline: time.Now().Add(2 * time.Minute),
+		}
+		require.Equal(t, 500*time.Millisecond, sameAccountRetryDelayFor(err, 1))
+		require.Equal(t, time.Second, sameAccountRetryDelayFor(err, 2))
+		require.Equal(t, 2*time.Second, sameAccountRetryDelayFor(err, 3))
+		require.Equal(t, 4*time.Second, sameAccountRetryDelayFor(err, 4))
+		require.Equal(t, 8*time.Second, sameAccountRetryDelayFor(err, 5))
+		require.Equal(t, 8*time.Second, sameAccountRetryDelayFor(err, 8))
+	})
+
+	t.Run("explicit oauth delay honors upstream Retry-After without doubling", func(t *testing.T) {
+		err := &service.UpstreamFailoverError{
+			SameAccountRetryDelay: 3 * time.Second,
+			UpstreamRetryAfter:    3 * time.Second,
+		}
 		require.Equal(t, 3*time.Second, sameAccountRetryDelayFor(err, 1))
+		require.Equal(t, 3*time.Second, sameAccountRetryDelayFor(err, 3))
+	})
+
+	t.Run("capped oauth 429 retries stop after 3 attempts and switch account", func(t *testing.T) {
+		mock := &mockTempUnscheduler{}
+		fs := NewFailoverState(3, false)
+		err := &service.UpstreamFailoverError{
+			StatusCode:               http.StatusTooManyRequests,
+			RetryableOnSameAccount:   true,
+			SameAccountRetryMax:      3,
+			SameAccountRetryDelay:    time.Nanosecond,
+			SameAccountRetryDeadline: time.Now().Add(2 * time.Minute),
+		}
+		for i := 1; i <= 3; i++ {
+			action := fs.HandleFailoverError(context.Background(), mock, 100, service.PlatformOpenAI, maxSameAccountRetries, err)
+			require.Equal(t, FailoverContinue, action)
+			require.Equal(t, i, fs.SameAccountRetryCount[100])
+			require.Zero(t, fs.SwitchCount)
+		}
+		action := fs.HandleFailoverError(context.Background(), mock, 100, service.PlatformOpenAI, maxSameAccountRetries, err)
+		require.Equal(t, FailoverContinue, action)
+		require.Equal(t, 1, fs.SwitchCount)
+		require.Contains(t, fs.FailedAccountIDs, int64(100))
 	})
 }
 

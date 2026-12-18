@@ -98,10 +98,11 @@ func rewriteOpenAIRequestEnvironment(text, timezone string) (rewritten, previous
 }
 
 func normalizeOpenAIRequestLocale(ctx context.Context, account *Account, body []byte, transport string) []byte {
-	if account == nil || !account.IsOpenAI() {
+	timezone := account.effectiveManualOpenAIRequestTimezone()
+	if timezone == "" {
 		return body
 	}
-	return normalizeOpenAIRequestLocaleTimezone(ctx, account, body, transport, account.OpenAIRequestTimezone())
+	return normalizeOpenAIRequestLocaleTimezone(ctx, account, body, transport, timezone)
 }
 
 func normalizeOpenAIRequestLocaleTimezone(ctx context.Context, account *Account, body []byte, transport, timezone string) []byte {

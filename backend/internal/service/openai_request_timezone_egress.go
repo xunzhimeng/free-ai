@@ -38,7 +38,7 @@ func (s *OpenAIGatewayService) withRequestTimezoneEgress(ctx context.Context, ac
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if s == nil || account == nil || !account.IsOpenAI() {
+	if s == nil || account == nil || !account.allowsAutomaticOpenAIRequestTimezone() {
 		return ctx
 	}
 	return context.WithValue(ctx, requestTimezoneEgressKey{}, &requestTimezoneBinding{s, account})
@@ -179,6 +179,9 @@ func (s *OpenAIGatewayService) requestTimezoneHeaders(ctx context.Context, accou
 	if s == nil || account == nil || !account.IsOpenAI() || !s.settingService.GetOpenAIRequestTimezoneEnabled(ctx, false) {
 		return
 	}
+	if account.isOpenAIRelayTimezoneAccount() && account.explicitOpenAIRequestTimezone() == "" {
+		return
+	}
 	for key, values := range source {
 		switch http.CanonicalHeaderKey(key) {
 		case "Oai-Client-Timezone", "X-Openai-Timezone", "X-Timezone":
@@ -188,6 +191,8 @@ func (s *OpenAIGatewayService) requestTimezoneHeaders(ctx context.Context, accou
 		}
 	}
 	if !s.settingService.GetOpenAIRequestTimezoneAuto(ctx, false) {
-		rewriteRequestTimezoneHeaders(target, account.OpenAIRequestTimezone())
+		if timezone := account.effectiveManualOpenAIRequestTimezone(); timezone != "" {
+			rewriteRequestTimezoneHeaders(target, timezone)
+		}
 	}
 }

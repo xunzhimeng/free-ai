@@ -240,7 +240,10 @@ func TestOpenAIPassthroughAPIKeyRestoresClientToolsNonStreaming(t *testing.T) {
 	account := &Account{
 		Status:      StatusActive,
 		Schedulable: true,
-		ID:          5659, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test-key"}}
+		ID:          5659, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "test-key"},
+		Extra:       map[string]any{"openai_adapt_responses_client_tools": true},
+	}
 
 	result, err := svc.forwardOpenAIPassthrough(context.Background(), c, account, body, body, "gpt-5.4", false, nil, false, time.Now())
 
@@ -269,7 +272,10 @@ func TestOpenAIPassthroughAPIKeyPreservesCustomToolOutputContentParts(t *testing
 	account := &Account{
 		Status:      StatusActive,
 		Schedulable: true,
-		ID:          6240, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test-key"}}
+		ID:          6240, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "test-key"},
+		Extra:       map[string]any{"openai_adapt_responses_client_tools": true},
+	}
 
 	result, err := svc.forwardOpenAIPassthrough(context.Background(), c, account, body, body, "gpt-5.4", false, nil, false, time.Now())
 
@@ -302,7 +308,10 @@ func TestOpenAIPassthroughAPIKeyRestoresClientToolsStreaming(t *testing.T) {
 	account := &Account{
 		Status:      StatusActive,
 		Schedulable: true,
-		ID:          5660, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test-key"}}
+		ID:          5660, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "test-key"},
+		Extra:       map[string]any{"openai_adapt_responses_client_tools": true},
+	}
 
 	result, err := svc.forwardOpenAIPassthrough(context.Background(), c, account, body, body, "gpt-5.4", false, nil, true, time.Now())
 
@@ -361,6 +370,49 @@ func TestShouldAdaptDeepSeekResponsesClientToolsSkipsChatFallback(t *testing.T) 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, shouldAdaptDeepSeekResponsesClientTools(nativeResponses, tt.body, false))
+		})
+	}
+}
+
+func TestOpenAIPassthroughAPIKeyPreservesNativeClientToolsByDefault(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, stream := range []bool{false, true} {
+		name := "non_streaming"
+		if stream {
+			name = "streaming"
+		}
+		t.Run(name, func(t *testing.T) {
+			body := []byte(`{"model":"gpt-5.4","stream":` + map[bool]string{false: "false", true: "true"}[stream] + `,"tools":[{"type":"custom","name":"apply_patch"},{"type":"tool_search"}],"input":[{"type":"custom_tool_call_output","call_id":"call_1","output":"ok"}]}`)
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(body))
+
+			var resp *http.Response
+			if stream {
+				sse := `data: {"type":"response.completed","sequence_number":0,"response":{"id":"resp_native","status":"completed","output":[{"type":"custom_tool_call","id":"i1","call_id":"c1","name":"apply_patch","input":"*** Begin Patch"}],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
+				resp = &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(sse))}
+			} else {
+				resp = &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"id":"resp_native","status":"completed","output":[{"type":"custom_tool_call","id":"i1","call_id":"c1","name":"apply_patch","input":"*** Begin Patch"}],"usage":{}}`))}
+			}
+			upstream := &httpUpstreamRecorder{resp: resp}
+			svc := openAIClientToolsTestService(upstream)
+			account := &Account{
+				ID:          5670,
+				Platform:    PlatformOpenAI,
+				Type:        AccountTypeAPIKey,
+				Status:      StatusActive,
+				Schedulable: true,
+				Credentials: map[string]any{"api_key": "test-key"},
+			}
+
+			result, err := svc.forwardOpenAIPassthrough(context.Background(), c, account, body, body, "gpt-5.4", false, nil, stream, time.Now())
+
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Equal(t, "custom", gjson.GetBytes(upstream.lastBody, "tools.0.type").String())
+			require.Equal(t, "apply_patch", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
+			require.Equal(t, "tool_search", gjson.GetBytes(upstream.lastBody, "tools.1.type").String())
+			require.Equal(t, "custom_tool_call_output", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
 		})
 	}
 }

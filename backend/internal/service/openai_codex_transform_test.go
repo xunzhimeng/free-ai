@@ -597,6 +597,48 @@ func TestApplyCodexOAuthTransform_NormalizesLegacyFunctionToolChoice(t *testing.
 	require.NotContains(t, choice, "function")
 }
 
+func TestApplyCodexOAuthTransform_PreservesFunctionToolChoiceDeclaredInAdditionalTools(t *testing.T) {
+	reqBody := map[string]any{
+		"model": "gpt-5.4",
+		"tools": []any{
+			map[string]any{"type": "function", "name": "top_tool"},
+		},
+		"input": []any{
+			map[string]any{"type": "message", "role": "user", "content": "run extra tool"},
+			map[string]any{
+				"type": "additional_tools",
+				"role": "developer",
+				"tools": []any{
+					map[string]any{"type": "function", "name": "extra_tool"},
+				},
+			},
+		},
+		"tool_choice": map[string]any{
+			"type": "function",
+			"name": "extra_tool",
+		},
+	}
+
+	applyCodexOAuthTransform(reqBody, true, false)
+
+	choice, ok := reqBody["tool_choice"].(map[string]any)
+	require.True(t, ok, "function tool_choice declared in input[].additional_tools must be preserved")
+	require.Equal(t, "function", choice["type"])
+	require.Equal(t, "extra_tool", choice["name"])
+
+	// A function name absent from both top-level tools and input[].additional_tools still downgrades to auto.
+	missingBody := map[string]any{
+		"model": "gpt-5.4",
+		"input": reqBody["input"],
+		"tool_choice": map[string]any{
+			"type": "function",
+			"name": "not_declared_anywhere",
+		},
+	}
+	applyCodexOAuthTransform(missingBody, true, false)
+	require.Equal(t, "auto", missingBody["tool_choice"])
+}
+
 func TestApplyCodexOAuthTransform_DowngradesMissingFunctionToolChoice(t *testing.T) {
 	reqBody := map[string]any{
 		"model": "gpt-5.4",

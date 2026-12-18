@@ -1140,6 +1140,9 @@ func (p *openAIWSConnPool) Acquire(ctx context.Context, req openAIWSAcquireReque
 	if ctx != nil {
 		req.timezoneBinding, _ = ctx.Value(requestTimezoneEgressKey{}).(*requestTimezoneBinding)
 	}
+	if req.Account != nil && !req.Account.allowsAutomaticOpenAIRequestTimezone() {
+		req.timezoneBinding = nil
+	}
 	if b := req.timezoneBinding; b != nil && b.service.settingService.GetOpenAIRequestTimezoneEnabled(ctx, false) {
 		req.timezoneMode = "manual"
 		if b.service.settingService.GetOpenAIRequestTimezoneAuto(ctx, false) {

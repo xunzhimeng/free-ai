@@ -62,6 +62,22 @@ func adaptOpenAIResponsesClientTools(body []byte) ([]byte, apicompat.ResponsesCl
 	return rebuilt, mapping, nil
 }
 
+func shouldAdaptOpenAIPassthroughClientTools(account *Account, c *gin.Context, body []byte) bool {
+	if account == nil || account.Type != AccountTypeAPIKey || account.IsCopilotSDKEnabled() ||
+		isOpenAIResponsesCompactPath(c) || !needsOpenAIResponsesClientToolAdaptation(body) {
+		return false
+	}
+	if shouldAdaptDeepSeekResponsesClientTools(account, body, false) {
+		return true
+	}
+	if account.Platform == PlatformOpenAI && account.Extra != nil {
+		if enabled, ok := account.Extra["openai_adapt_responses_client_tools"].(bool); ok && enabled {
+			return true
+		}
+	}
+	return false
+}
+
 func needsOpenAIResponsesClientToolAdaptation(body []byte) bool {
 	needsAdaptation := false
 	var visit func(gjson.Result) bool
@@ -271,8 +287,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 	}
 
-	if account != nil && account.Platform == PlatformOpenAI && account.Type == AccountTypeAPIKey &&
-		!account.IsCopilotSDKEnabled() && !isOpenAIResponsesCompactPath(c) && needsOpenAIResponsesClientToolAdaptation(body) {
+	if shouldAdaptOpenAIPassthroughClientTools(account, c, body) {
 		adaptedBody, mapping, adaptErr := adaptOpenAIResponsesClientTools(body)
 		if adaptErr != nil {
 			return nil, adaptErr
@@ -798,7 +813,8 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 		}
 		apiKeyID := getAPIKeyIDFromContext(c)
 		// 先保存客户端原始值，再做 compact 补充，避免后续统一隔离时读到已处理的值。
-		clientSessionID := strings.TrimSpace(req.Header.Get("session_id"))
+		clientSessionID := extractClientSessionID(req.Header)
+		req.Header.Del("session-id")
 		clientConversationID := strings.TrimSpace(req.Header.Get("conversation_id"))
 		if isOpenAIResponsesCompactPath(c) {
 			req.Header.Set("accept", "application/json")
@@ -1220,6 +1236,33 @@ func (s *OpenAIGatewayService) handleErrorResponsePassthrough(
 		upstreamDetail = truncateString(string(body), maxBytes)
 	}
 	setOpsUpstreamError(c, resp.StatusCode, upstreamMsg, upstreamDetail)
+	if isOpenAIUpstreamSessionBlocked(body) {
+		appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
+			ProxyID:              opsUpstreamProxyID(account),
+			ProxyName:            opsUpstreamProxyName(account),
+			Platform:             account.Platform,
+			AccountID:            account.ID,
+			AccountName:          account.Name,
+			UpstreamStatusCode:   resp.StatusCode,
+			UpstreamRequestID:    resp.Header.Get("x-request-id"),
+			Passthrough:          true,
+			Kind:                 "http_error",
+			Message:              upstreamMsg,
+			Detail:               upstreamDetail,
+			UpstreamResponseBody: upstreamDetail,
+		})
+		writeOpenAIPassthroughStructuredErrorEnvelope(
+			c,
+			resp.StatusCode,
+			resp.Header,
+			body,
+			account,
+			"upstream_error",
+			upstreamMsg,
+			"Upstream request failed",
+		)
+		return fmt.Errorf("%w: %s", errOpenAIUpstreamSessionBlocked, upstreamMsg)
+	}
 	if !cyberHit && s.writeOpenAIContextLimitError(resp, c, account, body, true) {
 		return fmt.Errorf("upstream context limit: %d", resp.StatusCode)
 	}
@@ -2031,6 +2074,9 @@ func applyOpenAIStreamFailedErrorPassthroughRule(
 }
 
 func openAIStreamFailedEventShouldFailover(payload []byte, message string) bool {
+	if isOpenAIUpstreamSessionBlocked(payload) {
+		return false
+	}
 	// Invalid request history does not become valid by rotating accounts.
 	if isOpenAIInvalidEncryptedContentSSE(payload, "response.failed") {
 		return false
@@ -2087,6 +2133,9 @@ func openAIStreamFailedEventShouldFailover(payload []byte, message string) bool 
 }
 
 func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
+	if isOpenAIUpstreamSessionBlocked(payload) {
+		return false
+	}
 	if isOpenAIInvalidEncryptedContentSSE(payload, "error") {
 		return false
 	}
@@ -2135,6 +2184,9 @@ func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffectsWithC
 	ctx context.Context, account *Account, payload []byte, message string, headers http.Header, canonicalModel ...string,
 ) (int, bool) {
 	statusCode := openAIStreamFailureStatus(payload, message)
+	if isOpenAIUpstreamSessionBlocked(payload) {
+		return statusCode, false
+	}
 	if account != nil && account.IsGrok() {
 		if isGrokContentPolicyRejection(http.StatusForbidden, payload) {
 			return http.StatusForbidden, false
@@ -2926,7 +2978,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthroughWithImage(
 						s.handleOpenAIStreamTerminalAccountSideEffects(c, account, dataBytes, failedMessage, resp.Header, mappedModel)
 						bareErrorAccountSideEffectsPending = false
 					}
-					if !cyberHit && !sawBareError {
+					if !cyberHit && !sawBareError && !isOpenAIUpstreamSessionBlocked(dataBytes) {
 						if status, errType, errMsg, matched := applyOpenAIStreamFailedErrorPassthroughRule(c, account.Platform, dataBytes, failedMessage); matched {
 							// 命中透传规则也要记录 ops 上游错误事件（对齐 CC/Messages 与
 							// antigravity 先例），否则透传命中的 failed 在监控中不可见。

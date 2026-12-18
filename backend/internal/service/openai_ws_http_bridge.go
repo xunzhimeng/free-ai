@@ -916,9 +916,10 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		if account.Platform != PlatformGrok && (shouldFailover || shouldCooldownOpenAITransientUpstreamError(resp.StatusCode, respBody)) {
 			s.handleOpenAIAccountUpstreamError(ctx, account, resp.StatusCode, resp.Header, respBody, actualModel)
 		}
+		sessionBlocked := isOpenAIUpstreamSessionBlocked(respBody)
 		clientError := buildOpenAIWSHTTPBridgeErrorEvent(resp.StatusCode, upstreamMsg)
 		_, _, safeOwnerLimit := OpenAIUpstreamRecoveryRateLimit(resp.StatusCode, respBody)
-		if preserveAgentHistory || safeOwnerLimit {
+		if preserveAgentHistory || safeOwnerLimit || sessionBlocked {
 			clientError = buildOpenAIWSHTTPBridgeErrorEvent(resp.StatusCode, upstreamMsg, respBody)
 		}
 		if writeErr := writeClientMessage(clientError); writeErr == nil {
@@ -926,6 +927,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		}
 		if scopedErr := grokRequestScopedResponseError(account, resp.StatusCode, respBody, upstreamMsg); scopedErr != nil {
 			return nil, scopedErr
+		}
+		if sessionBlocked {
+			return nil, fmt.Errorf("%w: status=%d message=%s", errOpenAIUpstreamSessionBlocked, resp.StatusCode, upstreamMsg)
 		}
 		return nil, fmt.Errorf("upstream http bridge error: status=%d message=%s", resp.StatusCode, upstreamMsg)
 	}

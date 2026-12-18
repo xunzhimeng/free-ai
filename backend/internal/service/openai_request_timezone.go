@@ -56,11 +56,41 @@ func isAllowedOpenAIRequestTimezone(name string) bool {
 	return err == nil
 }
 
-func (account *Account) OpenAIRequestTimezone() string {
+func (account *Account) explicitOpenAIRequestTimezone() string {
 	if account != nil && account.IsOpenAI() {
 		if name := account.getExtraString(openAIRequestTimezoneExtraKey); isAllowedOpenAIRequestTimezone(name) {
 			return name
 		}
+	}
+	return ""
+}
+
+// isOpenAIRelayTimezoneAccount reports non-OAuth API-key / upstream relay
+// accounts whose upstream relay (e.g. CPR) owns exit geolocation and timezone.
+func (account *Account) isOpenAIRelayTimezoneAccount() bool {
+	return account != nil && (account.Type == AccountTypeAPIKey || account.Type == AccountTypeUpstream)
+}
+
+func (account *Account) allowsAutomaticOpenAIRequestTimezone() bool {
+	return account != nil && account.IsOpenAI() && !account.isOpenAIRelayTimezoneAccount()
+}
+
+func (account *Account) effectiveManualOpenAIRequestTimezone() string {
+	if account == nil || !account.IsOpenAI() {
+		return ""
+	}
+	if explicit := account.explicitOpenAIRequestTimezone(); explicit != "" {
+		return explicit
+	}
+	if account.isOpenAIRelayTimezoneAccount() {
+		return ""
+	}
+	return DefaultOpenAIRequestTimezone
+}
+
+func (account *Account) OpenAIRequestTimezone() string {
+	if explicit := account.explicitOpenAIRequestTimezone(); explicit != "" {
+		return explicit
 	}
 	return DefaultOpenAIRequestTimezone
 }

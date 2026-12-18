@@ -1234,16 +1234,35 @@ func (s *RateLimitService) handleOpenAI403(ctx context.Context, account *Account
 		"account may be suspended or lack permissions",
 	)
 
-	if s.openAI403CounterCache == nil {
-		s.handleAuthError(ctx, account, msg)
+	fallbackTempCooldown := func(fallbackReason string) bool {
+		until := time.Now().Add(time.Duration(openAI403CooldownMinutesDefault) * time.Minute)
+		s.notifyAccountSchedulingBlocked(account, until, "openai_403_temp")
+		if s.accountRepo != nil {
+			reason := fmt.Sprintf("OpenAI 403 temporary cooldown (%s): %s", fallbackReason, msg)
+			if err := s.accountRepo.SetTempUnschedulable(ctx, account.ID, until, reason); err != nil {
+				slog.Warn("openai_403_fallback_temp_unschedulable_failed",
+					"account_id", account.ID,
+					"fallback_reason", fallbackReason,
+					"error", err,
+				)
+			}
+		}
 		return true
+	}
+
+	if s.openAI403CounterCache == nil {
+		if !account.IsPoolMode() && openAIStreamCredentialAuthFailure(responseBody) {
+			s.handleAuthError(ctx, account, msg)
+			return true
+		}
+		slog.Warn("openai_403_counter_cache_nil_fallback_cooldown", "account_id", account.ID)
+		return fallbackTempCooldown("counter_unavailable")
 	}
 
 	count, err := s.openAI403CounterCache.IncrementOpenAI403Count(ctx, account.ID, openAI403CounterWindowMinutes)
 	if err != nil {
 		slog.Warn("openai_403_increment_failed", "account_id", account.ID, "error", err)
-		s.handleAuthError(ctx, account, msg)
-		return true
+		return fallbackTempCooldown("counter_error")
 	}
 
 	if count >= openAI403DisableThreshold {
@@ -1257,7 +1276,6 @@ func (s *RateLimitService) handleOpenAI403(ctx context.Context, account *Account
 	s.notifyAccountSchedulingBlocked(account, until, "openai_403_temp")
 	if err := s.accountRepo.SetTempUnschedulable(ctx, account.ID, until, reason); err != nil {
 		slog.Warn("openai_403_set_temp_unschedulable_failed", "account_id", account.ID, "error", err)
-		s.handleAuthError(ctx, account, msg)
 		return true
 	}
 

@@ -335,6 +335,23 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		}
 		if effort := gjson.GetBytes(responsesBody, "reasoning.effort").String(); effort != "" {
 			responsesReq.Reasoning = &apicompat.ResponsesReasoning{Effort: effort}
+		} else if account.UsesOpenAICodexProtocol() && explicitRequestedReasoningEffortFromBody(responsesBody) == "" {
+			if suffixEffort := extractCodexModelReasoningEffortSuffix(billingModel); suffixEffort != "" {
+				effectiveEffort, policyErr := resolveOpenAISuffixReasoningEffortFromContext(ctx, suffixEffort, originalModel)
+				if policyErr != nil {
+					if IsReasoningEffortPolicyDenied(policyErr) {
+						MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+						writeChatCompletionsError(c, http.StatusForbidden, "permission_error", policyErr.Error())
+					}
+					return nil, policyErr
+				}
+				if effectiveEffort != "" {
+					if updated, setErr := sjson.SetBytes(responsesBody, "reasoning.effort", effectiveEffort); setErr == nil {
+						responsesBody = updated
+						responsesReq.Reasoning = &apicompat.ResponsesReasoning{Effort: effectiveEffort}
+					}
+				}
+			}
 		}
 	} else {
 		// Normal path: convert Chat Completions → Responses.
@@ -348,6 +365,25 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 			return nil, rejectGatewayRequest(c, writeChatCompletionsError, err.Error(), fmt.Errorf("convert chat completions to responses: %w", err))
 		}
 		responsesReq.Model = upstreamModel
+		if account.UsesOpenAICodexProtocol() && strings.TrimSpace(chatReq.ReasoningEffort) == "" &&
+			(responsesReq.Reasoning == nil || strings.TrimSpace(responsesReq.Reasoning.Effort) == "") {
+			if suffixEffort := extractCodexModelReasoningEffortSuffix(billingModel); suffixEffort != "" {
+				effectiveEffort, policyErr := resolveOpenAISuffixReasoningEffortFromContext(ctx, suffixEffort, originalModel)
+				if policyErr != nil {
+					if IsReasoningEffortPolicyDenied(policyErr) {
+						MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+						writeChatCompletionsError(c, http.StatusForbidden, "permission_error", policyErr.Error())
+					}
+					return nil, policyErr
+				}
+				if effectiveEffort != "" {
+					if responsesReq.Reasoning == nil {
+						responsesReq.Reasoning = &apicompat.ResponsesReasoning{}
+					}
+					responsesReq.Reasoning.Effort = effectiveEffort
+				}
+			}
+		}
 		normalizeResponsesRequestServiceTier(responsesReq)
 		responsesBody, err = json.Marshal(responsesReq)
 		if err != nil {

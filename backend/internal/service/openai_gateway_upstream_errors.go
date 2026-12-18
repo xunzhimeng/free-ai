@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -550,8 +551,14 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 		failoverErr.RetryableOnSameAccount = false
 	}
 	if oauth429Retry {
+		failoverErr.SameAccountRetryMax = openAIOAuth429SameAccountRetryMax
 		failoverErr.SameAccountRetryDeadline = s.openAIOAuth429RetryDeadline(account)
 		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders, failoverErr.SameAccountRetryDeadline)
+		if failoverErr.UpstreamRetryAfter <= 0 {
+			if upstreamRetryAfter, ok := parseUpstreamRetryAfterDelay(responseHeaders, responseBody); ok && upstreamRetryAfter > 0 {
+				failoverErr.UpstreamRetryAfter = upstreamRetryAfter
+			}
+		}
 	}
 	return failoverErr
 }
@@ -716,12 +723,8 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 	// Preserve the actionable error without retrying accounts or recording a new
 	// cyber-policy violation against the local user.
 	if isOpenAIUpstreamSessionBlocked(body) {
-		message := sanitizeUpstreamErrorMessage(extractUpstreamErrorMessage(body))
-		setOpsUpstreamError(c, resp.StatusCode, message, truncateString(string(body), 2048))
-		writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-		MarkResponseCommitted(c)
-		writeOpenAIUpstreamClientError(c, resp.StatusCode, body, message)
-		return nil, fmt.Errorf("upstream response failed: %s", message)
+		_, terminalErr := s.writeOpenAIUpstreamSessionBlockedHTTPResponse(c, resp.StatusCode, resp.Header, body)
+		return nil, terminalErr
 	}
 
 	// cyber_policy 硬阻断：透传上游原始错误体给客户端（不重包成通用 502），不冷却账号。
@@ -1023,9 +1026,31 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 	if isOpenAIUpstreamSessionBlocked(body) {
 		message := sanitizeUpstreamErrorMessage(extractUpstreamErrorMessage(body))
 		setOpsUpstreamError(c, resp.StatusCode, message, truncateString(string(body), 2048))
+		if c != nil && c.Writer != nil {
+			if rawRetryAfter := strings.TrimSpace(resp.Header.Get("Retry-After")); validOpenAIPassthroughRetryAfter(rawRetryAfter, time.Now()) {
+				c.Writer.Header().Set("Retry-After", rawRetryAfter)
+			}
+		}
 		MarkResponseCommitted(c)
-		writeError(c, resp.StatusCode, "permission_error", message)
-		return nil, fmt.Errorf("upstream response failed: %s", message)
+		errType := strings.TrimSpace(gjson.GetBytes(body, "error.type").String())
+		if errType == "" {
+			errType = "permission_error"
+		}
+		if writeError != nil && reflect.ValueOf(writeError).Pointer() == reflect.ValueOf(writeChatCompletionsError).Pointer() {
+			if gatewayErrorStreamStarted(c) {
+				code := openAIUpstreamSessionBlockedCode(body)
+				if code == "" {
+					code = errType
+				}
+				_, _ = fmt.Fprint(c.Writer, buildChatStreamErrorSSE(code, message))
+				c.Writer.Flush()
+			} else {
+				writeOpenAIUpstreamClientError(c, resp.StatusCode, body, message)
+			}
+		} else if writeError != nil {
+			writeError(c, resp.StatusCode, errType, message)
+		}
+		return nil, fmt.Errorf("%w: %s", errOpenAIUpstreamSessionBlocked, message)
 	}
 
 	// cyber_policy：兼容路径（Chat Completions / Anthropic）以各自格式回写错误，

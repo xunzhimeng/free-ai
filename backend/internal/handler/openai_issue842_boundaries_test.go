@@ -142,6 +142,11 @@ func TestIssue842HTTPBuilderChangesStopBeforeNetwork(t *testing.T) {
 					body, err = sjson.Set(body, "input.1.content", "<environment_context>\n<timezone>UTC</timezone>\n</environment_context>")
 					settingsRepo.values["openai_request_timezone_enabled"] = "true"
 					settingsRepo.values["openai_request_timezone_auto"] = "false"
+					if kind == service.AccountTypeAPIKey {
+						for i := range accounts {
+							accounts[i].Extra = map[string]any{"openai_request_timezone": service.DefaultOpenAIRequestTimezone}
+						}
+					}
 				}
 				require.NoError(t, err)
 				cfg := &config.Config{RunMode: config.RunModeSimple}

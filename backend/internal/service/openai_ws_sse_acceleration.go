@@ -53,7 +53,7 @@ func canFallbackOpenAIWSSSEHandshake(ctx context.Context, c *gin.Context, err er
 		return false
 	}
 	var dialErr *openAIWSDialError
-	if !errors.As(err, &dialErr) {
+	if !errors.As(err, &dialErr) || dialErr == nil || isOpenAIUpstreamSessionBlocked(dialErr.ResponseBody) {
 		return false
 	}
 	switch dialErr.StatusCode {

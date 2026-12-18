@@ -1772,6 +1772,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if markOpenAIWSV2PassthroughCyberPolicy(c, payload) {
 					return nil
 				}
+				if isOpenAIUpstreamSessionBlocked(payload) {
+					return nil
+				}
 				errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(payload)
 				isPreOutputRateLimit := eventType == "error" && !wroteDownstream && isOpenAIWSRateLimitError(errCodeRaw, errTypeRaw, errMsgRaw)
 				if !failureAccountSideEffectsApplied && !isPreOutputRateLimit {
@@ -2045,9 +2048,11 @@ func (s *OpenAIGatewayService) mapOpenAIWSPassthroughDialError(
 	}
 	wrappedErr := err
 	var dialErr *openAIWSDialError
-	if !errors.As(err, &dialErr) {
+	var responseBody []byte
+	if errors.As(err, &dialErr) && dialErr != nil {
+		responseBody = dialErr.ResponseBody
+	} else {
 		var handshakeErr *openAIWSHandshakeError
-		var responseBody []byte
 		if errors.As(err, &handshakeErr) && handshakeErr != nil {
 			responseBody = append([]byte(nil), handshakeErr.Body...)
 		}
@@ -2057,6 +2062,9 @@ func (s *OpenAIGatewayService) mapOpenAIWSPassthroughDialError(
 			ResponseBody:    responseBody,
 			Err:             err,
 		}
+	}
+	if isOpenAIUpstreamSessionBlocked(responseBody) {
+		return newOpenAIWSUpstreamSessionBlockedCloseError(statusCode, responseBody, wrappedErr)
 	}
 
 	if errors.Is(err, context.Canceled) {
@@ -2091,6 +2099,26 @@ func (s *OpenAIGatewayService) mapOpenAIWSPassthroughDialError(
 		)
 	}
 	return fmt.Errorf("openai ws passthrough dial: %w", wrappedErr)
+}
+
+func newOpenAIWSUpstreamSessionBlockedCloseError(statusCode int, body []byte, cause error) *OpenAIWSClientCloseError {
+	code := openAIUpstreamSessionBlockedCode(body)
+	closeStatus := coderws.StatusPolicyViolation
+	if statusCode == http.StatusServiceUnavailable || strings.EqualFold(code, "session_account_auth_refreshing") {
+		closeStatus = coderws.StatusTryAgainLater
+	}
+	reason := sanitizeUpstreamErrorMessage(strings.TrimSpace(extractUpstreamErrorMessage(body)))
+	if reason == "" {
+		reason = code
+	}
+	if reason == "" {
+		reason = "upstream session blocked"
+	}
+	wrappedCause := errOpenAIUpstreamSessionBlocked
+	if cause != nil {
+		wrappedCause = fmt.Errorf("%w: %w", errOpenAIUpstreamSessionBlocked, cause)
+	}
+	return NewOpenAIWSClientCloseError(closeStatus, truncateString(reason, 120), wrappedCause)
 }
 
 func openaiwsv2RelayMessageTypeName(msgType coderws.MessageType) string {

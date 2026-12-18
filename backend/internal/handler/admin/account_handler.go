@@ -58,6 +58,7 @@ type AccountHandler struct {
 	oauthService            *service.OAuthService
 	openaiOAuthService      *service.OpenAIOAuthService
 	openaiOAuthReauth       *service.OpenAIOAuthReauthService
+	oauthRefreshAPI         *service.OAuthRefreshAPI
 	geminiOAuthService      *service.GeminiOAuthService
 	antigravityOAuthService *service.AntigravityOAuthService
 	grokOAuthService        service.GrokOAuthTokenService
@@ -102,6 +103,10 @@ func (h *AccountHandler) SetOpenCodeGoUsageService(usage *service.OpenCodeGoUsag
 
 func (h *AccountHandler) SetOpenAIOAuthReauthService(reauth *service.OpenAIOAuthReauthService) {
 	h.openaiOAuthReauth = reauth
+}
+
+func (h *AccountHandler) SetOAuthRefreshAPI(api *service.OAuthRefreshAPI) {
+	h.oauthRefreshAPI = api
 }
 
 // NewAccountHandler creates a new admin account handler
@@ -1753,6 +1758,37 @@ func (h *AccountHandler) refreshSingleAccount(ctx context.Context, account *serv
 	var newCredentials map[string]any
 
 	if account.IsOpenAI() {
+		if h.oauthRefreshAPI != nil {
+			result, err := h.oauthRefreshAPI.ForceRefresh(
+				ctx,
+				account,
+				service.NewOpenAITokenRefresher(h.openaiOAuthService, nil),
+			)
+			if err != nil {
+				// 刷新失败但 access_token 可能仍有效，尝试设置隐私
+				service.AfterAccountCommit(ctx, func(committed context.Context) {
+					h.adminService.EnsureOpenAIPrivacy(committed, account)
+				})
+				return nil, "", err
+			}
+			if result != nil && result.LockHeld {
+				return nil, "", infraerrors.Conflict("OAUTH_REFRESH_IN_PROGRESS", "OAuth token refresh is already in progress for this account")
+			}
+			updatedAccount := account
+			if result != nil && result.Account != nil {
+				updatedAccount = result.Account
+			}
+			service.AfterAccountCommit(ctx, func(committed context.Context) {
+				if h.tokenCacheInvalidator != nil && updatedAccount != nil {
+					if invalidateErr := h.tokenCacheInvalidator.InvalidateToken(committed, updatedAccount); invalidateErr != nil {
+						log.Printf("[WARN] Failed to invalidate token cache for account %d: %v", updatedAccount.ID, invalidateErr)
+					}
+				}
+				h.adminService.EnsureOpenAIPrivacy(committed, updatedAccount)
+			})
+			return updatedAccount, "", nil
+		}
+
 		tokenInfo, err := h.openaiOAuthService.RefreshAccountToken(ctx, account)
 		if err != nil {
 			// 刷新失败但 access_token 可能仍有效，尝试设置隐私
@@ -1769,6 +1805,7 @@ func (h *AccountHandler) refreshSingleAccount(ctx context.Context, account *serv
 			}
 		}
 		newCredentials = service.NormalizeOpenAIPersonalAccessTokenCredentials(account, tokenInfo, newCredentials)
+		newCredentials["_token_version"] = time.Now().UnixMilli()
 	} else if account.Platform == service.PlatformGemini {
 		tokenInfo, err := h.geminiOAuthService.RefreshAccountToken(ctx, account)
 		if err != nil {

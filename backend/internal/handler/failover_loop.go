@@ -67,7 +67,29 @@ func sameAccountRetryDelayFor(failoverErr *service.UpstreamFailoverError, retryC
 		return sameAccountRetryDelay
 	}
 	if failoverErr.SameAccountRetryDelay > 0 {
-		return failoverErr.SameAccountRetryDelay
+		delay := failoverErr.SameAccountRetryDelay
+		if retryCount > 1 && failoverErr.UpstreamRetryAfter <= 0 &&
+			(failoverErr.RequestScopedTransient || !failoverErr.SameAccountRetryDeadline.IsZero()) {
+			for i := 1; i < retryCount; i++ {
+				if delay >= maxRequestScopedRetryDelay/2 {
+					delay = maxRequestScopedRetryDelay
+					break
+				}
+				delay *= 2
+			}
+			if delay > maxRequestScopedRetryDelay {
+				delay = maxRequestScopedRetryDelay
+			}
+			if !failoverErr.SameAccountRetryDeadline.IsZero() {
+				if remaining := time.Until(failoverErr.SameAccountRetryDeadline); remaining < delay {
+					delay = remaining
+				}
+				if delay < 0 {
+					return 0
+				}
+			}
+		}
+		return delay
 	}
 	if !failoverErr.RequestScopedTransient || retryCount <= 1 {
 		return sameAccountRetryDelay

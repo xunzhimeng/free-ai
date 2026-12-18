@@ -146,10 +146,20 @@ func (s *OpenAIGatewayService) performOpenAIWSGeneratePrewarm(
 		if eventType == "error" {
 			errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(message)
 			prewarmModel, _ := reqBody["model"].(string)
-			s.persistOpenAIWSRateLimitSignal(openAI429LeaseObservation(ctx, lease), account, lease.HandshakeHeaders(), message, errCodeRaw, errTypeRaw, errMsgRaw, prewarmModel)
+			sessionBlocked := isOpenAIUpstreamSessionBlocked(message)
+			if !sessionBlocked {
+				s.persistOpenAIWSRateLimitSignal(openAI429LeaseObservation(ctx, lease), account, lease.HandshakeHeaders(), message, errCodeRaw, errTypeRaw, errMsgRaw, prewarmModel)
+			}
 			errMsg := strings.TrimSpace(errMsgRaw)
 			if errMsg == "" {
 				errMsg = "OpenAI websocket prewarm error"
+			}
+			if sessionBlocked {
+				lease.MarkBroken()
+				return &openAIWSSessionBlockedError{
+					payload: append([]byte(nil), message...),
+					message: errMsg,
+				}
 			}
 			fallbackReason, canFallback := classifyOpenAIWSErrorEventFromRaw(errCodeRaw, errTypeRaw, errMsgRaw)
 			errCode, errType, errMessage := summarizeOpenAIWSErrorEventFieldsFromRaw(errCodeRaw, errTypeRaw, errMsgRaw)
@@ -169,6 +179,18 @@ func (s *OpenAIGatewayService) performOpenAIWSGeneratePrewarm(
 				return wrapOpenAIWSFallback("prewarm_"+fallbackReason, errors.New(errMsg))
 			}
 			return wrapOpenAIWSFallback("prewarm_error_event", errors.New(errMsg))
+		}
+
+		if eventType == "response.failed" && isOpenAIUpstreamSessionBlocked(message) {
+			errMsg := strings.TrimSpace(extractOpenAISSEErrorMessage(message))
+			if errMsg == "" {
+				errMsg = "OpenAI websocket prewarm error"
+			}
+			lease.MarkBroken()
+			return &openAIWSSessionBlockedError{
+				payload: append([]byte(nil), message...),
+				message: errMsg,
+			}
 		}
 
 		if isOpenAIWSTerminalEvent(eventType) {
@@ -291,7 +313,7 @@ func markOpenAIWSClientVisibleFailure(c *gin.Context, eventType string, payload 
 }
 
 func openAIWSPayloadTransientStatus(payload []byte) int {
-	if len(payload) == 0 {
+	if len(payload) == 0 || isOpenAIUpstreamSessionBlocked(payload) {
 		return 0
 	}
 	status := int(gjson.GetBytes(payload, "response.error.status_code").Int())
@@ -385,6 +407,9 @@ func (s *OpenAIGatewayService) handleOpenAIWSErrorEventTransientFailure(ctx cont
 	if eventType != "error" {
 		return false
 	}
+	if isOpenAIUpstreamSessionBlocked(payload) {
+		return false
+	}
 	if IsUpstreamContextRejection(openAIStreamFailureStatus(payload, extractOpenAISSEErrorMessage(payload)), payload) {
 		return false
 	}
@@ -407,6 +432,9 @@ func (s *OpenAIGatewayService) handleOpenAIWSErrorEventTransientFailure(ctx cont
 // failures and transient failures. Its return value lets stream callers avoid
 // applying the same transition twice for an error/response.failed pair.
 func (s *OpenAIGatewayService) handleOpenAIWSFailureAccountSideEffects(ctx context.Context, account *Account, canonicalModel string, headers http.Header, payload []byte) bool {
+	if isOpenAIUpstreamSessionBlocked(payload) {
+		return false
+	}
 	message := extractOpenAISSEErrorMessage(payload)
 	status := openAIStreamFailureStatus(payload, message)
 	if IsUpstreamContextRejection(status, payload) {
@@ -438,12 +466,13 @@ func (s *OpenAIGatewayService) handleOpenAIWSFailureAccountSideEffects(ctx conte
 
 func (s *OpenAIGatewayService) handleOpenAIWSDialTransientFailure(ctx context.Context, account *Account, canonicalModel string, err error) {
 	var dialErr *openAIWSDialError
-	if errors.As(err, &dialErr) && dialErr != nil {
-		s.rateLimitService.observeQualityStatus(ctx, account, dialErr.StatusCode)
-	}
 	if !errors.As(err, &dialErr) || dialErr == nil {
 		return
 	}
+	if isOpenAIUpstreamSessionBlocked(dialErr.ResponseBody) {
+		return
+	}
+	s.rateLimitService.observeQualityStatus(ctx, account, dialErr.StatusCode)
 	// Credential health is independent of whether this turn can be handed to
 	// another account. A bare/proxy/policy 401 is not credential evidence.
 	if !isOpenAIExplicitAccountCredential401(dialErr.StatusCode, dialErr.ResponseHeaders, dialErr.ResponseBody) &&
@@ -967,6 +996,10 @@ func openAIWSErrorHTTPStatusFromRaw(codeRaw, errTypeRaw string) int {
 	switch {
 	case code == "encrypted_agent_recovery_owner_unavailable":
 		return http.StatusConflict
+	case code == "session_account_auth_refreshing":
+		return http.StatusServiceUnavailable
+	case code == "session_account_auth_failed":
+		return http.StatusBadRequest
 	case strings.Contains(errType, "invalid_request"),
 		strings.Contains(code, "invalid_request"),
 		strings.Contains(code, "bad_request"),
@@ -977,7 +1010,8 @@ func openAIWSErrorHTTPStatusFromRaw(codeRaw, errTypeRaw string) int {
 		strings.Contains(code, "invalid_api_key"),
 		strings.Contains(code, "unauthorized"):
 		return http.StatusUnauthorized
-	case strings.Contains(errType, "permission"),
+	case code == "session_blocked_by_cyber_policy",
+		strings.Contains(errType, "permission"),
 		strings.Contains(code, "forbidden"):
 		return http.StatusForbidden
 	case isOpenAIWSRateLimitError(codeRaw, errTypeRaw, ""):

@@ -17,6 +17,7 @@ const (
 	openAIOAuth429RetryWindow             = 2 * time.Minute
 	openAIOAuth429RetryDelay              = 500 * time.Millisecond
 	openAIOAuth429MaxRetryDelay           = 8 * time.Second
+	openAIOAuth429SameAccountRetryMax     = 3
 	openAIOAuth429MaxAccountAttempts      = 3
 	openAIStopSchedulingBridgeCooldown    = 2 * time.Minute
 	openAIOAuth429StormWindow             = 10 * time.Second
@@ -252,6 +253,15 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 		stateCtx = s.rateLimitService.observeAccountOps(stateCtx, account, statusCode, headers, responseBody)
 	}
 	if account != nil && account.Platform == PlatformOpenAI && isOpenAIHTTPUpstreamAccessStateError(statusCode, "", responseBody) {
+		if account.IsPoolMode() && !account.IsCustomErrorCodesEnabled() {
+			if s != nil && s.rateLimitService != nil {
+				stateCtx = withTempUnschedulableModel(stateCtx, canonicalModel)
+				if stop, triggered := s.rateLimitService.consumeTempUnschedAttempt(stateCtx, account, statusCode, responseBody, firstRequestedModel(canonicalModel)); stop {
+					return triggered
+				}
+			}
+			return false
+		}
 		message := "OpenAI upstream account or workspace is unavailable"
 		if upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(responseBody)); upstreamMsg != "" {
 			message = upstreamMsg

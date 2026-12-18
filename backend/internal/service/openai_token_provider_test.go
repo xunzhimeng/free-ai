@@ -17,6 +17,7 @@ import (
 type openAITokenCacheStub struct {
 	mu               sync.Mutex
 	tokens           map[string]string
+	lastTTL          time.Duration
 	getErr           error
 	setErr           error
 	deleteErr        error
@@ -55,6 +56,7 @@ func (s *openAITokenCacheStub) SetAccessToken(ctx context.Context, cacheKey stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tokens[cacheKey] = token
+	s.lastTTL = ttl
 	return nil
 }
 
@@ -965,4 +967,97 @@ func TestOpenAITokenProvider_NoRefreshTokenExpired_DisablesAccount(t *testing.T)
 	require.Len(t, blocker.accounts, 1)
 	require.Equal(t, account.ID, blocker.accounts[0].ID)
 	require.Equal(t, "missing_refresh_token", blocker.reasons[0])
+}
+
+func TestOpenAITokenProvider_ExpiredTokenNeverFallsBackOrCachesOnRefreshFailure(t *testing.T) {
+	cache := newOpenAITokenCacheStub()
+	expiresAt := time.Now().Add(-2 * time.Minute).UTC().Format(time.RFC3339)
+	account := &Account{
+		ID:       2882,
+		Platform: PlatformOpenAI,
+		Type:     AccountTypeOAuth,
+		Status:   StatusActive,
+		Credentials: map[string]any{
+			"access_token":  "expired-access-token",
+			"refresh_token": "some-refresh-token",
+			"expires_at":    expiresAt,
+		},
+	}
+	repo := &refreshAPIAccountRepo{account: account}
+	refreshAPI := NewOAuthRefreshAPI(repo, cache)
+	failingExec := &refreshAPIExecutorStub{
+		needsRefresh: true,
+		err:          errors.New("upstream oauth 500"),
+	}
+	provider := NewOpenAITokenProvider(repo, cache, nil)
+	provider.SetRefreshAPI(refreshAPI, failingExec)
+
+	token, err := provider.GetAccessToken(context.Background(), account)
+	require.Error(t, err)
+	require.Empty(t, token)
+	require.Contains(t, err.Error(), "expired")
+	require.Contains(t, err.Error(), "upstream oauth 500")
+	require.Equal(t, int32(0), atomic.LoadInt32(&cache.setCalled), "must not cache expired access_token")
+}
+
+func TestOpenAITokenProvider_ExpiredTokenNeverFallsBackOrCachesOnLockWaitMiss(t *testing.T) {
+	cache := newOpenAITokenCacheStub()
+	cache.lockAcquired = false
+	expiresAt := time.Now().Add(-1 * time.Minute).UTC().Format(time.RFC3339)
+	account := &Account{
+		ID:       2883,
+		Platform: PlatformOpenAI,
+		Type:     AccountTypeOAuth,
+		Status:   StatusActive,
+		Credentials: map[string]any{
+			"access_token":  "expired-access-token",
+			"refresh_token": "some-refresh-token",
+			"expires_at":    expiresAt,
+		},
+	}
+	repo := &refreshAPIAccountRepo{account: account}
+	refreshAPI := NewOAuthRefreshAPI(repo, cache)
+	exec := &refreshAPIExecutorStub{needsRefresh: true}
+	provider := NewOpenAITokenProvider(repo, cache, nil)
+	provider.SetRefreshAPI(refreshAPI, exec)
+
+	token, err := provider.GetAccessToken(context.Background(), account)
+	require.Error(t, err)
+	require.Empty(t, token)
+	require.Contains(t, err.Error(), "expired")
+	require.Equal(t, int32(0), atomic.LoadInt32(&cache.setCalled), "must not cache expired access_token after lock wait miss")
+}
+
+func TestOpenAITokenProvider_RefreshFailureClampsFailureTTLToExpiresAt(t *testing.T) {
+	cache := newOpenAITokenCacheStub()
+	expiresAt := time.Now().Add(5 * time.Second).UTC().Format(time.RFC3339)
+	account := &Account{
+		ID:       2884,
+		Platform: PlatformOpenAI,
+		Type:     AccountTypeOAuth,
+		Status:   StatusActive,
+		Credentials: map[string]any{
+			"access_token":  "still-valid-short-lived-token",
+			"refresh_token": "some-refresh-token",
+			"expires_at":    expiresAt,
+		},
+	}
+	repo := &refreshAPIAccountRepo{account: account}
+	refreshAPI := NewOAuthRefreshAPI(repo, cache)
+	failingExec := &refreshAPIExecutorStub{
+		needsRefresh: true,
+		err:          errors.New("upstream oauth 503"),
+	}
+	provider := NewOpenAITokenProvider(repo, cache, nil)
+	provider.SetRefreshAPI(refreshAPI, failingExec)
+
+	token, err := provider.GetAccessToken(context.Background(), account)
+	require.NoError(t, err)
+	require.Equal(t, "still-valid-short-lived-token", token)
+	require.Equal(t, int32(1), atomic.LoadInt32(&cache.setCalled))
+	cache.mu.Lock()
+	ttl := cache.lastTTL
+	cache.mu.Unlock()
+	require.Greater(t, ttl, time.Duration(0))
+	require.LessOrEqual(t, ttl, 5*time.Second, "FailureTTL must be clamped to remaining validity before expires_at")
 }

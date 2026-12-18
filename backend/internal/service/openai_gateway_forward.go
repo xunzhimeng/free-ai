@@ -780,6 +780,19 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if requestView.ReasoningEffort == "minimal" {
 		markPatchSet("reasoning.effort", "none")
 		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized reasoning.effort: minimal -> none (account: %s)", account.Name)
+	} else if !isCompactRequest && account.UsesOpenAICodexProtocol() && requestView.ReasoningEffort == "" && explicitRequestedReasoningEffortFromBody(body) == "" {
+		if suffixEffort := extractCodexModelReasoningEffortSuffix(billingModel); suffixEffort != "" {
+			effectiveEffort, policyErr := resolveOpenAISuffixReasoningEffortFromContext(ctx, suffixEffort, firstNonEmpty(originalModel, requestedModel))
+			if policyErr != nil {
+				if IsReasoningEffortPolicyDenied(policyErr) {
+					writeOpenAIReasoningEffortPolicyDeniedResponse(c, policyErr)
+				}
+				return nil, policyErr
+			}
+			if effectiveEffort != "" {
+				markPatchSet("reasoning.effort", effectiveEffort)
+			}
+		}
 	}
 	if cacheableDefault {
 		decoded, decodeErr := ensureReqBody()
@@ -1370,7 +1383,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				}
 				return wsResult, wsErr
 			}
-			if IsOpenAITurnAdmissionError(wsErr) {
+			if IsOpenAITurnAdmissionError(wsErr) || errors.Is(wsErr, errOpenAIUpstreamSessionBlocked) {
 				return nil, wsErr
 			}
 			streamRejectedEncryptedContent := takeOpenAIStreamInvalidEncryptedContent(c)
@@ -2380,6 +2393,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 		clientConversationID := strings.TrimSpace(req.Header.Get("conversation_id"))
 		req.Header.Del("conversation_id")
 		req.Header.Del("session_id")
+		req.Header.Del("session-id")
 
 		if compatMessagesBridge {
 			req.Header.Del("OpenAI-Beta")

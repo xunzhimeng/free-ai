@@ -117,6 +117,118 @@ func TestOpenAIGatewayServiceForwardOAuthDerivesEffortFromSuffixModel(t *testing
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Equal(t, "gpt-5.3-codex", gjson.GetBytes(upstream.lastBody, "model").String())
+	require.Equal(t, "xhigh", gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
 	require.NotNil(t, result.ReasoningEffort)
 	require.Equal(t, "xhigh", *result.ReasoningEffort)
+}
+
+func TestOpenAIModelSuffixReasoningEffortFlowsUpstreamAndEnforcesGroupPolicy(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	makeAccount := func() *Account {
+		return &Account{
+			ID:          12,
+			Name:        "openai-oauth-suffix-policy",
+			Platform:    PlatformOpenAI,
+			Type:        AccountTypeOAuth,
+			Concurrency: 1,
+			Credentials: map[string]any{
+				"access_token":       "oauth-token",
+				"chatgpt_account_id": "chatgpt-acc",
+			},
+			Status:      StatusActive,
+			Schedulable: true,
+		}
+	}
+	makeUpstream := func() *httpUpstreamRecorder {
+		return &httpUpstreamRecorder{
+			resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"id":"resp_1","output":[],"usage":{"input_tokens":1,"output_tokens":2}}`)),
+			},
+		}
+	}
+
+	t.Run("extracts all reasoning effort suffixes", func(t *testing.T) {
+		require.Equal(t, "xhigh", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex-xhigh"))
+		require.Equal(t, "high", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex-high"))
+		require.Equal(t, "medium", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex-medium"))
+		require.Equal(t, "low", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex-low"))
+		require.Equal(t, "none", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex-none"))
+		require.Equal(t, "none", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex-minimal"))
+		require.Equal(t, "", extractCodexModelReasoningEffortSuffix("gpt-5.3-codex"))
+	})
+
+	t.Run("explicit reasoning effort is preserved over model suffix", func(t *testing.T) {
+		upstream := makeUpstream()
+		svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/openai/v1/responses", nil)
+		SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+
+		body := []byte(`{"model":"gpt-5.3-codex-xhigh","reasoning":{"effort":"low"},"instructions":"explicit","input":"hello","stream":false}`)
+		_, err := svc.Forward(context.Background(), c, makeAccount(), body)
+		require.NoError(t, err)
+		require.Equal(t, "gpt-5.3-codex", gjson.GetBytes(upstream.lastBody, "model").String())
+		require.Equal(t, "low", gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+	})
+
+	t.Run("group max_reasoning_effort downgrades suffix effort", func(t *testing.T) {
+		upstream := makeUpstream()
+		svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/openai/v1/responses", nil)
+		SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+
+		ctx := WithOpenAIReasoningEffortPolicy(context.Background(), "medium", nil, ReasoningEffortOverLimitDowngrade, "gpt-5.3-codex-xhigh")
+		body := []byte(`{"model":"gpt-5.3-codex-xhigh","instructions":"downgrade","input":"hello","stream":false}`)
+		result, err := svc.Forward(ctx, c, makeAccount(), body)
+		require.NoError(t, err)
+		require.Equal(t, "gpt-5.3-codex", gjson.GetBytes(upstream.lastBody, "model").String())
+		require.Equal(t, "medium", gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+		require.NotNil(t, result.ReasoningEffort)
+		require.Equal(t, "medium", *result.ReasoningEffort)
+	})
+
+	t.Run("group max_reasoning_effort denies suffix effort when overLimit is deny", func(t *testing.T) {
+		upstream := makeUpstream()
+		svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/openai/v1/responses", nil)
+		SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+
+		ctx := WithOpenAIReasoningEffortPolicy(context.Background(), "medium", nil, ReasoningEffortOverLimitDeny, "gpt-5.3-codex-xhigh")
+		body := []byte(`{"model":"gpt-5.3-codex-xhigh","instructions":"deny","input":"hello","stream":false}`)
+		_, err := svc.Forward(ctx, c, makeAccount(), body)
+		require.Error(t, err)
+		var overLimitErr *ReasoningEffortOverLimitError
+		require.ErrorAs(t, err, &overLimitErr)
+		require.Empty(t, upstream.requests)
+	})
+
+	t.Run("chat completions populates reasoning effort from suffix and enforces ceiling", func(t *testing.T) {
+		upstream := &httpUpstreamRecorder{
+			resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+				Body: io.NopCloser(strings.NewReader(
+					"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"model\":\"gpt-5.3-codex\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}],\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}}\n\n",
+				)),
+			},
+		}
+		svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+
+		ctx := WithOpenAIReasoningEffortPolicy(context.Background(), "low", nil, ReasoningEffortOverLimitDowngrade, "gpt-5.3-codex-high")
+		body := []byte(`{"model":"gpt-5.3-codex-high","messages":[{"role":"user","content":"hi"}],"stream":false}`)
+		_, err := svc.ForwardAsChatCompletions(ctx, c, makeAccount(), body, "", "")
+		require.NoError(t, err)
+		require.Equal(t, "gpt-5.3-codex", gjson.GetBytes(upstream.lastBody, "model").String())
+		require.Equal(t, "low", gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+	})
 }

@@ -128,6 +128,7 @@ var codexAccountIdentityFields = []struct {
 	{name: "session-id", kind: "session"},
 	{name: "thread_id", kind: "thread"},
 	{name: "thread-id", kind: "thread"},
+	{name: "x-codex-parent-thread-id", kind: "thread"},
 	{name: "turn_id", kind: "turn"},
 	{name: "turn-id", kind: "turn"},
 	{name: "window_id", kind: "window"},
@@ -285,7 +286,13 @@ func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, a
 }
 
 func applyCodexAccountIdentityHeaders(headers http.Header, account *Account, apiKeyID int64) {
-	if headers == nil || codexAccountIdentityNamespace(account) == "" {
+	if headers == nil {
+		return
+	}
+	if codexAccountIdentityNamespace(account) == "" {
+		if account != nil && account.UsesOpenAICodexProtocol() {
+			headers.Del("x-codex-parent-thread-id")
+		}
 		return
 	}
 	for _, field := range codexAccountIdentityFields {

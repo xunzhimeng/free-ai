@@ -23,6 +23,7 @@ var boundCodexTicketForeignIdentityHeaders = []string{
 	"x-codex-installation-id",
 	"thread_id",
 	"thread-id",
+	"x-codex-parent-thread-id",
 	"turn_id",
 	"turn-id",
 	"window_id",

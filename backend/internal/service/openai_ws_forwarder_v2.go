@@ -383,6 +383,15 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 			account.ProxyID != nil && account.Proxy != nil,
 		)
 		var dialErr *openAIWSDialError
+		if errors.As(err, &dialErr) && dialErr != nil && isOpenAIUpstreamSessionBlocked(dialErr.ResponseBody) {
+			statusCode := openAIUpstreamSessionBlockedStatus(dialErr.ResponseBody, dialErr.StatusCode)
+			if c != nil && c.Writer != nil && !c.Writer.Written() && !IsResponseCommitted(c) {
+				_, terminalErr := s.writeOpenAIUpstreamSessionBlockedHTTPResponse(c, statusCode, dialErr.ResponseHeaders, dialErr.ResponseBody)
+				return nil, terminalErr
+			}
+			msg := sanitizeUpstreamErrorMessage(extractUpstreamErrorMessage(dialErr.ResponseBody))
+			return nil, fmt.Errorf("%w: %s", errOpenAIUpstreamSessionBlocked, msg)
+		}
 		// Acquire failed before either prewarm or response.create. Reuse the
 		// ordinary HTTP account policy and handler budgets only for a fresh,
 		// portable accelerated POST with explicit account rejection evidence.
@@ -533,6 +542,15 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	}
 	if !isControlledExperiment(ctx) {
 		if err := s.performOpenAIWSGeneratePrewarm(ctx, lease, decision, payload, previousResponseID, reqBody, account, stateStore, groupID); err != nil {
+			var sessionBlockedErr *openAIWSSessionBlockedError
+			if errors.As(err, &sessionBlockedErr) && sessionBlockedErr != nil {
+				statusCode := openAIUpstreamSessionBlockedStatus(sessionBlockedErr.payload, 0)
+				if c != nil && c.Writer != nil && !c.Writer.Written() && !IsResponseCommitted(c) {
+					_, terminalErr := s.writeOpenAIUpstreamSessionBlockedHTTPResponse(c, statusCode, lease.HandshakeHeaders(), sessionBlockedErr.payload)
+					return nil, terminalErr
+				}
+				return nil, sessionBlockedErr
+			}
 			var modelErr *openAIWSModelRejectionError
 			if errors.As(err, &modelErr) {
 				// Prewarm was rejected; the generation payload has not been sent.
@@ -1067,7 +1085,10 @@ readLoop:
 				return nil, s.newOpenAIWSModelFailoverError(account, message)
 			}
 			errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(message)
-			s.persistOpenAIWSRateLimitSignal(eventCtx, account, lease.HandshakeHeaders(), message, errCodeRaw, errTypeRaw, errMsgRaw, mappedModel)
+			sessionBlocked := isOpenAIUpstreamSessionBlocked(message)
+			if !sessionBlocked {
+				s.persistOpenAIWSRateLimitSignal(eventCtx, account, lease.HandshakeHeaders(), message, errCodeRaw, errTypeRaw, errMsgRaw, mappedModel)
+			}
 			errMsg := sanitizeUpstreamErrorMessage(strings.TrimSpace(errMsgRaw))
 			if errMsg == "" {
 				errMsg = "Upstream websocket error"
@@ -1120,15 +1141,18 @@ readLoop:
 			}
 			// error 事件后连接不再可复用，避免回池后污染下一请求。
 			lease.MarkBroken()
-			if !wroteDownstream && (errCodeRaw == "server_is_overloaded" || errCodeRaw == "slow_down") {
+			if !sessionBlocked && !wroteDownstream && (errCodeRaw == "server_is_overloaded" || errCodeRaw == "slow_down") {
 				failover := newOpenAIUpstreamFailoverError(http.StatusServiceUnavailable, lease.HandshakeHeaders(), message, errMsg, false)
 				failover.RetryableOnSameAccount = false
 				return nil, failover
 			}
-			if !wroteDownstream && canFallback {
+			if !sessionBlocked && !wroteDownstream && canFallback {
 				return nil, wrapOpenAIWSFallback(fallbackReason, errors.New(errMsg))
 			}
 			statusCode := openAIWSErrorHTTPStatusFromRaw(errCodeRaw, errTypeRaw)
+			if sessionBlocked {
+				statusCode = openAIUpstreamSessionBlockedStatus(message, 0)
+			}
 			setOpsUpstreamError(c, statusCode, errMsg, "")
 			contextRejected := IsUpstreamContextRejection(statusCode, message)
 			if contextRejected {
@@ -1142,14 +1166,22 @@ readLoop:
 				}
 			}
 			if !reqStream {
-				fields := gin.H{"type": "upstream_error", "message": errMsg}
-				if contextRejected {
-					fields["type"], fields["code"] = "invalid_request_error", "context_length_exceeded"
+				if sessionBlocked {
+					MarkResponseCommitted(c)
+					writeOpenAIUpstreamClientError(c, statusCode, message, errMsg)
+				} else {
+					fields := gin.H{"type": "upstream_error", "message": errMsg}
+					if contextRejected {
+						fields["type"], fields["code"] = "invalid_request_error", "context_length_exceeded"
+					}
+					c.JSON(statusCode, gin.H{"error": fields})
 				}
-				c.JSON(statusCode, gin.H{"error": fields})
 			}
 			if openAIWSModelFailureStatus(account, message) != 0 {
 				return nil, ErrOpenAIWSModelUnavailable
+			}
+			if sessionBlocked {
+				return nil, fmt.Errorf("%w: %s", errOpenAIUpstreamSessionBlocked, errMsg)
 			}
 			return nil, fmt.Errorf("openai ws error event: %s", errMsg)
 		}

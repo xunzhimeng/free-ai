@@ -186,7 +186,8 @@ func shouldReportOpenAIWSProxyAccountFailure(err error) bool {
 		!errors.Is(err, service.ErrResponsesWSBridgeHistoryLimit) &&
 		!errors.Is(err, errOpenAIWSLocalAdmissionRejected) &&
 		!errors.Is(err, service.ErrOpenAIWSNodeOwner) &&
-		!service.IsOpenAIWSSessionPreemptedError(err)
+		!service.IsOpenAIWSSessionPreemptedError(err) &&
+		!service.IsOpenAIUpstreamSessionBlockedError(err)
 }
 
 // openAIWSIngressEndedByClient reports whether a finished ingress WebSocket turn
@@ -1796,7 +1797,7 @@ func shouldSkipOpenAIAccountFailureReport(c *gin.Context, err error) bool {
 	if err == nil {
 		return false
 	}
-	if service.HasOpsClientBusinessLimited(c) || openaivideo.IsAccountNeutralError(err) || service.IsReasoningEffortPolicyDenied(err) {
+	if service.HasOpsClientBusinessLimited(c) || openaivideo.IsAccountNeutralError(err) || service.IsReasoningEffortPolicyDenied(err) || service.IsOpenAIUpstreamSessionBlockedError(err) {
 		return true
 	}
 	var fastBlocked *service.OpenAIFastBlockedError

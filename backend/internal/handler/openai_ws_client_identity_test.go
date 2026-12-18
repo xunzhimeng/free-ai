@@ -116,15 +116,11 @@ func (u *issue600Upstream) rejectedSnapshot() ([]http.Header, [][]byte) {
 	return append([]http.Header(nil), u.rejectedHeaders...), append([][]byte(nil), u.rejectedBodies...)
 }
 
-// The HTTP request builder deliberately omits thread-id. WS handshakes carry
-// its projected value. Assert each actual transport policy explicitly.
-func issue600ProjectedHeader(t *testing.T, mode string, header http.Header, projected string) {
+// Both HTTP and WS transports forward thread-id with the same account-scoped
+// projection. Assert that the outbound header agrees with the projected body.
+func issue600ProjectedHeader(t *testing.T, _ string, header http.Header, projected string) {
 	t.Helper()
-	if mode == service.OpenAIWSIngressModeHTTPBridge {
-		require.Empty(t, header.Get("thread-id"), "HTTP bridge must keep the existing thread-header allowlist")
-	} else {
-		require.Equal(t, projected, header.Get("thread-id"), "outbound header/body projection must agree")
-	}
+	require.Equal(t, projected, header.Get("thread-id"), "outbound header/body projection must agree")
 }
 
 func issue600Thread(body []byte) string {

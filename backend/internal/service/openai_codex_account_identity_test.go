@@ -379,3 +379,140 @@ func TestCodexForkKeepsParentPromptCacheKeyUpstream(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAIHTTPAllowedHeadersAlignWithWSAndRecognizeHyphenatedSessionID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, h := range []string{"session-id", "thread-id", "x-client-request-id", "x-codex-parent-thread-id"} {
+		require.True(t, openaiAllowedHeaders[h], "openaiAllowedHeaders missing %s", h)
+		require.True(t, openaiPassthroughAllowedHeaders[h], "openaiPassthroughAllowedHeaders missing %s", h)
+	}
+
+	svc := &OpenAIGatewayService{cfg: &config.Config{}}
+	apiKeyAccount := &Account{
+		ID:          4601,
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeAPIKey,
+		Status:      StatusActive,
+		Schedulable: true,
+		Credentials: map[string]any{"api_key": "relay-key", "base_url": "https://relay.example.com/v1"},
+	}
+
+	makeCtx := func() *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+		c.Request.Header.Set("session-id", "client-session-hyphen")
+		c.Request.Header.Set("thread-id", "client-thread-1")
+		c.Request.Header.Set("x-client-request-id", "client-req-1")
+		c.Request.Header.Set("x-codex-parent-thread-id", "client-parent-thread-1")
+		return c
+	}
+
+	body := []byte(`{"model":"gpt-5.4","input":"hello","stream":true}`)
+	nonPassthroughReq, err := svc.buildUpstreamRequest(context.Background(), makeCtx(), apiKeyAccount, body, "relay-key", true, "", false)
+	require.NoError(t, err)
+	require.Equal(t, "client-session-hyphen", nonPassthroughReq.Header.Get("session-id"))
+	require.Equal(t, "client-thread-1", nonPassthroughReq.Header.Get("thread-id"))
+	require.Equal(t, "client-req-1", nonPassthroughReq.Header.Get("x-client-request-id"))
+	require.Equal(t, "client-parent-thread-1", nonPassthroughReq.Header.Get("x-codex-parent-thread-id"))
+
+	passthroughReq, err := svc.buildUpstreamRequestOpenAIPassthrough(context.Background(), makeCtx(), apiKeyAccount, body, "relay-key")
+	require.NoError(t, err)
+	require.Equal(t, "client-session-hyphen", passthroughReq.Header.Get("session-id"))
+	require.Equal(t, "client-thread-1", passthroughReq.Header.Get("thread-id"))
+	require.Equal(t, "client-req-1", passthroughReq.Header.Get("x-client-request-id"))
+	require.Equal(t, "client-parent-thread-1", passthroughReq.Header.Get("x-codex-parent-thread-id"))
+
+	// OAuth passthrough must extract session-id (hyphenated) and scope x-codex-parent-thread-id per account.
+	oauthA := &Account{
+		ID:          4602,
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeOAuth,
+		Status:      StatusActive,
+		Schedulable: true,
+		Credentials: map[string]any{"access_token": "tok-a", "chatgpt_account_id": "chatgpt-acc-a"},
+		Extra:       map[string]any{"openai_oauth_passthrough": true},
+	}
+	oauthB := &Account{
+		ID:          4603,
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeOAuth,
+		Status:      StatusActive,
+		Schedulable: true,
+		Credentials: map[string]any{"access_token": "tok-b", "chatgpt_account_id": "chatgpt-acc-b"},
+		Extra:       map[string]any{"openai_oauth_passthrough": true},
+	}
+	oauthReqA, err := svc.buildUpstreamRequestOpenAIPassthrough(context.Background(), makeCtx(), oauthA, body, "tok-a")
+	require.NoError(t, err)
+	oauthReqB, err := svc.buildUpstreamRequestOpenAIPassthrough(context.Background(), makeCtx(), oauthB, body, "tok-b")
+	require.NoError(t, err)
+	require.Equal(t, isolateOpenAIUpstreamSessionID(0, oauthA, "client-session-hyphen"), oauthReqA.Header.Get("session_id"))
+	require.Empty(t, oauthReqA.Header.Get("session-id"), "OAuth passthrough must strip raw/conflicting hyphenated session-id")
+	require.NotEqual(t, "client-parent-thread-1", oauthReqA.Header.Get("x-codex-parent-thread-id"))
+	require.NotEmpty(t, oauthReqA.Header.Get("x-codex-parent-thread-id"))
+	require.NotEqual(t, oauthReqA.Header.Get("x-codex-parent-thread-id"), oauthReqB.Header.Get("x-codex-parent-thread-id"))
+
+	// OAuth account without identity namespace must still strip raw hyphenated session-id on both non-passthrough and passthrough HTTP.
+	oauthNoNamespace := &Account{
+		ID:          4604,
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeOAuth,
+		Status:      StatusActive,
+		Schedulable: true,
+		Credentials: map[string]any{"access_token": "tok-no-ns"},
+		Extra:       map[string]any{"openai_oauth_passthrough": true},
+	}
+	oauthNoNSReq, err := svc.buildUpstreamRequest(context.Background(), makeCtx(), oauthNoNamespace, body, "tok-no-ns", true, "", false)
+	require.NoError(t, err)
+	require.Empty(t, oauthNoNSReq.Header.Get("session-id"))
+	oauthNoNSPassthroughReq, err := svc.buildUpstreamRequestOpenAIPassthrough(context.Background(), makeCtx(), oauthNoNamespace, body, "tok-no-ns")
+	require.NoError(t, err)
+	require.Empty(t, oauthNoNSPassthroughReq.Header.Get("session-id"))
+	require.Empty(t, oauthNoNSPassthroughReq.Header.Get("x-codex-parent-thread-id"))
+	require.Equal(t, isolateOpenAIUpstreamSessionID(0, oauthNoNamespace, "client-session-hyphen"), oauthNoNSPassthroughReq.Header.Get("session_id"))
+
+	// Harvest ticket foreign-identity headers and fingerprint convergence strip x-codex-parent-thread-id.
+	require.Contains(t, boundCodexTicketForeignIdentityHeaders, "x-codex-parent-thread-id")
+	fpHeaders := http.Header{"X-Codex-Parent-Thread-Id": []string{"client-parent-thread-1"}}
+	applyCodexFingerprintHeaders(fpHeaders, &codexFingerprintIDs{
+		mode:           codexFingerprintSession,
+		installationID: "inst-1",
+		sessionID:      "sess-1",
+		threadID:       "thr-1",
+		windowID:       "win-1",
+	})
+	require.Empty(t, fpHeaders.Get("x-codex-parent-thread-id"))
+
+	// Compact session extraction also recognizes hyphenated session-id.
+	compactCtx := makeCtx()
+	require.Equal(t, "client-session-hyphen", resolveOpenAICompactSessionID(compactCtx))
+
+	// WS headers copy and scope x-codex-parent-thread-id for OAuth and preserve raw for API key.
+	wsHeadersAPIKey, _, err := svc.buildOpenAIWSHeaders(
+		context.Background(), makeCtx(), apiKeyAccount, "relay-key",
+		OpenAIWSProtocolDecision{Transport: OpenAIUpstreamTransportResponsesWebsocketV2},
+		true, "", "", "", "", "",
+	)
+	require.NoError(t, err)
+	require.Equal(t, "client-parent-thread-1", wsHeadersAPIKey.Get("x-codex-parent-thread-id"))
+
+	wsHeadersOAuthA, _, err := svc.buildOpenAIWSHeaders(
+		context.Background(), makeCtx(), oauthA, "tok-a",
+		OpenAIWSProtocolDecision{Transport: OpenAIUpstreamTransportResponsesWebsocketV2},
+		true, "", "", "client-session-hyphen", "", "",
+	)
+	require.NoError(t, err)
+	require.Equal(t, oauthReqA.Header.Get("x-codex-parent-thread-id"), wsHeadersOAuthA.Get("x-codex-parent-thread-id"))
+	require.NotEmpty(t, wsHeadersOAuthA.Get("session-id"))
+	require.NotEqual(t, "client-session-hyphen", wsHeadersOAuthA.Get("session-id"))
+	require.Equal(t, wsHeadersOAuthA.Get("session-id"), wsHeadersOAuthA.Get("session_id"), "OAuth WS must not emit conflicting session-id and session_id")
+
+	wsHeadersOAuthNoNS, _, err := svc.buildOpenAIWSHeaders(
+		context.Background(), makeCtx(), oauthNoNamespace, "tok-no-ns",
+		OpenAIWSProtocolDecision{Transport: OpenAIUpstreamTransportResponsesWebsocketV2},
+		true, "", "", "client-session-hyphen", "", "",
+	)
+	require.NoError(t, err)
+	require.Empty(t, wsHeadersOAuthNoNS.Get("session-id"))
+	require.Empty(t, wsHeadersOAuthNoNS.Get("x-codex-parent-thread-id"))
+	require.Equal(t, isolateOpenAIUpstreamSessionID(0, oauthNoNamespace, "client-session-hyphen"), wsHeadersOAuthNoNS.Get("session_id"))
+}

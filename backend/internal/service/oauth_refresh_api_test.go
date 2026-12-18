@@ -1372,3 +1372,60 @@ func TestAntigravityProviderRefreshPolicy(t *testing.T) {
 	require.Equal(t, ProviderLockHeldUseExistingToken, p.OnLockHeld)
 	require.Equal(t, time.Duration(0), p.FailureTTL)
 }
+
+func TestForceRefresh_OpenAIRefreshesFreshAndErrorAccountWithCASAndVersion(t *testing.T) {
+	for _, status := range []string{StatusActive, StatusError} {
+		t.Run(status, func(t *testing.T) {
+			account := &Account{
+				ID:       901,
+				Platform: PlatformOpenAI,
+				Type:     AccountTypeOAuth,
+				Status:   status,
+				Credentials: map[string]any{
+					"access_token":  "old-access",
+					"refresh_token": "old-refresh",
+					"expires_at":    time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
+				},
+			}
+			repo := &refreshAPIAccountRepo{account: account}
+			cache := &refreshAPICacheStub{lockResult: true}
+			executor := &refreshAPIExecutorStub{
+				needsRefresh: false,
+				credentials: map[string]any{
+					"access_token":  "new-access",
+					"refresh_token": "new-refresh",
+					"expires_at":    time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+				},
+			}
+
+			api := NewOAuthRefreshAPI(repo, cache)
+			result, err := api.ForceRefresh(context.Background(), account, executor)
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.True(t, result.Refreshed)
+			require.False(t, result.LockHeld)
+			require.Equal(t, 1, executor.refreshCalls)
+			require.Equal(t, 1, repo.openAISuccessCASCalls)
+			require.Equal(t, "new-access", result.NewCredentials["access_token"])
+			require.NotNil(t, result.NewCredentials["_token_version"])
+			require.Equal(t, 1, cache.deleteCalls)
+			require.Equal(t, 1, cache.releaseCalls)
+		})
+	}
+}
+
+func TestForceRefresh_LockHeld(t *testing.T) {
+	account := &Account{ID: 902, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive}
+	repo := &refreshAPIAccountRepo{account: account}
+	cache := &refreshAPICacheStub{lockResult: false}
+	executor := &refreshAPIExecutorStub{needsRefresh: false}
+
+	api := NewOAuthRefreshAPI(repo, cache)
+	result, err := api.ForceRefresh(context.Background(), account, executor)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.True(t, result.LockHeld)
+	require.False(t, result.Refreshed)
+	require.Zero(t, executor.refreshCalls)
+	require.Zero(t, repo.openAISuccessCASCalls)
+}

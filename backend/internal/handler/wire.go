@@ -62,6 +62,8 @@ func ProvideAdminHandlers(
 	settingService *service.SettingService,
 	openAIGatewayService *service.OpenAIGatewayService,
 	autoCredit service.AutoCreditRepository,
+	oauthRefreshAPI *service.OAuthRefreshAPI,
+	tokenCacheInvalidator service.TokenCacheInvalidator,
 ) *AdminHandlers {
 	userHandler.SetAutoCredit(autoCredit)
 	accountHandler.SetUpstreamBillingProbeService(upstreamBillingProbe)
@@ -70,6 +72,9 @@ func ProvideAdminHandlers(
 	accountHandler.SetOpenAIGatewayService(openAIGatewayService)
 	accountHandler.SetOpenCodeGoUsageService(opencodeGoUsage)
 	accountHandler.SetOpenAIOAuthReauthService(openaiOAuthReauthService)
+	accountHandler.SetOAuthRefreshAPI(oauthRefreshAPI)
+	openaiOAuthHandler.SetOAuthRefreshAPI(oauthRefreshAPI)
+	openaiOAuthHandler.SetTokenCacheInvalidator(tokenCacheInvalidator)
 	return &AdminHandlers{
 		RequestCapture:         requestCaptureHandler,
 		Dashboard:              dashboardHandler,

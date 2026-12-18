@@ -422,7 +422,7 @@ func normalizeCodexToolChoice(reqBody map[string]any) bool {
 			delete(choiceMap, "function")
 			modified = true
 		}
-		if !codexToolsContainFunctionName(reqBody["tools"], name) {
+		if !codexToolsContainFunctionName(reqBody["tools"], name) && !codexInputAdditionalToolsContainFunctionName(reqBody["input"], name) {
 			reqBody["tool_choice"] = "auto"
 			return true
 		}
@@ -463,6 +463,23 @@ func codexToolsContainType(rawTools any, toolType string) bool {
 			continue
 		}
 		if strings.TrimSpace(firstNonEmptyString(tool["type"])) == toolType {
+			return true
+		}
+	}
+	return false
+}
+
+func codexInputAdditionalToolsContainFunctionName(rawInput any, name string) bool {
+	input, ok := rawInput.([]any)
+	if !ok || strings.TrimSpace(name) == "" {
+		return false
+	}
+	for _, rawItem := range input {
+		item, ok := rawItem.(map[string]any)
+		if !ok || strings.TrimSpace(firstNonEmptyString(item["type"])) != "additional_tools" {
+			continue
+		}
+		if codexToolsContainFunctionName(item["tools"], name) {
 			return true
 		}
 	}
@@ -645,6 +662,44 @@ func stringifyCodexContentText(value any) string {
 			return string(b)
 		}
 		return fmt.Sprint(v)
+	}
+}
+
+// extractCodexModelReasoningEffortSuffix extracts the reasoning effort encoded in
+// a Codex model suffix (-xhigh, -high, -medium, -low, -none, -minimal) when
+// normalizeCodexModel strips that suffix from the model name.
+func extractCodexModelReasoningEffortSuffix(model string) string {
+	trimmed := strings.TrimSpace(model)
+	if trimmed == "" {
+		return ""
+	}
+	normalized := normalizeCodexModel(trimmed)
+	if strings.EqualFold(normalized, trimmed) {
+		return ""
+	}
+	key := codexModelLookupKey(lastOpenAIModelSegment(trimmed))
+	normalizedKey := codexModelLookupKey(lastOpenAIModelSegment(normalized))
+	if key == "" || key == normalizedKey {
+		return ""
+	}
+	idx := strings.LastIndex(key, "-")
+	if idx <= 0 || idx == len(key)-1 {
+		return ""
+	}
+	suffix := key[idx+1:]
+	switch suffix {
+	case "xhigh", "high", "medium", "low", "none":
+		if strings.HasSuffix(normalizedKey, "-"+suffix) {
+			return ""
+		}
+		return suffix
+	case "minimal":
+		if strings.HasSuffix(normalizedKey, "-minimal") {
+			return ""
+		}
+		return "none"
+	default:
+		return ""
 	}
 }
 

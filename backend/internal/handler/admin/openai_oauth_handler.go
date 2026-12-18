@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -20,11 +21,21 @@ import (
 
 // OpenAIOAuthHandler handles OpenAI OAuth-related operations
 type OpenAIOAuthHandler struct {
-	openaiOAuthService *service.OpenAIOAuthService
-	adminService       service.AdminService
-	quotaService       openAIQuotaService
-	referralService    openAIReferralService
-	rateLimitService   openAIAccountStateRecoverer
+	openaiOAuthService    *service.OpenAIOAuthService
+	adminService          service.AdminService
+	quotaService          openAIQuotaService
+	referralService       openAIReferralService
+	rateLimitService      openAIAccountStateRecoverer
+	oauthRefreshAPI       *service.OAuthRefreshAPI
+	tokenCacheInvalidator service.TokenCacheInvalidator
+}
+
+func (h *OpenAIOAuthHandler) SetOAuthRefreshAPI(api *service.OAuthRefreshAPI) {
+	h.oauthRefreshAPI = api
+}
+
+func (h *OpenAIOAuthHandler) SetTokenCacheInvalidator(invalidator service.TokenCacheInvalidator) {
+	h.tokenCacheInvalidator = invalidator
 }
 
 type openAIQuotaService interface {
@@ -281,7 +292,34 @@ func (h *OpenAIOAuthHandler) RefreshAccountToken(c *gin.Context) {
 		return
 	}
 
-	// Use OpenAI OAuth service to refresh token
+	if h.oauthRefreshAPI != nil {
+		result, refreshErr := h.oauthRefreshAPI.ForceRefresh(
+			c.Request.Context(),
+			account,
+			service.NewOpenAITokenRefresher(h.openaiOAuthService, nil),
+		)
+		if refreshErr != nil {
+			response.ErrorFrom(c, refreshErr)
+			return
+		}
+		if result != nil && result.LockHeld {
+			response.ErrorFrom(c, infraerrors.Conflict("OAUTH_REFRESH_IN_PROGRESS", "OAuth token refresh is already in progress for this account"))
+			return
+		}
+		updatedAccount := account
+		if result != nil && result.Account != nil {
+			updatedAccount = result.Account
+		}
+		if h.tokenCacheInvalidator != nil && updatedAccount != nil {
+			if invalidateErr := h.tokenCacheInvalidator.InvalidateToken(c.Request.Context(), updatedAccount); invalidateErr != nil {
+				slog.Warn("openai_oauth_manual_refresh_cache_invalidate_failed", "account_id", updatedAccount.ID, "error", invalidateErr)
+			}
+		}
+		response.Success(c, dto.AccountForObserver(c.Request.Context(), dto.AccountFromService(updatedAccount)))
+		return
+	}
+
+	// Fallback path when OAuthRefreshAPI is not wired (unit tests).
 	tokenInfo, err := h.openaiOAuthService.RefreshAccountToken(c.Request.Context(), account)
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -298,6 +336,7 @@ func (h *OpenAIOAuthHandler) RefreshAccountToken(c *gin.Context) {
 		}
 	}
 	newCredentials = service.NormalizeOpenAIPersonalAccessTokenCredentials(account, tokenInfo, newCredentials)
+	newCredentials["_token_version"] = time.Now().UnixMilli()
 
 	updatedAccount, err := h.adminService.UpdateAccount(c.Request.Context(), accountID, &service.UpdateAccountInput{
 		Credentials: newCredentials,
@@ -305,6 +344,11 @@ func (h *OpenAIOAuthHandler) RefreshAccountToken(c *gin.Context) {
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
+	}
+	if h.tokenCacheInvalidator != nil && updatedAccount != nil {
+		if invalidateErr := h.tokenCacheInvalidator.InvalidateToken(c.Request.Context(), updatedAccount); invalidateErr != nil {
+			slog.Warn("openai_oauth_manual_refresh_cache_invalidate_failed", "account_id", updatedAccount.ID, "error", invalidateErr)
+		}
 	}
 
 	response.Success(c, dto.AccountForObserver(c.Request.Context(), dto.AccountFromService(updatedAccount)))

@@ -352,3 +352,66 @@ func TestOpenAI409PhysicalTimezonePreservesReadableTask(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestTimezoneSkipsAutomaticAndDefaultForRelayAccounts(t *testing.T) {
+	original := localeTestBody([]string{"<environment_context><current_date>2026-01-01</current_date><timezone>Asia/Shanghai</timezone></environment_context>"}, nil)
+
+	for _, accountType := range []string{AccountTypeAPIKey, AccountTypeUpstream} {
+		for _, auto := range []bool{true, false} {
+			mode := "manual"
+			if auto {
+				mode = "auto"
+			}
+			t.Run(accountType+"/"+mode+"/no_override", func(t *testing.T) {
+				probe := &egressTimezoneProber{probe: func(context.Context, string) (*ProxyExitInfo, int64, error) {
+					return &ProxyExitInfo{IP: "203.0.113.10", Timezone: "Asia/Tokyo"}, 0, nil
+				}}
+				svc := timezoneAutoService(true, auto, probe)
+				account := &Account{ID: 71, Platform: PlatformOpenAI, Type: accountType}
+
+				ctx := svc.withRequestTimezoneEgress(context.Background(), account)
+				body := svc.normalizeRequestTimezone(ctx, account, original, "http")
+				require.Equal(t, original, body)
+
+				req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://relay.example/v1/responses", bytes.NewReader(body))
+				require.NoError(t, err)
+				source := http.Header{"X-Timezone": []string{"Asia/Shanghai"}}
+				svc.requestTimezoneHeaders(ctx, account, source, req.Header)
+				require.Empty(t, req.Header.Get("X-Timezone"), "relay account without override must not inject timezone headers")
+
+				got, err := BindOpenAIRequestTimezone(req, "http://proxy-a:8080")
+				require.NoError(t, err)
+				data, err := io.ReadAll(got.Body)
+				require.NoError(t, err)
+				require.Contains(t, gjson.GetBytes(data, "input.0.content.0.text").String(), "Asia/Shanghai")
+				require.Empty(t, probe.calls, "relay account must not probe Sub2API egress timezone")
+			})
+
+			t.Run(accountType+"/"+mode+"/explicit_override", func(t *testing.T) {
+				probe := &egressTimezoneProber{probe: func(context.Context, string) (*ProxyExitInfo, int64, error) {
+					return &ProxyExitInfo{IP: "203.0.113.10", Timezone: "Asia/Tokyo"}, 0, nil
+				}}
+				svc := timezoneAutoService(true, auto, probe)
+				account := &Account{
+					ID:       72,
+					Platform: PlatformOpenAI,
+					Type:     accountType,
+					Extra:    map[string]any{openAIRequestTimezoneExtraKey: "America/New_York"},
+				}
+				ctx := svc.withRequestTimezoneEgress(context.Background(), account)
+				body := svc.normalizeRequestTimezone(ctx, account, original, "http")
+				target := http.Header{}
+				svc.requestTimezoneHeaders(ctx, account, http.Header{"X-Timezone": []string{"Asia/Shanghai"}}, target)
+
+				if auto {
+					require.Equal(t, original, body)
+					require.Equal(t, "Asia/Shanghai", target.Get("X-Timezone"))
+				} else {
+					require.Contains(t, gjson.GetBytes(body, "input.0.content.0.text").String(), "America/New_York")
+					require.Equal(t, "America/New_York", target.Get("X-Timezone"))
+				}
+				require.Empty(t, probe.calls)
+			})
+		}
+	}
+}

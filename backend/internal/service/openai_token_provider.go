@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"strings"
@@ -170,6 +171,7 @@ func (p *OpenAITokenProvider) GetAccessToken(ctx context.Context, account *Accou
 		needsRefresh = false
 	}
 	refreshFailed := false
+	var refreshErr error
 
 	if needsRefresh && p.refreshAPI != nil && p.executor != nil {
 		p.metrics.refreshRequests.Add(1)
@@ -188,6 +190,7 @@ func (p *OpenAITokenProvider) GetAccessToken(ctx context.Context, account *Accou
 			slog.Warn("openai_token_refresh_failed", "account_id", account.ID, "error", err)
 			p.metrics.refreshFailure.Add(1)
 			refreshFailed = true
+			refreshErr = err
 		} else if result.LockHeld {
 			if p.refreshPolicy.OnLockHeld == ProviderLockHeldWaitForCache {
 				p.metrics.lockContention.Add(1)
@@ -239,35 +242,57 @@ func (p *OpenAITokenProvider) GetAccessToken(ctx context.Context, account *Accou
 		return "", errors.New("access_token not found in credentials")
 	}
 
-	// 3) Populate cache with TTL.
-	if p.tokenCache != nil {
-		latestAccount, isStale := CheckTokenVersion(ctx, account, p.accountRepo)
+	var isStale bool
+	if p.accountRepo != nil {
+		var latestAccount *Account
+		latestAccount, isStale = CheckTokenVersion(ctx, account, p.accountRepo)
 		if isStale && latestAccount != nil {
 			slog.Debug("openai_token_version_stale_use_latest", "account_id", account.ID)
+			account = latestAccount
+			expiresAt = latestAccount.GetCredentialAsTime("expires_at")
 			accessToken = latestAccount.GetOpenAIAccessToken()
 			if strings.TrimSpace(accessToken) == "" {
 				return "", errors.New("access_token not found after version check")
 			}
-		} else {
-			ttl := 30 * time.Minute
-			if refreshFailed {
-				if p.refreshPolicy.FailureTTL > 0 {
-					ttl = p.refreshPolicy.FailureTTL
-				} else {
-					ttl = time.Minute
-				}
-				slog.Debug("openai_token_cache_short_ttl", "account_id", account.ID, "reason", "refresh_failed")
-			} else if expiresAt != nil {
-				until := time.Until(*expiresAt)
-				switch {
-				case until > openAITokenCacheSkew:
-					ttl = until - openAITokenCacheSkew
-				case until > 0:
-					ttl = until
-				default:
-					ttl = time.Minute
+		}
+	}
+
+	// Never fall back to or cache an already-expired access_token after a
+	// failed refresh or lock-wait miss.
+	if !account.IsOpenAIPersonalAccessToken() && expiresAt != nil && !expiresAt.IsZero() && !time.Now().Before(*expiresAt) {
+		if refreshErr != nil {
+			return "", fmt.Errorf("openai access_token expired and refresh failed: %w", refreshErr)
+		}
+		return "", errors.New("openai access_token expired and could not be refreshed")
+	}
+
+	// 3) Populate cache with TTL.
+	if p.tokenCache != nil && !isStale {
+		ttl := 30 * time.Minute
+		if refreshFailed {
+			if p.refreshPolicy.FailureTTL > 0 {
+				ttl = p.refreshPolicy.FailureTTL
+			} else {
+				ttl = time.Minute
+			}
+			if expiresAt != nil && !expiresAt.IsZero() {
+				if remaining := time.Until(*expiresAt); remaining < ttl {
+					ttl = remaining
 				}
 			}
+			slog.Debug("openai_token_cache_short_ttl", "account_id", account.ID, "reason", "refresh_failed", "ttl", ttl)
+		} else if expiresAt != nil {
+			until := time.Until(*expiresAt)
+			switch {
+			case until > openAITokenCacheSkew:
+				ttl = until - openAITokenCacheSkew
+			case until > 0:
+				ttl = until
+			default:
+				ttl = time.Minute
+			}
+		}
+		if ttl > 0 {
 			if err := p.tokenCache.SetAccessToken(ctx, cacheKey, accessToken, ttl); err != nil {
 				slog.Warn("openai_token_cache_set_failed", "account_id", account.ID, "error", err)
 			}

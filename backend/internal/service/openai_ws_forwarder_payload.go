@@ -115,6 +115,7 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 		for _, name := range [...]string{
 			"x-codex-window-id",
 			"x-codex-installation-id",
+			"x-codex-parent-thread-id",
 			"session-id",
 			"thread-id",
 			"x-client-request-id",
@@ -160,7 +161,17 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 		headers.Set(openAIWSTurnMetadataHeader, metadata)
 	}
 	if harvestSession == "" {
-		applyCodexAccountIdentityHeaders(headers, codexAccountIdentitySource(c, account), getAPIKeyIDFromContext(c))
+		identityAccount := codexAccountIdentitySource(c, account)
+		applyCodexAccountIdentityHeaders(headers, identityAccount, getAPIKeyIDFromContext(c))
+		if account != nil && account.UsesOpenAICodexProtocol() {
+			if scopedSessionID := strings.TrimSpace(headers.Get("session-id")); scopedSessionID != "" {
+				if codexAccountIdentityNamespace(identityAccount) == "" {
+					headers.Del("session-id")
+				} else if strings.TrimSpace(headers.Get("session_id")) != "" {
+					headers.Set("session_id", scopedSessionID)
+				}
+			}
+		}
 		applyStagedCodexFingerprintHeaders(c, account, headers)
 	}
 

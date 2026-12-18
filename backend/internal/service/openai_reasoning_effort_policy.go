@@ -716,6 +716,55 @@ func enforceOpenAIWSGPT63PersistentCeiling(payload []byte, model string, hooks *
 	return payload, nil
 }
 
+// resolveOpenAISuffixReasoningEffortFromContext enforces the request/group
+// reasoning effort policy (forced effort, mappings, max_reasoning_effort) on a
+// reasoning effort extracted from a Codex model suffix (e.g. gpt-5.4-xhigh).
+func resolveOpenAISuffixReasoningEffortFromContext(ctx context.Context, suffixEffort, requestModel string) (string, error) {
+	suffixEffort = strings.TrimSpace(suffixEffort)
+	if suffixEffort == "" {
+		return "", nil
+	}
+	var (
+		forced      string
+		maxEffort   string
+		mappings    []ReasoningEffortMapping
+		overLimit   string
+		policyModel = strings.TrimSpace(requestModel)
+	)
+	if ctx != nil {
+		forced, _ = ctx.Value(apiKeyForcedReasoningEffortContextKey{}).(string)
+		if policy, ok := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy); ok {
+			maxEffort, mappings, overLimit = policy.maxEffort, policy.mappings, policy.overLimit
+			if strings.TrimSpace(policy.requestModel) != "" {
+				policyModel = strings.TrimSpace(policy.requestModel)
+			}
+		} else if group, _ := ctx.Value(ctxkey.Group).(*Group); IsGroupContextValid(group) &&
+			(group.Platform == PlatformOpenAI || group.Platform == PlatformComposite || group.Platform == PlatformAnthropic) {
+			maxEffort = group.MaxReasoningEffort
+			mappings = group.ReasoningEffortMappings
+			overLimit = group.MaxReasoningEffortOverLimit
+		}
+	}
+	if forced == "" && strings.TrimSpace(maxEffort) == "" && len(mappings) == 0 {
+		return suffixEffort, nil
+	}
+	synthetic, err := json.Marshal(map[string]any{
+		"model":     policyModel,
+		"reasoning": map[string]any{"effort": suffixEffort},
+	})
+	if err != nil {
+		return suffixEffort, nil
+	}
+	updated, _, err := ApplyAPIKeyOpenAIReasoningEffortPolicy(synthetic, forced, maxEffort, mappings, overLimit, policyModel)
+	if err != nil {
+		return "", err
+	}
+	if resolved := strings.TrimSpace(gjson.GetBytes(updated, "reasoning.effort").String()); resolved != "" {
+		return resolved, nil
+	}
+	return suffixEffort, nil
+}
+
 // enforceOpenAIGPT63PersistentCeilingFromContext enforces the group's
 // max_reasoning_effort ceiling on GPT-6.3 Persistent mode ("disabled") once
 // upstreamModel is resolved (after channel/account model_mapping), without

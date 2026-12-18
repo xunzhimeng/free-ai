@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -85,4 +86,52 @@ func TestRateLimitService_HandleUpstreamError_OpenAI403ThresholdDisables(t *test
 	require.Equal(t, 0, repo.tempCalls)
 	require.Contains(t, repo.lastErrorMsg, "workspace forbidden by policy")
 	require.Contains(t, repo.lastErrorMsg, "consecutive_403=3/3")
+}
+
+func TestRateLimitService_HandleUpstreamError_OpenAI403FallbacksNeverPermanentlyDisable(t *testing.T) {
+	body := []byte(`{"error":{"message":"transient forbidden"}}`)
+	account := &Account{ID: 303, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+
+	t.Run("nil counter falls back to short temp cooldown", func(t *testing.T) {
+		repo := &rateLimitAccountRepoStub{}
+		blocker := &runtimeBlockRecorder{}
+		svc := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
+		svc.SetAccountRuntimeBlocker(blocker)
+
+		shouldDisable := svc.HandleUpstreamError(context.Background(), account, http.StatusForbidden, http.Header{}, body)
+		require.True(t, shouldDisable)
+		require.Zero(t, repo.setErrorCalls)
+		require.Equal(t, 1, repo.tempCalls)
+		require.Len(t, blocker.accounts, 1)
+	})
+
+	t.Run("counter increment error falls back to short temp cooldown", func(t *testing.T) {
+		repo := &rateLimitAccountRepoStub{}
+		counter := &openAI403CounterCacheStub{err: errors.New("redis unavailable")}
+		blocker := &runtimeBlockRecorder{}
+		svc := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
+		svc.SetOpenAI403CounterCache(counter)
+		svc.SetAccountRuntimeBlocker(blocker)
+
+		shouldDisable := svc.HandleUpstreamError(context.Background(), account, http.StatusForbidden, http.Header{}, body)
+		require.True(t, shouldDisable)
+		require.Zero(t, repo.setErrorCalls)
+		require.Equal(t, 1, repo.tempCalls)
+		require.Len(t, blocker.accounts, 1)
+	})
+
+	t.Run("SetTempUnschedulable error logs instead of calling SetError", func(t *testing.T) {
+		repo := &rateLimitAccountRepoStub{tempErr: errors.New("db timeout")}
+		counter := &openAI403CounterCacheStub{counts: []int64{1}}
+		blocker := &runtimeBlockRecorder{}
+		svc := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
+		svc.SetOpenAI403CounterCache(counter)
+		svc.SetAccountRuntimeBlocker(blocker)
+
+		shouldDisable := svc.HandleUpstreamError(context.Background(), account, http.StatusForbidden, http.Header{}, body)
+		require.True(t, shouldDisable)
+		require.Zero(t, repo.setErrorCalls)
+		require.Equal(t, 1, repo.tempCalls)
+		require.Len(t, blocker.accounts, 1)
+	})
 }

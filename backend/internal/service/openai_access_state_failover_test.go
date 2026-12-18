@@ -26,12 +26,18 @@ func (r *openAIStream403AccountRepo) SetError(context.Context, int64, string) er
 
 type openAIAuthPolicyAccountRepo struct {
 	AccountRepository
-	tempCalls     int
-	setErrorCalls int
+	tempCalls            int
+	setErrorCalls        int
+	modelRateLimitModels []string
 }
 
 func (r *openAIAuthPolicyAccountRepo) SetTempUnschedulable(context.Context, int64, time.Time, string) error {
 	r.tempCalls++
+	return nil
+}
+
+func (r *openAIAuthPolicyAccountRepo) SetModelRateLimit(_ context.Context, _ int64, modelKey string, _ time.Time, _ ...string) error {
+	r.modelRateLimitModels = append(r.modelRateLimitModels, modelKey)
 	return nil
 }
 
@@ -152,6 +158,69 @@ func TestOpenAIHTTPAccessStateTrustsStructuredCode(t *testing.T) {
 	require.True(t, svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusBadRequest, nil, body))
 	require.Equal(t, 1, repo.setErrorCalls)
 	require.True(t, svc.isOpenAIAccountRuntimeBlocked(account))
+}
+
+func TestOpenAIHTTPAccessStatePoolModeDoesNotDisableChannel(t *testing.T) {
+	var nilAccount *Account
+	require.False(t, nilAccount.IsPoolMode())
+
+	for _, accountType := range []string{AccountTypeAPIKey, AccountTypeUpstream} {
+		t.Run(accountType, func(t *testing.T) {
+			repo := &openAIStream403AccountRepo{}
+			svc := &OpenAIGatewayService{rateLimitService: &RateLimitService{accountRepo: repo}}
+			account := &Account{
+				ID:          935,
+				Platform:    PlatformOpenAI,
+				Type:        accountType,
+				Status:      StatusActive,
+				Schedulable: true,
+				Credentials: map[string]any{"api_key": "relay-key", "pool_mode": true},
+			}
+			require.True(t, account.IsPoolMode())
+			body := []byte(`{"error":{"code":"account_deactivated","message":"upstream sub-account deactivated"}}`)
+
+			disabled := svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusUnauthorized, nil, body, "gpt-5.4")
+			require.False(t, disabled)
+			require.Zero(t, repo.setErrorCalls)
+			require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
+		})
+	}
+
+	t.Run("pool_mode_honors_model_scoped_temp_unsched_rule_without_set_error", func(t *testing.T) {
+		repo := &openAIAuthPolicyAccountRepo{}
+		svc := &OpenAIGatewayService{rateLimitService: NewRateLimitService(repo, nil, &config.Config{}, nil, nil)}
+		account := &Account{
+			ID:          936,
+			Platform:    PlatformOpenAI,
+			Type:        AccountTypeAPIKey,
+			Status:      StatusActive,
+			Schedulable: true,
+			Credentials: map[string]any{
+				"api_key":                    "relay-key",
+				"pool_mode":                  true,
+				"temp_unschedulable_enabled": true,
+				"temp_unschedulable_rules": []any{map[string]any{
+					"error_code":       float64(http.StatusUnauthorized),
+					"keywords":         []any{"account_deactivated"},
+					"scope":            TempUnschedScopeModel,
+					"duration_minutes": float64(5),
+				}},
+			},
+		}
+		body := []byte(`{"error":{"code":"account_deactivated","message":"upstream sub-account deactivated"}}`)
+
+		// Without a canonical model, model-scoped 401 rule cannot isolate a model and must not disable the channel.
+		require.False(t, svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusUnauthorized, nil, body))
+		require.Empty(t, repo.modelRateLimitModels)
+		require.Zero(t, repo.tempCalls)
+		require.Zero(t, repo.setErrorCalls)
+
+		// With canonicalModel provided, the model-scoped rule cools down only gpt-5.4 without SetError.
+		require.True(t, svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusUnauthorized, nil, body, "gpt-5.4"))
+		require.Equal(t, []string{"gpt-5.4"}, repo.modelRateLimitModels)
+		require.Zero(t, repo.tempCalls)
+		require.Zero(t, repo.setErrorCalls)
+	})
 }
 
 func TestOpenAIHTTPAuthMessagesUseExistingStatusPolicies(t *testing.T) {
@@ -484,8 +553,28 @@ func TestOpenAIStreamOAuthLike429GetsDeadlineWithoutImmediateRuntimeBlock(t *tes
 			require.Equal(t, http.StatusTooManyRequests, status)
 			require.False(t, disabled)
 			require.True(t, err.RetryableOnSameAccount)
+			require.Equal(t, openAIOAuth429SameAccountRetryMax, err.SameAccountRetryMax)
 			require.False(t, err.SameAccountRetryDeadline.IsZero())
 			require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
 		})
 	}
+}
+
+func TestOpenAIOAuth429SetsBoundedSameAccountRetryMaxAndRetryAfter(t *testing.T) {
+	svc := &OpenAIGatewayService{}
+	account := &Account{ID: 921, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+	body := []byte(`{"error":{"type":"rate_limit_error","code":"rate_limit_exceeded","message":"slow down"}}`)
+
+	withoutRetryAfter := svc.newOpenAIHTTPAccountFailoverError(account, http.StatusTooManyRequests, http.Header{}, body, "slow down", false, false)
+	require.True(t, withoutRetryAfter.RetryableOnSameAccount)
+	require.Equal(t, openAIOAuth429SameAccountRetryMax, withoutRetryAfter.SameAccountRetryMax)
+	require.Equal(t, 500*time.Millisecond, withoutRetryAfter.SameAccountRetryDelay)
+	require.Zero(t, withoutRetryAfter.UpstreamRetryAfter)
+
+	headers := http.Header{"Retry-After": []string{"2"}}
+	withRetryAfter := svc.newOpenAIHTTPAccountFailoverError(account, http.StatusTooManyRequests, headers, body, "slow down", false, false)
+	require.True(t, withRetryAfter.RetryableOnSameAccount)
+	require.Equal(t, openAIOAuth429SameAccountRetryMax, withRetryAfter.SameAccountRetryMax)
+	require.Equal(t, 2*time.Second, withRetryAfter.SameAccountRetryDelay)
+	require.Equal(t, 2*time.Second, withRetryAfter.UpstreamRetryAfter)
 }

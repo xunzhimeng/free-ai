@@ -191,6 +191,26 @@ func (api *OAuthRefreshAPI) RefreshIfNeeded(
 	executor OAuthRefreshExecutor,
 	refreshWindow time.Duration,
 ) (*OAuthRefreshResult, error) {
+	return api.refresh(ctx, account, executor, refreshWindow, false)
+}
+
+// ForceRefresh 在分布式锁与 CAS 保护下强制执行一次 OAuth token 刷新（供管理端手动刷新使用）。
+// 跳过 NeedsRefresh 时间窗和 IsActive 限制，以便管理员主动轮换或恢复 error 状态的 OAuth 账号。
+func (api *OAuthRefreshAPI) ForceRefresh(
+	ctx context.Context,
+	account *Account,
+	executor OAuthRefreshExecutor,
+) (*OAuthRefreshResult, error) {
+	return api.refresh(ctx, account, executor, 0, true)
+}
+
+func (api *OAuthRefreshAPI) refresh(
+	ctx context.Context,
+	account *Account,
+	executor OAuthRefreshExecutor,
+	refreshWindow time.Duration,
+	force bool,
+) (*OAuthRefreshResult, error) {
 	if api == nil || api.accountRepo == nil {
 		return nil, errors.New("oauth refresh account repository is not configured")
 	}
@@ -257,11 +277,12 @@ func (api *OAuthRefreshAPI) RefreshIfNeeded(
 		return nil, fmt.Errorf("%w: account identity mismatch", errOAuthRefreshAccountRereadFailed)
 	}
 	// Error accounts are refreshable only for this exact structured event on
-	// the background path. Request-path refresh cannot reopen failed accounts.
+	// the background path, or when an administrator explicitly invokes ForceRefresh.
+	// Request-path refresh cannot reopen failed accounts.
 	recoverable := !requestPath && openAIRecoverableAuthFailure(account) != nil &&
 		reflect.DeepEqual(openAIRecoverableAuthFailure(account), openAIRecoverableAuthFailure(freshAccount)) &&
 		account.ErrorMessage == freshAccount.ErrorMessage
-	if !freshAccount.IsActive() && !recoverable {
+	if !force && !freshAccount.IsActive() && !recoverable {
 		if requestPath {
 			return nil, fmt.Errorf("%w: account is not active", errOAuthRefreshAccountStateChanged)
 		}
@@ -276,14 +297,14 @@ func (api *OAuthRefreshAPI) RefreshIfNeeded(
 		if requestPath && freshAccount.IsGrokOAuth() && strings.TrimSpace(freshAccount.GetGrokRefreshToken()) == "" {
 			return nil, withGrokCredentialFailureSnapshot(errGrokOAuthRefreshTokenMissing, freshAccount)
 		}
-		if requestPath {
+		if requestPath || force {
 			return nil, fmt.Errorf("%w: account is no longer refreshable", errOAuthRefreshAccountStateChanged)
 		}
 		return &OAuthRefreshResult{Account: freshAccount}, nil
 	}
 
 	// 3. 二次检查是否仍需刷新（另一条路径可能已刷新）
-	if !executor.NeedsRefresh(freshAccount, refreshWindow) {
+	if !force && !executor.NeedsRefresh(freshAccount, refreshWindow) {
 		return &OAuthRefreshResult{
 			Account: freshAccount,
 		}, nil

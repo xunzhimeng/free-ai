@@ -190,3 +190,14 @@ func TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog(t *testing.T
 		})
 	}
 }
+
+func TestOpenAIUpstreamSessionBlockedSkipsAccountFailureReporting(t *testing.T) {
+	wsCloseErr := service.NewOpenAIWSClientCloseError(
+		coderws.StatusTryAgainLater,
+		"session refreshing",
+		fmt.Errorf("%w: refreshing", service.ErrOpenAIUpstreamSessionBlocked),
+	)
+	require.False(t, shouldReportOpenAIWSProxyAccountFailure(wsCloseErr))
+	require.True(t, shouldSkipOpenAIAccountFailureReport(nil, wsCloseErr))
+	require.True(t, shouldSkipOpenAIAccountFailureReport(nil, fmt.Errorf("%w: blocked", service.ErrOpenAIUpstreamSessionBlocked)))
+}

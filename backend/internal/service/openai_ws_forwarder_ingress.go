@@ -1128,7 +1128,20 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				requestModel = mappedModel
 			}
 		}
-		upstreamModel := normalizeOpenAIModelForUpstream(account, account.GetMappedModel(requestModel))
+		mappedModelBeforeNormalize := account.GetMappedModel(requestModel)
+		if account.UsesOpenAICodexProtocol() && explicitRequestedReasoningEffortFromBody(normalized) == "" {
+			if suffixEffort := extractCodexModelReasoningEffortSuffix(mappedModelBeforeNormalize); suffixEffort != "" {
+				if next, setErr := applyPayloadMutation(normalized, "reasoning.effort", suffixEffort); setErr == nil {
+					normalized = next
+					if next, policyErr := applyOpenAIWSReasoningEffortPolicy(normalized, hooks, hooks.forcedReasoningEffort()); policyErr != nil {
+						return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, policyErr.Error(), policyErr)
+					} else {
+						normalized = next
+					}
+				}
+			}
+		}
+		upstreamModel := normalizeOpenAIModelForUpstream(account, mappedModelBeforeNormalize)
 		if modelMissing || upstreamModel != originalModel || (hooks != nil && hooks.APIKeyModelMapping) {
 			var next []byte
 			var setErr error
@@ -2096,6 +2109,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			)
 			var dialErr *openAIWSDialError
 			if errors.As(acquireErr, &dialErr) && dialErr != nil &&
+				isOpenAIUpstreamSessionBlocked(dialErr.ResponseBody) {
+				return nil, newOpenAIWSUpstreamSessionBlockedCloseError(dialErr.StatusCode, dialErr.ResponseBody, acquireErr)
+			}
+			if errors.As(acquireErr, &dialErr) && dialErr != nil &&
 				isOpenAIExplicitAccountCredential401(dialErr.StatusCode, dialErr.ResponseHeaders, dialErr.ResponseBody) {
 				failure := s.newOpenAIHTTPAccountFailoverError(account, dialErr.StatusCode, dialErr.ResponseHeaders,
 					dialErr.ResponseBody, "Upstream account credentials rejected", true, false)
@@ -2425,7 +2442,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 						}
 					}
 				}
-				s.persistOpenAIWSRateLimitSignal(eventCtx, account, lease.HandshakeHeaders(), upstreamMessage, errCodeRaw, errTypeRaw, errMsgRaw, mappedModel)
+				sessionBlocked := isOpenAIUpstreamSessionBlocked(upstreamMessage)
+				if !sessionBlocked {
+					s.persistOpenAIWSRateLimitSignal(eventCtx, account, lease.HandshakeHeaders(), upstreamMessage, errCodeRaw, errTypeRaw, errMsgRaw, mappedModel)
+				}
 				fallbackReason, _ := classifyOpenAIWSErrorEventFromRaw(errCodeRaw, errTypeRaw, errMsgRaw)
 				if fallbackReason == openAIWSFallbackReasonInvalidEncryptedContent {
 					// 记录被上游拒绝的密文摘要；错误照旧透传，下一轮进场时按摘要预剥离。
@@ -2494,7 +2514,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 						false,
 					)
 				}
-				if !wroteDownstream && isOpenAIWSRateLimitError(errCodeRaw, errTypeRaw, errMsgRaw) {
+				if !sessionBlocked && !wroteDownstream && isOpenAIWSRateLimitError(errCodeRaw, errTypeRaw, errMsgRaw) {
 					lease.MarkBroken()
 					return nil, s.newOpenAIWSRateLimitFailoverError(account, lease.HandshakeHeaders(), upstreamMessage, errMsgRaw)
 				}

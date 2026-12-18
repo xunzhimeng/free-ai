@@ -164,7 +164,11 @@ export default {
     groupRateAscending: 'Multiplier: low to high',
     groupRateDescending: 'Multiplier: high to low',
     groupSelectionSummary: 'Showing {visible} groups · {selected}/{max} selected (including primary)',
-    multiGroupHint: 'Each request selects an available group according to site policy and uses that group’s current prices. Multipliers may differ between groups. Select up to 20 groups.',
+    groupFailoverOrder: 'Failover order (tried in order; switches to next on error)',
+    primaryGroupBadge: 'Primary',
+    moveGroupUp: 'Move up',
+    moveGroupDown: 'Move down',
+    multiGroupHint: 'Requests try groups in order (primary → backups) and automatically fail over to the next group if the current group errors or is unavailable. Billed by the group that serves the request. Select up to 20 groups.',
     multiGroupCount: 'Auto · {count} groups',
     providerLabel: 'Provider',
     providers: {

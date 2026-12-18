@@ -31,7 +31,7 @@ const (
 	opsModelKey                  = "ops_model"
 	opsStreamKey                 = "ops_stream"
 	opsAccountIDKey              = "ops_account_id"
-	opsRoutingCapacityLimitedKey = "ops_routing_capacity_limited"
+	opsRoutingCapacityLimitedKey = service.OpsRoutingCapacityLimitedKey
 	opsDedicatedErrorRecordedKey = "ops_dedicated_error_recorded"
 
 	opsUpstreamModelKey = service.OpsUpstreamModelKey
@@ -519,7 +519,7 @@ func isOpsNoAvailableAccountError(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, service.ErrNoAvailableAccounts) || errors.Is(err, service.ErrNoAvailableCompactAccounts) {
+	if errors.Is(err, service.ErrNoAvailableAccounts) || errors.Is(err, service.ErrNoAvailableCompactAccounts) || errors.Is(err, service.ErrOpenAIRPMExhausted) {
 		return true
 	}
 	return isOpsNoAvailableAccountMessage(err.Error())

@@ -71,6 +71,7 @@ const (
 
 	OpsClientBusinessLimitedKey                           = "ops_client_business_limited"
 	OpsClientBusinessLimitedReasonKey                     = "ops_client_business_limited_reason"
+	OpsRoutingCapacityLimitedKey                          = "ops_routing_capacity_limited"
 	OpsClientBusinessLimitedReasonIPRestriction           = "api_key_ip_restriction"
 	OpsClientBusinessLimitedReasonAPIKeyGroupUnavailable  = "api_key_group_unavailable"
 	OpsClientBusinessLimitedReasonAPIKeyGroupUnassigned   = "api_key_group_unassigned"
@@ -185,6 +186,38 @@ func HasOpsClientBusinessLimited(c *gin.Context) bool {
 	}
 	marked, _ := v.(bool)
 	return marked
+}
+
+func HasOpsRoutingCapacityLimited(c *gin.Context) bool {
+	if c == nil {
+		return false
+	}
+	v, ok := c.Get(OpsRoutingCapacityLimitedKey)
+	if !ok {
+		return false
+	}
+	marked, _ := v.(bool)
+	return marked
+}
+
+// HasOpsUpstreamFailure reports whether the current request recorded an upstream
+// error status, upstream error event, or stream error during forwarding.
+func HasOpsUpstreamFailure(c *gin.Context) bool {
+	if c == nil {
+		return false
+	}
+	if v, ok := c.Get(OpsUpstreamStatusCodeKey); ok {
+		if code, ok := v.(int); ok && code > 0 {
+			return true
+		}
+	}
+	if v, ok := c.Get(OpsUpstreamErrorsKey); ok {
+		if events, ok := v.([]*OpsUpstreamErrorEvent); ok && len(events) > 0 {
+			return true
+		}
+	}
+	_, hasStreamErr := GetOpsStreamError(c)
+	return hasStreamErr
 }
 
 func OpsClientBusinessLimitedReason(c *gin.Context) string {

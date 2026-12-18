@@ -269,6 +269,23 @@ func selectAPIKeyRequestGroup(c *gin.Context, keys *service.APIKeyService, subsc
 	if err == nil {
 		c.Set("api_key.group_route_request", routeRequest)
 		c.Request = c.Request.WithContext(ctx)
+		if selected != nil && selected.GroupID != nil {
+			selectedModel := ""
+			if len(models) > 0 {
+				selectedModel = models[0]
+			}
+			c.Set("api_key.selected_group_model", selectedModel)
+			if failoverState := service.GroupFailoverStateFromContext(ctx); failoverState != nil {
+				failoverState.SelectedGroupID = *selected.GroupID
+				failoverState.SelectedModel = selectedModel
+				if len(body) > 0 && len(failoverState.Body) == 0 {
+					failoverState.Body = body
+				}
+				// Arm in-request cross-group failover only for stateless inference
+				// requests that do not pin upstream state (e.g. previous_response_id).
+				failoverState.Armed = !routeRequest.PreserveOwner && !toolsRoute && kind != "video"
+			}
+		}
 	}
 	if c.IsAborted() {
 		return nil, nil

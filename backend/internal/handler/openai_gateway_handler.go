@@ -1557,6 +1557,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			if res == nil {
 				return
 			}
+			service.MarkGroupFailoverUsageRecorded(c.Request.Context())
 			if err == nil && openAIForwardSucceededForScheduling(res) {
 				service.ConfirmGroupRouteServed(c.Request.Context(), apiKey)
 			}
@@ -2323,6 +2324,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			if res == nil {
 				return
 			}
+			service.MarkGroupFailoverUsageRecorded(c.Request.Context())
 			if err == nil && openAIForwardSucceededForScheduling(res) {
 				service.ConfirmGroupRouteServed(c.Request.Context(), apiKey)
 			}

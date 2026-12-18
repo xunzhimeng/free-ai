@@ -48,25 +48,27 @@ func TestAPIKeyMultiGroupSelectionUsesActualGroupAndDoesNotMutateAuthSnapshot(t 
 	primary := int64(1)
 	groups := map[int64]*Group{
 		1: {ID: 1, Status: StatusActive, RateMultiplier: 0.5},
-		2: {ID: 2, Status: StatusActive, RateMultiplier: 0.8},
+		2: {ID: 2, Status: StatusActive, RateMultiplier: 0.2},
 		3: {ID: 3, Status: StatusActive, RateMultiplier: 0.1},
 	}
 	key := &APIKey{ID: 11, UserID: 7, GroupID: &primary, GroupIDs: []int64{1, 2, 3}, Group: groups[1], User: &User{ID: 7, Balance: 10, UserGroupDeniedModels: []string{"original"}}}
-	svc := &APIKeyService{groupRepo: multiGroupRepoStub{groups: groups}, userGroupRateRepo: multiGroupRateStub{rates: map[int64]float64{2: 0.2}}, groupRouter: multiGroupRouterStub{1: {Available: true}, 2: {Available: true}}}
+	svc := &APIKeyService{groupRepo: multiGroupRepoStub{groups: groups}, userGroupRateRepo: multiGroupRateStub{rates: map[int64]float64{2: 0.2}}, groupRouter: multiGroupRouterStub{1: {Available: true}, 2: {Available: true}, 3: {Available: true}}}
+	// Configured order takes precedence over lower multipliers on backup groups.
 	got, err := svc.SelectRequestGroup(context.Background(), key, []string{"gpt-5"}, "token", nil, nil, true)
 	require.NoError(t, err)
-	require.Equal(t, int64(2), *got.GroupID)
-	require.Same(t, groups[2], got.Group)
+	require.Equal(t, int64(1), *got.GroupID)
+	require.Same(t, groups[1], got.Group)
 	require.Equal(t, key.GroupIDs, got.GroupIDs)
 	require.Equal(t, int64(1), *key.GroupID)
 	require.Equal(t, []string{"original"}, key.User.UserGroupDeniedModels)
 	require.NotSame(t, key.User, got.User)
 
-	// A lower price cannot override user-specific model restrictions.
-	svc.userGroupRateRepo = multiGroupRateStub{rates: map[int64]float64{2: 0.2}, denied: map[int64][]string{2: {"gpt-5"}}}
+	// When the primary group denies the requested model, selection falls through to the 2nd group in order.
+	svc.userGroupRateRepo = multiGroupRateStub{rates: map[int64]float64{2: 0.2}, denied: map[int64][]string{1: {"gpt-5"}}}
 	got, err = svc.SelectRequestGroup(context.Background(), key, []string{"gpt-5"}, "token", nil, nil, true)
 	require.NoError(t, err)
-	require.Equal(t, int64(1), *got.GroupID)
+	require.Equal(t, int64(2), *got.GroupID)
+	require.Same(t, groups[2], got.Group)
 }
 
 func TestAPIKeyMultiGroupSelectionPrefersReadyCapacityAndRejectsRevokedGroups(t *testing.T) {

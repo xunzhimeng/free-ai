@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"math"
-	"math/rand/v2"
 	"sort"
 	"time"
 
@@ -236,9 +235,12 @@ func (s *APIKeyService) ModelListingGroups(ctx context.Context, key *APIKey, acc
 	return out, nil
 }
 
-// SelectRequestGroup prefers immediately available groups, then the lowest
-// effective token multiplier (including user overrides and peak hours). Equal
-// rates prefer lower load, with randomized ties to avoid a permanent hot group.
+// SelectRequestGroup selects an eligible group strictly in the API key's
+// configured order (primary -> additional groups), skipping groups that are
+// excluded for the current request, unavailable, busy (when a later healthy
+// group is idle), or currently in failure cooldown. If all eligible groups are
+// in cooldown, it falls back to trying them in configured order rather than
+// failing closed.
 func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, models []string, kind string, subscriptions *SubscriptionService, accepts func(*APIKey) bool, checkBilling bool) (*APIKey, error) {
 	var policyErr error
 	key, policyErr = s.applyGroupPolicy(ctx, key)
@@ -257,6 +259,9 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 	now := time.Now()
 	var lastErr error
 	for _, id := range key.ConfiguredGroupIDs() {
+		if isAPIKeyGroupExcluded(ctx, id) {
+			continue
+		}
 		group, err := s.groupRepo.GetByIDLite(ctx, id)
 		if err != nil {
 			if !errors.Is(err, ErrGroupNotFound) {
@@ -337,22 +342,82 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 		}
 		return nil, infraerrors.Forbidden("NO_ELIGIBLE_API_KEY_GROUP", "No selected group permits this request or has usable billing entitlement")
 	}
+	if state := GroupFailoverStateFromContext(ctx); state != nil {
+		state.HasMoreGroups = len(candidates) > 1
+	}
 	if selected, handled, err := s.qualityRouteGroup(ctx, key, candidates, models, kind); handled {
 		if selected != nil || err != nil {
 			return selected, err
 		}
 		return nil, infraerrors.ServiceUnavailable("NO_AVAILABLE_API_KEY_GROUP", "No selected group currently has accounts available for this model")
 	}
-	// Shuffle before stable sorting so exact ties share traffic.
-	rand.Shuffle(len(candidates), func(i, j int) { candidates[i], candidates[j] = candidates[j], candidates[i] })
-	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].rate < candidates[j].rate })
-	var best *apiKeyGroupCandidate
-	for i := range candidates {
-		candidate := &candidates[i]
-		model := ""
-		if len(models) > 0 {
-			model = models[0]
+	model := ""
+	if len(models) > 0 {
+		model = models[0]
+	}
+	health := s.groupHealthTracker()
+	type probeClaim struct {
+		groupID int64
+		token   uint64
+	}
+	var probeClaims []probeClaim
+	releaseUnusedProbes := func(chosenID int64) {
+		for _, claim := range probeClaims {
+			if claim.groupID != chosenID {
+				health.ReleaseProbe(claim.groupID, model, claim.token)
+			}
 		}
+	}
+	var bestHealthyBusy *apiKeyGroupCandidate
+	var coolingCandidates []apiKeyGroupCandidate
+	for i := range candidates {
+		candidate := candidates[i]
+		groupID := candidate.key.Group.ID
+		cooling, probeToken := health.TryUse(groupID, model)
+		if cooling {
+			coolingCandidates = append(coolingCandidates, candidate)
+			continue
+		}
+		if probeToken > 0 {
+			probeClaims = append(probeClaims, probeClaim{groupID: groupID, token: probeToken})
+		}
+		availability, err := s.groupRouter.ProbeAPIKeyGroup(ctx, candidate.key.Group, model, kind)
+		if err != nil {
+			lastErr = err
+			if probeToken > 0 {
+				if ctx.Err() != nil {
+					health.ReleaseProbe(groupID, model, probeToken)
+				} else {
+					health.RecordFailure(groupID, model)
+				}
+			}
+			continue
+		}
+		if !availability.Available {
+			if probeToken > 0 {
+				health.RecordFailure(groupID, model)
+			}
+			continue
+		}
+		candidate.availability = availability
+		if !availability.Busy {
+			releaseUnusedProbes(groupID)
+			return candidate.key, nil
+		}
+		if bestHealthyBusy == nil {
+			cCopy := candidate
+			bestHealthyBusy = &cCopy
+		}
+	}
+	if bestHealthyBusy != nil {
+		releaseUnusedProbes(bestHealthyBusy.key.Group.ID)
+		return bestHealthyBusy.key, nil
+	}
+	// All non-cooling groups were unavailable: fall back to cooling groups in
+	// configured order so we never fail closed when every group recently errored.
+	var bestCoolingBusy *apiKeyGroupCandidate
+	for i := range coolingCandidates {
+		candidate := coolingCandidates[i]
 		availability, err := s.groupRouter.ProbeAPIKeyGroup(ctx, candidate.key.Group, model, kind)
 		if err != nil {
 			lastErr = err
@@ -362,29 +427,22 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 			continue
 		}
 		candidate.availability = availability
-		if best == nil || apiKeyGroupLess(*candidate, *best) {
-			best = candidate
+		if !availability.Busy {
+			releaseUnusedProbes(0)
+			return candidate.key, nil
 		}
-		// Every remaining group costs more and cannot beat an idle group.
-		if best != nil && !best.availability.Busy && i+1 < len(candidates) && candidates[i+1].rate > best.rate {
-			break
+		if bestCoolingBusy == nil {
+			cCopy := candidate
+			bestCoolingBusy = &cCopy
 		}
 	}
-	if best == nil {
-		if lastErr != nil {
-			return nil, lastErr
-		}
-		return nil, infraerrors.ServiceUnavailable("NO_AVAILABLE_API_KEY_GROUP", "No selected group currently has accounts available for this model")
+	if bestCoolingBusy != nil {
+		releaseUnusedProbes(0)
+		return bestCoolingBusy.key, nil
 	}
-	return best.key, nil
-}
-
-func apiKeyGroupLess(a, b apiKeyGroupCandidate) bool {
-	if a.availability.Busy != b.availability.Busy {
-		return !a.availability.Busy
+	releaseUnusedProbes(0)
+	if lastErr != nil {
+		return nil, lastErr
 	}
-	if a.rate != b.rate {
-		return a.rate < b.rate
-	}
-	return a.availability.Load < b.availability.Load
+	return nil, infraerrors.ServiceUnavailable("NO_AVAILABLE_API_KEY_GROUP", "No selected group currently has accounts available for this model")
 }

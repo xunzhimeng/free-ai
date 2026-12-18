@@ -156,6 +156,9 @@ func TestIssue1081RealRoutingAndTransportRoundTrip(t *testing.T) {
 			r := gin.New()
 			RegisterGatewayRoutes(r, h, middleware.NewAPIKeyAuthMiddleware(keys, nil, cfg), keys, nil, nil, nil, nil, cfg)
 			// ConfigureAPIKeyGroupRouting installed the real GatewayService prober.
+			// Put primary group 1 in failover cooldown so multi-group enabled routes to backup group 2,
+			// while multi-group disabled still restricts routing strictly to primary group 1.
+			keys.RecordAPIKeyGroupFailure(1, "fixture-model")
 			for i, enabled := range []bool{false, true, false} {
 				policy.enabled = enabled
 				body := `{"model":"fixture-model","input":"fixture","messages":[{"role":"user","content":"fixture"}],"max_tokens":32,"stream":false}`

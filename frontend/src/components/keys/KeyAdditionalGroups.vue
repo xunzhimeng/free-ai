@@ -22,6 +22,60 @@
     <p class="text-xs text-gray-500 dark:text-gray-400" aria-live="polite">
       {{ t('keys.groupSelectionSummary', { visible: visibleGroups.length, selected: selectedIDs.size, max: maxGroups }) }}
     </p>
+    <div
+      v-if="orderedAdditionalGroups.length > 0"
+      class="space-y-1.5 rounded-lg border border-gray-200 bg-gray-50/70 p-2.5 dark:border-dark-600 dark:bg-dark-800/50"
+      data-testid="key-group-order"
+    >
+      <p class="text-xs font-medium text-gray-600 dark:text-gray-300">
+        {{ t('keys.groupFailoverOrder') }}
+      </p>
+      <ol class="space-y-1">
+        <li
+          v-if="primaryGroup"
+          class="flex items-center justify-between gap-2 rounded bg-white px-2 py-1 text-xs dark:bg-dark-900"
+        >
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary-100 font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">1</span>
+            <span class="truncate font-medium text-gray-800 dark:text-gray-100">{{ primaryGroup.name }}</span>
+            <span class="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{{ t('keys.primaryGroupBadge') }}</span>
+          </span>
+        </li>
+        <li
+          v-for="(group, idx) in orderedAdditionalGroups"
+          :key="group.id"
+          class="flex items-center justify-between gap-2 rounded bg-white px-2 py-1 text-xs dark:bg-dark-900"
+          :data-testid="`key-group-order-item-${group.id}`"
+        >
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gray-100 font-semibold text-gray-600 dark:bg-dark-700 dark:text-gray-300">{{ (primaryGroup ? 2 : 1) + idx }}</span>
+            <span class="truncate text-gray-700 dark:text-gray-200">{{ group.name }}</span>
+          </span>
+          <span class="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              class="rounded border border-gray-200 px-1.5 py-0.5 text-[11px] text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-600 dark:text-gray-300 dark:hover:bg-dark-700"
+              :disabled="idx === 0"
+              :aria-label="t('keys.moveGroupUp')"
+              :data-testid="`move-group-up-${group.id}`"
+              @click="moveGroup(group.id, -1)"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="rounded border border-gray-200 px-1.5 py-0.5 text-[11px] text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-600 dark:text-gray-300 dark:hover:bg-dark-700"
+              :disabled="idx === orderedAdditionalGroups.length - 1"
+              :aria-label="t('keys.moveGroupDown')"
+              :data-testid="`move-group-down-${group.id}`"
+              @click="moveGroup(group.id, 1)"
+            >
+              ↓
+            </button>
+          </span>
+        </li>
+      </ol>
+    </div>
     <div class="max-h-60 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-dark-600">
       <label
         v-for="group in visibleGroups"
@@ -74,6 +128,17 @@ const { t } = useI18n()
 const platform = ref<GroupPlatform | ''>('')
 const sortOrder = ref<'default' | 'asc' | 'desc'>('default')
 const availableGroups = computed(() => props.groups.filter(group => group.id !== props.primaryGroupId))
+const primaryGroup = computed(() => props.primaryGroupId === null ? null : (props.groups.find(group => group.id === props.primaryGroupId) ?? null))
+const orderedAdditionalGroups = computed(() => {
+  const byID = new Map(props.groups.map(group => [group.id, group]))
+  const out: Group[] = []
+  for (const id of props.modelValue) {
+    if (id === props.primaryGroupId) continue
+    const group = byID.get(id)
+    if (group) out.push(group)
+  }
+  return out
+})
 const platforms = computed(() => [...new Set(availableGroups.value.map(group => group.platform))])
 const selectedIDs = computed(() => new Set([
   ...props.modelValue,
@@ -96,5 +161,17 @@ const isDisabled = (id: number) => !props.modelValue.includes(id) && selectedIDs
 const toggleGroup = (id: number, checked: boolean) => {
   if (checked && (isDisabled(id) || props.modelValue.includes(id))) return
   emit('update:modelValue', checked ? [...props.modelValue, id] : props.modelValue.filter(value => value !== id))
+}
+const moveGroup = (id: number, delta: -1 | 1) => {
+  const ordered = orderedAdditionalGroups.value.map(group => group.id)
+  const index = ordered.indexOf(id)
+  const targetIndex = index + delta
+  if (index < 0 || targetIndex < 0 || targetIndex >= ordered.length) return
+  const next = [...ordered]
+  ;[next[index], next[targetIndex]] = [next[targetIndex], next[index]]
+  const knownSet = new Set(ordered)
+  const preservedPrimary = props.modelValue.filter(value => value === props.primaryGroupId)
+  const preservedUnknown = props.modelValue.filter(value => value !== props.primaryGroupId && !knownSet.has(value))
+  emit('update:modelValue', [...preservedPrimary, ...next, ...preservedUnknown])
 }
 </script>

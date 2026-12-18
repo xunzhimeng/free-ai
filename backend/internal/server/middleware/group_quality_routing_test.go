@@ -47,10 +47,9 @@ func TestGroupQualityActualHTTPAndWSHandshake(t *testing.T) {
 				router.Handle(method, "/v1/responses", func(c *gin.Context) {
 					selected, err := selectAPIKeyRequestGroup(c, svc, nil, cfg, key, false)
 					require.NoError(t, err)
-					want := int64(2)
-					if enabled && transport != "ws-no-model" && transport != "history" {
-						want = 1
-					}
+					// Default ordered routing selects group 1 (configured first) even when group 2 is cheaper;
+					// quality routing also selects group 1 when quality is unknown and order breaks ties.
+					want := int64(1)
 					require.Equal(t, want, *selected.GroupID)
 					// Simulate per-turn/queued authorization on changed quality/price. The
 					// admission seam pins the original group, so billing/history do not move.

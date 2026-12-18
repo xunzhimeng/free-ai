@@ -17,7 +17,9 @@ func RequestBodyLimit(maxBytes int64, budgets ...*pkghttputil.BodyMemoryBudget) 
 			defer release()
 			c.Request = c.Request.WithContext(ctx)
 		}
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
+		if _, preread := c.Request.Body.(*pkghttputil.PrereadBody); !preread {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
+		}
 		c.Next()
 	}
 }

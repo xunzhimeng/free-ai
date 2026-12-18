@@ -164,7 +164,11 @@ export default {
     groupRateAscending: '倍率从低到高',
     groupRateDescending: '倍率从高到低',
     groupSelectionSummary: '显示 {visible} 个分组 · 已选 {selected}/{max}（含主分组）',
-    multiGroupHint: '每次请求按站点策略选择可用分组，并按实际使用分组的当前价格计费；各组倍率可能不同。最多选择 20 个分组。',
+    groupFailoverOrder: '故障切换顺序（按序优先，前组异常自动切下一组）',
+    primaryGroupBadge: '主',
+    moveGroupUp: '上移',
+    moveGroupDown: '下移',
+    multiGroupHint: '请求按「主分组 → 备用分组」顺序优先调度，当前分组异常或不可用时自动切换至下一个分组，并按实际使用分组的当前价格计费。最多选择 20 个分组。',
     multiGroupCount: '自动分配 · {count} 个分组',
     providerLabel: '厂商',
     providers: {

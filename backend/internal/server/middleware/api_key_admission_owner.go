@@ -57,17 +57,73 @@ func nextWithAPIKeyAdmissionOwner(c *gin.Context, apiKeyService *service.APIKeyS
 	}
 	requestCtx := c.Request.Context()
 	nextWithAPIKeyAdmissionLookup(c, lookup, credential, trustedClientIP, key, googleStyle)
-	// Reconsider failed sessions on their next request; never move a request
-	// after admission/output or reinterpret a live WS connection's history.
+	// Reconsider failed sessions on their next request; update ordered
+	// multi-group health cooldowns and signal the outer failover wrapper when
+	// a group/upstream failure happened before response headers committed.
 	if requestCtx.Err() == nil {
 		_, streamFailed := service.GetOpsStreamError(c)
-		if c.Writer.Status() >= 500 || c.Writer.Status() == 429 || streamFailed {
+		status := c.Writer.Status()
+		if status >= 500 || status == http.StatusTooManyRequests || streamFailed {
 			if value, ok := c.Get("api_key.group_route_request"); ok {
 				if request, ok := value.(*service.GroupRouteRequest); ok {
 					request.ForgetOnFailure(requestCtx)
 				}
 			}
 		}
+		if apiKeyService != nil && key != nil && len(key.ConfiguredGroupIDs()) > 1 && key.GroupID != nil {
+			if rawModel, routed := c.Get("api_key.selected_group_model"); routed {
+				selectedModel, _ := rawModel.(string)
+				if status >= 200 && status < 300 && !streamFailed {
+					apiKeyService.RecordAPIKeyGroupSuccess(*key.GroupID, selectedModel)
+				} else if groupFailed, canReplay := classifyGroupAttemptFailure(c, requestCtx, status, streamFailed); groupFailed {
+					apiKeyService.RecordAPIKeyGroupFailure(*key.GroupID, selectedModel)
+					if canReplay {
+						if failoverState := service.GroupFailoverStateFromContext(requestCtx); failoverState != nil {
+							failoverState.RetryableFailure = true
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func classifyGroupAttemptFailure(c *gin.Context, requestCtx context.Context, status int, streamFailed bool) (groupFailed bool, canReplay bool) {
+	if c == nil || c.Request == nil || (requestCtx != nil && requestCtx.Err() != nil) {
+		return false, false
+	}
+	if service.APIKeySlotLeaseLost(c.Request.Context()) {
+		return false, false
+	}
+	if service.HasOpsClientBusinessLimited(c) {
+		return false, false
+	}
+	upstreamFailure := service.HasOpsUpstreamFailure(c)
+	capacityFailure := service.HasOpsRoutingCapacityLimited(c)
+
+	if streamFailed {
+		return upstreamFailure || capacityFailure || status >= 500 || status == http.StatusTooManyRequests, false
+	}
+	switch status {
+	case http.StatusTooManyRequests:
+		// Only upstream/group-capacity 429 triggers group failover; user/key quota,
+		// user RPM, and user concurrency limits must not switch or cool down the group.
+		if upstreamFailure || capacityFailure {
+			return true, true
+		}
+		return false, false
+	case http.StatusBadGateway, http.StatusGatewayTimeout, statusUpstreamOverloaded:
+		return true, true
+	case http.StatusServiceUnavailable, http.StatusInternalServerError:
+		// Require an upstream or group-capacity signal so local/pod 503s (body memory
+		// budget, billing/Redis outage, settlement errors, lease loss) never cool down
+		// a healthy group or replay an already-billed side effect.
+		if upstreamFailure || capacityFailure {
+			return true, true
+		}
+		return false, false
+	default:
+		return false, false
 	}
 }
 

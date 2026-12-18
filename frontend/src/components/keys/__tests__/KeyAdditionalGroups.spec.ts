@@ -59,4 +59,14 @@ describe('Additional key groups', () => {
     await wrapper.setProps({ modelValue: [1, 2] })
     expect(wrapper.get<HTMLInputElement>('input[value="4"]').element.disabled).toBe(false)
   })
+
+  it('displays failover order and reorders backup groups via up/down controls', async () => {
+    const wrapper = setup({ modelValue: [3, 2, 4], primaryGroupId: 1 })
+    expect(wrapper.find('[data-testid="key-group-order"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="move-group-up-2"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([[2, 3, 4]])
+    await wrapper.setProps({ modelValue: [2, 3, 4] })
+    await wrapper.get('[data-testid="move-group-down-3"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([[2, 4, 3]])
+  })
 })

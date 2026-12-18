@@ -3019,6 +3019,7 @@ func (h *GatewayHandler) maybeLogCompatibilityFallbackMetrics(reqLog *zap.Logger
 }
 
 func (h *GatewayHandler) submitUsageRecordTask(parent context.Context, task service.UsageRecordTask) {
+	service.MarkGroupFailoverUsageRecorded(parent)
 	if service.TeamRequestFromContext(parent).Personal() {
 		h.submitMandatoryUsageRecordTask(parent, task)
 		return
@@ -3056,6 +3057,7 @@ func (h *GatewayHandler) submitUsageRecordTask(parent context.Context, task serv
 
 // submitMandatoryUsageRecordTask never silently drops billing work on pool overflow.
 func (h *GatewayHandler) submitMandatoryUsageRecordTask(parent context.Context, task service.UsageRecordTask) {
+	service.MarkGroupFailoverUsageRecorded(parent)
 	if task == nil {
 		return
 	}

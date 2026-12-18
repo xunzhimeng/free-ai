@@ -924,7 +924,7 @@ func (r *apiKeyRepository) ClearGroupIDByGroupID(ctx context.Context, groupID in
 			DELETE FROM api_key_groups WHERE group_id = $1
 		)
 		UPDATE api_keys k SET group_id = (
-			SELECT MIN(g.group_id) FROM api_key_groups g WHERE g.api_key_id = k.id AND g.group_id <> $1
+			SELECT g.group_id FROM api_key_groups g WHERE g.api_key_id = k.id AND g.group_id <> $1 ORDER BY g.sort_order ASC, g.group_id ASC LIMIT 1
 		), updated_at = NOW()
 		WHERE k.group_id = $1 AND k.deleted_at IS NULL`, groupID)
 	if err != nil {
@@ -945,9 +945,13 @@ func (r *apiKeyRepository) UpdateGroupIDByUserAndGroup(ctx context.Context, user
 			FOR UPDATE
 		), removed AS (
 			DELETE FROM api_key_groups g USING candidates c WHERE g.api_key_id = c.id AND g.group_id = $2
+			RETURNING g.api_key_id, g.sort_order
 		), inserted AS (
-			INSERT INTO api_key_groups (api_key_id, group_id)
-			SELECT id, $3 FROM candidates WHERE group_id IS DISTINCT FROM $2 AND group_id IS DISTINCT FROM $3
+			INSERT INTO api_key_groups (api_key_id, group_id, sort_order)
+			SELECT c.id, $3, COALESCE(r.sort_order, 0)
+			FROM candidates c
+			LEFT JOIN removed r ON r.api_key_id = c.id
+			WHERE c.group_id IS DISTINCT FROM $2 AND c.group_id IS DISTINCT FROM $3
 			ON CONFLICT DO NOTHING
 		)
 		UPDATE api_keys k SET group_id = CASE WHEN k.group_id = $2 THEN $3 ELSE k.group_id END, updated_at = NOW()

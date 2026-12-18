@@ -234,7 +234,7 @@ func TestDeepseekMultiGroupAuthBeforeMultipartRead(t *testing.T) {
 		groups.groups[id] = &service.Group{ID: id, Status: service.StatusActive, Hydrated: true, Platform: platform, RateMultiplier: []float64{0.1, 3, 1, 2}[i]}
 	}
 	groups.groups[3].BlockSubagents = true
-	key := &service.APIKey{ID: 8, Key: "deepseek-route-key", Group: groups.groups[1], GroupID: new(int64(1)), GroupIDs: []int64{1, 2, 3, 4}, UserID: 7, Status: service.StatusActive, ConcurrencyLimit: 1, User: &service.User{ID: 7, Concurrency: 1, Status: service.StatusActive, Balance: 5}}
+	key := &service.APIKey{ID: 8, Key: "deepseek-route-key", Group: groups.groups[1], GroupID: new(int64(1)), GroupIDs: []int64{1, 3, 4, 2}, UserID: 7, Status: service.StatusActive, ConcurrencyLimit: 1, User: &service.User{ID: 7, Concurrency: 1, Status: service.StatusActive, Balance: 5}}
 	cfg := &config.Config{RunMode: config.RunModeSimple, Gateway: config.GatewayConfig{MaxBodySize: 1024 * 1024, TextMaxBodySize: 2048}}
 	keys := service.NewAPIKeyService(&deepseekRouteKeys{keyBillingRouteAPIKeyRepo{apiKey: key}}, nil, groups, nil, nil, nil, cfg)
 	acc := service.Account{ID: 10, GroupIDs: []int64{2}, Platform: service.PlatformDeepseek, Type: service.AccountTypeAPIKey, Status: service.StatusActive, Schedulable: true, Concurrency: 1, Credentials: map[string]any{"api_key": "fixture"}}

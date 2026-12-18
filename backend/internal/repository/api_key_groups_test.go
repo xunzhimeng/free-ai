@@ -73,3 +73,40 @@ func TestAPIKeyGroupsOmitLegacySoftDeletedAdditionalBinding(t *testing.T) {
 	require.Equal(t, "saved-after-deletion", got.Name)
 	require.Equal(t, []int64{primary.ID, inactive.ID}, got.GroupIDs)
 }
+
+func TestAPIKeyGroupsPreserveConfiguredFailoverOrder(t *testing.T) {
+	repo, client := newAPIKeyRepoSQLite(t)
+	ctx := context.Background()
+	user := mustCreateAPIKeyRepoUser(t, ctx, client, "ordered-group@test.invalid")
+	first, err := client.Group.Create().SetName("order-first").Save(ctx)
+	require.NoError(t, err)
+	second, err := client.Group.Create().SetName("order-second").Save(ctx)
+	require.NoError(t, err)
+	third, err := client.Group.Create().SetName("order-third").Save(ctx)
+	require.NoError(t, err)
+	require.Greater(t, third.ID, second.ID)
+
+	// Explicitly place higher ID (third) ahead of lower ID (second).
+	wantOrder := []int64{first.ID, third.ID, second.ID}
+	key := &service.APIKey{
+		UserID:   user.ID,
+		Key:      "sk-ordered-group-test",
+		Name:     "ordered",
+		Status:   service.StatusActive,
+		GroupID:  &first.ID,
+		GroupIDs: wantOrder,
+	}
+	require.NoError(t, repo.Create(ctx, key))
+
+	got, err := repo.GetByID(ctx, key.ID)
+	require.NoError(t, err)
+	require.Equal(t, wantOrder, got.GroupIDs)
+
+	// Reordering extras must persist the updated order.
+	reordered := []int64{first.ID, second.ID, third.ID}
+	got.GroupIDs = reordered
+	require.NoError(t, repo.Update(ctx, got, service.APIKeyUpdateFields{GroupID: true}))
+	got, err = repo.GetByID(ctx, key.ID)
+	require.NoError(t, err)
+	require.Equal(t, reordered, got.GroupIDs)
+}

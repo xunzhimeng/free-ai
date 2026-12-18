@@ -44,6 +44,9 @@ func (h *OpenAIGatewayHandler) handleOpenAIRPMForwardError(c *gin.Context, err e
 	if !isOpenAIRPMError(err) {
 		return false
 	}
+	if errors.Is(err, service.ErrOpenAIRPMExhausted) {
+		markOpsRoutingCapacityLimited(c)
+	}
 	admission := openAIRPMAdmission{}
 	admission.retryAfter(c, err)
 	cls := classifySelectionFailureError(err, noAccountErrorClassification{})

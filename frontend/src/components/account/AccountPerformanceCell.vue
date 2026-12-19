@@ -1,7 +1,13 @@
 <template>
-  <div class="min-w-[190px] max-w-[260px] text-[11px] leading-tight" :title="t('accountPerformance.semantics', { minutes: windowMinutes })">
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5" :title="summaryTooltip">
-      <span v-for="line in lines" :key="line.key" :data-metric="line.key" class="inline-flex items-center gap-1 whitespace-nowrap">
+  <div class="min-w-[200px] max-w-[244px] text-[11px] leading-tight" :title="t('accountPerformance.semantics', { minutes: windowMinutes })">
+    <div class="grid grid-cols-2 gap-x-2.5 gap-y-0.5" :title="summaryTooltip">
+      <span
+        v-for="line in lines"
+        :key="line.key"
+        :data-metric="line.key"
+        class="inline-flex min-w-0 items-center gap-1 whitespace-nowrap"
+        :class="line.key === 'upstream' ? 'col-span-2' : ''"
+      >
         <span class="inline-flex items-center text-gray-500 dark:text-gray-400">
           {{ line.label }}
           <template v-if="line.key === 'cache'">

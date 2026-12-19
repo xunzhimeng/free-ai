@@ -11,60 +11,62 @@
         </div>
       </template>
       <template v-if="isProxyList" #filters>
-        <section class="mb-3 space-y-2 rounded-xl border border-gray-200 p-3 dark:border-dark-700" data-testid="oauth-pool-management">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+        <section class="mb-2.5 space-y-1 rounded-xl border border-slate-300/80 bg-white/80 p-2.5 dark:border-white/15 dark:bg-dark-800/70" data-testid="oauth-pool-management">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="font-medium">{{ oauthPoolLoading ? t('common.loading') : t('autoConfig.oauthPool.summary', { count: oauthPoolIds.length }) }}</h2>
-              <NewFeatureBadge :notice-id="NEW_FEATURE_NOTICES.oauthProxyPoolManagement" :user-id="authStore.user?.id" />
+              <h2 class="text-sm font-medium">{{ oauthPoolLoading ? t('common.loading') : t('autoConfig.oauthPool.summary', { count: oauthPoolIds.length }) }}</h2>
+              <NewFeatureBadge :notice-id="NEW_FEATURE_NOTICES.oauthProxyPoolManagement" :user-id="authStore.user?.id" compact />
+              <NewFeatureBadge v-if="authStore.isAdmin" :notice-id="NEW_FEATURE_NOTICES.proxyExitObservation" :user-id="authStore.user?.id" compact />
+              <NewFeatureBadge v-if="authStore.isAdmin" :notice-id="NEW_FEATURE_NOTICES.oauthDailyProxyUsage" :user-id="authStore.user?.id" compact />
             </div>
             <div class="flex flex-wrap gap-2">
-              <button v-if="activeManagementTab === 'proxies'" type="button" data-testid="oauth-pool-add" class="btn btn-secondary" :disabled="oauthPoolLoading || oauthPoolSaving || oauthPoolFailed || loading" @click="changePool('add')">{{ t(selectedCount ? 'autoConfig.oauthPool.addSelected' : 'autoConfig.oauthPool.addFiltered') }}</button>
-              <button v-if="missingPoolIds.length" type="button" data-testid="oauth-pool-cleanup" class="btn btn-secondary" :disabled="oauthPoolSaving || oauthPoolLoading || loading" @click="removeMissingPoolMembers">{{ t('autoConfig.oauthPool.removeMissing', { count: missingPoolIds.length }) }}</button>
-              <button type="button" data-testid="oauth-pool-remove" class="btn btn-secondary" :disabled="oauthPoolLoading || oauthPoolSaving || oauthPoolFailed || loading" @click="changePool('remove')">{{ t(selectedCount ? 'autoConfig.oauthPool.removeSelected' : 'autoConfig.oauthPool.removeFiltered') }}</button>
+              <button v-if="activeManagementTab === 'proxies'" type="button" data-testid="oauth-pool-add" class="btn btn-secondary btn-sm" :disabled="oauthPoolLoading || oauthPoolSaving || oauthPoolFailed || loading" @click="changePool('add')">{{ t(selectedCount ? 'autoConfig.oauthPool.addSelected' : 'autoConfig.oauthPool.addFiltered') }}</button>
+              <button v-if="missingPoolIds.length" type="button" data-testid="oauth-pool-cleanup" class="btn btn-secondary btn-sm" :disabled="oauthPoolSaving || oauthPoolLoading || loading" @click="removeMissingPoolMembers">{{ t('autoConfig.oauthPool.removeMissing', { count: missingPoolIds.length }) }}</button>
+              <button type="button" data-testid="oauth-pool-remove" class="btn btn-secondary btn-sm" :disabled="oauthPoolLoading || oauthPoolSaving || oauthPoolFailed || loading" @click="changePool('remove')">{{ t(selectedCount ? 'autoConfig.oauthPool.removeSelected' : 'autoConfig.oauthPool.removeFiltered') }}</button>
             </div>
           </div>
-          <p class="text-xs text-gray-500">{{ t('autoConfig.oauthPool.actionHint') }}</p>
-          <p v-if="oauthPoolFailed" role="alert" class="text-sm text-red-600">{{ t('autoConfig.oauthPool.loadingFailed') }}</p>
-          <p v-if="oauthPoolNotice" role="status" class="text-sm text-emerald-600">{{ oauthPoolNotice }}</p>
+          <p class="text-[11px] text-slate-500 dark:text-dark-400">{{ t('autoConfig.oauthPool.actionHint') }}</p>
+          <p v-if="oauthPoolFailed" role="alert" class="text-xs text-red-600">{{ t('autoConfig.oauthPool.loadingFailed') }}</p>
+          <p v-if="oauthPoolNotice" role="status" class="text-xs text-emerald-600">{{ oauthPoolNotice }}</p>
         </section>
-        <div class="flex flex-wrap items-center gap-3">
-<NewFeatureBadge v-if="authStore.isAdmin" :notice-id="NEW_FEATURE_NOTICES.proxyExitObservation" :user-id="authStore.user?.id" />
-          <NewFeatureBadge v-if="authStore.isAdmin" :notice-id="NEW_FEATURE_NOTICES.oauthDailyProxyUsage" :user-id="authStore.user?.id" />
-          <!-- Left: Search + Filters -->
-          <div class="relative w-full sm:w-64">
-            <Icon
-              name="search"
-              size="md"
-              class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-            />
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.proxies.searchProxies')"
-              class="input pl-10"
-              @input="handleSearch"
-            />
+        <div class="flex flex-col-reverse gap-2.5">
+          <!-- Filters row -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-64">
+              <Icon
+                name="search"
+                size="md"
+                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+              />
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.proxies.searchProxies')"
+                class="input pl-10"
+                @input="handleSearch"
+              />
+            </div>
+
+            <div class="w-full sm:w-40">
+              <Select
+                v-model="filters.protocol"
+                :options="protocolOptions"
+                :placeholder="t('admin.proxies.allProtocols')"
+                @change="handleFilterChange"
+              />
+            </div>
+            <div class="w-full sm:w-36">
+              <Select
+                v-model="filters.status"
+                :options="statusOptions"
+                :placeholder="t('admin.proxies.allStatus')"
+                @change="handleFilterChange"
+              />
+            </div>
           </div>
 
-          <div class="w-full sm:w-40">
-            <Select
-              v-model="filters.protocol"
-              :options="protocolOptions"
-              :placeholder="t('admin.proxies.allProtocols')"
-              @change="handleFilterChange"
-            />
-          </div>
-          <div class="w-full sm:w-36">
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              :placeholder="t('admin.proxies.allStatus')"
-              @change="handleFilterChange"
-            />
-          </div>
-
-          <!-- Right: All action buttons -->
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+          <!-- Actions row -->
+          <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
             <button
               @click="loadProxies"
               :disabled="loading"
@@ -230,7 +232,7 @@
                 </span>
                 <span v-else class="text-sm text-gray-400">-</span>
               </div>
-              <span v-if="row.ip_address" class="font-mono text-xs text-gray-500 dark:text-gray-400">
+              <span v-if="row.ip_address && row.ip_address !== row.host" class="font-mono text-xs text-gray-500 dark:text-gray-400">
                 {{ row.ip_address }}
               </span>
             </div>

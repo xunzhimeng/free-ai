@@ -1095,35 +1095,35 @@ tbody tr:hover .sticky-col {
   background-color: rgb(24 33 52);
 }
 
-/* 柔和的 sticky 列分隔线，仅在可滚动时强化阴影 */
+/* 清晰的 sticky 列分隔线，仅在可滚动时强化阴影 */
 .is-scrollable .sticky-col-left,
 .is-scrollable .sticky-col-left-second {
-  border-right: 1px solid rgb(203 213 225 / 0.75);
+  border-right: 1px solid rgb(148 163 184 / 0.55);
 }
 
 .dark .is-scrollable .sticky-col-left,
 .dark .is-scrollable .sticky-col-left-second {
-  border-right: 1px solid rgb(255 255 255 / 0.08);
+  border-right: 1px solid rgb(255 255 255 / 0.14);
 }
 
 .is-scrollable .sticky-col-right {
-  border-left: 1px solid rgb(203 213 225 / 0.75);
+  border-left: 1px solid rgb(148 163 184 / 0.55);
 }
 
 .dark .is-scrollable .sticky-col-right {
-  border-left: 1px solid rgb(255 255 255 / 0.08);
+  border-left: 1px solid rgb(255 255 255 / 0.14);
 }
 
-/* 阴影只在可滚动时显示（收窄为克制的 6px 边缘投影） */
+/* 阴影只在可滚动时显示（清晰 8px 边缘投影，避免滚动文字撞进固定列） */
 .is-scrollable .sticky-col-left::after {
   content: '';
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 6px;
+  width: 8px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(15, 23, 42, 0.05), transparent);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.08), transparent);
   pointer-events: none;
 }
 
@@ -1134,9 +1134,9 @@ tbody tr:hover .sticky-col {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 6px;
+  width: 8px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(15, 23, 42, 0.05), transparent);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.08), transparent);
   pointer-events: none;
 }
 
@@ -1147,20 +1147,20 @@ tbody tr:hover .sticky-col {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 6px;
+  width: 8px;
   transform: translateX(-100%);
-  background: linear-gradient(to left, rgba(15, 23, 42, 0.05), transparent);
+  background: linear-gradient(to left, rgba(15, 23, 42, 0.08), transparent);
   pointer-events: none;
 }
 
 /* 暗色模式阴影 */
 .dark .is-scrollable .sticky-col-left::after,
 .dark .is-scrollable .sticky-col-left-second::after {
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.28), transparent);
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.35), transparent);
 }
 
 .dark .is-scrollable .sticky-col-right::before {
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.28), transparent);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.35), transparent);
 }
 </style>
 

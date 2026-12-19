@@ -7,7 +7,7 @@
           <!-- Left: Search + Active Filters -->
           <div class="flex min-w-0 basis-full flex-wrap items-center gap-3 md:basis-auto md:flex-1">
             <!-- Search Box -->
-            <div class="relative w-full md:w-64">
+            <div class="relative w-full md:w-80">
               <Icon
                 name="search"
                 size="md"
@@ -641,10 +641,7 @@
 
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
-              <div v-if="creditAuth.isAdmin" class="flex items-center gap-1">
-                <button type="button" class="rounded-lg p-1.5 text-xs text-amber-700 hover:bg-amber-50 dark:text-amber-300" @click="autoCreditUser = row">{{ t('autoCredit.title') }}</button>
-                <NewFeatureBadge :notice-id="NEW_FEATURE_NOTICES.vipAutoCredit" :user-id="creditAuth.user?.id" compact />
-              </div>
+              <button v-if="creditAuth.isAdmin" type="button" class="rounded-lg px-2 py-1 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-900/20" @click="autoCreditUser = row">{{ t('autoCredit.title') }}</button>
               <!-- Edit Button -->
               <button
                 type="button"

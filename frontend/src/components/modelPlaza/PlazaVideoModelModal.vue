@@ -36,7 +36,7 @@
         </code>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-gray-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-white/10 dark:text-dark-300 dark:hover:text-primary-400"
+          class="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-0.5 text-gray-700 transition hover:border-primary-400 hover:text-primary-600 dark:border-white/20 dark:text-dark-200 dark:hover:text-primary-400"
           @click="copyText(model.id, 'id')"
         >
           <Icon :name="copiedKey === 'id' ? 'check' : 'copy'" size="xs" :class="{ 'text-emerald-500': copiedKey === 'id' }" />
@@ -56,7 +56,7 @@
       <!-- Clean Two-Column Layout (flat inner panels inside opaque elevated modal -> zero bleed) -->
       <div class="grid gap-4 lg:grid-cols-2">
         <!-- Left: Price Estimator -->
-        <div class="space-y-3 rounded-2xl border border-gray-200/80 bg-slate-50/90 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+        <div class="space-y-3 rounded-2xl border border-slate-300/85 bg-slate-50/90 p-3.5 dark:border-white/20 dark:bg-white/[0.04]">
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('modelPlaza.videoModal.estimatorTitle') }}
           </h4>
@@ -74,7 +74,7 @@
                 :class="
                   selectedMode === cap
                     ? 'bg-primary-600 text-white shadow-sm'
-                    : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
+                    : 'bg-white text-gray-700 ring-1 ring-slate-300 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/20'
                 "
                 @click="selectedMode = cap"
               >
@@ -97,7 +97,7 @@
                   :class="
                     selectedResolution === res
                       ? 'bg-primary-600 text-white shadow-sm'
-                      : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
+                      : 'bg-white text-gray-700 ring-1 ring-slate-300 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/20'
                   "
                   @click="selectedResolution = res"
                 >
@@ -119,7 +119,7 @@
                   :class="
                     selectedSeconds === sec
                       ? 'bg-primary-600 text-white shadow-sm'
-                      : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
+                      : 'bg-white text-gray-700 ring-1 ring-slate-300 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/20'
                   "
                   @click="selectedSeconds = sec"
                 >
@@ -156,7 +156,7 @@
                 :class="
                   selectedAspect === ratio
                     ? 'bg-primary-600 text-white shadow-sm'
-                    : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
+                    : 'bg-white text-gray-700 ring-1 ring-slate-300 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/20'
                 "
                 @click="selectedAspect = ratio"
               >
@@ -189,7 +189,7 @@
 
           <!-- Solid Elevated Breakdown Card -->
           <div
-            class="rounded-xl border border-primary-500/20 bg-white p-3 dark:border-primary-400/25 dark:bg-dark-900"
+            class="rounded-xl border border-primary-500/35 bg-white p-3 dark:border-primary-400/35 dark:bg-dark-900"
             data-testid="video-estimate-summary"
           >
             <template v-if="estimate">

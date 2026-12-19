@@ -12,7 +12,7 @@
     ></span>
 
     <!-- Collapsible Group Header -->
-    <header :class="{ 'border-b border-gray-900/[0.06] dark:border-white/[0.07]': isExpanded }">
+    <header :class="{ 'border-b border-slate-200 dark:border-white/15': isExpanded }">
       <button
         type="button"
         class="flex w-full items-center justify-between gap-3 px-4 py-3 pl-5 text-left transition-colors hover:bg-gray-900/[0.025] dark:hover:bg-white/[0.03]"

@@ -1,9 +1,9 @@
 <template>
-  <div class="grid min-w-0 w-full grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+  <div class="grid min-w-0 w-full grid-cols-2 items-center gap-1.5 sm:flex sm:flex-wrap">
     <SearchInput
       :model-value="searchQuery"
       :placeholder="t('admin.accounts.searchAccounts')"
-      class="col-span-2 min-w-0 w-full sm:w-56"
+      class="col-span-2 min-w-0 w-full sm:w-[216px] 2xl:w-64"
       @update:model-value="$emit('update:searchQuery', $event)"
       @search="$emit('change')"
     />

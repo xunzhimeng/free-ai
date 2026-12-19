@@ -15,12 +15,12 @@
     --glass-card-bg: rgb(255 255 255 / 0.98);
     --glass-popover-bg: rgb(255 255 255 / 0.96);
     --glass-modal-bg: rgb(255 255 255);
-    --glass-border: rgb(15 23 42 / 0.14);
-    --glass-hairline: rgb(15 23 42 / 0.14);
+    --glass-border: rgb(15 23 42 / 0.22);
+    --glass-hairline: rgb(15 23 42 / 0.22);
     --glass-outline: transparent;
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
-    --glass-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 12px -4px rgb(15 23 42 / 0.08);
-    --glass-shadow-hover: 0 6px 18px -6px rgb(var(--c-primary-600, 13 148 136) / 0.18), 0 10px 24px -10px rgb(15 23 42 / 0.12);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.88);
+    --glass-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 6px 16px -6px rgb(15 23 42 / 0.12);
+    --glass-shadow-hover: 0 6px 18px -6px rgb(var(--c-primary-600, 13 148 136) / 0.22), 0 12px 26px -10px rgb(15 23 42 / 0.16);
     --glass-blur: blur(14px) saturate(140%);
     --glass-card-blur: none;
     --density-card-px: 1.5rem;
@@ -39,11 +39,11 @@
     --glass-card-bg: rgb(15 23 42 / 0.92);
     --glass-popover-bg: rgb(15 23 42 / 0.96);
     --glass-modal-bg: rgb(15 23 42 / 0.98);
-    --glass-border: rgb(255 255 255 / 0.13);
-    --glass-hairline: rgb(255 255 255 / 0.13);
+    --glass-border: rgb(255 255 255 / 0.20);
+    --glass-hairline: rgb(255 255 255 / 0.20);
     --glass-outline: transparent;
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.09);
-    --glass-shadow: 0 1px 3px rgb(0 0 0 / 0.42), 0 8px 24px -10px rgb(0 0 0 / 0.58);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.11);
+    --glass-shadow: 0 1px 3px rgb(0 0 0 / 0.48), 0 10px 26px -10px rgb(0 0 0 / 0.65);
     --glass-shadow-hover: 0 8px 22px -6px rgb(var(--c-primary-500, 20 184 166) / 0.24), 0 16px 36px -12px rgb(0 0 0 / 0.68);
     --glass-blur: blur(16px) saturate(145%);
     --glass-card-blur: none;
@@ -54,8 +54,8 @@
     --glass-card-bg: rgb(255 255 255 / 0.98);
     --glass-popover-bg: rgb(255 255 255 / 0.97);
     --glass-modal-bg: rgb(255 255 255);
-    --glass-border: rgb(15 23 42 / 0.14);
-    --glass-hairline: rgb(15 23 42 / 0.14);
+    --glass-border: rgb(15 23 42 / 0.22);
+    --glass-hairline: rgb(15 23 42 / 0.22);
     --glass-outline: transparent;
     --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
     --glass-blur: blur(10px) saturate(125%);
@@ -67,8 +67,8 @@
     --glass-card-bg: rgb(15 23 42 / 0.94);
     --glass-popover-bg: rgb(15 23 42 / 0.96);
     --glass-modal-bg: rgb(15 23 42 / 0.98);
-    --glass-border: rgb(255 255 255 / 0.13);
-    --glass-hairline: rgb(255 255 255 / 0.13);
+    --glass-border: rgb(255 255 255 / 0.20);
+    --glass-hairline: rgb(255 255 255 / 0.20);
     --glass-outline: transparent;
     --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
     --glass-blur: blur(10px) saturate(125%);
@@ -80,8 +80,8 @@
     --glass-card-bg: rgb(255 255 255 / 0.90);
     --glass-popover-bg: rgb(255 255 255 / 0.94);
     --glass-modal-bg: rgb(255 255 255 / 0.98);
-    --glass-border: rgb(15 23 42 / 0.15);
-    --glass-hairline: rgb(15 23 42 / 0.15);
+    --glass-border: rgb(15 23 42 / 0.23);
+    --glass-hairline: rgb(15 23 42 / 0.23);
     --glass-outline: transparent;
     --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.90);
     --glass-blur: blur(14px) saturate(145%);
@@ -93,8 +93,8 @@
     --glass-card-bg: rgb(15 23 42 / 0.80);
     --glass-popover-bg: rgb(15 23 42 / 0.92);
     --glass-modal-bg: rgb(15 23 42 / 0.97);
-    --glass-border: rgb(255 255 255 / 0.14);
-    --glass-hairline: rgb(255 255 255 / 0.14);
+    --glass-border: rgb(255 255 255 / 0.22);
+    --glass-hairline: rgb(255 255 255 / 0.22);
     --glass-outline: transparent;
     --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.10);
     --glass-blur: blur(18px) saturate(150%);
@@ -106,8 +106,8 @@
     --glass-card-bg: rgb(255 255 255);
     --glass-popover-bg: rgb(255 255 255);
     --glass-modal-bg: rgb(255 255 255);
-    --glass-border: rgb(203 213 225);
-    --glass-hairline: rgb(203 213 225);
+    --glass-border: rgb(148 163 184 / 0.80);
+    --glass-hairline: rgb(148 163 184 / 0.80);
     --glass-outline: transparent;
     --glass-highlight: inset 0 0 0 transparent;
     --glass-blur: none;
@@ -119,8 +119,8 @@
     --glass-card-bg: rgb(var(--c-neutral-900, 15 23 42));
     --glass-popover-bg: rgb(var(--c-neutral-900, 15 23 42));
     --glass-modal-bg: rgb(var(--c-neutral-900, 15 23 42));
-    --glass-border: rgb(var(--c-neutral-700, 51 65 85) / 0.90);
-    --glass-hairline: rgb(var(--c-neutral-700, 51 65 85) / 0.85);
+    --glass-border: rgb(var(--c-neutral-600, 71 85 105) / 0.90);
+    --glass-hairline: rgb(var(--c-neutral-600, 71 85 105) / 0.90);
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -130,8 +130,8 @@
       --glass-card-bg: rgb(255 255 255);
       --glass-popover-bg: rgb(255 255 255);
       --glass-modal-bg: rgb(255 255 255);
-      --glass-border: rgb(203 213 225);
-      --glass-hairline: rgb(203 213 225);
+      --glass-border: rgb(148 163 184 / 0.80);
+      --glass-hairline: rgb(148 163 184 / 0.80);
       --glass-outline: transparent;
       --glass-highlight: inset 0 0 0 transparent;
       --glass-blur: none;
@@ -144,8 +144,8 @@
       --glass-card-bg: rgb(var(--c-neutral-900, 15 23 42));
       --glass-popover-bg: rgb(var(--c-neutral-900, 15 23 42));
       --glass-modal-bg: rgb(var(--c-neutral-900, 15 23 42));
-      --glass-border: rgb(var(--c-neutral-700, 51 65 85) / 0.90);
-      --glass-hairline: rgb(var(--c-neutral-700, 51 65 85) / 0.85);
+      --glass-border: rgb(var(--c-neutral-600, 71 85 105) / 0.90);
+      --glass-hairline: rgb(var(--c-neutral-600, 71 85 105) / 0.90);
     }
   }
 
@@ -216,7 +216,7 @@
   /* ============ 按钮样式 ============ */
   .btn {
     @apply inline-flex items-center justify-center gap-2;
-    @apply rounded-xl px-4 py-2.5 text-sm font-medium;
+    @apply rounded-xl border border-transparent px-4 py-2.5 text-sm font-medium;
     @apply transition-all duration-200 ease-out;
     @apply focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:ring-offset-2;
     @apply disabled:transform-none disabled:cursor-not-allowed disabled:opacity-50;

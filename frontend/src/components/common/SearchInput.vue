@@ -7,7 +7,7 @@
       ref="inputRef"
       v-model="searchValue"
       type="text"
-      class="input pl-10 pr-12"
+      :class="['input pl-10', modelValue ? 'pr-10' : 'pr-3']"
       :aria-label="placeholder"
       @keydown="handleKeydown"
       :placeholder="placeholder"

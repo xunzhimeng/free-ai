@@ -294,36 +294,36 @@
             <a
               v-if="row.upstream_channel_binding"
               href="/admin/upstream-channels"
-              class="block max-w-[200px] truncate text-[11px] leading-tight transition-colors"
+              class="block max-w-[230px] whitespace-normal break-words text-[11px] leading-tight transition-colors"
               :class="row.upstream_channel_binding.channel ? 'text-primary-600 hover:text-primary-700 dark:text-primary-400' : 'text-slate-400 hover:text-primary-600 dark:text-dark-400'"
               :title="row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound')"
               data-testid="account-current-upstream"
             >{{ row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound') }}</a>
-            <div class="flex max-w-[220px] flex-col leading-tight">
-              <div class="flex min-w-0 items-center gap-1">
+            <div class="flex min-w-[160px] max-w-[230px] flex-col gap-0.5 whitespace-normal leading-snug">
+              <div class="flex min-w-0 items-start gap-1">
                 <HelpTooltip
                   v-if="accountHomepageUrl(row)"
                   :content="accountHomepageUrl(row)"
                   width-class="w-max max-w-sm break-all"
-                  class="-ml-1 min-w-0 self-start"
+                  class="-ml-1 min-w-0 flex-1 self-start"
                 >
                   <template #trigger>
                     <a
                       :href="accountHomepageUrl(row)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="block max-w-[180px] truncate font-medium text-gray-900 decoration-dotted hover:underline dark:text-white"
+                      class="block whitespace-normal break-words [overflow-wrap:anywhere] font-medium text-gray-900 decoration-dotted hover:underline dark:text-white"
                       :title="String(value ?? '')"
                     >
                       {{ value }}
                     </a>
                   </template>
                 </HelpTooltip>
-                <span v-else class="min-w-0 truncate font-medium text-gray-900 dark:text-white" :title="String(value ?? '')">{{ value }}</span>
+                <span v-else class="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] font-medium text-gray-900 dark:text-white" :title="String(value ?? '')">{{ value }}</span>
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
-                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                  class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
                   :title="t('admin.accounts.upstreamBilling.saveGroup')"
                   :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
                   :disabled="syncingUpstreamGroup.has(row.id)"
@@ -334,7 +334,7 @@
               </div>
               <span
                 v-if="accountDisplayEmail(row)"
-                class="block max-w-[210px] truncate text-[11px] leading-tight text-gray-500 dark:text-gray-400"
+                class="block whitespace-normal break-all text-[11px] leading-tight text-gray-500 dark:text-gray-400"
                 :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
               >
                 {{ accountDisplayEmail(row) }}
@@ -408,7 +408,7 @@
             />
           </template>
           <template #cell-groups="{ row }">
-            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="2" />
+            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="6" />
           </template>
           <template #header-usage="{ column }">
             <div class="flex items-center">
@@ -417,6 +417,7 @@
             </div>
           </template>
           <template #cell-usage="{ row }">
+            <div class="min-w-[144px]">
             <AccountUsageCell
               :account="row"
               :notice-user-id="authStore.isAdmin ? authStore.user?.id : null"
@@ -432,6 +433,7 @@
               @account-updated="handleAccountUpdated"
               @usage-loaded="handleAccountUsageLoaded(row.id, $event)"
             />
+            </div>
           </template>
           <template #cell-proxy="{ row }">
             <div class="flex flex-col gap-0.5 leading-tight">

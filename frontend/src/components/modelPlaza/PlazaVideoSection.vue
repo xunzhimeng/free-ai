@@ -25,7 +25,7 @@
 
       <!-- View Switcher: Cards | Table -->
       <div
-        class="inline-flex items-center rounded-xl border border-gray-900/[0.08] bg-white/75 p-0.5 dark:border-white/10 dark:bg-dark-900/60"
+        class="inline-flex items-center rounded-xl border border-slate-300/85 bg-white/90 p-0.5 shadow-sm dark:border-white/20 dark:bg-dark-900/70"
         role="group"
       >
         <button
@@ -129,7 +129,7 @@
       data-testid="plaza-video-table"
     >
       <table class="w-full min-w-[760px] table-auto border-collapse text-xs tabular-nums">
-        <thead class="sticky top-0 z-10 border-b border-gray-900/[0.06] bg-[#f7f9fd] text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:border-white/[0.07] dark:bg-[#0e1526] dark:text-dark-400">
+        <thead class="sticky top-0 z-10 border-b border-slate-200 bg-[#f7f9fd] text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:border-white/15 dark:bg-[#0e1526] dark:text-dark-400">
           <tr>
             <th class="py-2.5 pl-4 pr-3 text-left">{{ t('modelPlaza.video.table.model') }}</th>
             <th class="px-3 py-2.5 text-left">{{ t('modelPlaza.video.table.family') }}</th>
@@ -140,7 +140,7 @@
             <th class="py-2.5 pl-3 pr-4 text-right">{{ t('modelPlaza.video.table.action') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-900/[0.05] dark:divide-white/[0.06]">
+        <tbody class="divide-y divide-slate-200/80 dark:divide-white/10">
           <tr
             v-for="model in filteredModels"
             :key="model.id"
@@ -222,7 +222,7 @@
         v-for="model in filteredModels"
         :key="model.id"
         :data-testid="`video-model-card-${model.id}`"
-        class="glass-card card-hover group flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300/80 dark:hover:border-primary-500/40"
+        class="glass-card card-hover group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-300/90 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-500/70 dark:border-white/20 dark:hover:border-primary-400/60"
         @click="emit('select', model)"
       >
         <div class="space-y-2.5">
@@ -287,14 +287,14 @@
             <span
               v-for="res in model.resolutions"
               :key="res"
-              class="rounded border border-gray-900/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-gray-600 dark:border-white/10 dark:text-dark-300"
+              class="rounded border border-slate-300/85 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:border-white/20 dark:text-dark-200"
             >
               {{ res }}
             </span>
           </div>
         </div>
 
-        <div class="mt-3 flex items-end justify-between gap-2 border-t border-gray-900/[0.06] pt-2.5 dark:border-white/[0.08]">
+        <div class="mt-3 flex items-end justify-between gap-2 border-t border-slate-200 pt-2.5 dark:border-white/15">
           <div class="min-w-0">
             <span class="block text-[10px] uppercase tracking-wider text-gray-400 dark:text-dark-500">
               {{ t('modelPlaza.video.startingFrom') }}

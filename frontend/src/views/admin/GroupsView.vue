@@ -124,24 +124,26 @@
           @sort="handleSort"
         >
           <template #cell-name="{ value, row }">
-            <div class="flex max-w-[320px] items-center gap-1.5">
-              <span class="min-w-[104px] flex-1 truncate font-medium text-gray-900 dark:text-white" :title="value">{{
+            <div class="flex min-w-[140px] max-w-[260px] flex-col gap-0.5 whitespace-normal">
+              <span class="whitespace-normal break-words [overflow-wrap:anywhere] font-medium leading-snug text-gray-900 dark:text-white" :title="value">{{
                 value
               }}</span>
-              <span
-                v-if="row.codex_cli_only"
-                class="badge badge-warning inline-block max-w-[112px] shrink-0 truncate rounded px-1.5 py-0 text-[10px] leading-4"
-                :title="t('admin.groups.form.codexCLIOnly')"
-                data-testid="group-codex-cli-only-badge"
-                >{{ t("admin.groups.form.codexCLIOnly") }}</span
-              >
-              <span
-                v-if="row.stream_only"
-                class="badge badge-warning inline-block max-w-[96px] shrink-0 truncate rounded px-1.5 py-0 text-[10px] leading-4"
-                :title="t('admin.groups.form.streamOnlyBadge')"
-                data-testid="group-stream-only-badge"
-                >{{ t("admin.groups.form.streamOnlyBadge") }}</span
-              >
+              <div v-if="row.codex_cli_only || row.stream_only" class="flex flex-wrap items-center gap-1">
+                <span
+                  v-if="row.codex_cli_only"
+                  class="badge badge-warning inline-block rounded px-1.5 py-0 text-[10px] leading-4"
+                  :title="t('admin.groups.form.codexCLIOnly')"
+                  data-testid="group-codex-cli-only-badge"
+                  >{{ t("admin.groups.form.codexCLIOnly") }}</span
+                >
+                <span
+                  v-if="row.stream_only"
+                  class="badge badge-warning inline-block rounded px-1.5 py-0 text-[10px] leading-4"
+                  :title="t('admin.groups.form.streamOnlyBadge')"
+                  data-testid="group-stream-only-badge"
+                  >{{ t("admin.groups.form.streamOnlyBadge") }}</span
+                >
+              </div>
             </div>
           </template>
 
@@ -326,7 +328,7 @@
 
           <template #cell-usage="{ row }">
             <div v-if="usageLoading" class="text-xs text-gray-400">—</div>
-            <div v-else class="flex items-center gap-1.5 whitespace-nowrap text-xs leading-tight tabular-nums">
+            <div v-else class="flex items-center gap-1 whitespace-nowrap text-[11px] leading-tight tabular-nums">
               <span :title="t('admin.groups.usageToday')">
                 <span class="text-gray-400 dark:text-gray-500">{{
                   t("admin.groups.usageToday")

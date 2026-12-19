@@ -1,7 +1,7 @@
 <template>
-  <div v-if="groups && groups.length > 0" class="relative max-w-52">
-    <!-- 限制单行紧凑显示，完整列表通过 +N popover 查看 -->
-    <div class="flex flex-nowrap items-center gap-1">
+  <div v-if="groups && groups.length > 0" class="relative min-w-[160px] max-w-[260px] whitespace-normal">
+    <!-- 允许多行换行完整展示分组，超过 maxDisplay 时通过 +N popover 查看 -->
+    <div class="flex flex-wrap items-center gap-1">
       <GroupBadge
         v-for="group in displayGroups"
         :key="group.id"
@@ -10,8 +10,8 @@
         :subscription-type="group.subscription_type"
         :rate-multiplier="group.rate_multiplier"
         :show-rate="false"
-        :truncate="true"
-        class="min-w-0 max-w-[7rem]"
+        :truncate="false"
+        class="max-w-full"
       />
       <!-- 更多数量徽章 -->
       <button
@@ -93,7 +93,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  maxDisplay: 2
+  maxDisplay: 6
 })
 
 const { t } = useI18n()

@@ -2,7 +2,7 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="card p-3 sm:px-4">
+        <div class="card relative z-20 p-3 sm:px-4">
           <div class="flex flex-wrap items-center justify-between gap-2.5">
             <!-- Fuzzy search + filters -->
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">

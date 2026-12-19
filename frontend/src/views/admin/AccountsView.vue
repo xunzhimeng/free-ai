@@ -3,7 +3,7 @@
     <TablePageLayout>
       <template #filters>
         <div ref="whitelistBatchStatusTarget" />
-        <div class="card p-3 sm:px-4">
+        <div class="card relative z-20 p-3 sm:px-4">
           <div class="flex flex-col gap-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/[0.06] pb-2.5 dark:border-white/[0.08]">
               <div class="flex items-center gap-2 text-sm font-semibold text-[color:var(--v6-ink)]">
@@ -33,7 +33,6 @@
               <div class="relative" ref="autoRefreshDropdownRef" data-testid="account-auto-refresh">
                 <div class="relative inline-flex items-center">
                   <button
-                    ref="autoRefreshTriggerRef"
                     @click="toggleAutoRefreshDropdown"
                     class="btn btn-secondary px-2 md:px-3"
                     :title="t('admin.accounts.autoRefresh')"
@@ -58,8 +57,7 @@
                 <div
                   v-if="showAutoRefreshDropdown"
                   data-testid="auto-refresh-menu"
-                  :style="autoRefreshDropdownStyle"
-                  class="fixed z-50 overflow-y-auto origin-top-right rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/95 shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626]"
+                  class="absolute left-0 top-full z-50 mt-1.5 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626] sm:left-auto sm:right-0"
                 >
                   <div class="p-2">
                     <button
@@ -979,21 +977,6 @@ const sortState = reactive<AccountSortState>(loadInitialAccountSortState())
 // Auto refresh settings
 const showAutoRefreshDropdown = ref(false)
 const autoRefreshDropdownRef = ref<HTMLElement | null>(null)
-const autoRefreshTriggerRef = ref<HTMLElement | null>(null)
-const autoRefreshDropdownPosition = reactive({
-  top: null as number | null,
-  bottom: null as number | null,
-  left: 16,
-  width: 320,
-  maxHeight: 0
-})
-const autoRefreshDropdownStyle = computed(() => ({
-  top: autoRefreshDropdownPosition.top == null ? 'auto' : `${autoRefreshDropdownPosition.top}px`,
-  bottom: autoRefreshDropdownPosition.bottom == null ? 'auto' : `${autoRefreshDropdownPosition.bottom}px`,
-  left: `${autoRefreshDropdownPosition.left}px`,
-  width: `${autoRefreshDropdownPosition.width}px`,
-  maxHeight: `${autoRefreshDropdownPosition.maxHeight}px`
-}))
 const AUTO_REFRESH_STORAGE_KEY = 'account-auto-refresh'
 const autoRefreshIntervals = [5, 10, 15, 30] as const
 const autoRefreshEnabled = ref(false)
@@ -1996,20 +1979,9 @@ const toggleAccountToolsDropdown = () => {
   showAccountToolsDropdown.value = nextVisible
 }
 
-const updateAutoRefreshDropdownPosition = () => {
-  const trigger = autoRefreshTriggerRef.value
-  if (!trigger) return
-  Object.assign(autoRefreshDropdownPosition, getFloatingPanelPosition(
-    trigger.getBoundingClientRect(),
-    document.documentElement.clientWidth || window.innerWidth,
-    window.innerHeight
-  ))
-}
-
 const toggleAutoRefreshDropdown = () => {
   const nextVisible = !showAutoRefreshDropdown.value
   showAccountToolsDropdown.value = false
-  if (nextVisible) updateAutoRefreshDropdownPosition()
   showAutoRefreshDropdown.value = nextVisible
 }
 
@@ -3180,12 +3152,10 @@ const handleScroll = (event: Event) => {
   if (event.target instanceof Element && event.target.closest('.action-menu-content')) return
   menu.show = false
   if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
-  if (showAutoRefreshDropdown.value) updateAutoRefreshDropdownPosition()
 }
 
 const handleViewportResize = () => {
   if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
-  if (showAutoRefreshDropdown.value) updateAutoRefreshDropdownPosition()
 }
 
 // 点击外部关闭顶部下拉菜单

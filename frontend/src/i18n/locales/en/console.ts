@@ -279,45 +279,6 @@ export default {
     scopes: { profile: 'Read ID and name', email: 'Read email', 'balance:read': 'Read balance or subscription', 'usage:read': 'Read app spend', 'models:read': 'List models', 'inference:invoke': 'Run models', offline_access: 'Refresh access offline' }
   },
   ...landing,
-  home: {
-    ...landing.home,
-    dualBadge: 'Dual-Pillar AI Gateway · LLM + Video',
-    heroModelPlazaCta: 'Model Plaza',
-    heroVideoCta: 'Video Models',
-    protocolToggle: {
-      llm: 'LLM · /v1/messages',
-      video: 'Video · /v1/videos',
-      llmComment: '# Smart routing & sticky session',
-      videoComment: '# Pre-flight quote & idempotent job',
-      llmStatus: '200 OK',
-      videoStatus: '202 Accepted'
-    },
-    liveStats: {
-      llmGroups: '{count} LLM groups',
-      videoModels: '{count} video models'
-    },
-    capabilities: {
-      llmTitle: 'Unified LLM Gateway',
-      llmDesc: 'Route Claude, GPT, Gemini and Antigravity through one OpenAI- & Anthropic-compatible API key.',
-      videoTitle: 'AI Video Generation',
-      videoDesc: 'Text, image, first/last frame and reference video generation via /v1/quote and /v1/videos.',
-      failoverTitle: 'Failover & Sticky Sessions',
-      failoverDesc: 'Multi-group fallback and sticky account affinity keep long workflows resilient and fast.',
-      billingTitle: 'Transparent Billing',
-      billingDesc: 'Clear per-token and per-second / per-video rates with pre-flight quotes and refundable failures.'
-    },
-    ecosystem: {
-      llmHeading: 'Language Models',
-      llmBrowse: 'Explore language models',
-      videoHeading: 'Video Generation',
-      videoAvailable: 'Available',
-      videoBrowse: 'Explore video catalog',
-      capText: 'Text to Video',
-      capImage: 'Image to Video',
-      capFrames: 'First / Last Frame',
-      capReference: 'Reference Video'
-    }
-  },
   ...common,
   ...dashboard,
   ...channelMonitorV3,

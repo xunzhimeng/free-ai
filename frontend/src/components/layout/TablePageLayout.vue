@@ -3,7 +3,7 @@
     <!-- 合并操作与筛选：两者同时存在时置于同一张毛玻璃工具栏卡片（左筛选 / 右操作） -->
     <div
       v-if="$slots.filters && $slots.actions"
-      class="card layout-section-fixed flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+      class="card layout-section-fixed relative z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3"
     >
       <div class="min-w-0 flex-1">
         <slot name="filters" />
@@ -14,25 +14,27 @@
     </div>
 
     <!-- 固定区域：操作按钮（仅提供 actions 时） -->
-    <div v-else-if="$slots.actions" class="layout-section-fixed">
+    <div v-else-if="$slots.actions" class="layout-section-fixed relative z-20">
       <slot name="actions" />
     </div>
 
     <!-- 固定区域：搜索和过滤器（仅提供 filters 时） -->
-    <div v-else-if="$slots.filters" class="layout-section-fixed">
+    <div v-else-if="$slots.filters" class="layout-section-fixed relative z-20">
       <slot name="filters" />
     </div>
 
-    <!-- 滚动区域：表格 -->
-    <div class="layout-section-scrollable">
+    <!-- 滚动区域：表格与一体式底部分页栏 -->
+    <div class="layout-section-scrollable relative z-10">
       <div class="card table-scroll-container">
-        <slot name="table" />
-      </div>
-    </div>
+        <div class="table-scroll-body flex min-h-0 flex-1 flex-col">
+          <slot name="table" />
+        </div>
 
-    <!-- 固定区域：分页器 -->
-    <div v-if="$slots.pagination" class="layout-section-fixed">
-      <slot name="pagination" />
+        <!-- 固定区域：分页器（集成在表格卡片底部，避免裸线悬空） -->
+        <div v-if="$slots.pagination" class="layout-section-fixed">
+          <slot name="pagination" />
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -130,6 +132,10 @@ onUnmounted(() => {
 }
 
 .table-page-layout.mobile-mode .layout-section-scrollable {
+  @apply flex-none min-h-fit;
+}
+
+.table-page-layout.mobile-mode .table-scroll-body {
   @apply flex-none min-h-fit;
 }
 

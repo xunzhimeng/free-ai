@@ -86,8 +86,8 @@
         </template>
       </div>
       <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
-      <div class="card overflow-hidden">
-        <div class="flex flex-wrap items-center border-b border-slate-900/[0.07] bg-white/40 px-2 dark:border-white/[0.09] dark:bg-white/[0.03] sm:px-4">
+      <div class="card">
+        <div class="flex flex-wrap items-center rounded-t-2xl border-b border-slate-900/[0.07] bg-white/40 px-2 dark:border-white/[0.09] dark:bg-white/[0.03] sm:px-4">
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
@@ -104,7 +104,7 @@
           </button>
         </div>
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :notice-user-id="props.observerMode ? undefined : authStore.user?.id" class="border-b border-slate-900/[0.07] dark:border-white/[0.09]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
+        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :notice-user-id="props.observerMode ? undefined : authStore.user?.id" class="relative z-20 border-b border-slate-900/[0.07] dark:border-white/[0.09]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
             <div v-if="activeTab === 'usage' || activeTab === 'errors'" class="relative" ref="columnDropdownRef">
               <button
@@ -120,7 +120,7 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
+                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626]"
               >
                 <button
                   v-for="col in currentToggleableColumns"

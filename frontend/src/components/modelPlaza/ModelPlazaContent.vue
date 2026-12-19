@@ -43,7 +43,7 @@
       <!-- Sleek 2-Row Sticky Frosted Glass Control Bar -->
       <div
         class="v6-pearl-panel sticky z-20 rounded-[20px] p-2.5"
-        :class="embedded ? 'top-14 lg:top-0' : 'top-14'"
+        :class="embedded ? 'top-14 lg:-top-4' : 'top-14'"
         data-testid="plaza-sticky-toolbar"
       >
         <!-- Row 1: Modality Tabs (left) | Currency Switcher + Rate Pill (right) -->

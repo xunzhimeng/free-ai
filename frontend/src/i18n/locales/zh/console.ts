@@ -279,45 +279,6 @@ export default {
     scopes: { profile: '读取用户标识与昵称', email: '读取邮箱', 'balance:read': '查询余额或订阅', 'usage:read': '查询应用消费', 'models:read': '查看模型', 'inference:invoke': '调用模型', offline_access: '离线刷新授权' }
   },
   ...landing,
-  home: {
-    ...landing.home,
-    dualBadge: '双引擎 AI 网关 · 大模型 + 视频',
-    heroModelPlazaCta: '模型广场',
-    heroVideoCta: '视频模型',
-    protocolToggle: {
-      llm: '大模型 · /v1/messages',
-      video: '视频 · /v1/videos',
-      llmComment: '# 智能路由与会话保持',
-      videoComment: '# 预估报价与幂等提交',
-      llmStatus: '200 OK',
-      videoStatus: '202 Accepted'
-    },
-    liveStats: {
-      llmGroups: '{count} 个对话分组',
-      videoModels: '{count} 款视频模型'
-    },
-    capabilities: {
-      llmTitle: '统一大模型网关',
-      llmDesc: '一个 API Key 统一接入 Claude、GPT、Gemini 与 Antigravity，兼容主流协议。',
-      videoTitle: 'AI 视频生成',
-      videoDesc: '通过 /v1/quote 与 /v1/videos 支持文生、图生、首尾帧与参考生视频。',
-      failoverTitle: '多分组容灾与会话保持',
-      failoverDesc: '支持多分组顺序切换与粘性会话调度，保障长任务高可用与低抖动。',
-      billingTitle: '透明按量计费',
-      billingDesc: '按 Token、按秒或按条清晰计价，调用前可预估报价，失败自动核对退费。'
-    },
-    ecosystem: {
-      llmHeading: '语言模型生态',
-      llmBrowse: '浏览全部语言模型',
-      videoHeading: '视频生成生态',
-      videoAvailable: '已接入',
-      videoBrowse: '浏览全部视频模型',
-      capText: '文生视频',
-      capImage: '图生视频',
-      capFrames: '首尾帧',
-      capReference: '参考生视频'
-    }
-  },
   ...common,
   ...dashboard,
   ...channelMonitorV3,

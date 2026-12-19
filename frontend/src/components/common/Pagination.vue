@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex items-center justify-between border-t border-[color:var(--v6-line)] bg-transparent px-4 py-3 sm:px-6"
+    class="flex items-center justify-between border-t border-[color:var(--v6-line)] bg-white/30 px-4 py-2.5 dark:bg-white/[0.02] sm:px-5"
   >
     <div class="flex flex-1 items-center justify-between sm:hidden">
       <!-- Mobile pagination -->

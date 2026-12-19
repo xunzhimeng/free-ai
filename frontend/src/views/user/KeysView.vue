@@ -4,7 +4,7 @@
       <template #filters>
         <div class="flex flex-col gap-3">
           <UserKeyRiskNotices />
-          <div class="card p-3 sm:px-4">
+          <div class="card relative z-20 p-3 sm:px-4">
             <div class="flex flex-wrap items-center justify-between gap-2.5">
               <div class="flex flex-wrap items-center gap-2">
                 <SearchInput

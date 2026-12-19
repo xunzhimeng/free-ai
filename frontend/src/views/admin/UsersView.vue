@@ -3,7 +3,7 @@
     <TablePageLayout>
       <!-- Single Row: Search, Filters, and Actions -->
       <template #filters>
-        <div class="card p-3 sm:px-4">
+        <div class="card relative z-20 p-3 sm:px-4">
           <div class="flex flex-wrap items-center gap-3">
           <!-- Left: Search + Active Filters -->
           <div class="flex min-w-0 basis-full flex-wrap items-center gap-3 md:basis-auto md:flex-1">
@@ -151,7 +151,7 @@
                 <!-- Dropdown menu -->
                 <div
                   v-if="showFilterDropdown"
-                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95 lg:left-auto lg:right-0"
+                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626] lg:left-auto lg:right-0"
                 >
                   <!-- Built-in filters -->
                   <button
@@ -207,7 +207,7 @@
                 <!-- Dropdown menu -->
                 <div
                   v-if="showColumnDropdown"
-                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95 lg:left-auto lg:right-0"
+                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626] lg:left-auto lg:right-0"
                 >
                   <button
                     v-for="col in toggleableColumns"

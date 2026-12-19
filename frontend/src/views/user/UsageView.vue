@@ -77,7 +77,7 @@
         </div>
       </div>
 
-      <div v-if="showUsageControls" class="card p-6">
+      <div v-if="showUsageControls" class="card relative z-20 p-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
@@ -156,7 +156,7 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626]"
               >
                 <button
                   v-for="col in currentToggleableColumns"

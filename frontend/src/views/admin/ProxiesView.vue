@@ -29,7 +29,7 @@
           <p v-if="oauthPoolFailed" role="alert" class="text-xs text-red-600">{{ t('autoConfig.oauthPool.loadingFailed') }}</p>
           <p v-if="oauthPoolNotice" role="status" class="text-xs text-emerald-600">{{ oauthPoolNotice }}</p>
         </section>
-        <div class="card p-3 sm:px-4">
+        <div class="card relative z-20 p-3 sm:px-4">
           <div class="flex flex-wrap items-center justify-between gap-2.5">
             <!-- Filters -->
             <div class="flex flex-wrap items-center gap-2">

@@ -5,7 +5,7 @@
       <p
         v-if="groups.length"
         role="note"
-        class="v6-pearl-panel mt-3 flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] md:mt-4"
+        class="v6-pearl-panel mt-3 flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)] md:mt-4"
         data-testid="showcase-notice"
       >
         <Icon name="infoCircle" size="sm" class="mt-0.5 flex-shrink-0 text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]" />
@@ -41,12 +41,12 @@
 
         <div class="flex flex-wrap items-center gap-2 md:justify-end">
           <template v-if="view?.enabled && groups.length">
-            <span class="inline-flex items-center rounded-full bg-[rgba(15,23,42,0.048)] px-2.5 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]" data-testid="showcase-keep-rule">
+            <span class="inline-flex items-center rounded-full bg-[rgba(15,23,42,0.048)] px-2.5 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)]" data-testid="showcase-keep-rule">
               {{ t('pelicanShowcase.keepRule', { count: view.max_items }) }}
             </span>
             <span
               v-if="view.retention_days > 0"
-              class="inline-flex items-center rounded-full bg-[rgba(15,23,42,0.048)] px-2.5 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
+              class="inline-flex items-center rounded-full bg-[rgba(15,23,42,0.048)] px-2.5 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
               data-testid="showcase-retention-rule"
             >
               {{ t('pelicanShowcase.retentionRule', { days: view.retention_days }) }}
@@ -55,7 +55,7 @@
           <button
             v-if="view?.enabled"
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
+            class="inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             data-testid="showcase-api-open"
             @click="showApiDialog = true"
           >
@@ -63,7 +63,7 @@
           </button>
           <button
             type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] disabled:opacity-50 dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
+            class="flex h-8 w-8 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#263247)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0B1220)] disabled:opacity-50 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :disabled="loading"
             :title="t('common.refresh')"
             :aria-label="t('common.refresh')"
@@ -121,7 +121,7 @@
           </span>
           <div class="min-w-0">
             <h2 class="truncate text-base font-semibold text-gray-900 dark:text-white">{{ group.name }}</h2>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-xs text-[#475569] dark:text-[#B8C7DC]">
               {{ platformLabel(group.platform) }}
               · {{ t('pelicanShowcase.itemCount', { count: group.items.length }) }}
               <template v-if="group.items.length">
@@ -133,7 +133,7 @@
 
         <div
           v-if="!group.items.length"
-          class="v6-pearl-panel rounded-2xl border border-dashed border-[rgba(15,23,42,0.14)] px-4 py-10 text-center text-sm text-[color:var(--v6-ink-3,#5B687E)] dark:border-white/15 dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+          class="v6-pearl-panel rounded-2xl border border-dashed border-slate-900/20 px-4 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           {{ t('pelicanShowcase.groupEmpty') }}
         </div>
@@ -171,12 +171,12 @@
     >
       <div v-if="preview" class="flex min-h-0 flex-1 flex-col gap-3" data-testid="showcase-preview">
         <!-- Chips instead of "·" separators, so a wrapped line never starts with a dot on phones. -->
-        <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
+        <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 text-xs text-[#475569] dark:text-[#B8C7DC]">
           <span class="inline-flex items-center rounded-md px-1.5 py-0.5 font-medium" :class="platformBadgeLightClass(preview.group.platform)">
             {{ preview.group.name }}
           </span>
           <span>{{ formatDateTimeToMinute(preview.item.generated_at) }}</span>
-          <span v-if="previewEffort" class="rounded-md bg-gray-100 px-1.5 py-0.5 text-gray-600 dark:bg-dark-700 dark:text-gray-300">
+          <span v-if="previewEffort" class="rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[#263247] dark:bg-white/[0.12] dark:text-[#E6EDF7]">
             {{ previewEffort }}
           </span>
           <span class="tabular-nums">{{ pelicanDurationLabel(t, preview.item.latency_ms) }}</span>
@@ -186,7 +186,7 @@
               :key="mode"
               type="button"
               class="rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
-              :class="previewMode === mode ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100'"
+              :class="previewMode === mode ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-[#475569] hover:text-[#0B1220] dark:text-[#B8C7DC] dark:hover:text-white'"
               :aria-pressed="previewMode === mode"
               :data-testid="`showcase-preview-${mode}`"
               @click="previewMode = mode"
@@ -202,13 +202,13 @@
             :mode="previewMode"
             :title="previewTitle"
           />
-          <div v-else class="flex h-full items-center justify-center p-6 text-sm text-gray-500">
+          <div v-else class="flex h-full items-center justify-center p-6 text-sm text-[#475569] dark:text-[#B8C7DC]">
             <span v-if="!previewBody || previewBody.status === 'loading'" class="animate-pulse">{{ t('pelicanShowcase.itemLoading') }}</span>
             <span v-else-if="previewBody.status === 'invalid'">{{ t('pelicanShowcase.invalidHtml') }}</span>
             <span v-else class="text-red-500">{{ t('pelicanShowcase.itemLoadError') }}</span>
           </div>
         </div>
-        <p class="shrink-0 text-xs text-gray-400 dark:text-gray-500">{{ t('pelicanShowcase.sandboxNote') }}</p>
+        <p class="shrink-0 text-xs text-[#475569] dark:text-[#B8C7DC]">{{ t('pelicanShowcase.sandboxNote') }}</p>
       </div>
       <template #footer>
         <div class="flex w-full items-center justify-between gap-3">
@@ -422,11 +422,11 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 1px 0 0 rgba(255, 255, 255, 0.38),
-    0 0 0 1px rgba(15, 23, 42, 0.068),
-    0 14px 34px -16px rgba(32, 28, 76, 0.14),
-    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 14px 32px -16px rgba(15, 23, 42, 0.18),
+    0 2px 6px -1px rgba(15, 23, 42, 0.06);
 }
 
 .v6-seg-track {
@@ -436,7 +436,7 @@ onBeforeUnmount(() => {
   padding: 3px;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.075);
+  border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 .v6-seg-btn {
@@ -444,18 +444,18 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--v6-ink-2, #334155);
+  color: var(--v6-ink-2, #263247);
   white-space: nowrap;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .v6-seg-btn:hover {
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
 }
 
 .v6-seg-btn.is-active {
   background: rgba(255, 255, 255, 0.94);
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
 }
@@ -463,16 +463,16 @@ onBeforeUnmount(() => {
 
 <style>
 .v6-pelican-view [data-testid='pelican-showcase-card'] {
-  border-color: rgba(15, 23, 42, 0.068);
+  border-color: rgba(15, 23, 42, 0.14);
   background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 1px 0 0 rgba(255, 255, 255, 0.38),
-    0 0 0 1px rgba(15, 23, 42, 0.068),
-    0 14px 34px -16px rgba(32, 28, 76, 0.14),
-    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 14px 32px -16px rgba(15, 23, 42, 0.18),
+    0 2px 6px -1px rgba(15, 23, 42, 0.06);
 }
 
 .v6-pelican-view [data-testid='pelican-showcase-card']:hover {
@@ -486,28 +486,28 @@ onBeforeUnmount(() => {
 .dark .v6-pelican-view .v6-pearl-panel,
 .dark .v6-pelican-view .v6-pearl-card,
 .dark .v6-pelican-view [data-testid='pelican-showcase-card'] {
-  border-color: rgba(255, 255, 255, 0.09);
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  border-color: rgba(255, 255, 255, 0.22);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(15, 22, 36, 0.78) 0%, rgba(12, 18, 30, 0.70) 58%, rgba(15, 22, 36, 0.76) 100%));
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 18px 42px -18px rgba(0, 0, 0, 0.54);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 18px 42px -18px rgba(0, 0, 0, 0.62);
 }
 
 .dark .v6-pelican-view [data-testid='pelican-showcase-card']:hover {
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
-    0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 24px 52px -16px rgba(0, 0, 0, 0.66);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.32),
+    0 24px 52px -16px rgba(0, 0, 0, 0.72);
 }
 
 .dark .v6-pelican-view .v6-seg-track {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(8, 13, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.20);
 }
 
 .dark .v6-pelican-view .v6-seg-btn {
-  color: #e2e8f4;
+  color: #e6edf7;
 }
 
 .dark .v6-pelican-view .v6-seg-btn.is-active {

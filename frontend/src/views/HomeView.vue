@@ -35,7 +35,7 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-dark-400 dark:hover:bg-dark-800"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#475569] hover:bg-gray-100 dark:text-[#B8C7DC] dark:hover:bg-dark-800"
             :title="t('home.viewDocs')"
           >
             <Icon name="book" size="md" />
@@ -43,14 +43,14 @@
           <router-link
             v-if="showModelPlazaEntry"
             to="/model-plaza"
-            class="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white"
+            class="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[#475569] hover:bg-gray-100 hover:text-[#0B1220] dark:text-[#B8C7DC] dark:hover:bg-dark-800 dark:hover:text-white"
             :title="t('nav.modelPlaza')"
           >
             <Icon name="grid" size="md" />
             <span class="hidden sm:inline">{{ t('nav.modelPlaza') }}</span>
           </router-link>
           <button
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-dark-400 dark:hover:bg-dark-800"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#475569] hover:bg-gray-100 dark:text-[#B8C7DC] dark:hover:bg-dark-800"
             :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
             @click="toggleTheme"
           >
@@ -75,7 +75,7 @@
           class="mx-auto mb-6 h-20 w-20 rounded-2xl object-contain"
         />
         <h1 class="[overflow-wrap:anywhere] text-3xl font-bold md:text-4xl">{{ siteName }}</h1>
-        <p class="mt-4 whitespace-pre-wrap [overflow-wrap:anywhere] text-base text-gray-600 dark:text-dark-300">{{ siteSubtitle }}</p>
+        <p class="mt-4 whitespace-pre-wrap [overflow-wrap:anywhere] text-base text-[#263247] dark:text-[#E6EDF7]">{{ siteSubtitle }}</p>
         <router-link
           :to="isAuthenticated ? dashboardPath : '/login'"
           class="mt-8 inline-flex min-h-10 items-center justify-center rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-700"
@@ -85,7 +85,7 @@
       </div>
     </main>
 
-    <footer class="min-w-0 border-t border-gray-200 px-4 py-5 text-center text-sm text-gray-500 [overflow-wrap:anywhere] sm:px-6 dark:border-dark-800 dark:text-dark-400">
+    <footer class="min-w-0 border-t border-gray-200 px-4 py-5 text-center text-sm text-[#475569] [overflow-wrap:anywhere] sm:px-6 dark:border-white/[0.14] dark:text-[#B8C7DC]">
       &copy; {{ currentYear }} {{ siteName }}
     </footer>
   </div>
@@ -99,7 +99,7 @@
     <div class="v6-silk-bg z-0" aria-hidden="true"></div>
 
     <!-- Floating Frosted Pearl Header -->
-    <header class="sticky top-0 z-20 border-b border-[rgba(15,23,42,0.068)] bg-[rgba(255,255,255,0.76)] px-4 backdrop-blur-md backdrop-saturate-150 dark:border-white/10 dark:bg-[rgba(26,30,46,0.74)] sm:px-6">
+    <header class="sticky top-0 z-20 border-b border-slate-900/[0.14] bg-[rgba(255,255,255,0.88)] px-4 backdrop-blur-md backdrop-saturate-150 dark:border-white/[0.18] dark:bg-[rgba(15,22,36,0.76)] sm:px-6">
       <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
         <!-- Brand: 光翼 SVG mark (or custom siteLogo) -->
         <div class="flex min-w-0 items-center gap-2.5">
@@ -120,7 +120,7 @@
               <path d="M9.6 19.6L17.4 8.6L20.5 10.4L13.2 20.8L9.6 19.6Z" fill="#FFFFFF" fill-opacity="0.62" />
             </svg>
           </div>
-          <span class="truncate text-sm font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ siteName }}</span>
+          <span class="truncate text-sm font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0B1220)] dark:text-white">{{ siteName }}</span>
         </div>
 
         <!-- Nav Actions -->
@@ -132,7 +132,7 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#263247)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :title="t('home.viewDocs')"
           >
             <Icon name="book" size="sm" />
@@ -141,7 +141,7 @@
           <router-link
             v-if="showModelPlazaEntry"
             to="/model-plaza"
-            class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
+            class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[color:var(--v6-ink-2,#263247)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :title="t('nav.modelPlaza')"
           >
             <Icon name="grid" size="sm" />
@@ -150,7 +150,7 @@
 
           <button
             @click="toggleTheme"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#263247)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
           >
             <Icon v-if="isDark" name="sun" size="sm" />
@@ -175,22 +175,22 @@
           <div class="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <!-- Left: Editorial Headline & Glossy Obsidian / Frosted CTAs -->
             <div class="min-w-0 space-y-5 text-center lg:col-span-7 lg:text-left">
-              <div class="inline-flex items-center gap-2 rounded-full border border-[rgba(15,23,42,0.09)] bg-white/75 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] shadow-[inset_0_1px_0_rgba(255,255,255,0.96)] dark:border-white/15 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+              <div class="inline-flex items-center gap-2 rounded-full border border-slate-900/[0.16] bg-white/90 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] shadow-[inset_0_1px_0_rgba(255,255,255,0.96)] dark:border-white/20 dark:bg-[#0D1322]/80 dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
                 <span class="h-[7px] w-[7px] rounded-full bg-indigo-600 dark:bg-indigo-300" aria-hidden="true"></span>
                 <span>{{ t('home.dualBadge') }}</span>
               </div>
 
-              <h1 class="text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-[color:var(--v6-ink,#0F172A)] dark:text-white sm:text-[48px]">
+              <h1 class="text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-[color:var(--v6-ink,#0B1220)] dark:text-white sm:text-[48px]">
                 <span class="v6-grad-text">{{ siteName }}</span>
               </h1>
 
-              <p class="mx-auto max-w-xl text-[15px] leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] sm:text-[16px] lg:mx-0">
+              <p class="mx-auto max-w-xl text-[15px] leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)] sm:text-[16px] lg:mx-0">
                 {{ t('home.providers.description') }}
               </p>
 
               <p
                 v-if="siteSubtitle"
-                class="mx-auto inline-flex max-w-xl items-center gap-1.5 text-xs font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] lg:mx-0"
+                class="mx-auto inline-flex max-w-xl items-center gap-1.5 text-xs font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] lg:mx-0"
               >
                 <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#047857] dark:bg-[#4ADE80]" aria-hidden="true"></span>
                 <span class="truncate">{{ siteSubtitle }}</span>
@@ -230,7 +230,7 @@
               <div class="flex min-h-[28px] flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 lg:justify-start">
                 <div
                   v-if="liveLlmGroupCount > 0 || liveVideoModelCount > 0"
-                  class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+                  class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
                   data-testid="home-live-stats"
                 >
                   <span v-if="liveLlmGroupCount > 0" class="inline-flex items-center gap-1.5">
@@ -280,14 +280,14 @@
 
               <!-- Floating Frosted Telemetry Cards -->
               <div class="v6-pearl-card absolute left-0 top-2 rounded-[14px] px-3.5 py-2 text-xs sm:-left-1">
-                <div class="text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ t('home.protocolToggle.llm') }}</div>
-                <div class="mt-0.5 text-[15px] font-bold tabular-nums text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                <div class="text-[11px] text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ t('home.protocolToggle.llm') }}</div>
+                <div class="mt-0.5 text-[15px] font-bold tabular-nums text-[color:var(--v6-ink,#0B1220)] dark:text-white">
                   {{ liveLlmGroupCount > 0 ? liveLlmGroupCount : 'LLM' }}
                 </div>
               </div>
               <div class="v6-pearl-card absolute bottom-2 right-0 rounded-[14px] px-3.5 py-2 text-xs">
-                <div class="text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ t('home.protocolToggle.video') }}</div>
-                <div class="mt-0.5 text-[15px] font-bold tabular-nums text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                <div class="text-[11px] text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ t('home.protocolToggle.video') }}</div>
+                <div class="mt-0.5 text-[15px] font-bold tabular-nums text-[color:var(--v6-ink,#0B1220)] dark:text-white">
                   {{ liveVideoModelCount > 0 ? liveVideoModelCount : 'Video' }}
                 </div>
               </div>
@@ -301,17 +301,17 @@
           <div class="v6-pearl-card v6-card-hover flex flex-col justify-between gap-4 rounded-[20px] p-6">
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15">
+                <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/15">
                   {{ t('home.ecosystem.llmHeading') }}
                 </span>
-                <span v-if="liveLlmGroupCount > 0" class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                <span v-if="liveLlmGroupCount > 0" class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                   {{ t('home.liveStats.llmGroups', { count: liveLlmGroupCount }) }}
                 </span>
               </div>
-              <h2 class="text-[19px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+              <h2 class="text-[19px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0B1220)] dark:text-white">
                 {{ t('home.capabilities.llmTitle') }}
               </h2>
-              <p class="text-[13px] leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+              <p class="text-[13px] leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
                 {{ t('home.capabilities.llmDesc') }}
               </p>
               <div class="grid grid-cols-2 gap-2 pt-1">
@@ -323,7 +323,7 @@
                   <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[rgba(67,56,202,0.11)] text-[11px] font-bold text-[color:var(--v6-brand,#3730A3)] dark:bg-indigo-400/20 dark:text-indigo-200">
                     {{ item.badge }}
                   </span>
-                  <span class="truncate text-xs font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ item.name }}</span>
+                  <span class="truncate text-xs font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">{{ item.name }}</span>
                 </div>
               </div>
             </div>
@@ -347,14 +347,14 @@
                 <span class="rounded-lg bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]">
                   {{ t('home.ecosystem.videoHeading') }}
                 </span>
-                <span v-if="liveVideoModelCount > 0" class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                <span v-if="liveVideoModelCount > 0" class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                   {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
                 </span>
               </div>
-              <h2 class="text-[19px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+              <h2 class="text-[19px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0B1220)] dark:text-white">
                 {{ t('home.capabilities.videoTitle') }}
               </h2>
-              <p class="text-[13px] leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+              <p class="text-[13px] leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
                 {{ t('home.capabilities.videoDesc') }}
               </p>
               <div class="flex flex-wrap gap-2 pt-1">
@@ -363,10 +363,10 @@
                   :key="item.name"
                   class="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(15,23,42,0.075)] bg-white/65 px-3 py-1.5 dark:border-white/10 dark:bg-white/[0.06]"
                 >
-                  <span class="text-xs font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ item.name }}</span>
+                  <span class="text-xs font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">{{ item.name }}</span>
                   <span
                     v-if="item.count !== null"
-                    class="text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+                    class="text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
                   >
                     {{ item.count }}
                   </span>
@@ -399,10 +399,10 @@
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-[15px] font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+              <h2 class="text-[15px] font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
                 {{ t('home.providers.title') }}
               </h2>
-              <p class="text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+              <p class="text-xs text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                 {{ heroProtocol === 'llm' ? t('home.protocolToggle.llmComment') : t('home.protocolToggle.videoComment') }}
               </p>
             </div>
@@ -485,10 +485,10 @@
             <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(67,56,202,0.10)] text-[color:var(--v6-brand,#3730A3)] dark:bg-indigo-400/15 dark:text-indigo-200">
               <Icon name="server" size="md" />
             </div>
-            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
               {{ t('home.capabilities.llmTitle') }}
             </h3>
-            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('home.capabilities.llmDesc') }}
             </p>
           </div>
@@ -497,34 +497,34 @@
             <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]">
               <Icon name="play" size="md" />
             </div>
-            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
               {{ t('home.capabilities.videoTitle') }}
             </h3>
-            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('home.capabilities.videoDesc') }}
             </p>
           </div>
 
           <div class="v6-pearl-card v6-card-hover rounded-[20px] p-5">
-            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(15,23,42,0.055)] text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(15,23,42,0.055)] text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               <Icon name="shield" size="md" />
             </div>
-            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
               {{ t('home.capabilities.failoverTitle') }}
             </h3>
-            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('home.capabilities.failoverDesc') }}
             </p>
           </div>
 
           <div class="v6-pearl-card v6-card-hover rounded-[20px] p-5">
-            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(15,23,42,0.055)] text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(15,23,42,0.055)] text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               <Icon name="chart" size="md" />
             </div>
-            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
               {{ t('home.capabilities.billingTitle') }}
             </h3>
-            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('home.capabilities.billingDesc') }}
             </p>
           </div>
@@ -533,11 +533,11 @@
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 border-t border-[rgba(15,23,42,0.068)] px-6 py-7 dark:border-white/10">
+    <footer class="relative z-10 border-t border-slate-900/[0.14] px-6 py-7 dark:border-white/[0.18]">
       <div
         class="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 text-center sm:flex-row sm:text-left"
       >
-        <p class="text-sm text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+        <p class="text-sm text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
           &copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}
         </p>
         <div class="flex items-center gap-4">
@@ -546,7 +546,7 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-sm text-[color:var(--v6-ink-3,#5B687E)] transition-colors hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:text-white"
+            class="text-sm text-[color:var(--v6-ink-3,#475569)] transition-colors hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:text-white"
           >
             {{ t('home.docs') }}
           </a>
@@ -554,7 +554,7 @@
             :href="githubUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-sm text-[color:var(--v6-ink-3,#5B687E)] transition-colors hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:text-white"
+            class="text-sm text-[color:var(--v6-ink-3,#475569)] transition-colors hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:text-white"
           >
             GitHub
           </a>
@@ -728,7 +728,7 @@ onUnmounted(() => {
 <style scoped>
 .v6-home {
   background: var(--v6-canvas, #eef0f6);
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
 }
 
 .v6-pearl-card {
@@ -737,11 +737,11 @@ onUnmounted(() => {
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 1px 0 0 rgba(255, 255, 255, 0.38),
-    0 0 0 1px rgba(15, 23, 42, 0.068),
-    0 14px 34px -16px rgba(32, 28, 76, 0.16),
-    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 14px 32px -16px rgba(15, 23, 42, 0.18),
+    0 2px 6px -1px rgba(15, 23, 42, 0.06);
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
 }
 
@@ -762,9 +762,9 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  color: var(--v6-ink, #0f172a);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  color: var(--v6-ink, #0b1220);
   border-radius: 12px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
   transition: all 0.16s ease;
@@ -781,7 +781,7 @@ onUnmounted(() => {
   padding: 3px;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.075);
+  border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 .v6-seg-btn {
@@ -789,14 +789,14 @@ onUnmounted(() => {
   border-radius: 10px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--v6-ink-2, #334155);
+  color: var(--v6-ink-2, #263247);
   white-space: nowrap;
   transition: all 0.16s ease;
 }
 
 .v6-seg-btn.is-active {
   background: rgba(255, 255, 255, 0.94);
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
 }
@@ -833,24 +833,24 @@ onUnmounted(() => {
 }
 
 .dark .v6-home .v6-pearl-card {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(15, 22, 36, 0.78) 0%, rgba(12, 18, 30, 0.70) 58%, rgba(15, 22, 36, 0.76) 100%));
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 18px 42px -18px rgba(0, 0, 0, 0.56);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 18px 42px -18px rgba(0, 0, 0, 0.62);
 }
 
 .dark .v6-home .v6-card-hover:hover {
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
-    0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 24px 52px -16px rgba(0, 0, 0, 0.68);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.32),
+    0 24px 52px -16px rgba(0, 0, 0, 0.72);
 }
 
 .dark .v6-home .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: rgba(8, 13, 24, 0.84);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
@@ -859,12 +859,12 @@ onUnmounted(() => {
 }
 
 .dark .v6-home .v6-seg-track {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(8, 13, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.20);
 }
 
 .dark .v6-home .v6-seg-btn {
-  color: #e2e8f4;
+  color: #e6edf7;
 }
 
 .dark .v6-home .v6-seg-btn.is-active {

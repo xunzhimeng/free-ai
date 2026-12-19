@@ -101,16 +101,16 @@
             :data-field="column.key"
             class="flex min-w-0 items-start justify-between gap-4"
           >
-            <span class="min-w-0 max-w-[40%] shrink-0 break-words text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400">
+            <span class="min-w-0 max-w-[40%] shrink-0 break-words text-xs font-medium uppercase tracking-wider text-[color:var(--v6-ink-3)]">
               {{ column.label }}
             </span>
-            <div class="mobile-cell-value min-w-0 max-w-full [overflow-wrap:anywhere] text-right text-sm text-gray-900 dark:text-gray-100">
+            <div class="mobile-cell-value min-w-0 max-w-full [overflow-wrap:anywhere] text-right text-sm text-[color:var(--v6-ink)]">
               <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded">
                 {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
               </slot>
             </div>
           </div>
-          <div v-if="hasActionsColumn" class="border-t border-gray-200 pt-3 dark:border-dark-700">
+          <div v-if="hasActionsColumn" class="border-t border-[color:var(--v6-tbl-row-line)] pt-3">
             <slot name="cell-actions" :row="row" :value="row['actions']" :expanded="actionsExpanded"></slot>
           </div>
         </div>
@@ -127,7 +127,7 @@
       'is-scrollable': isScrollable
     }"
   >
-    <table class="w-full min-w-max divide-y divide-[color:var(--v6-line)]">
+    <table class="w-full min-w-max divide-y divide-[color:var(--v6-tbl-head-line)]">
       <thead class="table-header">
         <tr>
           <th
@@ -151,7 +151,7 @@
             scope="col"
             :aria-sort="column.sortable ? getColumnAriaSort(column.key) : undefined"
             :class="[
-              'sticky-header-cell density-cell-y whitespace-nowrap text-left text-xs font-semibold uppercase leading-tight tracking-wider text-[#334155] dark:text-[#E2E8F4]',
+              'sticky-header-cell density-cell-y whitespace-nowrap text-left text-xs font-semibold uppercase leading-tight tracking-wider text-[#0F172A] dark:text-white',
               getAdaptivePaddingClass(),
               { 'cursor-pointer hover:bg-[var(--v6-sticky-hover-bg)]': column.sortable },
               getStickyColumnClass(column, index),
@@ -194,7 +194,7 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body divide-y divide-[color:var(--v6-line-soft)] bg-transparent">
+      <tbody class="table-body divide-y divide-[color:var(--v6-tbl-row-line)] bg-transparent">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="density-cell-y w-11 min-w-11 px-3">
@@ -211,16 +211,16 @@
         <tr v-else-if="!data || data.length === 0">
           <td
             :colspan="tableColumnCount"
-            :class="['table-empty-cell py-12 text-center text-gray-500 dark:text-dark-400', getAdaptivePaddingClass()]"
+            :class="['table-empty-cell py-12 text-center text-[color:var(--v6-ink-3)]', getAdaptivePaddingClass()]"
           >
             <slot name="empty">
               <div class="flex flex-col items-center">
                 <Icon
                   name="inbox"
                   size="xl"
-                  class="mb-4 h-12 w-12 text-gray-400 dark:text-dark-500"
+                  class="mb-4 h-12 w-12 text-[color:var(--v6-ink-3)]"
                 />
-                <p class="text-lg font-medium text-gray-900 dark:text-gray-100">
+                <p class="text-lg font-medium text-[color:var(--v6-ink)]">
                   {{ t('empty.noData') }}
                 </p>
               </div>
@@ -241,10 +241,10 @@
             :data-row-id="resolveRowKey(item.row, item.index)"
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
-            class="transition-colors hover:bg-[var(--v6-tbl-hover)]"
+            class="data-row transition-colors"
             :class="{
               'cursor-pointer': clickableRows,
-              'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
+              'row-selected bg-primary-50/40 dark:bg-primary-900/15': selectable && isRowSelected(item.row, item.index)
             }"
             @click="clickableRows && emit('rowClick', item.row)"
           >
@@ -263,7 +263,7 @@
               v-for="(column, colIndex) in columns"
               :key="column.key"
               :class="[
-                'density-cell-y whitespace-nowrap text-sm text-gray-900 dark:text-gray-100',
+                'density-cell-y whitespace-nowrap text-sm text-[#0B1220] dark:text-[#F8FAFC]',
                 getAdaptivePaddingClass(),
                 getStickyColumnClass(column, colIndex),
                 column.class
@@ -1028,13 +1028,13 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: var(--v6-sticky-bg, #F6F7FB);
+  background-color: var(--v6-sticky-head-bg, #F1F5F9);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 .dark .table-wrapper .table-header {
-  background-color: var(--v6-sticky-bg, #24283A);
+  background-color: var(--v6-sticky-head-bg, #0B101D);
 }
 
 /* 表体保持在表头下方 */
@@ -1043,26 +1043,49 @@ defineExpose({
   z-index: 0;
 }
 
+/* 高分辨度斑马纹行与悬停高亮 */
+.table-body tr.data-row:not(.row-selected) {
+  background-color: var(--v6-tbl-row-bg, #FFFFFF);
+}
+
+.table-body tr.data-row:nth-child(even):not(.row-selected) {
+  background-color: var(--v6-tbl-row-alt, #F8FAFC);
+}
+
+.table-body tr.data-row:hover {
+  background-color: var(--v6-tbl-hover, #EEF2F7);
+}
+
+.table-body tr.data-row td {
+  border-bottom: 1px solid var(--v6-tbl-row-line, #E2E8F0);
+}
+
 /* 所有表头单元格固定在顶部（100% 不透明背景，杜绝粘性列名称/操作穿透） */
 .sticky-header-cell {
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: var(--v6-sticky-bg, #F6F7FB);
+  background-color: var(--v6-sticky-head-bg, #F1F5F9);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-bottom: 1px solid var(--v6-line);
+  border-bottom: 1px solid var(--v6-tbl-head-line, #CBD5E1);
 }
 
 .dark .sticky-header-cell {
-  background-color: var(--v6-sticky-bg, #24283A);
+  background-color: var(--v6-sticky-head-bg, #0B101D);
+  border-bottom-color: var(--v6-tbl-head-line, rgba(255, 255, 255, 0.18));
 }
 
 html[data-glass='off'] .table-wrapper .table-header,
 html[data-glass='off'] .sticky-header-cell {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background-color: var(--v6-sticky-bg, #F6F7FB);
+  background-color: var(--v6-sticky-head-bg, #F1F5F9);
+}
+
+html.dark[data-glass='off'] .table-wrapper .table-header,
+html.dark[data-glass='off'] .sticky-header-cell {
+  background-color: var(--v6-sticky-head-bg, #0B101D);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -1070,14 +1093,14 @@ html[data-glass='off'] .sticky-header-cell {
   .sticky-header-cell {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background-color: var(--v6-sticky-bg, #F6F7FB);
+    background-color: var(--v6-sticky-head-bg, #F1F5F9);
   }
 
   .dark .table-wrapper .table-header,
   .dark .sticky-header-cell {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background-color: var(--v6-sticky-bg, #24283A);
+    background-color: var(--v6-sticky-head-bg, #0B101D);
   }
 }
 
@@ -1121,20 +1144,20 @@ html[data-glass='off'] .sticky-header-cell {
 
 /* 表体 sticky 列背景（保持完全不透明，防止横向滚动文字透底） */
 tbody .sticky-col {
-  background-color: var(--v6-sticky-bg, #F6F7FB);
+  background-color: var(--v6-sticky-bg, #FFFFFF);
 }
 
 .dark tbody .sticky-col {
-  background-color: var(--v6-sticky-bg, #24283A);
+  background-color: var(--v6-sticky-bg, #0E1424);
 }
 
 /* hover 状态保持 */
 tbody tr:hover .sticky-col {
-  background-color: var(--v6-sticky-hover-bg, #EEF0F7);
+  background-color: var(--v6-sticky-hover-bg, #F1F5F9);
 }
 
 .dark tbody tr:hover .sticky-col {
-  background-color: var(--v6-sticky-hover-bg, #2D3248);
+  background-color: var(--v6-sticky-hover-bg, #152136);
 }
 
 /* 清晰的 sticky 列分隔线，仅在可滚动时强化阴影 */

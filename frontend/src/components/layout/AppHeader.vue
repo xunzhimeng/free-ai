@@ -63,7 +63,7 @@
         <!-- Balance Display -->
         <div
           v-if="user"
-          class="group relative hidden h-9 min-h-9 items-center gap-2 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-3 [box-shadow:inset_0_1px_0_var(--v6-inner-spec)] transition-colors hover:bg-[var(--v6-ctrl-hover)] sm:flex"
+          class="group relative hidden h-9 min-h-9 items-center gap-2 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-3 [box-shadow:inset_0_1px_0_var(--v6-ctrl-spec)] transition-colors hover:bg-[var(--v6-ctrl-hover)] sm:flex"
         >
           <svg
             class="h-4 w-4 text-[color:var(--v6-ink-2)]"
@@ -91,17 +91,17 @@
             class="glass-popover pointer-events-none absolute right-0 top-full mt-2 hidden w-56 rounded-xl p-3 text-xs group-hover:block"
           >
             <div class="flex items-center justify-between">
-              <span class="text-slate-600 dark:text-dark-400">{{ balanceAvailableText }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatHeaderMoney(availableBalance) }}</span>
+              <span class="text-[color:var(--v6-ink-3)]">{{ balanceAvailableText }}</span>
+              <span class="font-medium text-[color:var(--v6-ink)]">{{ formatHeaderMoney(availableBalance) }}</span>
             </div>
             <div class="mt-2 flex items-center justify-between">
-              <span class="text-gray-500 dark:text-dark-400">{{ balanceFrozenText }}</span>
+              <span class="text-[color:var(--v6-ink-3)]">{{ balanceFrozenText }}</span>
               <span class="font-medium text-amber-700 dark:text-amber-200">{{ formatHeaderMoney(frozenBalance) }}</span>
             </div>
-            <div class="mt-2 border-t border-slate-200 pt-2 dark:border-dark-700">
+            <div class="mt-2 border-t border-[color:var(--v6-line)] pt-2">
               <div class="flex items-center justify-between">
-                <span class="text-gray-500 dark:text-dark-400">{{ balanceTotalText }}</span>
-                <span class="font-semibold text-gray-900 dark:text-white">{{ formatHeaderMoney(totalBalance) }}</span>
+                <span class="text-[color:var(--v6-ink-3)]">{{ balanceTotalText }}</span>
+                <span class="font-semibold text-[color:var(--v6-ink)]">{{ formatHeaderMoney(totalBalance) }}</span>
               </div>
             </div>
           </div>
@@ -127,31 +127,31 @@
               <span v-else>{{ userInitials }}</span>
             </div>
             <div class="hidden text-left leading-tight md:block">
-              <div class="text-sm font-medium leading-tight text-gray-900 dark:text-white">
+              <div class="text-sm font-medium leading-tight text-[color:var(--v6-ink)]">
                 {{ displayName }}
               </div>
-              <div class="text-[11px] leading-tight text-slate-600 dark:text-dark-400">
+              <div class="text-[11px] leading-tight text-[color:var(--v6-ink-3)]">
                 {{ t('admin.users.roles.' + user.role) }}
               </div>
             </div>
-            <Icon name="chevronDown" size="sm" class="hidden text-gray-400 md:block" />
+            <Icon name="chevronDown" size="sm" class="hidden text-[color:var(--v6-ink-3)] md:block" />
           </button>
 
           <!-- Dropdown Menu -->
           <transition name="dropdown">
             <div v-if="dropdownOpen" class="dropdown right-0 mt-2 w-56">
               <!-- User Info -->
-              <div class="border-b border-slate-200 px-4 py-3 dark:border-dark-700">
-                <div class="text-sm font-medium text-gray-900 dark:text-white">
+              <div class="border-b border-[color:var(--v6-line)] px-4 py-3">
+                <div class="text-sm font-medium text-[color:var(--v6-ink)]">
                   {{ displayName }}
                 </div>
-                <div class="text-xs text-gray-500 dark:text-dark-400">{{ user.email }}</div>
+                <div class="text-xs text-[color:var(--v6-ink-3)]">{{ user.email }}</div>
                 <div class="mt-2 flex items-center gap-2">
                   <button
                     type="button"
                     :aria-label="t('common.copyUserId', { id: user.id })"
                     :title="t('common.copyUserId', { id: user.id })"
-                    class="inline-flex min-w-0 items-center gap-1.5 rounded text-xs text-gray-500 transition-colors hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-400 dark:hover:text-primary-400"
+                    class="inline-flex min-w-0 items-center gap-1.5 rounded text-xs text-[color:var(--v6-ink-3)] transition-colors hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-primary-400"
                     @click="copyToClipboard(String(user.id))"
                   >
                     <span>{{ t('common.userId') }}: {{ user.id }}</span>
@@ -166,8 +166,8 @@
               </div>
 
               <!-- Balance (mobile only) -->
-              <div class="border-b border-slate-200 px-4 py-2 dark:border-dark-700 sm:hidden">
-                <div class="text-xs text-gray-500 dark:text-dark-400">
+              <div class="border-b border-[color:var(--v6-line)] px-4 py-2 sm:hidden">
+                <div class="text-xs text-[color:var(--v6-ink-3)]">
                   {{ t('common.balance') }}
                 </div>
                 <div class="font-sans tabular-nums text-sm font-semibold text-[color:var(--v6-ink)]">
@@ -217,9 +217,9 @@
               <!-- Contact Support (only show if configured) -->
               <div
                 v-if="contactInfo"
-                class="border-t border-slate-200 px-4 py-2.5 dark:border-dark-700"
+                class="border-t border-[color:var(--v6-line)] px-4 py-2.5"
               >
-                <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div class="flex items-center gap-2 text-xs text-[color:var(--v6-ink-3)]">
                   <svg
                     class="h-3.5 w-3.5 flex-shrink-0"
                     fill="none"
@@ -240,7 +240,7 @@
                 </div>
               </div>
 
-              <div v-if="showOnboardingButton" class="border-t border-slate-200 py-1 dark:border-dark-700">
+              <div v-if="showOnboardingButton" class="border-t border-[color:var(--v6-line)] py-1">
                 <button @click="handleReplayGuide" class="dropdown-item w-full">
                   <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
                     <path
@@ -251,7 +251,7 @@
                 </button>
               </div>
 
-              <div class="border-t border-slate-200 py-1 dark:border-dark-700">
+              <div class="border-t border-[color:var(--v6-line)] py-1">
                 <button
                   @click="handleLogout"
                   class="dropdown-item w-full text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"

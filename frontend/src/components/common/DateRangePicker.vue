@@ -57,7 +57,7 @@
               />
             </div>
             <div class="date-picker-separator">
-              <Icon name="arrowRight" size="sm" class="text-[color:var(--v6-ink-3,#5B687E)]" />
+              <Icon name="arrowRight" size="sm" class="text-[color:var(--v6-ink-3,#475569)]" />
             </div>
             <div class="date-picker-field">
               <label class="date-picker-label">{{ t('dates.endDate') }}</label>
@@ -423,30 +423,30 @@ onUnmounted(() => {
 .date-picker-trigger {
   @apply flex items-center gap-2;
   @apply rounded-xl px-3 py-2 text-sm;
-  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.82));
-  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.10));
-  color: var(--v6-ink, #0F172A);
-  box-shadow: inset 0 1px 0 var(--v6-inner-spec, rgba(255, 255, 255, 0.96));
+  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.94));
+  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.20));
+  color: var(--v6-ink, #0B1220);
+  box-shadow: inset 0 1px 0 var(--v6-ctrl-spec, rgba(255, 255, 255, 0.90));
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
   @apply focus:outline-none;
   @apply cursor-pointer;
 }
 
 .date-picker-trigger:hover {
-  background: var(--v6-ctrl-hover, rgba(255, 255, 255, 0.94));
-  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.30);
+  background: var(--v6-ctrl-hover, #FFFFFF);
+  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.40);
 }
 
 .date-picker-trigger:focus,
 .date-picker-trigger-open {
-  background: var(--v6-ctrl-hover, rgba(255, 255, 255, 0.94));
-  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.55);
-  box-shadow: 0 0 0 3px rgba(var(--v6-m1, 99, 102, 241), 0.14);
+  background: var(--v6-ctrl-hover, #FFFFFF);
+  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.65);
+  box-shadow: 0 0 0 3px rgba(var(--v6-m1, 99, 102, 241), 0.18);
 }
 
 .date-picker-icon,
 .date-picker-chevron {
-  color: var(--v6-ink-3, #5B687E);
+  color: var(--v6-ink-3, #475569);
 }
 
 .date-picker-value {
@@ -459,18 +459,18 @@ onUnmounted(() => {
   min-width: 320px;
   border-radius: 16px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid var(--v6-outline-soft, rgba(15, 23, 42, 0.08));
-  color: var(--v6-ink, #0F172A);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 18px 44px -12px rgba(30, 27, 75, 0.24);
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  color: var(--v6-ink, #0B1220);
+  box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
   pointer-events: auto;
 }
 
 .dark .date-picker-dropdown-portal {
-  background: #1E2233;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: #0F1626;
+  border-color: rgba(255, 255, 255, 0.22);
   color: #F8FAFC;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 52px -12px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 52px -12px rgba(0, 0, 0, 0.72);
 }
 
 .date-picker-dropdown-portal .date-picker-presets {
@@ -479,13 +479,18 @@ onUnmounted(() => {
 
 .date-picker-dropdown-portal .date-picker-preset {
   @apply rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150;
-  color: var(--v6-ink-2, #334155);
+  color: var(--v6-ink-2, #263247);
   cursor: pointer;
 }
 
 .date-picker-dropdown-portal .date-picker-preset:hover {
-  background: var(--v6-chip-bg, rgba(15, 23, 42, 0.055));
-  color: var(--v6-ink, #0F172A);
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--v6-ink, #0B1220);
+}
+
+.dark .date-picker-dropdown-portal .date-picker-preset:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
 }
 
 .date-picker-dropdown-portal .date-picker-preset-active {
@@ -495,12 +500,13 @@ onUnmounted(() => {
 }
 
 .dark .date-picker-dropdown-portal .date-picker-preset-active {
-  background: rgba(var(--v6-m1, 99, 102, 241), 0.24);
+  background: rgba(var(--v6-m1, 99, 102, 241), 0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--v6-m3, 56, 189, 248), 0.28);
   color: #FFFFFF;
 }
 
 .date-picker-dropdown-portal .date-picker-divider {
-  border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.08));
+  border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.14));
 }
 
 .date-picker-dropdown-portal .date-picker-custom {
@@ -513,20 +519,20 @@ onUnmounted(() => {
 
 .date-picker-dropdown-portal .date-picker-label {
   @apply mb-1 block text-xs font-medium;
-  color: var(--v6-ink-3, #5B687E);
+  color: var(--v6-ink-3, #475569);
 }
 
 .date-picker-dropdown-portal .date-picker-input {
   @apply w-full rounded-lg px-2 py-1.5 text-sm focus:outline-none;
-  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.90));
-  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.12));
-  color: var(--v6-ink, #0F172A);
+  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.94));
+  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.20));
+  color: var(--v6-ink, #0B1220);
 }
 
 .dark .date-picker-dropdown-portal .date-picker-input {
   color-scheme: dark;
-  background: #252A3F;
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(8, 13, 24, 0.86);
+  border-color: rgba(255, 255, 255, 0.20);
   color: #F8FAFC;
 }
 

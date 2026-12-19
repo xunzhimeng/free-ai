@@ -4,7 +4,7 @@
     class="v6-group-card relative scroll-mt-48 overflow-hidden rounded-[20px]"
   >
     <!-- Collapsible Group Header -->
-    <header :class="{ 'border-b border-[rgba(15,23,42,0.08)] dark:border-white/10': isExpanded }">
+    <header :class="{ 'border-b border-slate-900/[0.14] dark:border-white/[0.18]': isExpanded }">
       <button
         type="button"
         class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/40 dark:hover:bg-white/[0.04] sm:px-5"
@@ -28,18 +28,18 @@
             />
             <span
               v-if="group.is_exclusive"
-              class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.045)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
+              class="inline-flex items-center gap-1 rounded-lg bg-slate-900/[0.06] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.10] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
             >
               <Icon name="shield" size="xs" class="h-3 w-3 opacity-75" />
               {{ t('modelPlaza.badges.exclusive') }}
             </span>
             <span
               v-if="group.subscription_type === 'subscription'"
-              class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.045)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
+              class="inline-flex items-center rounded-lg bg-slate-900/[0.06] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.10] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
             >
               {{ t('modelPlaza.badges.subscription') }}
             </span>
-            <span class="rounded-lg bg-[rgba(15,23,42,0.045)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <span class="rounded-lg bg-slate-900/[0.06] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.10] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ group.models.length }}
             </span>
             <span
@@ -49,7 +49,7 @@
               {{ t('modelPlaza.controls.minInputFrom', { price: minInputLabel }) }}
             </span>
           </div>
-          <p v-if="isExpanded && group.description" class="line-clamp-2 text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+          <p v-if="isExpanded && group.description" class="line-clamp-2 text-xs text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
             {{ group.description }}
           </p>
           <div v-if="isExpanded && (peakNote || longContextNote)" class="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -62,7 +62,7 @@
             </p>
             <p
               v-if="longContextNote"
-              class="inline-flex items-center gap-1 text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+              class="inline-flex items-center gap-1 text-[11px] text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
             >
               <Icon name="infoCircle" size="xs" class="h-3 w-3" />
               {{ longContextNote }}
@@ -73,7 +73,7 @@
         <Icon
           name="chevronDown"
           size="sm"
-          class="shrink-0 text-[color:var(--v6-ink-3,#5B687E)] transition-transform duration-200 dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+          class="shrink-0 text-[color:var(--v6-ink-3,#475569)] transition-transform duration-200 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
           :class="{ '-rotate-90': !isExpanded }"
         />
       </button>
@@ -95,7 +95,7 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-5 text-center text-sm text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+      <p v-else class="px-5 py-5 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
         {{ t('modelPlaza.detail.noModels') }}
       </p>
     </div>
@@ -192,20 +192,20 @@ const longContextNote = computed(() => {
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 1px 0 0 rgba(255, 255, 255, 0.38),
-    0 0 0 1px rgba(15, 23, 42, 0.068),
-    0 14px 34px -16px rgba(32, 28, 76, 0.14),
-    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 14px 32px -16px rgba(15, 23, 42, 0.18),
+    0 2px 6px -1px rgba(15, 23, 42, 0.06);
 }
 </style>
 
 <style>
 .dark .v6-group-card {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(15, 22, 36, 0.78) 0%, rgba(12, 18, 30, 0.70) 58%, rgba(15, 22, 36, 0.76) 100%));
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 18px 42px -18px rgba(0, 0, 0, 0.54);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 18px 42px -18px rgba(0, 0, 0, 0.62);
 }
 </style>

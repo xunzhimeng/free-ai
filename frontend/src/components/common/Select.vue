@@ -568,7 +568,7 @@ onUnmounted(() => {
   background: var(--v6-ctrl-bg);
   border: 1px solid var(--v6-ctrl-border);
   color: var(--v6-ink);
-  box-shadow: inset 0 1px 0 var(--v6-inner-spec);
+  box-shadow: inset 0 1px 0 var(--v6-ctrl-spec);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
   @apply focus:outline-none;
   @apply cursor-pointer;
@@ -576,14 +576,14 @@ onUnmounted(() => {
 
 .select-trigger:hover:not(:disabled) {
   background: var(--v6-ctrl-hover);
-  border-color: rgba(var(--v6-m1), 0.30);
+  border-color: rgba(var(--v6-m1), 0.40);
 }
 
 .select-trigger:focus,
 .select-trigger-open {
   background: var(--v6-ctrl-hover);
-  border-color: rgba(var(--v6-m1), 0.55);
-  box-shadow: 0 0 0 3px rgba(var(--v6-m1), 0.14);
+  border-color: rgba(var(--v6-m1), 0.65);
+  box-shadow: 0 0 0 3px rgba(var(--v6-m1), 0.18);
 }
 
 .select-trigger-error {
@@ -618,17 +618,16 @@ onUnmounted(() => {
 .select-dropdown-portal {
   @apply w-max min-w-[200px];
   @apply rounded-2xl overflow-hidden;
-  background-color: var(--glass-popover-bg);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  border: 1px solid var(--v6-outline-soft);
-  box-shadow: inset 0 1px 0 var(--v6-inner-spec), 0 18px 42px -12px rgba(30, 27, 75, 0.22);
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
   pointer-events: auto !important;
 }
 
 .dark .select-dropdown-portal {
-  background-color: #1E2233;
-  box-shadow: inset 0 1px 0 var(--v6-inner-spec), 0 22px 48px -12px rgba(0, 0, 0, 0.62);
+  background-color: #0F1626;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 52px -12px rgba(0, 0, 0, 0.72);
 }
 
 .select-dropdown-portal .select-search {
@@ -652,30 +651,45 @@ onUnmounted(() => {
 .select-dropdown-portal .select-option {
   @apply flex items-center justify-between gap-2;
   @apply px-4 py-2.5 text-sm;
-  color: var(--v6-ink-2);
+  color: #263247;
   @apply cursor-pointer transition-colors duration-150;
   pointer-events: auto !important;
 }
 
+.dark .select-dropdown-portal .select-option {
+  color: #E6EDF7;
+}
+
 .select-dropdown-portal .select-option:hover {
-  background: var(--v6-chip-bg);
-  color: var(--v6-ink);
+  background: rgba(15, 23, 42, 0.06);
+  color: #0B1220;
+}
+
+.dark .select-dropdown-portal .select-option:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
 }
 
 .select-dropdown-portal .select-option-selected {
   background: var(--v6-brand-soft);
   color: var(--v6-brand);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .dark .select-dropdown-portal .select-option-selected {
-  background: rgba(var(--v6-m1), 0.22);
+  background: rgba(var(--v6-m1), 0.24);
+  box-shadow: inset 0 0 0 1px rgba(var(--v6-m3), 0.28);
   color: #FFFFFF;
 }
 
 .select-dropdown-portal .select-option-focused {
-  background: var(--v6-chip-bg);
-  color: var(--v6-ink);
+  background: rgba(15, 23, 42, 0.06);
+  color: #0B1220;
+}
+
+.dark .select-dropdown-portal .select-option-focused {
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
 }
 
 .select-dropdown-portal .select-option-disabled {

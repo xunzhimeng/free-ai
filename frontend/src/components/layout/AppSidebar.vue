@@ -81,7 +81,7 @@
                 </span>
               </button>
               <!-- Children -->
-              <div v-if="!sidebarCollapsed && isGroupExpanded(item)" class="mb-1 ml-4 border-l border-slate-200 pl-2 dark:border-dark-600">
+              <div v-if="!sidebarCollapsed && isGroupExpanded(item)" class="mb-1 ml-4 border-l border-[color:var(--v6-line)] pl-2">
                 <div v-for="child in item.children" :key="child.path" class="relative">
                   <router-link
                     :to="child.path"
@@ -1219,7 +1219,8 @@ onBeforeUnmount(() => {
 }
 
 .customer-section-toggle {
-  @apply mb-1 flex min-h-8 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-300;
+  @apply mb-1 flex min-h-8 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;
+  color: var(--v6-ink-3);
 }
 [data-customer-section] .sidebar-link {
   @apply min-h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;
@@ -1300,14 +1301,14 @@ onBeforeUnmount(() => {
   right: 0.75rem;
   top: 50%;
   height: 1px;
-  background: rgb(229 231 235);
+  background: var(--v6-line);
   opacity: 0;
   transform: translateY(-50%);
   transition: opacity 0.18s ease;
 }
 
 .dark .sidebar-section-title::after {
-  background: rgb(55 65 81);
+  background: var(--v6-line);
 }
 
 .sidebar-section-title-text-collapsed {

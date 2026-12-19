@@ -25,7 +25,7 @@
               <button type="button" data-testid="oauth-pool-remove" class="btn btn-secondary btn-sm" :disabled="oauthPoolLoading || oauthPoolSaving || oauthPoolFailed || loading" @click="changePool('remove')">{{ t(selectedCount ? 'autoConfig.oauthPool.removeSelected' : 'autoConfig.oauthPool.removeFiltered') }}</button>
             </div>
           </div>
-          <p class="text-[11px] text-slate-500 dark:text-dark-400">{{ t('autoConfig.oauthPool.actionHint') }}</p>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300">{{ t('autoConfig.oauthPool.actionHint') }}</p>
           <p v-if="oauthPoolFailed" role="alert" class="text-xs text-red-600">{{ t('autoConfig.oauthPool.loadingFailed') }}</p>
           <p v-if="oauthPoolNotice" role="status" class="text-xs text-emerald-600">{{ oauthPoolNotice }}</p>
         </section>
@@ -37,7 +37,7 @@
                 <Icon
                   name="search"
                   size="sm"
-                  class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+                  class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300"
                 />
                 <input
                   v-model="searchQuery"
@@ -204,7 +204,7 @@
             <div v-if="row.username || row.password" class="flex items-center gap-1.5">
               <div class="flex flex-col text-xs">
                 <span v-if="row.username" class="text-gray-700 dark:text-gray-200">{{ row.username }}</span>
-                <span v-if="row.password" class="font-mono text-gray-500 dark:text-gray-400">
+                <span v-if="row.password" class="font-mono text-slate-600 dark:text-slate-300">
                   {{ visiblePasswordIds.has(row.id) ? row.password : '••••••' }}
                 </span>
               </div>
@@ -234,7 +234,7 @@
                 </span>
                 <span v-else class="text-sm text-gray-400">-</span>
               </div>
-              <span v-if="row.ip_address && row.ip_address !== row.host" class="font-mono text-xs text-gray-500 dark:text-gray-400">
+              <span v-if="row.ip_address && row.ip_address !== row.host" class="font-mono text-xs text-slate-600 dark:text-slate-300">
                 {{ row.ip_address }}
               </span>
             </div>
@@ -279,7 +279,7 @@
               <span v-else class="text-sm text-gray-400">-</span>
               <div
                 v-if="typeof row.quality_checked === 'number'"
-                class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"
+                class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300"
                 :title="row.quality_summary || undefined"
               >
                 <span>{{ t('admin.proxies.qualityInline', { grade: row.quality_grade || '-', score: row.quality_score ?? '-' }) }}</span>
@@ -301,7 +301,7 @@
           <template #cell-created_at="{ row }">
             <div class="flex flex-col text-xs leading-tight">
               <span class="text-gray-600 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</span>
-              <span v-if="row.latency_checked_at" class="text-gray-500 dark:text-gray-400">
+              <span v-if="row.latency_checked_at" class="text-slate-600 dark:text-slate-300">
                 {{ t('admin.proxies.lastCheckedAt', { time: formatDateTime(row.latency_checked_at) }) }}
               </span>
             </div>
@@ -322,14 +322,14 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-0.5">
+            <div class="flex items-center gap-1">
               <button
                 type="button"
                 @click="handleTestConnection(row)"
                 :disabled="testingProxyIds.has(row.id)"
                 :title="t('admin.proxies.testConnection')"
                 :aria-label="t('admin.proxies.testConnection')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-emerald-50 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
               >
                 <svg
                   v-if="testingProxyIds.has(row.id)"
@@ -360,7 +360,7 @@
                 :disabled="qualityCheckingProxyIds.has(row.id)"
                 :title="t('admin.proxies.qualityCheck')"
                 :aria-label="t('admin.proxies.qualityCheck')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
               >
                 <svg
                   v-if="qualityCheckingProxyIds.has(row.id)"
@@ -390,7 +390,7 @@
                 @click="handleEdit(row)"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t('common.edit') }}</span>
@@ -400,7 +400,7 @@
                 @click="handleDelete(row)"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="trash" size="sm" />
                 <span class="sr-only">{{ t('common.delete') }}</span>

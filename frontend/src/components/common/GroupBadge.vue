@@ -133,8 +133,8 @@ const labelClass = computed(() => {
   const base = 'px-1.5 py-0.5 rounded text-[10px] font-semibold'
 
   if (!isSubscription.value) {
-    // Standard: subtle background (不再为专属倍率使用不同的背景色)
-    return `${base} bg-black/10 dark:bg-white/10`
+    // Standard: crisp high-contrast pill
+    return `${base} bg-slate-900/[0.08] text-slate-900 dark:bg-white/[0.14] dark:text-[#F8FAFC]`
   }
 
   // 订阅类型：根据剩余天数显示不同颜色
@@ -187,73 +187,99 @@ const peakRateClass = computed(() => {
   return 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
 })
 
-// Badge color: clean frosted pearl neutral chip when wrapping/uncluttered, subtle semantic tints for urgent subscriptions
+// Badge color: high-contrast frosted pearl chips in light, subtle semantic platform tints + crisp #F8FAFC ink in dark
+const standardPlatformTint = computed(() => {
+  switch (props.platform) {
+    case 'openai':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-[#F8FAFC]'
+    case 'anthropic':
+    case 'mistral':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-[#F8FAFC]'
+    case 'gemini':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-[#F8FAFC]'
+    case 'antigravity':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-[#F8FAFC]'
+    case 'kimi':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-pink-400/30 dark:bg-pink-500/15 dark:text-[#F8FAFC]'
+    case 'zhipu':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-[#F8FAFC]'
+    case 'deepseek':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-[#F8FAFC]'
+    case 'minimax':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-[#F8FAFC]'
+    case 'composite':
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-cyan-400/30 dark:bg-cyan-500/15 dark:text-[#F8FAFC]'
+    default:
+      return 'border border-slate-300/90 bg-slate-100/90 text-[#0F172A] dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-[#F8FAFC]'
+  }
+})
+
 const badgeClass = computed(() => {
   if (!props.truncate) {
     if (isSubscription.value && props.daysRemaining !== null && props.daysRemaining !== undefined) {
       if (props.daysRemaining <= 3) {
-        return 'border border-rose-200/80 bg-rose-50/80 text-[#BE123C] dark:border-rose-400/25 dark:bg-rose-500/15 dark:text-[#FDA4AF]'
+        return 'border border-rose-300/90 bg-rose-50 text-[#BE123C] dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-[#FECDD3]'
       }
       if (props.daysRemaining <= 7) {
-        return 'border border-amber-200/80 bg-amber-50/80 text-[#B45309] dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-[#FCD34D]'
+        return 'border border-amber-300/90 bg-amber-50 text-[#B45309] dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-[#FDE68A]'
       }
     }
-    return 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+    return standardPlatformTint.value
   }
   if (props.platform === 'mistral') {
     return isSubscription.value
-      ? 'border border-orange-200/70 bg-orange-50/90 text-orange-800 dark:border-orange-400/25 dark:bg-orange-900/25 dark:text-orange-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-orange-300/80 bg-orange-50 text-orange-900 dark:border-orange-400/35 dark:bg-orange-500/20 dark:text-[#FFEDD5]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'anthropic') {
     return isSubscription.value
-      ? 'border border-amber-200/70 bg-amber-50/90 text-amber-800 dark:border-amber-400/25 dark:bg-amber-900/25 dark:text-amber-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-amber-300/80 bg-amber-50 text-amber-900 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-[#FEF3C7]'
+      : standardPlatformTint.value
   } else if (props.platform === 'openai') {
     return isSubscription.value
-      ? 'border border-emerald-200/70 bg-emerald-50/90 text-[#047857] dark:border-emerald-400/25 dark:bg-emerald-900/25 dark:text-[#4ADE80]'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-emerald-300/80 bg-emerald-50 text-[#065F46] dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-[#BBF7D0]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'gemini') {
     return isSubscription.value
-      ? 'border border-sky-200/70 bg-sky-50/90 text-[#0369A1] dark:border-sky-400/25 dark:bg-sky-900/25 dark:text-[#7DD3FC]'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-sky-300/80 bg-sky-50 text-[#075985] dark:border-sky-400/35 dark:bg-sky-500/20 dark:text-[#BAE6FD]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'antigravity') {
     return isSubscription.value
-      ? 'border border-violet-200/70 bg-violet-50/90 text-violet-800 dark:border-violet-400/25 dark:bg-violet-900/25 dark:text-violet-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-violet-300/80 bg-violet-50 text-violet-900 dark:border-violet-400/35 dark:bg-violet-500/20 dark:text-[#EDE9FE]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'grok') {
-    return 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+    return standardPlatformTint.value
   }
   if (props.platform === 'kimi') {
     return isSubscription.value
-      ? 'border border-pink-200/70 bg-pink-50/90 text-pink-800 dark:border-pink-400/25 dark:bg-pink-900/25 dark:text-pink-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-pink-300/80 bg-pink-50 text-pink-900 dark:border-pink-400/35 dark:bg-pink-500/20 dark:text-[#FCE7F3]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'zhipu') {
     return isSubscription.value
-      ? 'border border-indigo-200/70 bg-indigo-50/90 text-indigo-800 dark:border-indigo-400/25 dark:bg-indigo-900/25 dark:text-indigo-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-indigo-300/80 bg-indigo-50 text-indigo-900 dark:border-indigo-400/35 dark:bg-indigo-500/20 dark:text-[#E0E7FF]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'deepseek') {
     return isSubscription.value
-      ? 'border border-teal-200/70 bg-teal-50/90 text-teal-800 dark:border-teal-400/25 dark:bg-teal-900/25 dark:text-teal-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-teal-300/80 bg-teal-50 text-teal-900 dark:border-teal-400/35 dark:bg-teal-500/20 dark:text-[#CCFBF1]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'minimax') {
     return isSubscription.value
-      ? 'border border-rose-200/70 bg-rose-50/90 text-rose-800 dark:border-rose-400/25 dark:bg-rose-900/25 dark:text-rose-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-rose-300/80 bg-rose-50 text-rose-900 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-[#FFE4E6]'
+      : standardPlatformTint.value
   }
   if (props.platform === 'composite') {
     return isSubscription.value
-      ? 'border border-cyan-200/70 bg-cyan-50/90 text-cyan-800 dark:border-cyan-400/25 dark:bg-cyan-900/25 dark:text-cyan-300'
-      : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+      ? 'border border-cyan-300/80 bg-cyan-50 text-cyan-900 dark:border-cyan-400/35 dark:bg-cyan-500/20 dark:text-[#CFFAFE]'
+      : standardPlatformTint.value
   }
   return isSubscription.value
-    ? 'border border-violet-200/70 bg-violet-50/90 text-violet-800 dark:border-violet-400/25 dark:bg-violet-900/25 dark:text-violet-300'
-    : 'border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] text-[color:var(--v6-ink-2)]'
+    ? 'border border-violet-300/80 bg-violet-50 text-violet-900 dark:border-violet-400/35 dark:bg-violet-500/20 dark:text-[#EDE9FE]'
+    : standardPlatformTint.value
 })
 </script>

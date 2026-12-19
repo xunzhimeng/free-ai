@@ -3,22 +3,22 @@
     <!-- Compact Header + View Segmented Track -->
     <div class="flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 class="text-base font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+        <h2 class="text-base font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0B1220)] dark:text-white">
           {{ t('modelPlaza.video.sectionTitle') }}
         </h2>
         <span
-          class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
+          class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.14] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
         >
           {{ catalog.group_name }}
         </span>
         <span
           v-if="catalog.is_exclusive"
-          class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
+          class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.14] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
         >
           <Icon name="shield" size="xs" class="h-3 w-3 opacity-75" />
           {{ t('modelPlaza.badges.exclusive') }}
         </span>
-        <span class="text-xs font-medium tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+        <span class="text-xs font-medium tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
           {{ t('modelPlaza.video.modelCount', { count: filteredModels.length }) }}
         </span>
       </div>
@@ -82,7 +82,7 @@
           :aria-label="t('modelPlaza.videoModal.duration')"
           data-testid="video-duration-filters"
         >
-          <span class="mr-0.5 shrink-0 text-xs font-semibold text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+          <span class="mr-0.5 shrink-0 text-xs font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
             {{ t('modelPlaza.videoModal.duration') }}
           </span>
           <button
@@ -112,13 +112,13 @@
       <!-- Row 2: Search (when standalone) + Mode + Billing track + Reset -->
       <div
         class="flex flex-wrap items-center gap-2"
-        :class="{ 'border-t border-[rgba(15,23,42,0.06)] pt-2.5 dark:border-white/[0.08]': families.length > 1 || durationFilterOptions.length > 0 }"
+        :class="{ 'border-t border-slate-900/[0.14] pt-2.5 dark:border-white/[0.18]': families.length > 1 || durationFilterOptions.length > 0 }"
       >
         <div v-if="!hasExternalSearch" class="relative min-w-[12rem] flex-1">
           <Icon
             name="search"
             size="sm"
-            class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+            class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
           />
           <input
             v-model="localSearchQuery"
@@ -130,7 +130,7 @@
           <button
             v-if="localSearchQuery"
             type="button"
-            class="absolute right-2 top-1/2 -translate-y-1/2 text-[color:var(--v6-ink-3,#5B687E)] hover:text-[color:var(--v6-ink,#0F172A)] dark:hover:text-white"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-[color:var(--v6-ink-3,#475569)] hover:text-[color:var(--v6-ink,#0B1220)] dark:hover:text-white"
             @click="localSearchQuery = ''"
           >
             <Icon name="x" size="xs" class="h-3.5 w-3.5" />
@@ -170,7 +170,7 @@
           v-if="hasActiveVideoFilter"
           type="button"
           data-testid="video-filter-reset"
-          class="ml-auto inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[color:var(--v6-ink-3,#5B687E)] transition hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:bg-white/[0.09] dark:hover:text-white"
+          class="ml-auto inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[color:var(--v6-ink-3,#475569)] transition hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:bg-white/[0.09] dark:hover:text-white"
           @click="resetVideoFilters"
         >
           <Icon name="x" size="xs" />
@@ -186,7 +186,7 @@
       data-testid="plaza-video-table"
     >
       <table class="w-full min-w-[780px] table-auto border-collapse text-xs">
-        <thead class="sticky top-0 z-10 border-b border-[rgba(15,23,42,0.08)] bg-[rgba(247,248,252,0.96)] text-[11px] font-semibold text-[color:var(--v6-ink-2,#334155)] dark:border-white/10 dark:bg-[rgba(22,24,36,0.96)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+        <thead class="sticky top-0 z-10 border-b border-[#CBD5E1] bg-[#F1F5F9] text-[11px] font-bold text-[#0B1220] dark:border-white/[0.18] dark:bg-[#0B101D] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
           <tr>
             <th class="whitespace-nowrap py-2.5 pl-4 pr-3 text-left">{{ t('modelPlaza.video.table.model') }}</th>
             <th class="whitespace-nowrap px-3 py-2.5 text-left">{{ t('modelPlaza.video.table.family') }}</th>
@@ -197,22 +197,22 @@
             <th class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right">{{ t('modelPlaza.video.table.action') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-[rgba(15,23,42,0.055)] dark:divide-white/[0.065]">
+        <tbody class="divide-y divide-[#E2E8F0] dark:divide-white/[0.12]">
           <tr
             v-for="model in filteredModels"
             :key="model.id"
             :data-testid="`video-model-row-${model.id}`"
-            class="cursor-pointer transition-colors hover:bg-white/55 dark:hover:bg-white/[0.055]"
+            class="cursor-pointer transition-colors odd:bg-white even:bg-[#F8FAFC] hover:bg-indigo-50/50 dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
             @click="emit('select', model)"
           >
             <td class="py-2.5 pl-4 pr-3">
-              <div class="font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ displayTitle(model) }}</div>
+              <div class="font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">{{ displayTitle(model) }}</div>
               <div class="mt-0.5 flex items-center gap-1">
-                <code class="font-mono text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ model.id }}</code>
+                <code class="rounded border border-[#CBD5E1] bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">{{ model.id }}</code>
                 <button
                   type="button"
                   class="inline-flex h-5 w-5 items-center justify-center rounded transition hover:bg-black/[0.06] dark:hover:bg-white/10"
-                  :class="copiedId === model.id ? 'text-[#047857] dark:text-[#4ADE80]' : 'text-[color:var(--v6-ink-3,#5B687E)] hover:text-[color:var(--v6-ink,#0F172A)] dark:hover:text-white'"
+                  :class="copiedId === model.id ? 'text-[#047857] dark:text-[#4ADE80]' : 'text-[color:var(--v6-ink-3,#475569)] hover:text-[color:var(--v6-ink,#0B1220)] dark:hover:text-white'"
                   :title="t('modelPlaza.video.copyId')"
                   :aria-label="t('modelPlaza.video.copyId')"
                   @click.stop="copyModelId(model.id)"
@@ -221,10 +221,10 @@
                 </button>
               </div>
             </td>
-            <td class="whitespace-nowrap px-3 py-2.5 text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <td class="whitespace-nowrap px-3 py-2.5 text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ model.family }}
             </td>
-            <td class="px-3 py-2.5 text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <td class="px-3 py-2.5 text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ model.capabilities.map(capabilityShortLabel).join(' · ') }}
             </td>
             <td class="whitespace-nowrap px-3 py-2.5">
@@ -239,9 +239,9 @@
                 </svg>
                 <span>{{ durationMetaFor(model)!.label }}</span>
               </span>
-              <span v-else class="text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">—</span>
+              <span v-else class="text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">—</span>
             </td>
-            <td class="px-3 py-2.5 text-[11px] font-medium tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <td class="px-3 py-2.5 text-[11px] font-medium tabular-nums text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ model.resolutions.join(' · ') }}
             </td>
             <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
@@ -249,7 +249,7 @@
                 <strong class="text-[14px] font-bold text-[color:var(--v6-price-col,#312E81)] dark:text-[color:var(--v6-price-col,#C7D2FE)]">
                   {{ formatVideoAmount(startingFor(model)!.amount, priceDisplay) }}
                 </strong>
-                <span class="ml-0.5 text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                <span class="ml-0.5 text-[11px] text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                   /{{ unitSuffix(startingFor(model)!.unit) }}
                 </span>
               </template>
@@ -294,10 +294,10 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" v-html="medallionSvg(model.family)" />
               </div>
               <div class="min-w-0">
-                <h3 class="break-words text-[14px] font-semibold leading-snug text-[color:var(--v6-ink,#0F172A)] [text-wrap:pretty] dark:text-white">
+                <h3 class="break-words text-[14px] font-semibold leading-snug text-[color:var(--v6-ink,#0B1220)] [text-wrap:pretty] dark:text-white">
                   {{ displayTitle(model) }}
                 </h3>
-                <p class="mt-0.5 truncate text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                <p class="mt-0.5 truncate text-xs text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                   {{ model.family }}
                 </p>
               </div>
@@ -314,7 +314,7 @@
             <span
               v-for="res in model.resolutions"
               :key="res"
-              class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium uppercase tabular-nums text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
+              class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium uppercase tabular-nums text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.14] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
             >
               {{ res }}
             </span>
@@ -323,7 +323,7 @@
           <!-- Copyable Exact Model ID -->
           <button
             type="button"
-            class="inline-flex w-fit max-w-full items-center gap-1.5 truncate rounded-lg bg-[rgba(15,23,42,0.048)] px-2.5 py-1 font-mono text-[11px] text-[color:var(--v6-ink-2,#334155)] transition hover:bg-[rgba(15,23,42,0.085)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.14]"
+            class="inline-flex w-fit max-w-full items-center gap-1.5 truncate rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 font-mono text-[11px] text-[#0F172A] transition hover:border-slate-400 hover:bg-slate-200/70 dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE] dark:hover:border-sky-300/50 dark:hover:bg-sky-400/20"
             :title="t('modelPlaza.video.copyId')"
             :aria-label="t('modelPlaza.video.copyId')"
             @click.stop="copyModelId(model.id)"
@@ -338,7 +338,7 @@
           </button>
 
           <!-- Quiet Bottom Metadata Line -->
-          <div class="flex items-center justify-between gap-2 border-t border-[rgba(15,23,42,0.055)] pt-2 text-xs text-[color:var(--v6-ink-2,#334155)] dark:border-white/[0.065] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+          <div class="flex items-center justify-between gap-2 border-t border-slate-900/[0.12] pt-2 text-xs text-[color:var(--v6-ink-2,#263247)] dark:border-white/[0.14] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
             <span class="truncate">{{ model.capabilities.map(capabilityShortLabel).join(' · ') }}</span>
             <span v-if="model.description" class="hidden shrink-0 text-[11px] opacity-80 sm:inline" :title="model.description">
               {{ catalog.group_name }}
@@ -349,7 +349,7 @@
         <!-- Right: 146px Translucent Quartz Price & Duration Rail -->
         <div class="v6-vrail">
           <div class="min-w-0 sm:w-full">
-            <div class="mb-1 text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <div class="mb-1 text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('modelPlaza.video.startingFrom') }}
             </div>
             <div class="flex items-baseline gap-0.5 whitespace-nowrap leading-none tabular-nums sm:justify-end">
@@ -357,7 +357,7 @@
                 <span class="text-[20px] font-bold tracking-tight text-[color:var(--v6-price-col,#312E81)] dark:text-[color:var(--v6-price-col,#C7D2FE)]">
                   {{ formatVideoAmount(startingFor(model)!.amount, priceDisplay) }}
                 </span>
-                <span class="ml-0.5 text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                <span class="ml-0.5 text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                   /{{ unitSuffix(startingFor(model)!.unit) }}
                 </span>
               </template>
@@ -367,7 +367,7 @@
             </div>
           </div>
 
-          <div class="my-2 hidden h-px w-full bg-[rgba(15,23,42,0.08)] sm:block dark:bg-white/10"></div>
+          <div class="my-2 hidden h-px w-full bg-slate-900/[0.14] sm:block dark:bg-white/[0.18]"></div>
 
           <div class="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:w-full sm:flex-col sm:items-end">
             <div v-if="durationMetaFor(model)" class="max-w-full text-right">
@@ -393,7 +393,7 @@
 
     <div
       v-else
-      class="v6-pearl-panel rounded-[20px] border border-dashed border-[rgba(15,23,42,0.14)] px-5 py-10 text-center text-sm text-[color:var(--v6-ink-3,#5B687E)] dark:border-white/15 dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+      class="v6-pearl-panel rounded-[20px] border border-dashed border-slate-900/20 px-5 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
     >
       {{ catalog.models.length > 0 ? t('modelPlaza.video.noMatch') : t('modelPlaza.video.empty') }}
     </div>
@@ -749,11 +749,11 @@ onUnmounted(() => {
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 1px 0 0 rgba(255, 255, 255, 0.38),
-    0 0 0 1px rgba(15, 23, 42, 0.068),
-    0 14px 34px -16px rgba(32, 28, 76, 0.14),
-    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 14px 32px -16px rgba(15, 23, 42, 0.18),
+    0 2px 6px -1px rgba(15, 23, 42, 0.06);
 }
 
 .v6-video-grid {
@@ -784,11 +784,11 @@ onUnmounted(() => {
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 1px 0 0 rgba(255, 255, 255, 0.38),
-    0 0 0 1px rgba(15, 23, 42, 0.068),
-    0 14px 34px -16px rgba(32, 28, 76, 0.16),
-    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(15, 23, 42, 0.14),
+    0 14px 32px -16px rgba(15, 23, 42, 0.18),
+    0 2px 6px -1px rgba(15, 23, 42, 0.06);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
 
@@ -810,8 +810,8 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 1rem;
   text-align: right;
-  border-left: 1px solid var(--v6-line, rgba(15, 23, 42, 0.08));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(248, 249, 252, 0.34) 100%);
+  border-left: 1px solid var(--v6-line, rgba(15, 23, 42, 0.14));
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.80) 0%, rgba(241, 245, 249, 0.65) 100%);
 }
 
 @media (max-width: 639px) {
@@ -821,7 +821,7 @@ onUnmounted(() => {
 
   .v6-vrail {
     border-left: 0;
-    border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.08));
+    border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.14));
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -896,7 +896,7 @@ onUnmounted(() => {
   padding: 3px;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.075);
+  border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 .v6-seg-btn {
@@ -904,14 +904,14 @@ onUnmounted(() => {
   border-radius: 10px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--v6-ink-2, #334155);
+  color: var(--v6-ink-2, #263247);
   white-space: nowrap;
   transition: all 0.16s ease;
 }
 
 .v6-seg-btn.is-active {
   background: rgba(255, 255, 255, 0.94);
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
 }
@@ -925,14 +925,14 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-  color: var(--v6-ink-2, #334155);
+  color: var(--v6-ink-2, #263247);
   background: transparent;
   transition: all 0.16s ease;
 }
 
 .v6-pill:hover {
   background: rgba(255, 255, 255, 0.72);
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
 }
 
 .v6-pill.is-active {
@@ -943,9 +943,9 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.74);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  color: var(--v6-ink, #0f172a);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  color: var(--v6-ink, #0b1220);
   border-radius: 11px;
   font-size: 12px;
   font-weight: 600;
@@ -960,9 +960,9 @@ onUnmounted(() => {
 }
 
 .v6-ctrl {
-  background: rgba(255, 255, 255, 0.74);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  color: var(--v6-ink, #0f172a);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  color: var(--v6-ink, #0b1220);
   border-radius: 12px;
   font-size: 12px;
   outline: none;
@@ -980,16 +980,16 @@ onUnmounted(() => {
   appearance: none;
   -webkit-appearance: none;
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  background-color: rgba(255, 255, 255, 0.78);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B687E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 0.875rem;
   padding: 0.25rem 2rem 0.25rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--v6-ink, #0f172a);
+  color: var(--v6-ink, #0b1220);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
   outline: none;
 }
@@ -1010,36 +1010,36 @@ onUnmounted(() => {
 
 <style>
 .dark .v6-video-section .v6-pearl-panel {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(15, 22, 36, 0.78) 0%, rgba(12, 18, 30, 0.70) 58%, rgba(15, 22, 36, 0.76) 100%));
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 18px 42px -18px rgba(0, 0, 0, 0.54);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 18px 42px -18px rgba(0, 0, 0, 0.62);
 }
 
 .dark .v6-video-section .v6-vcard {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(15, 22, 36, 0.78) 0%, rgba(12, 18, 30, 0.70) 58%, rgba(15, 22, 36, 0.76) 100%));
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 18px 42px -18px rgba(0, 0, 0, 0.56);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 18px 42px -18px rgba(0, 0, 0, 0.62);
 }
 
 .dark .v6-video-section .v6-vcard:hover {
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
-    0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 24px 52px -16px rgba(0, 0, 0, 0.68);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.32),
+    0 24px 52px -16px rgba(0, 0, 0, 0.72);
 }
 
 .dark .v6-video-section .v6-vrail {
-  border-left-color: rgba(255, 255, 255, 0.10);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border-left-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(8, 13, 24, 0.56) 0%, rgba(8, 13, 24, 0.42) 100%);
 }
 
 @media (max-width: 639px) {
   .dark .v6-video-section .v6-vrail {
-    border-top-color: rgba(255, 255, 255, 0.10);
+    border-top-color: rgba(255, 255, 255, 0.18);
   }
 }
 
@@ -1077,12 +1077,12 @@ onUnmounted(() => {
 }
 
 .dark .v6-video-section .v6-seg-track {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(8, 13, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.20);
 }
 
 .dark .v6-video-section .v6-seg-btn {
-  color: #e2e8f4;
+  color: #e6edf7;
 }
 
 .dark .v6-video-section .v6-seg-btn.is-active {
@@ -1092,7 +1092,7 @@ onUnmounted(() => {
 }
 
 .dark .v6-video-section .v6-pill {
-  color: #e2e8f4;
+  color: #e6edf7;
 }
 
 .dark .v6-video-section .v6-pill:hover {
@@ -1107,9 +1107,9 @@ onUnmounted(() => {
 }
 
 .dark .v6-video-section .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: rgba(8, 13, 24, 0.84);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
@@ -1118,22 +1118,22 @@ onUnmounted(() => {
 }
 
 .dark .v6-video-section .v6-ctrl {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: rgba(8, 13, 24, 0.84);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .dark .v6-video-section .v6-select {
-  border-color: rgba(255, 255, 255, 0.15);
-  background-color: rgba(255, 255, 255, 0.085);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23A8B6CC' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  border-color: rgba(255, 255, 255, 0.22);
+  background-color: rgba(8, 13, 24, 0.84);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23CBD5E1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color: #ffffff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .dark .v6-video-section .v6-select option {
-  background-color: #1e2233;
+  background-color: #0f1626;
   color: #f8fafc;
 }
 </style>

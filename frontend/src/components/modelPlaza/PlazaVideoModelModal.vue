@@ -8,7 +8,7 @@
     <div v-if="model" class="space-y-3.5" data-testid="plaza-video-modal">
       <!-- Compact Spec Strip -->
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+        <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 font-medium text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
           {{ model.family }}
         </span>
         <span
@@ -16,7 +16,7 @@
           :class="
             model.billing_unit === 'second'
               ? 'bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]'
-              : 'bg-[rgba(15,23,42,0.048)] text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]'
+              : 'bg-[rgba(15,23,42,0.048)] text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)]'
           "
         >
           {{
@@ -27,16 +27,16 @@
         </span>
         <span
           v-if="model.prompt_max_length"
-          class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+          class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 tabular-nums text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           {{ t('modelPlaza.videoModal.maxPromptSpec', { count: model.prompt_max_length }) }}
         </span>
-        <code class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 font-mono text-[11px] text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+        <code class="rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">
           {{ model.id }}
         </code>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg border border-[rgba(15,23,42,0.10)] bg-white/80 px-2 py-0.5 text-[color:var(--v6-ink-2,#334155)] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.14]"
+          class="inline-flex items-center gap-1 rounded-lg border border-slate-900/20 bg-white px-2 py-0.5 text-[color:var(--v6-ink-2,#263247)] transition hover:border-slate-900/35 hover:bg-slate-50 dark:border-white/20 dark:bg-[#0D1322]/85 dark:hover:border-white/35 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.14]"
           @click="copyText(model.id, 'id')"
         >
           <Icon :name="copiedKey === 'id' ? 'check' : 'copy'" size="xs" :class="{ 'text-[#047857] dark:text-[#4ADE80]': copiedKey === 'id' }" />
@@ -47,7 +47,7 @@
       <!-- Full Untruncated Description -->
       <p
         v-if="model.description"
-        class="text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
+        class="text-xs leading-relaxed text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
         data-testid="video-modal-description"
       >
         {{ model.description }}
@@ -56,13 +56,13 @@
       <!-- Clean Two-Column Layout (crisp readable inner panels inside modal) -->
       <div class="grid gap-4 lg:grid-cols-2">
         <!-- Left: Price Estimator -->
-        <div class="space-y-3 rounded-2xl border border-[rgba(15,23,42,0.08)] bg-[#F7F8FC] p-4 dark:border-white/[0.12] dark:bg-[#1D2132]">
-          <h4 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+        <div class="space-y-3 rounded-2xl border border-slate-900/[0.14] bg-[#F8FAFC] p-4 dark:border-white/[0.18] dark:bg-[#0F1626]">
+          <h4 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
             {{ t('modelPlaza.videoModal.estimatorTitle') }}
           </h4>
 
           <div class="space-y-1.5">
-            <span class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <span class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('modelPlaza.videoModal.mode') }}
             </span>
             <div class="flex flex-wrap gap-1.5">
@@ -74,7 +74,7 @@
                 :class="
                   selectedMode === cap
                     ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                    : 'bg-white text-[color:var(--v6-ink-2,#334155)] ring-1 ring-[rgba(15,23,42,0.10)] hover:bg-slate-50 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15'
+                    : 'bg-white text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-slate-100 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                 "
                 @click="selectedMode = cap"
               >
@@ -85,7 +85,7 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="space-y-1.5">
-              <span class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+              <span class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                 {{ t('modelPlaza.videoModal.resolution') }}
               </span>
               <div class="flex flex-wrap gap-1.5">
@@ -97,7 +97,7 @@
                   :class="
                     selectedResolution === res
                       ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                      : 'bg-white text-[color:var(--v6-ink-2,#334155)] ring-1 ring-[rgba(15,23,42,0.10)] hover:bg-slate-50 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15'
+                      : 'bg-white text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-slate-100 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                   "
                   @click="selectedResolution = res"
                 >
@@ -107,7 +107,7 @@
             </div>
 
             <div class="space-y-1.5">
-              <label for="video-modal-duration" class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+              <label for="video-modal-duration" class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                 {{ t('modelPlaza.videoModal.duration') }}
               </label>
               <div v-if="modeOptions.durations" class="flex flex-wrap gap-1">
@@ -119,7 +119,7 @@
                   :class="
                     selectedSeconds === sec
                       ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                      : 'bg-white text-[color:var(--v6-ink-2,#334155)] ring-1 ring-[rgba(15,23,42,0.10)] hover:bg-slate-50 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15'
+                      : 'bg-white text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-slate-100 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                   "
                   @click="selectedSeconds = sec"
                 >
@@ -136,7 +136,7 @@
                   step="1"
                   class="input h-8 w-24 py-1 text-xs tabular-nums"
                 />
-                <span class="text-[11px] tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                <span class="text-[11px] tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                   {{ modeOptions.min }}–{{ modeOptions.max }}s
                 </span>
               </div>
@@ -144,7 +144,7 @@
           </div>
 
           <div v-if="modeOptions.ratios.length > 0" class="space-y-1.5">
-            <span class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <span class="block text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('modelPlaza.videoModal.aspectRatio') }}
             </span>
             <div class="flex flex-wrap gap-1">
@@ -156,7 +156,7 @@
                 :class="
                   selectedAspect === ratio
                     ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                    : 'bg-white text-[color:var(--v6-ink-2,#334155)] ring-1 ring-[rgba(15,23,42,0.10)] hover:bg-slate-50 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15'
+                    : 'bg-white text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-slate-100 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                 "
                 @click="selectedAspect = ratio"
               >
@@ -166,7 +166,7 @@
           </div>
 
           <div v-if="modeOptions.allowVideo" class="flex items-center gap-2.5">
-            <label for="video-modal-ref" class="shrink-0 text-[11px] font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <label for="video-modal-ref" class="shrink-0 text-[11px] font-medium text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{ t('modelPlaza.videoModal.referenceDuration') }}
             </label>
             <input
@@ -178,7 +178,7 @@
               step="1"
               class="input h-8 w-20 py-1 text-xs tabular-nums"
             />
-            <span class="text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <span class="text-[11px] text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
               {{
                 modeOptions.requireVideo
                   ? t('modelPlaza.videoModal.referenceRequired')
@@ -189,24 +189,24 @@
 
           <!-- Crisp Elevated Breakdown Card -->
           <div
-            class="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-3.5 shadow-[0_6px_20px_-10px_rgba(30,27,75,0.12)] dark:border-white/[0.12] dark:bg-[#141722]"
+            class="rounded-2xl border border-slate-900/[0.14] bg-white p-3.5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.16)] dark:border-white/[0.20] dark:bg-[#0B101D]"
             data-testid="video-estimate-summary"
           >
             <template v-if="estimate">
               <dl class="space-y-1 text-xs tabular-nums">
-                <div class="flex items-center justify-between text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+                <div class="flex items-center justify-between text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
                   <dt>{{ t('modelPlaza.videoModal.baseCost') }}</dt>
                   <dd>{{ formatVideoAmount(estimate.base, priceDisplay) }}</dd>
                 </div>
                 <div
                   v-if="estimate.extraCents > 0n"
-                  class="flex items-center justify-between text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
+                  class="flex items-center justify-between text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
                 >
                   <dt>{{ t('modelPlaza.videoModal.referenceSurcharge') }}</dt>
                   <dd>{{ formatVideoAmount(estimate.extra, priceDisplay) }}</dd>
                 </div>
                 <div
-                  class="flex items-center justify-between border-t border-[rgba(15,23,42,0.08)] pt-2 text-sm font-bold text-[color:var(--v6-ink,#0F172A)] dark:border-white/10 dark:text-white"
+                  class="flex items-center justify-between border-t border-slate-900/[0.14] pt-2 text-sm font-bold text-[color:var(--v6-ink,#0B1220)] dark:border-white/[0.18] dark:text-white"
                 >
                   <dt>{{ t('modelPlaza.videoModal.totalEstimate') }}</dt>
                   <dd
@@ -217,7 +217,7 @@
                   </dd>
                 </div>
               </dl>
-              <p class="mt-1.5 text-[10px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+              <p class="mt-1.5 text-[10px] text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
                 {{ t('modelPlaza.videoModal.walletUnitNote') }}
               </p>
             </template>
@@ -230,10 +230,10 @@
         <!-- Right: API Snippets & Velai Pro CTA -->
         <div class="flex min-w-0 flex-col space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+            <h4 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
               {{ t('modelPlaza.videoModal.apiTitle') }}
             </h4>
-            <div class="inline-flex rounded-[13px] border border-[rgba(15,23,42,0.075)] bg-[rgba(15,23,42,0.048)] p-[3px] dark:border-white/[0.12] dark:bg-white/[0.08]">
+            <div class="inline-flex rounded-[13px] border border-slate-900/[0.14] bg-slate-900/[0.05] p-[3px] dark:border-white/20 dark:bg-[#080D18]/80">
               <button
                 v-for="tab in snippetTabs"
                 :key="tab.id"
@@ -241,8 +241,8 @@
                 class="rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition"
                 :class="
                   activeTab === tab.id
-                    ? 'bg-white text-[color:var(--v6-ink,#0F172A)] shadow-[0_4px_12px_-4px_rgba(30,27,75,0.16)] dark:bg-white/15 dark:text-white'
-                    : 'text-[color:var(--v6-ink-2,#334155)] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:text-white'
+                    ? 'bg-white text-[color:var(--v6-ink,#0B1220)] shadow-[0_4px_12px_-4px_rgba(30,27,75,0.16)] dark:bg-white/15 dark:text-white'
+                    : 'text-[color:var(--v6-ink-2,#263247)] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:text-white'
                 "
                 @click="activeTab = tab.id"
               >
@@ -270,17 +270,17 @@
           </div>
           <p
             v-else
-            class="rounded-2xl border border-dashed border-[rgba(15,23,42,0.14)] p-3.5 text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:border-white/15 dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+            class="rounded-2xl border border-dashed border-slate-900/20 p-3.5 text-xs text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
           >
             {{ t('modelPlaza.videoModal.templateUnavailable') }}
           </p>
 
-          <p class="text-[11px] leading-snug text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+          <p class="text-[11px] leading-snug text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
             {{ t('modelPlaza.videoModal.idempotencyNote') }}
           </p>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[rgba(15,23,42,0.08)] bg-[#F7F8FC] p-3.5 dark:border-white/[0.12] dark:bg-[#1D2132]">
-            <p class="min-w-0 flex-1 text-xs leading-snug text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.14] bg-[#F8FAFC] p-3.5 dark:border-white/[0.18] dark:bg-[#0F1626]">
+            <p class="min-w-0 flex-1 text-xs leading-snug text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ t('modelPlaza.videoModal.velaiHint') }}
             </p>
             <div class="flex shrink-0 items-center gap-2">

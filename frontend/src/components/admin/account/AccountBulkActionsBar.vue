@@ -1,5 +1,12 @@
 <template>
-  <div class="mb-4 flex items-center justify-between rounded-lg bg-primary-50 p-3 dark:bg-primary-900/20">
+  <div
+    :class="[
+      'flex items-center justify-between gap-2 rounded-xl border transition-colors',
+      selectedIds.length > 0
+        ? 'mb-3 border-primary-200 bg-primary-50 px-3 py-2.5 dark:border-primary-800/60 dark:bg-primary-900/20'
+        : 'mb-2.5 border-slate-200 bg-slate-50/90 px-3 py-1.5 dark:border-dark-700 dark:bg-dark-800/60',
+    ]"
+  >
     <div class="flex flex-wrap items-center gap-2">
       <span v-if="allResultsSelected" class="text-sm font-medium text-primary-900 dark:text-primary-100">
         {{ t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length }) }}
@@ -7,7 +14,7 @@
       <span v-else-if="selectedIds.length > 0" class="text-sm font-medium text-primary-900 dark:text-primary-100">
         {{ t('admin.accounts.bulkActions.selected', { count: selectedIds.length }) }}
       </span>
-      <span v-else class="text-sm font-medium text-primary-900 dark:text-primary-100">
+      <span v-else class="text-xs font-medium text-slate-700 dark:text-slate-200">
         {{ t('admin.accounts.bulkEdit.title') }}
       </span>
       <template v-if="selectedIds.length > 0">

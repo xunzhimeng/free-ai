@@ -2,12 +2,10 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div
-          class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start"
-        >
-          <!-- Left: fuzzy search + filters (can wrap to multiple lines) -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <div class="relative w-full sm:w-64">
+        <div class="flex flex-col-reverse gap-2.5">
+          <!-- Fuzzy search + filters -->
+          <div class="flex w-full flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-60">
               <Icon
                 name="search"
                 size="md"
@@ -26,14 +24,14 @@
               v-model="filters.platform"
               :options="platformFilterOptions"
               :placeholder="t('admin.groups.allPlatforms')"
-              class="w-44"
+              class="w-40"
               @change="loadGroups"
             />
             <Select
               v-model="filters.status"
               :options="statusOptions"
               :placeholder="t('admin.groups.allStatus')"
-              class="w-40"
+              class="w-36"
               @change="loadGroups"
             />
             <Select
@@ -41,14 +39,14 @@
               v-model="filters.is_exclusive"
               :options="exclusiveOptions"
               :placeholder="t('admin.groups.allGroups')"
-              class="w-44"
+              class="w-40"
               @change="loadGroups"
             />
           </div>
 
-          <!-- Right: actions -->
+          <!-- Actions -->
           <div
-            class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto"
+            class="flex w-full flex-wrap items-center justify-start gap-2 sm:justify-end"
           >
             <button
               @click="loadGroups"
@@ -126,19 +124,21 @@
           @sort="handleSort"
         >
           <template #cell-name="{ value, row }">
-            <div class="flex max-w-[240px] items-center gap-1.5">
-              <span class="truncate font-medium text-gray-900 dark:text-white" :title="value">{{
+            <div class="flex max-w-[320px] items-center gap-1.5">
+              <span class="min-w-[104px] flex-1 truncate font-medium text-gray-900 dark:text-white" :title="value">{{
                 value
               }}</span>
               <span
                 v-if="row.codex_cli_only"
-                class="badge badge-warning shrink-0"
+                class="badge badge-warning inline-block max-w-[112px] shrink-0 truncate rounded px-1.5 py-0 text-[10px] leading-4"
+                :title="t('admin.groups.form.codexCLIOnly')"
                 data-testid="group-codex-cli-only-badge"
                 >{{ t("admin.groups.form.codexCLIOnly") }}</span
               >
               <span
                 v-if="row.stream_only"
-                class="badge badge-warning shrink-0"
+                class="badge badge-warning inline-block max-w-[96px] shrink-0 truncate rounded px-1.5 py-0 text-[10px] leading-4"
+                :title="t('admin.groups.form.streamOnlyBadge')"
                 data-testid="group-stream-only-badge"
                 >{{ t("admin.groups.form.streamOnlyBadge") }}</span
               >

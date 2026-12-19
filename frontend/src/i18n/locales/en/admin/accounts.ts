@@ -230,7 +230,7 @@ export default {
       crsBack: 'Back',
       editAccount: 'Edit Account',
       deleteAccount: 'Delete Account',
-      searchAccounts: 'Search ID, name, email, URL, notes, proxy, group, error...',
+      searchAccounts: 'Search ID, name, email, notes',
       resetFilters: 'Reset',
       copyActions: {
         section: 'Quick Copy',

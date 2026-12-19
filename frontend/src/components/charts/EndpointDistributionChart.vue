@@ -76,15 +76,15 @@
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
       <div class="max-h-48 w-full min-w-0 overflow-auto rounded-lg border border-slate-200 dark:border-dark-700">
-        <table class="w-full text-xs">
+        <table class="w-full text-[11px]">
           <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm dark:border-dark-700 dark:bg-dark-800/95">
-            <tr class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-left">{{ t('usage.endpoint') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.standard') }}</th>
+            <tr class="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-left">{{ t('usage.endpoint') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.requests') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.tokens') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.actual') }}</th>
+              <th v-if="showAccountCost" class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.accountCost') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -94,26 +94,26 @@
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-700/40' : ''"
                 @click="enableBreakdown && toggleBreakdown(item.endpoint)"
               >
-                <td class="max-w-[220px] truncate px-2.5 py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-slate-900 dark:text-white'" :title="item.endpoint">
+                <td class="max-w-[140px] truncate px-1.5 py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-slate-900 dark:text-white'" :title="item.endpoint">
                   <span class="inline-flex items-center gap-1">
                     <svg v-if="enableBreakdown && expandedKey === item.endpoint" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                     {{ item.endpoint }}
                   </span>
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                   {{ formatNumber(item.requests) }}
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                   {{ formatTokens(item.total_tokens) }}
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                   ${{ formatCost(item.actual_cost) }}
                 </td>
-                <td v-if="showAccountCost" class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-orange-600 dark:text-orange-400">
+                <td v-if="showAccountCost" class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-orange-600 dark:text-orange-400">
                   ${{ formatCost(item.account_cost ?? 0) }}
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
                   ${{ formatCost(item.cost) }}
                 </td>
               </tr>

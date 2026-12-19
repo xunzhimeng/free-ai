@@ -107,15 +107,15 @@
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
       <div class="max-h-48 w-full min-w-0 overflow-auto rounded-lg border border-slate-200 dark:border-dark-700">
-        <table class="w-full text-xs">
+        <table class="w-full text-[11px]">
           <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm dark:border-dark-700 dark:bg-dark-800/95">
-            <tr class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-left">{{ t('admin.dashboard.model') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.standard') }}</th>
+            <tr class="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-left">{{ t('admin.dashboard.model') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.requests') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.tokens') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.actual') }}</th>
+              <th v-if="showAccountCost" class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.accountCost') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -126,7 +126,7 @@
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
-                  class="max-w-[200px] truncate px-2.5 py-1.5 font-medium"
+                  class="max-w-[130px] truncate px-1.5 py-1.5 font-medium"
                   :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-slate-900 dark:text-white'"
                   :title="model.model"
                 >
@@ -136,19 +136,19 @@
                     {{ model.model }}
                   </span>
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                   {{ formatNumber(model.requests) }}
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                   {{ formatTokens(model.total_tokens) }}
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                   ${{ formatCost(model.actual_cost) }}
                 </td>
-                <td v-if="showAccountCost" class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-orange-600 dark:text-orange-400">
+                <td v-if="showAccountCost" class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-orange-600 dark:text-orange-400">
                   ${{ formatCost(model.account_cost) }}
                 </td>
-                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
                   ${{ formatCost(model.cost) }}
                 </td>
               </tr>
@@ -187,13 +187,13 @@
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
       <div class="max-h-48 w-full min-w-0 overflow-auto rounded-lg border border-slate-200 dark:border-dark-700">
-        <table class="w-full text-xs">
+        <table class="w-full text-[11px]">
           <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm dark:border-dark-700 dark:bg-dark-800/95">
-            <tr class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-left">{{ t('admin.dashboard.spendingRankingUser') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.spendingRankingRequests') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.spendingRankingTokens') }}</th>
-              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.spendingRankingSpend') }}</th>
+            <tr class="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-left">{{ t('admin.dashboard.spendingRankingUser') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.spendingRankingRequests') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.spendingRankingTokens') }}</th>
+              <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.spendingRankingSpend') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -206,26 +206,26 @@
                 : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-700/40'"
               @click="item.isOther ? undefined : emit('ranking-click', item)"
             >
-              <td class="px-2.5 py-1.5">
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-gray-400">
+              <td class="px-1.5 py-1.5">
+                <div class="flex min-w-0 items-center gap-1.5">
+                  <span class="shrink-0 text-[10.5px] font-semibold text-slate-500 dark:text-gray-400">
                     {{ item.isOther ? 'Σ' : `#${index + 1}` }}
                   </span>
                   <span
-                    class="block max-w-[200px] truncate font-medium text-slate-900 dark:text-white"
+                    class="block max-w-[140px] truncate font-medium text-slate-900 dark:text-white"
                     :title="getRankingRowLabel(item)"
                   >
                     {{ getRankingRowLabel(item) }}
                   </span>
                 </div>
               </td>
-              <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
+              <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                 {{ formatNumber(item.requests) }}
               </td>
-              <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
+              <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                 {{ formatTokens(item.tokens) }}
               </td>
-              <td class="whitespace-nowrap px-2.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+              <td class="whitespace-nowrap px-1.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                 ${{ formatCost(item.actual_cost) }}
               </td>
             </tr>

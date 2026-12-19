@@ -111,10 +111,10 @@
         <div v-if="user" class="relative" ref="dropdownRef">
           <button
             @click="toggleDropdown"
-            class="flex h-9 items-center gap-2 rounded-xl px-1.5 transition-colors hover:bg-gray-900/[0.05] dark:hover:bg-white/[0.08]"
+            class="flex min-h-9 items-center gap-2 rounded-xl px-1.5 py-0.5 transition-colors hover:bg-gray-900/[0.05] dark:hover:bg-white/[0.08]"
             :aria-label="t('common.userMenu')"
           >
-            <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
               <img
                 v-if="avatarUrl"
                 :src="avatarUrl"
@@ -123,11 +123,11 @@
               >
               <span v-else>{{ userInitials }}</span>
             </div>
-            <div class="hidden text-left md:block">
-              <div class="text-sm font-medium text-gray-900 dark:text-white">
+            <div class="hidden text-left leading-tight md:block">
+              <div class="text-sm font-medium leading-tight text-gray-900 dark:text-white">
                 {{ displayName }}
               </div>
-              <div class="text-xs text-slate-600 dark:text-dark-400">
+              <div class="text-[11px] leading-tight text-slate-600 dark:text-dark-400">
                 {{ t('admin.users.roles.' + user.role) }}
               </div>
             </div>

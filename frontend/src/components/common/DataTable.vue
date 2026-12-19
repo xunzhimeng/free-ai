@@ -151,7 +151,7 @@
             scope="col"
             :aria-sort="column.sortable ? getColumnAriaSort(column.key) : undefined"
             :class="[
-              'sticky-header-cell density-cell-y text-left text-xs font-medium uppercase leading-tight tracking-wider text-gray-500 dark:text-dark-400',
+              'sticky-header-cell density-cell-y whitespace-nowrap text-left text-xs font-medium uppercase leading-tight tracking-wider text-gray-500 dark:text-dark-400',
               getAdaptivePaddingClass(),
               { 'cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-700': column.sortable },
               getStickyColumnClass(column, index),
@@ -159,18 +159,18 @@
             ]"
             @click="column.sortable && handleSort(column.key)"
           >
-            <div :class="['flex items-center space-x-1', getHeaderContentAlignmentClass(column)]">
+            <div :class="['flex items-center space-x-1 whitespace-nowrap', getHeaderContentAlignmentClass(column)]">
               <slot
                 :name="`header-${column.key}`"
                 :column="column"
                 :sort-key="sortKey"
                 :sort-order="sortOrder"
               >
-                <span>{{ column.label }}</span>
+                <span class="whitespace-nowrap">{{ column.label }}</span>
               </slot>
               <span
                 v-if="column.sortable"
-                class="inline-flex h-4 w-3.5 flex-col items-center justify-center"
+                class="inline-flex h-4 w-3.5 shrink-0 flex-col items-center justify-center"
                 aria-hidden="true"
               >
                 <svg
@@ -595,6 +595,7 @@ const getColumnAriaSort = (key: string) => {
 }
 
 const getHeaderContentAlignmentClass = (column: Column) => {
+  if (column.key === 'select') return 'justify-center'
   const className = column.class || ''
   if (className.includes('text-center')) return 'justify-center'
   if (className.includes('text-right')) return 'justify-end'
@@ -999,7 +1000,7 @@ defineExpose({
 
 /* 表格横向滚动 */
 .table-wrapper {
-  --select-col-width: 52px; /* 勾选列宽度：px-6 (24px*2) + checkbox (16px) */
+  --select-col-width: 44px; /* 固定勾选列宽，与 .sticky-col-left-first 精确对齐 */
   position: relative;
   overflow-x: auto;
   overflow-y: auto;
@@ -1013,11 +1014,11 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: rgb(249 250 251);
+  background-color: rgb(248 250 252);
 }
 
 .dark .table-wrapper .table-header {
-  background-color: rgb(31 41 55);
+  background-color: rgb(30 41 59);
 }
 
 /* 表体保持在表头下方 */
@@ -1031,11 +1032,11 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: rgb(249 250 251);
+  background-color: rgb(248 250 252);
 }
 
 .dark .sticky-header-cell {
-  background-color: rgb(31 41 55);
+  background-color: rgb(30 41 59);
 }
 
 /* Sticky 列基础样式 */
@@ -1049,9 +1050,16 @@ defineExpose({
   left: 0;
 }
 
-/* 双列固定（有勾选列时）：第一列（勾选） */
+/* 双列固定（有勾选列时）：第一列（勾选），锁定精确宽度与零左右内边距以消除密度偏移 */
 .sticky-col-left-first {
   left: 0;
+  width: var(--select-col-width);
+  min-width: var(--select-col-width);
+  max-width: var(--select-col-width);
+  box-sizing: border-box;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  text-align: center;
 }
 
 /* 双列固定（有勾选列时）：第二列（名称） */
@@ -1090,33 +1098,32 @@ tbody tr:hover .sticky-col {
 /* 柔和的 sticky 列分隔线，仅在可滚动时强化阴影 */
 .is-scrollable .sticky-col-left,
 .is-scrollable .sticky-col-left-second {
-  border-right: 1px solid rgb(226 232 240 / 0.6);
+  border-right: 1px solid rgb(203 213 225 / 0.75);
 }
 
 .dark .is-scrollable .sticky-col-left,
 .dark .is-scrollable .sticky-col-left-second {
-  border-right: 1px solid rgb(255 255 255 / 0.06);
+  border-right: 1px solid rgb(255 255 255 / 0.08);
 }
 
 .is-scrollable .sticky-col-right {
-  border-left: 1px solid rgb(226 232 240 / 0.6);
+  border-left: 1px solid rgb(203 213 225 / 0.75);
 }
 
 .dark .is-scrollable .sticky-col-right {
-  border-left: 1px solid rgb(255 255 255 / 0.06);
+  border-left: 1px solid rgb(255 255 255 / 0.08);
 }
 
-/* 阴影只在可滚动时显示 */
-/* 单列固定右侧阴影 */
+/* 阴影只在可滚动时显示（收窄为克制的 6px 边缘投影） */
 .is-scrollable .sticky-col-left::after {
   content: '';
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 10px;
+  width: 6px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(15, 23, 42, 0.06), transparent);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.05), transparent);
   pointer-events: none;
 }
 
@@ -1127,9 +1134,9 @@ tbody tr:hover .sticky-col {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 10px;
+  width: 6px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(15, 23, 42, 0.06), transparent);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.05), transparent);
   pointer-events: none;
 }
 
@@ -1140,9 +1147,9 @@ tbody tr:hover .sticky-col {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 10px;
+  width: 6px;
   transform: translateX(-100%);
-  background: linear-gradient(to left, rgba(15, 23, 42, 0.06), transparent);
+  background: linear-gradient(to left, rgba(15, 23, 42, 0.05), transparent);
   pointer-events: none;
 }
 

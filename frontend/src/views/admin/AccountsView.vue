@@ -3,9 +3,9 @@
     <TablePageLayout>
       <template #filters>
         <div ref="whitelistBatchStatusTarget" />
-        <div class="flex flex-wrap-reverse items-start justify-between gap-3">
+        <div class="flex flex-col-reverse gap-2.5">
           <AccountTableFilters
-            class="lg:w-auto lg:flex-1"
+            class="w-full"
             v-model:searchQuery="params.search"
             :filters="params"
             :groups="groups"
@@ -14,16 +14,25 @@
             @update:searchQuery="debouncedReload"
           />
           <AccountTableActions
+            class="w-full justify-start sm:justify-end"
             :loading="loading"
             @refresh="handleManualRefresh"
             @create="showCreate = true"
           >
             <template #after>
-<NewFeatureBadge v-if="authStore.user?.id != null" :notice-id="NEW_FEATURE_NOTICES.accountUpstreamErrors" :user-id="authStore.user?.id" />
-              <a href="/admin/upstream-channels" class="btn btn-secondary" data-testid="manage-upstream-channels">{{ t('upstreamEntities.manage') }}</a>
+              <div class="relative inline-flex shrink-0 items-center">
+                <a href="/admin/upstream-channels" class="btn btn-secondary" data-testid="manage-upstream-channels">{{ t('upstreamEntities.manage') }}</a>
+                <NewFeatureBadge
+                  v-if="authStore.user?.id != null"
+                  :notice-id="NEW_FEATURE_NOTICES.accountUpstreamErrors"
+                  :user-id="authStore.user?.id"
+                  compact
+                  class="absolute -right-1 -top-1 ring-2 ring-white dark:ring-dark-900"
+                />
+              </div>
               <!-- Auto Refresh Dropdown -->
               <div class="relative" ref="autoRefreshDropdownRef" data-testid="account-auto-refresh">
-                <div class="flex items-center gap-1">
+                <div class="relative inline-flex items-center">
                   <button
                     ref="autoRefreshTriggerRef"
                     @click="toggleAutoRefreshDropdown"
@@ -44,6 +53,7 @@
                     :notice-id="NEW_FEATURE_NOTICES.accountAutoRefreshUpstreamModels"
                     :user-id="authStore.user?.id"
                     compact
+                    class="absolute -right-1 -top-1 ring-2 ring-white dark:ring-dark-900"
                   />
                 </div>
                 <div
@@ -263,14 +273,34 @@
           <template #cell-select="{ row }">
             <input type="checkbox" :checked="isSelected(row.id)" @change="toggleSel(row.id)" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
           </template>
-          <template #cell-id="{ value }">
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
+          <template #cell-id="{ row, value }">
+            <div class="group/id inline-flex items-center gap-1">
+              <span class="font-mono text-xs text-slate-600 dark:text-gray-400">#{{ value }}</span>
+              <button
+                type="button"
+                data-testid="account-copy-id"
+                class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded transition-opacity hover:bg-gray-100 focus-visible:opacity-100 dark:hover:bg-dark-700"
+                :class="copiedAccountId === row.id ? 'text-emerald-600 opacity-100 dark:text-emerald-400' : 'text-slate-400 opacity-50 group-hover/id:opacity-100 hover:text-slate-700 dark:hover:text-gray-200'"
+                :title="`${t('admin.accounts.copyActions.id')} #${row.id}`"
+                :aria-label="`${t('admin.accounts.copyActions.id')} #${row.id}`"
+                @click.stop="copyAccountId(row.id)"
+              >
+                <Icon :name="copiedAccountId === row.id ? 'check' : 'copy'" size="xs" />
+              </button>
+            </div>
           </template>
           <template #cell-name="{ row, value }">
             <UpstreamCostGuardStatus :extra="row.extra" :user-id="authStore.user?.id" />
-            <a v-if="row.upstream_channel_binding" href="/admin/upstream-channels" class="block text-xs text-primary-600" data-testid="account-current-upstream">{{ row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound') }}</a>
+            <a
+              v-if="row.upstream_channel_binding"
+              href="/admin/upstream-channels"
+              class="block max-w-[200px] truncate text-[11px] leading-tight transition-colors"
+              :class="row.upstream_channel_binding.channel ? 'text-primary-600 hover:text-primary-700 dark:text-primary-400' : 'text-slate-400 hover:text-primary-600 dark:text-dark-400'"
+              :title="row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound')"
+              data-testid="account-current-upstream"
+            >{{ row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound') }}</a>
             <div class="flex max-w-[220px] flex-col leading-tight">
-              <div class="group/name flex min-w-0 items-center gap-1">
+              <div class="flex min-w-0 items-center gap-1">
                 <HelpTooltip
                   v-if="accountHomepageUrl(row)"
                   :content="accountHomepageUrl(row)"
@@ -282,7 +312,7 @@
                       :href="accountHomepageUrl(row)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="block max-w-[164px] truncate border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
+                      class="block max-w-[180px] truncate font-medium text-gray-900 decoration-dotted hover:underline dark:text-white"
                       :title="String(value ?? '')"
                     >
                       {{ value }}
@@ -290,17 +320,6 @@
                   </template>
                 </HelpTooltip>
                 <span v-else class="min-w-0 truncate font-medium text-gray-900 dark:text-white" :title="String(value ?? '')">{{ value }}</span>
-                <button
-                  type="button"
-                  data-testid="account-copy-id"
-                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded transition-opacity hover:bg-gray-100 focus-visible:opacity-100 dark:hover:bg-dark-700"
-                  :class="copiedAccountId === row.id ? 'text-emerald-600 opacity-100 dark:text-emerald-400' : 'text-gray-400 opacity-0 group-hover/name:opacity-100 hover:text-gray-700 dark:hover:text-gray-200'"
-                  :title="`${t('admin.accounts.copyActions.id')} #${row.id}`"
-                  :aria-label="`${t('admin.accounts.copyActions.id')} #${row.id}`"
-                  @click.stop="copyAccountId(row.id)"
-                >
-                  <Icon :name="copiedAccountId === row.id ? 'check' : 'copy'" size="xs" />
-                </button>
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
@@ -356,8 +375,8 @@
             </div>
           </template>
           <template #header-capacity="{ column }">
-            <div class="flex items-center">
-              <span>{{ column.label }}</span>
+            <div class="inline-flex items-center whitespace-nowrap">
+              <span class="whitespace-nowrap">{{ column.label }}</span>
               <HelpTooltip :content="t('admin.accounts.capacitySortHint')" width-class="w-80" />
             </div>
           </template>

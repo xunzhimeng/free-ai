@@ -9,7 +9,7 @@
           <input
             v-model="userKeyword"
             type="text"
-            class="input !rounded-[0.625rem] !py-1.5 !pl-3 !pr-7 !text-xs !leading-4"
+            class="input !box-border !h-[34px] !rounded-[0.625rem] !bg-white !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!bg-dark-800"
             :placeholder="t('admin.usage.searchUserPlaceholder')"
             @input="debounceUserSearch"
             @focus="showUserDropdown = true"
@@ -48,7 +48,7 @@
           <input
             v-model="apiKeyKeyword"
             type="text"
-            class="input !rounded-[0.625rem] !py-1.5 !pl-3 !pr-7 !text-xs !leading-4"
+            class="input !box-border !h-[34px] !rounded-[0.625rem] !bg-white !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!bg-dark-800"
             :placeholder="t('admin.usage.searchApiKeyPlaceholder')"
             @input="debounceApiKeySearch"
             @focus="onApiKeyFocus"
@@ -110,7 +110,7 @@
           <input
             v-model="accountKeyword"
             type="text"
-            class="input !rounded-[0.625rem] !py-1.5 !pl-3 !pr-7 !text-xs !leading-4"
+            class="input !box-border !h-[34px] !rounded-[0.625rem] !bg-white !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!bg-dark-800"
             :placeholder="t('admin.usage.searchAccountPlaceholder')"
             @input="debounceAccountSearch"
             @focus="showAccountDropdown = true"
@@ -654,7 +654,9 @@ defineExpose({ getUserSearchRevision, setUserKeyword })
 
 <style scoped>
 :deep(.select-trigger) {
-  padding: 0.375rem 0.75rem;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 0.75rem;
   font-size: 0.75rem;
   line-height: 1rem;
   border-radius: 0.625rem;

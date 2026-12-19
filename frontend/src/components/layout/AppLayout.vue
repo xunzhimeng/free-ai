@@ -1,5 +1,5 @@
 <template>
-  <div class="relative min-h-screen bg-[var(--v6-canvas)] text-[color:var(--v6-ink)] transition-colors duration-300"
+  <div class="relative min-h-screen lg:h-screen lg:overflow-hidden bg-[var(--v6-canvas)] text-[color:var(--v6-ink)] transition-colors duration-300"
     :class="{ 'customer-layout': !isAdmin }">
     <!-- v6 流璃 Iridescent Silk Aurora Backdrop (static radial gradients; solid fallback when glass='off' / reduced transparency) -->
     <div
@@ -12,14 +12,14 @@
 
     <!-- Main Content Area -->
     <div
-      class="app-content relative z-10 min-h-screen transition-all duration-300"
+      class="app-content relative z-10 min-h-screen lg:flex lg:h-screen lg:flex-col lg:overflow-hidden transition-all duration-300"
       :class="[sidebarCollapsed ? 'lg:ml-[84px]' : 'lg:ml-[268px]']"
     >
       <!-- Header -->
       <AppHeader />
 
-      <!-- Main Content -->
-      <main class="p-4 md:p-[var(--density-main-p,1.5rem)] lg:p-7">
+      <!-- Main Content (no z-index so non-teleported fixed z-50 modals rise cleanly above header/sidebar) -->
+      <main class="p-4 md:p-[var(--density-main-p,1.5rem)] lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:px-5 lg:pb-5 lg:pt-4">
         <slot />
       </main>
     </div>

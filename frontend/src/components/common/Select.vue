@@ -618,9 +618,9 @@ onUnmounted(() => {
 .select-dropdown-portal {
   @apply w-max min-w-[200px];
   @apply rounded-2xl overflow-hidden;
-  background-color: #F7F9FC;
-  border: 1px solid rgba(15, 23, 42, 0.16);
-  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+  background-color: #FAFBFD;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 18px 42px -12px rgba(32, 28, 76, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   pointer-events: auto !important;
 }
 

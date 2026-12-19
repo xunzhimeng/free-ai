@@ -473,7 +473,7 @@ onUnmounted(() => {
 <style scoped>
 .custom-page-layout {
   @apply flex flex-col;
-  height: calc(100vh - 64px - 4rem);
+  height: calc(100vh - 56px - 2rem);
 }
 
 .custom-page-layout--frameless {
@@ -482,8 +482,12 @@ onUnmounted(() => {
 }
 
 @media (min-width: 1024px) {
+  .custom-page-layout {
+    height: calc(100vh - 68px - 2.25rem);
+  }
+
   .custom-page-layout--frameless {
-    height: calc(100dvh - 68px - 3.5rem);
+    height: calc(100dvh - 68px - 2.25rem);
   }
 }
 

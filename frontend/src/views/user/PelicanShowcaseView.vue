@@ -133,7 +133,7 @@
 
         <div
           v-if="!group.items.length"
-          class="v6-pearl-panel rounded-2xl border border-dashed border-slate-900/20 px-4 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+          class="v6-pearl-panel rounded-2xl border border-dashed border-slate-900/10 px-4 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           {{ t('pelicanShowcase.groupEmpty') }}
         </div>
@@ -186,7 +186,7 @@
               :key="mode"
               type="button"
               class="rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
-              :class="previewMode === mode ? 'bg-[#F7F9FC] text-[#0B1220] shadow-sm dark:bg-dark-700 dark:text-white' : 'text-[#475569] hover:text-[#0B1220] dark:text-[#B8C7DC] dark:hover:text-white'"
+              :class="previewMode === mode ? 'bg-white/90 text-[#0B1220] shadow-sm dark:bg-dark-700 dark:text-white' : 'text-[#475569] hover:text-[#0B1220] dark:text-[#B8C7DC] dark:hover:text-white'"
               :aria-pressed="previewMode === mode"
               :data-testid="`showcase-preview-${mode}`"
               @click="previewMode = mode"
@@ -418,15 +418,15 @@ onBeforeUnmount(() => {
 <style scoped>
 .v6-pearl-panel,
 .v6-pearl-card {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.14),
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
 
 .v6-seg-track {
@@ -436,7 +436,7 @@ onBeforeUnmount(() => {
   padding: 3px;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.085);
 }
 
 .v6-seg-btn {
@@ -454,7 +454,7 @@ onBeforeUnmount(() => {
 }
 
 .v6-seg-btn.is-active {
-  background: #f7f9fc;
+  background: rgba(255, 255, 255, 0.92);
   color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -463,21 +463,21 @@ onBeforeUnmount(() => {
 
 <style>
 .v6-pelican-view [data-testid='pelican-showcase-card'] {
-  border-color: rgba(15, 23, 42, 0.14);
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border-color: rgba(15, 23, 42, 0.08);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.14),
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
 
 .v6-pelican-view [data-testid='pelican-showcase-card']:hover {
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     0 0 0 1px rgba(99, 102, 241, 0.20),
     0 22px 44px -16px rgba(99, 102, 241, 0.20),
     0 4px 12px -2px rgba(15, 23, 42, 0.06);

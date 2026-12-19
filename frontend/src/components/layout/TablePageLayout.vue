@@ -60,7 +60,7 @@ onUnmounted(() => {
 /* 桌面端：Flexbox 布局 */
 .table-page-layout {
   @apply flex flex-col gap-4;
-  height: calc(100vh - 56px - 3.5rem); /* 减去 flush h-14 header + lg:p-7 的上下padding */
+  height: calc(100vh - 68px - 2.25rem); /* 减去 desktop floating header (12+56=68px) + main pt-4/pb-5 (36px) */
 }
 
 .layout-section-fixed {
@@ -89,7 +89,7 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(thead) {
-  background-color: var(--v6-sticky-head-bg, #E7ECF4);
+  background-color: var(--v6-sticky-head-bg, #ECEFF9);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -106,13 +106,13 @@ onUnmounted(() => {
   padding: var(--density-table-py, 0.5rem) var(--density-table-px, 0.75rem);
   @apply text-left text-xs font-semibold;
   color: var(--v6-tbl-head-ink, #0F172A);
-  border-bottom: 1px solid var(--v6-tbl-head-line, #CBD5E1);
+  border-bottom: 1px solid var(--v6-tbl-head-line, rgba(15, 23, 42, 0.09));
 }
 
 .table-scroll-container :deep(td) {
   @apply text-sm;
   color: var(--v6-ink, #0B1220);
-  border-bottom: 1px solid var(--v6-tbl-row-line, #E2E8F0);
+  border-bottom: 1px solid var(--v6-tbl-row-line, rgba(15, 23, 42, 0.06));
 }
 
 .table-scroll-container :deep(td:not(.table-empty-cell)) {

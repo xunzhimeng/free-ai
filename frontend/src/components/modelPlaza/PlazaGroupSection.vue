@@ -1,13 +1,13 @@
 <template>
   <section
     :id="`plaza-group-${group.id}`"
-    class="v6-group-card relative scroll-mt-48 overflow-hidden rounded-[20px]"
+    class="v6-group-card relative scroll-mt-44 lg:scroll-mt-32 overflow-hidden rounded-[20px]"
   >
     <!-- Collapsible Group Header -->
-    <header :class="{ 'border-b border-slate-900/[0.14] dark:border-white/[0.18]': isExpanded }">
+    <header :class="{ 'border-b border-slate-900/[0.08] dark:border-white/[0.18]': isExpanded }">
       <button
         type="button"
-        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#E6ECF5]/60 dark:hover:bg-white/[0.04] sm:px-5"
+        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/45 dark:hover:bg-white/[0.04] sm:px-5"
         :aria-expanded="isExpanded"
         :data-testid="`plaza-group-toggle-${group.id}`"
         @click="toggle"
@@ -188,15 +188,15 @@ const longContextNote = computed(() => {
 
 <style scoped>
 .v6-group-card {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.14),
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
 </style>
 

@@ -7,13 +7,13 @@
           {{ t('modelPlaza.video.sectionTitle') }}
         </h2>
         <span
-          class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.14] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
+          class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.08] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
         >
           {{ catalog.group_name }}
         </span>
         <span
           v-if="catalog.is_exclusive"
-          class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.14] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
+          class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.08] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
         >
           <Icon name="shield" size="xs" class="h-3 w-3 opacity-75" />
           {{ t('modelPlaza.badges.exclusive') }}
@@ -109,7 +109,7 @@
       <!-- Row 2: Search (when standalone) + Mode + Billing track + Reset -->
       <div
         class="flex flex-wrap items-center gap-2"
-        :class="{ 'border-t border-slate-900/[0.14] pt-2.5 dark:border-white/[0.18]': families.length > 1 || durationFilterOptions.length > 0 }"
+        :class="{ 'border-t border-slate-900/[0.08] pt-2.5 dark:border-white/[0.18]': families.length > 1 || durationFilterOptions.length > 0 }"
       >
         <div v-if="!hasExternalSearch" class="relative min-w-[12rem] flex-1">
           <Icon
@@ -183,7 +183,7 @@
       data-testid="plaza-video-table"
     >
       <table class="w-full min-w-[780px] table-auto border-collapse text-xs">
-        <thead class="sticky top-0 z-10 border-b border-[#CBD5E1] bg-[#E7ECF4] text-[11px] font-bold text-[#0B1220] dark:border-white/[0.18] dark:bg-[#0B101D] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
+        <thead class="sticky top-0 z-10 border-b border-[rgba(15,23,42,0.09)] bg-[#ECEFF9]/95 text-[11px] font-bold text-[#0B1220] dark:border-white/[0.18] dark:bg-[#0B101D] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
           <tr>
             <th class="whitespace-nowrap py-2.5 pl-4 pr-3 text-left">{{ t('modelPlaza.video.table.model') }}</th>
             <th class="whitespace-nowrap px-3 py-2.5 text-left">{{ t('modelPlaza.video.table.family') }}</th>
@@ -194,18 +194,18 @@
             <th class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right">{{ t('modelPlaza.video.table.action') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-[#DCE2EC] dark:divide-white/[0.12]">
+        <tbody class="divide-y divide-[rgba(15,23,42,0.065)] dark:divide-white/[0.12]">
           <tr
             v-for="model in filteredModels"
             :key="model.id"
             :data-testid="`video-model-row-${model.id}`"
-            class="cursor-pointer transition-colors odd:bg-[#F5F7FB] even:bg-[#EEF2F8] hover:bg-[#E6ECF5] dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
+            class="cursor-pointer transition-colors odd:bg-[rgba(255,255,255,0.44)] even:bg-[rgba(241,244,253,0.36)] hover:bg-[rgba(255,255,255,0.74)] dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
             @click="emit('select', model)"
           >
             <td class="py-2.5 pl-4 pr-3">
               <div class="font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">{{ displayTitle(model) }}</div>
               <div class="mt-0.5 flex items-center gap-1">
-                <code class="rounded border border-[#CBD5E1] bg-[#E7ECF4] px-1.5 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">{{ model.id }}</code>
+                <code class="rounded border border-[rgba(15,23,42,0.09)] bg-[rgba(238,242,252,0.82)] px-1.5 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">{{ model.id }}</code>
                 <button
                   type="button"
                   class="inline-flex h-5 w-5 items-center justify-center rounded transition hover:bg-black/[0.06] dark:hover:bg-white/10"
@@ -311,7 +311,7 @@
             <span
               v-for="res in model.resolutions"
               :key="res"
-              class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium uppercase tabular-nums text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.14] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
+              class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium uppercase tabular-nums text-[color:var(--v6-ink-2,#263247)] ring-1 ring-inset ring-slate-900/[0.08] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:ring-white/20"
             >
               {{ res }}
             </span>
@@ -320,7 +320,7 @@
           <!-- Copyable Exact Model ID -->
           <button
             type="button"
-            class="inline-flex w-fit max-w-full items-center gap-1.5 truncate rounded-lg border border-[#CBD5E1] bg-[#E7ECF4] px-2.5 py-1 font-mono text-[11px] text-[#0F172A] transition hover:border-slate-400 hover:bg-slate-200/70 dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE] dark:hover:border-sky-300/50 dark:hover:bg-sky-400/20"
+            class="inline-flex w-fit max-w-full items-center gap-1.5 truncate rounded-lg border border-[rgba(15,23,42,0.09)] bg-[rgba(238,242,252,0.82)] px-2.5 py-1 font-mono text-[11px] text-[#0F172A] transition hover:border-slate-400 hover:bg-slate-200/70 dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE] dark:hover:border-sky-300/50 dark:hover:bg-sky-400/20"
             :title="t('modelPlaza.video.copyId')"
             :aria-label="t('modelPlaza.video.copyId')"
             @click.stop="copyModelId(model.id)"
@@ -335,7 +335,7 @@
           </button>
 
           <!-- Quiet Bottom Metadata Line -->
-          <div class="flex items-center justify-between gap-2 border-t border-slate-900/[0.12] pt-2 text-xs text-[color:var(--v6-ink-2,#263247)] dark:border-white/[0.14] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
+          <div class="flex items-center justify-between gap-2 border-t border-slate-900/[0.07] pt-2 text-xs text-[color:var(--v6-ink-2,#263247)] dark:border-white/[0.14] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
             <span class="truncate">{{ model.capabilities.map(capabilityShortLabel).join(' · ') }}</span>
             <span v-if="model.description" class="hidden shrink-0 text-[11px] opacity-80 sm:inline" :title="model.description">
               {{ catalog.group_name }}
@@ -364,7 +364,7 @@
             </div>
           </div>
 
-          <div class="my-2 hidden h-px w-full bg-slate-900/[0.14] sm:block dark:bg-white/[0.18]"></div>
+          <div class="my-2 hidden h-px w-full bg-[rgba(15,23,42,0.08)] sm:block dark:bg-white/[0.18]"></div>
 
           <div class="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:w-full sm:flex-col sm:items-end">
             <div v-if="durationMetaFor(model)" class="max-w-full text-right">
@@ -390,7 +390,7 @@
 
     <div
       v-else
-      class="v6-pearl-panel rounded-[20px] border border-dashed border-slate-900/20 px-5 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+      class="v6-pearl-panel rounded-[20px] border border-dashed border-slate-900/10 px-5 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
     >
       {{ catalog.models.length > 0 ? t('modelPlaza.video.noMatch') : t('modelPlaza.video.empty') }}
     </div>
@@ -742,15 +742,15 @@ onUnmounted(() => {
 
 <style scoped>
 .v6-pearl-panel {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.14),
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
 
 .v6-video-grid {
@@ -777,22 +777,22 @@ onUnmounted(() => {
   position: relative;
   overflow: hidden;
   border-radius: 20px;
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.14),
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
 
 .v6-vcard:hover {
   transform: translateY(-2px);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     0 0 0 1px rgba(99, 102, 241, 0.22),
     0 22px 44px -16px rgba(99, 102, 241, 0.22),
     0 4px 12px -2px rgba(15, 23, 42, 0.06);
@@ -807,8 +807,8 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 1rem;
   text-align: right;
-  border-left: 1px solid var(--v6-line, rgba(15, 23, 42, 0.14));
-  background: linear-gradient(180deg, rgba(235, 240, 248, 0.72) 0%, rgba(228, 234, 245, 0.56) 100%);
+  border-left: 1px solid var(--v6-line, rgba(15, 23, 42, 0.08));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(244, 246, 254, 0.28) 100%);
 }
 
 @media (max-width: 639px) {
@@ -818,7 +818,7 @@ onUnmounted(() => {
 
   .v6-vrail {
     border-left: 0;
-    border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.14));
+    border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.08));
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -893,7 +893,7 @@ onUnmounted(() => {
   padding: 3px;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.085);
 }
 
 .v6-seg-btn {
@@ -907,7 +907,7 @@ onUnmounted(() => {
 }
 
 .v6-seg-btn.is-active {
-  background: #f7f9fc;
+  background: rgba(255, 255, 255, 0.92);
   color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -928,7 +928,7 @@ onUnmounted(() => {
 }
 
 .v6-pill:hover {
-  background: rgba(248, 250, 253, 0.88);
+  background: rgba(255, 255, 255, 0.78);
   color: var(--v6-ink, #0b1220);
 }
 
@@ -940,35 +940,35 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft {
-  background: rgba(248, 250, 253, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.10);
   color: var(--v6-ink, #0b1220);
   border-radius: 11px;
   font-size: 12px;
   font-weight: 600;
   padding: 5px 11px;
-  box-shadow: inset 0 1px 0 rgba(248, 250, 253, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   transition: all 0.16s ease;
 }
 
 .v6-btn-soft:hover {
-  background: #f1f4fa;
+  background: rgba(255, 255, 255, 0.94);
   border-color: rgba(67, 56, 202, 0.34);
 }
 
 .v6-ctrl {
-  background: rgba(248, 250, 253, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.10);
   color: var(--v6-ink, #0b1220);
   border-radius: 12px;
   font-size: 12px;
   outline: none;
-  box-shadow: inset 0 1px 0 rgba(248, 250, 253, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .v6-ctrl:focus {
-  background: #f1f4fa;
+  background: rgba(255, 255, 255, 0.94);
   border-color: rgba(99, 102, 241, 0.55);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
 }
@@ -977,8 +977,8 @@ onUnmounted(() => {
   appearance: none;
   -webkit-appearance: none;
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.22);
-  background-color: #f7f9fc;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background-color: rgba(255, 255, 255, 0.72);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
@@ -987,12 +987,12 @@ onUnmounted(() => {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--v6-ink, #0b1220);
-  box-shadow: inset 0 1px 0 rgba(248, 250, 253, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   outline: none;
 }
 
 .v6-select option {
-  background-color: #f7f9fc;
+  background-color: #fafbfd;
   color: #0b0e17;
 }
 

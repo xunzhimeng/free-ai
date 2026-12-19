@@ -16,7 +16,7 @@
   <div
     v-else-if="compactHomeEnabled"
     data-testid="compact-home"
-    class="flex min-h-screen flex-col bg-[#E2E6EF] text-[#0B1220] dark:bg-dark-950 dark:text-white"
+    class="flex min-h-screen flex-col bg-[#ECEFF8] text-[#0B1220] dark:bg-dark-950 dark:text-white"
   >
     <header class="border-b border-gray-200 px-4 py-4 sm:px-6 dark:border-dark-800">
       <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 sm:gap-4">
@@ -99,7 +99,7 @@
     <div class="v6-silk-bg z-0" aria-hidden="true"></div>
 
     <!-- Floating Frosted Pearl Header -->
-    <header class="sticky top-0 z-20 border-b border-slate-900/[0.14] bg-[rgba(243,246,251,0.90)] px-4 backdrop-blur-md backdrop-saturate-150 dark:border-white/[0.18] dark:bg-[rgba(15,22,36,0.76)] sm:px-6">
+    <header class="sticky top-0 z-20 border-b border-slate-900/[0.08] bg-[rgba(255,255,255,0.68)] px-4 backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.18] dark:bg-[rgba(15,22,36,0.76)] sm:px-6">
       <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
         <!-- Brand: 光翼 SVG mark (or custom siteLogo) -->
         <div class="flex min-w-0 items-center gap-2.5">
@@ -175,7 +175,7 @@
           <div class="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <!-- Left: Editorial Headline & Glossy Obsidian / Frosted CTAs -->
             <div class="min-w-0 space-y-5 text-center lg:col-span-7 lg:text-left">
-              <div class="inline-flex items-center gap-2 rounded-full border border-slate-900/[0.16] bg-[#F4F6FA]/90 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] shadow-[inset_0_1px_0_rgba(248,250,253,0.85)] dark:border-white/20 dark:bg-[#0D1322]/80 dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
+              <div class="inline-flex items-center gap-2 rounded-full border border-slate-900/[0.09] bg-white/75 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] shadow-[inset_0_1px_0_rgba(255,255,255,0.94)] dark:border-white/20 dark:bg-[#0D1322]/80 dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
                 <span class="h-[7px] w-[7px] rounded-full bg-indigo-600 dark:bg-indigo-300" aria-hidden="true"></span>
                 <span>{{ t('home.dualBadge') }}</span>
               </div>
@@ -318,7 +318,7 @@
                 <div
                   v-for="item in llmEcosystem"
                   :key="item.name"
-                  class="inline-flex items-center gap-2 rounded-xl border border-[rgba(15,23,42,0.075)] bg-[#F4F6FA]/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.06]"
+                  class="inline-flex items-center gap-2 rounded-xl border border-[rgba(15,23,42,0.075)] bg-white/65 px-3 py-2 dark:border-white/10 dark:bg-white/[0.06]"
                 >
                   <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[rgba(67,56,202,0.11)] text-[11px] font-bold text-[color:var(--v6-brand,#3730A3)] dark:bg-indigo-400/20 dark:text-indigo-200">
                     {{ item.badge }}
@@ -361,7 +361,7 @@
                 <div
                   v-for="item in displayedVideoChips"
                   :key="item.name"
-                  class="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(15,23,42,0.075)] bg-[#F4F6FA]/80 px-3 py-1.5 dark:border-white/10 dark:bg-white/[0.06]"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(15,23,42,0.075)] bg-white/65 px-3 py-1.5 dark:border-white/10 dark:bg-white/[0.06]"
                 >
                   <span class="text-xs font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">{{ item.name }}</span>
                   <span
@@ -533,7 +533,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 border-t border-slate-900/[0.14] px-6 py-7 dark:border-white/[0.18]">
+    <footer class="relative z-10 border-t border-slate-900/[0.08] px-6 py-7 dark:border-white/[0.18]">
       <div
         class="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 text-center sm:flex-row sm:text-left"
       >
@@ -727,28 +727,28 @@ onUnmounted(() => {
 
 <style scoped>
 .v6-home {
-  background: var(--v6-canvas, #e2e6ef);
+  background: var(--v6-canvas, #eceff8);
   color: var(--v6-ink, #0b1220);
 }
 
 .v6-pearl-card {
   position: relative;
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.14),
-    0 14px 32px -16px rgba(15, 23, 42, 0.18),
-    0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
 }
 
 .v6-card-hover:hover {
   transform: translateY(-2px);
   box-shadow:
-    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     0 0 0 1px rgba(99, 102, 241, 0.20),
     0 22px 44px -16px rgba(99, 102, 241, 0.22),
     0 4px 12px -2px rgba(15, 23, 42, 0.06);
@@ -762,16 +762,16 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft {
-  background: rgba(248, 250, 253, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.10);
   color: var(--v6-ink, #0b1220);
   border-radius: 12px;
-  box-shadow: inset 0 1px 0 rgba(248, 250, 253, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   transition: all 0.16s ease;
 }
 
 .v6-btn-soft:hover {
-  background: #f1f4fa;
+  background: rgba(255, 255, 255, 0.94);
   border-color: rgba(67, 56, 202, 0.34);
 }
 
@@ -781,7 +781,7 @@ onUnmounted(() => {
   padding: 3px;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.085);
 }
 
 .v6-seg-btn {
@@ -795,7 +795,7 @@ onUnmounted(() => {
 }
 
 .v6-seg-btn.is-active {
-  background: #f7f9fc;
+  background: rgba(255, 255, 255, 0.92);
   color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);

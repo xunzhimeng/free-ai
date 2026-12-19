@@ -31,12 +31,12 @@
         >
           {{ t('modelPlaza.videoModal.maxPromptSpec', { count: model.prompt_max_length }) }}
         </span>
-        <code class="rounded-lg border border-[#CBD5E1] bg-[#E7ECF4] px-2 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">
+        <code class="rounded-lg border border-[rgba(15,23,42,0.09)] bg-[rgba(238,242,252,0.82)] px-2 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">
           {{ model.id }}
         </code>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg border border-slate-900/20 bg-[#F8FAFD] px-2 py-0.5 text-[color:var(--v6-ink-2,#263247)] transition hover:border-slate-900/35 hover:bg-[#F1F4FA] dark:border-white/20 dark:bg-[#0D1322]/85 dark:hover:border-white/35 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.14]"
+          class="inline-flex items-center gap-1 rounded-lg border border-slate-900/10 bg-white/75 px-2 py-0.5 text-[color:var(--v6-ink-2,#263247)] transition hover:border-indigo-500/35 hover:bg-white/95 dark:border-white/20 dark:bg-[#0D1322]/85 dark:hover:border-white/35 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.14]"
           @click="copyText(model.id, 'id')"
         >
           <Icon :name="copiedKey === 'id' ? 'check' : 'copy'" size="xs" :class="{ 'text-[#047857] dark:text-[#4ADE80]': copiedKey === 'id' }" />
@@ -56,7 +56,7 @@
       <!-- Clean Two-Column Layout (crisp readable inner panels inside modal) -->
       <div class="grid gap-4 lg:grid-cols-2">
         <!-- Left: Price Estimator -->
-        <div class="space-y-3 rounded-2xl border border-slate-900/[0.14] bg-[#F1F4FA] p-4 dark:border-white/[0.18] dark:bg-[#0F1626]">
+        <div class="space-y-3 rounded-2xl border border-slate-900/[0.08] bg-[#F4F6FD]/85 p-4 dark:border-white/[0.18] dark:bg-[#0F1626]">
           <h4 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
             {{ t('modelPlaza.videoModal.estimatorTitle') }}
           </h4>
@@ -74,7 +74,7 @@
                 :class="
                   selectedMode === cap
                     ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                    : 'bg-[#F8FAFD] text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-[#E7ECF4] dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
+                    : 'bg-white/75 text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/10 hover:bg-white/95 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                 "
                 @click="selectedMode = cap"
               >
@@ -97,7 +97,7 @@
                   :class="
                     selectedResolution === res
                       ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                      : 'bg-[#F8FAFD] text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-[#E7ECF4] dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
+                      : 'bg-white/75 text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/10 hover:bg-white/95 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                   "
                   @click="selectedResolution = res"
                 >
@@ -119,7 +119,7 @@
                   :class="
                     selectedSeconds === sec
                       ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                      : 'bg-[#F8FAFD] text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-[#E7ECF4] dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
+                      : 'bg-white/75 text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/10 hover:bg-white/95 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                   "
                   @click="selectedSeconds = sec"
                 >
@@ -156,7 +156,7 @@
                 :class="
                   selectedAspect === ratio
                     ? 'bg-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:bg-white dark:text-[#0B0E17]'
-                    : 'bg-[#F8FAFD] text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/20 hover:bg-[#E7ECF4] dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
+                    : 'bg-white/75 text-[color:var(--v6-ink-2,#263247)] ring-1 ring-slate-900/10 hover:bg-white/95 dark:bg-[#0D1322]/85 dark:text-[#F8FAFC] dark:ring-white/20 dark:hover:bg-[#162036]'
                 "
                 @click="selectedAspect = ratio"
               >
@@ -189,7 +189,7 @@
 
           <!-- Crisp Elevated Breakdown Card -->
           <div
-            class="rounded-2xl border border-slate-900/[0.14] bg-[#F7F9FC] p-3.5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.14)] dark:border-white/[0.20] dark:bg-[#0B101D]"
+            class="rounded-2xl border border-slate-900/[0.08] bg-white/90 p-3.5 shadow-[0_8px_22px_-12px_rgba(32,28,76,0.16)] dark:border-white/[0.20] dark:bg-[#0B101D]"
             data-testid="video-estimate-summary"
           >
             <template v-if="estimate">
@@ -206,7 +206,7 @@
                   <dd>{{ formatVideoAmount(estimate.extra, priceDisplay) }}</dd>
                 </div>
                 <div
-                  class="flex items-center justify-between border-t border-slate-900/[0.14] pt-2 text-sm font-bold text-[color:var(--v6-ink,#0B1220)] dark:border-white/[0.18] dark:text-white"
+                  class="flex items-center justify-between border-t border-slate-900/[0.08] pt-2 text-sm font-bold text-[color:var(--v6-ink,#0B1220)] dark:border-white/[0.18] dark:text-white"
                 >
                   <dt>{{ t('modelPlaza.videoModal.totalEstimate') }}</dt>
                   <dd
@@ -233,7 +233,7 @@
             <h4 class="text-sm font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white">
               {{ t('modelPlaza.videoModal.apiTitle') }}
             </h4>
-            <div class="inline-flex rounded-[13px] border border-slate-900/[0.14] bg-slate-900/[0.05] p-[3px] dark:border-white/20 dark:bg-[#080D18]/80">
+            <div class="inline-flex rounded-[13px] border border-slate-900/[0.08] bg-[rgba(15,23,42,0.048)] p-[3px] dark:border-white/20 dark:bg-[#080D18]/80">
               <button
                 v-for="tab in snippetTabs"
                 :key="tab.id"
@@ -241,7 +241,7 @@
                 class="rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition"
                 :class="
                   activeTab === tab.id
-                    ? 'bg-[#F7F9FC] text-[color:var(--v6-ink,#0B1220)] shadow-[0_4px_12px_-4px_rgba(30,27,75,0.16)] dark:bg-white/15 dark:text-white'
+                    ? 'bg-white/90 text-[color:var(--v6-ink,#0B1220)] shadow-[0_4px_12px_-4px_rgba(30,27,75,0.16)] dark:bg-white/15 dark:text-white'
                     : 'text-[color:var(--v6-ink-2,#263247)] hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:text-white'
                 "
                 @click="activeTab = tab.id"
@@ -270,7 +270,7 @@
           </div>
           <p
             v-else
-            class="rounded-2xl border border-dashed border-slate-900/20 p-3.5 text-xs text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+            class="rounded-2xl border border-dashed border-slate-900/10 p-3.5 text-xs text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
           >
             {{ t('modelPlaza.videoModal.templateUnavailable') }}
           </p>
@@ -279,7 +279,7 @@
             {{ t('modelPlaza.videoModal.idempotencyNote') }}
           </p>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.14] bg-[#F1F4FA] p-3.5 dark:border-white/[0.18] dark:bg-[#0F1626]">
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-[#F4F6FD]/85 p-3.5 dark:border-white/[0.18] dark:bg-[#0F1626]">
             <p class="min-w-0 flex-1 text-xs leading-snug text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ t('modelPlaza.videoModal.velaiHint') }}
             </p>

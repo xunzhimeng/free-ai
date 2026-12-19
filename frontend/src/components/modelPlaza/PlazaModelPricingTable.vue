@@ -11,13 +11,13 @@
         <col class="w-[12%]" />
         <col class="w-[10%]" />
       </colgroup>
-      <thead class="sticky top-0 z-10 bg-[#E7ECF4] dark:bg-[#0B101D]">
+      <thead class="sticky top-0 z-10 bg-[#ECEFF9]/95 dark:bg-[#0B101D]">
         <tr
           class="text-xs font-semibold uppercase tracking-wider text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           <th
             rowspan="2"
-            class="whitespace-nowrap border-r border-slate-900/[0.11] py-2.5 pl-5 pr-4 text-left align-middle dark:border-white/[0.14]"
+            class="whitespace-nowrap border-r border-slate-900/[0.07] py-2.5 pl-5 pr-4 text-left align-middle dark:border-white/[0.14]"
           >
             {{ t('modelPlaza.table.model') }}
           </th>
@@ -29,27 +29,27 @@
           </th>
           <th
             colspan="3"
-            class="whitespace-nowrap border-l border-slate-900/[0.11] pt-2 text-center dark:border-white/[0.14]"
+            class="whitespace-nowrap border-l border-slate-900/[0.07] pt-2 text-center dark:border-white/[0.14]"
           >
-            <div class="border-b border-slate-900/[0.16] pb-2 font-semibold text-[color:var(--v6-ink-2,#263247)] opacity-85 dark:border-white/[0.18] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
+            <div class="border-b border-slate-900/[0.09] pb-2 font-semibold text-[color:var(--v6-ink-2,#263247)] opacity-85 dark:border-white/[0.18] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
               {{ t('modelPlaza.table.officialPrice') }} · {{ officialCurrencyLabel }}
               <span v-if="hasTokenPricing" class="ml-1 normal-case font-normal opacity-80">{{ t('modelPlaza.table.unitPerMillion') }}</span>
             </div>
           </th>
           <th
             rowspan="2"
-            class="whitespace-nowrap border-l border-slate-900/[0.11] py-2.5 pl-3 pr-5 text-right align-middle dark:border-white/[0.14]"
+            class="whitespace-nowrap border-l border-slate-900/[0.07] py-2.5 pl-3 pr-5 text-right align-middle dark:border-white/[0.14]"
           >
             {{ t('modelPlaza.table.rate') }}
           </th>
         </tr>
         <tr
-          class="border-b border-slate-900/[0.16] text-left text-[11px] font-semibold uppercase leading-4 tracking-wide text-[color:var(--v6-ink-3,#475569)] dark:border-white/[0.18] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+          class="border-b border-slate-900/[0.09] text-left text-[11px] font-semibold uppercase leading-4 tracking-wide text-[color:var(--v6-ink-3,#475569)] dark:border-white/[0.18] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           <th class="whitespace-nowrap px-3 py-2 font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">{{ t('modelPlaza.table.input') }}</th>
           <th class="whitespace-nowrap px-3 py-2 font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">{{ t('modelPlaza.table.output') }}</th>
           <th class="whitespace-nowrap px-3 py-2 font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">{{ t('modelPlaza.table.cache') }}</th>
-          <th class="whitespace-nowrap border-l border-slate-900/[0.11] px-3 py-2 font-medium dark:border-white/[0.14]">
+          <th class="whitespace-nowrap border-l border-slate-900/[0.07] px-3 py-2 font-medium dark:border-white/[0.14]">
             {{ t('modelPlaza.table.input') }}
           </th>
           <th class="whitespace-nowrap px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
@@ -60,10 +60,10 @@
         <tr
           v-for="{ model: m, period, key } in rows"
           :key="key"
-          class="border-b border-[#DCE2EC] transition-colors last:border-b-0 odd:bg-[#F5F7FB] even:bg-[#EEF2F8] hover:bg-[#E6ECF5] dark:border-white/[0.12] dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
+          class="border-b border-[rgba(15,23,42,0.065)] transition-colors last:border-b-0 odd:bg-[rgba(255,255,255,0.44)] even:bg-[rgba(241,244,253,0.36)] hover:bg-[rgba(255,255,255,0.74)] dark:border-white/[0.12] dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
         >
           <!-- 模型名 + 非 token 计费模式徽章;分时时段行额外标注时段 -->
-          <td class="border-r border-slate-900/[0.11] py-2.5 pl-5 pr-4 align-middle dark:border-white/[0.14]">
+          <td class="border-r border-slate-900/[0.07] py-2.5 pl-5 pr-4 align-middle dark:border-white/[0.14]">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="inline-flex min-w-0 items-center gap-1">
                 <span data-model-name class="min-w-0 break-words font-medium text-gray-900 dark:text-white">{{ m.name }}</span>
@@ -86,7 +86,7 @@
               <!-- 时段徽章紧跟模型名,其余徽章排在后面,空间不足时先换行的是它们 -->
               <span
                 v-if="period"
-                class="inline-flex items-center whitespace-nowrap rounded-md border border-[#CBD5E1] bg-[#E7ECF4] px-1 py-0.5 font-mono text-[10px] font-medium text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]"
+                class="inline-flex items-center whitespace-nowrap rounded-md border border-[rgba(15,23,42,0.09)] bg-[rgba(238,242,252,0.82)] px-1 py-0.5 font-mono text-[10px] font-medium text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]"
                 :title="timePricingRowHint(m)"
               >
                 <span v-if="m.time_pricing?.weekdays_only" class="mr-1 font-sans">{{
@@ -249,7 +249,7 @@
 
           <!-- 官方价格(参考价,不乘倍率;官方有阶梯时每档一行) -->
           <td
-            class="border-l border-slate-900/[0.11] px-3 py-2.5 align-middle text-xs tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:border-white/[0.14] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+            class="border-l border-slate-900/[0.07] px-3 py-2.5 align-middle text-xs tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:border-white/[0.14] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
           >
             <template v-if="officialIntervals(m).length">
               <div
@@ -325,7 +325,7 @@
 
           <!-- 折扣倍率(分时时段行展示 生效倍率×时段倍率;生图独立倍率行展示独立倍率;专属倍率划线展示原倍率) -->
           <td
-            class="border-l border-slate-900/[0.11] py-2.5 pl-3 pr-5 text-right align-middle text-xs tabular-nums dark:border-white/[0.14]"
+            class="border-l border-slate-900/[0.07] py-2.5 pl-3 pr-5 text-right align-middle text-xs tabular-nums dark:border-white/[0.14]"
           >
             <span
               v-if="period"

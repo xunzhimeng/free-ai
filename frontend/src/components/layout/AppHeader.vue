@@ -1,6 +1,6 @@
 <template>
-  <header class="sticky top-0 z-30 w-full">
-    <div class="v6-topbar flex h-14 w-full items-center justify-between gap-2 rounded-none px-3 sm:px-5 lg:px-7">
+  <header class="sticky top-0 z-30 shrink-0 lg:relative lg:px-5 lg:pt-3">
+    <div class="v6-topbar relative flex h-14 w-full items-center justify-between gap-2 rounded-none px-3 sm:px-5 lg:rounded-[18px] lg:px-5">
       <!-- Left: Mobile Menu Toggle + Page Title -->
       <div class="flex min-w-0 items-center gap-2 sm:gap-4">
         <button

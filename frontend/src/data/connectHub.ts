@@ -3,8 +3,8 @@ import type { ApiKey } from '@/types'
 // Adapted from kiss-kedaya/sub2api 7c17e8a01fcdd2cb2afcc2137269a91f6e57133d:
 // choose a client, then a user's Key, then configure it. Protocol support stays
 // with this fork's UseKeyModal and CC Switch adapter; no imported model catalog.
-export type ConnectClient = 'claude' | 'codex' | 'gemini' | 'ccswitch' | 'video'
-export const CONNECT_CLIENTS: ConnectClient[] = ['claude', 'codex', 'gemini', 'ccswitch', 'video']
+export type ConnectClient = 'video' | 'claude' | 'codex' | 'gemini' | 'ccswitch'
+export const CONNECT_CLIENTS: ConnectClient[] = ['video', 'claude', 'codex', 'gemini', 'ccswitch']
 
 export function isConnectKeyUsable(key: ApiKey, now = Date.now()): boolean {
   return key.status === 'active' && !!key.key?.trim() && !!key.group &&

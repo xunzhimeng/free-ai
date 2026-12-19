@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#f4f7fc] dark:bg-[#070b14]"
+  <div class="min-h-screen bg-[#f2f5fb] dark:bg-[#070b14]"
     :class="{ 'customer-layout': !isAdmin }">
     <!-- Background Decoration (shared static GPU dual-orb mesh for admin & customer) -->
     <div

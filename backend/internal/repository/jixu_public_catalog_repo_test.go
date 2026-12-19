@@ -345,3 +345,14 @@ func TestJixuPublicCatalogRepository_FailSoftAndNegativeCache(t *testing.T) {
 	require.False(t, strings.Contains(strings.ToLower(jixuConfigRevisionSQL), "secret"))
 	require.False(t, strings.Contains(strings.ToLower(jixuConfigSelectSQL), "secret"))
 }
+
+func TestJixuSanitizeDescription_PreservesFullModalText(t *testing.T) {
+	medium := strings.Repeat("音", 600)
+	gotMedium := jixuSanitizeDescription(medium)
+	require.Equal(t, medium, gotMedium, "descriptions up to 1200 runes must not be truncated")
+
+	over := strings.Repeat("画", 1250)
+	gotOver := jixuSanitizeDescription(over)
+	require.True(t, strings.HasSuffix(gotOver, "…"))
+	require.Len(t, []rune(gotOver), 1201)
+}

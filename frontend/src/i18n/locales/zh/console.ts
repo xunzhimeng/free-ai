@@ -63,8 +63,8 @@ export default {
   },
   connectHub: {
     ...connectHub,
-    clients: { ...connectHub.clients, video: '视频 API & Velai Pro' },
-    clientHints: { ...connectHub.clientHints, video: '询价、生成与桌面端导入' },
+    clients: { ...connectHub.clients, video: 'Velai Pro · 视频 API' },
+    clientHints: { ...connectHub.clientHints, video: '桌面端一键导入与 API' },
     video: {
       title: '视频 API 快速接入与 Velai Pro 导入',
       description: '先调用 POST /v1/quote 获取报价，再携带唯一 Idempotency-Key 调用 POST /v1/videos 提交异步生成任务。',
@@ -82,7 +82,8 @@ export default {
       browseModels: '浏览视频模型',
       viewTasks: '查看视频任务',
       defaultPrompt: '海岸悬崖上的宁静日出，缓慢推进的电影感镜头',
-      liveModelHint: '当前示例使用在线目录模型：{model}'
+      liveModelHint: '当前示例使用在线目录模型：{model}',
+      groupMismatch: '提示：此 Key 不在当前视频目录分组（{group}）内，导入前请确认其已开通视频权限。'
     }
   },
   billing,
@@ -307,6 +308,7 @@ export default {
     },
     ecosystem: {
       llmHeading: '语言模型生态',
+      llmBrowse: '浏览全部语言模型',
       videoHeading: '视频生成生态',
       videoAvailable: '已接入',
       videoBrowse: '浏览全部视频模型',

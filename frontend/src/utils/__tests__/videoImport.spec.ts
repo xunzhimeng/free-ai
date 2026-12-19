@@ -6,7 +6,8 @@ import {
   estimateVideoPrice,
   getVideoOptionsFor,
   getVideoStartingPrice,
-  matchesVideoFilter
+  matchesVideoFilter,
+  stripVideoTitleHash
 } from '../videoImport'
 
 const sampleModel: VideoPlazaModel = {
@@ -104,5 +105,11 @@ describe('videoImport utilities', () => {
     const wan: VideoPlazaModel = { ...sampleModel, id: 'wan-3', name: 'Wan 3', family: 'Wan' }
     expect(matchesVideoFilter(other, { family: '', mode: '', billingUnit: '', query: 'wan' })).toBe(false)
     expect(matchesVideoFilter(wan, { family: '', mode: '', billingUnit: '', query: 'wan' })).toBe(true)
+  })
+
+  it('strips opaque hex hash segments from video display titles', () => {
+    expect(stripVideoTitleHash('SampleModel · 5C2A00BE4E · Per video')).toBe('SampleModel · Per video')
+    expect(stripVideoTitleHash('Clean Title · Auto')).toBe('Clean Title · Auto')
+    expect(stripVideoTitleHash('ModelName · 1A2B3C4D5E')).toBe('ModelName')
   })
 })

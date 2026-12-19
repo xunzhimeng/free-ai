@@ -88,6 +88,45 @@ describe('PlazaVideoSection & ModelPlazaContent modality switcher', () => {
     expect(wrapper.find('[data-testid="video-model-card-beta-gen"]').exists()).toBe(true)
   })
 
+  it('switches between Cards and Compact Table views and cleans title hashes', async () => {
+    const hashedCatalog: VideoPlazaCatalog = {
+      ...catalog,
+      models: [{ ...catalog.models[0], name: 'Alpha · 5C2A00BE4E · Per second' }]
+    }
+    const wrapper = mount(PlazaVideoSection, {
+      props: { catalog: hashedCatalog },
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en, zh } })],
+        stubs: { Icon: true }
+      }
+    })
+    expect(wrapper.text()).not.toContain('5C2A00BE4E')
+    expect(wrapper.find('[data-testid="plaza-video-grid"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="video-view-table"]').trigger('click')
+    expect(wrapper.find('[data-testid="plaza-video-table"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="video-model-row-alpha-sec"]').text()).toContain('alpha-sec')
+  })
+
+  it('supports visitor USD <-> CNY toggle converting video prices live', async () => {
+    const resp: ModelPlazaResponse = {
+      description: '',
+      usd_to_cny_rate: 7,
+      currency: defaultPlazaCurrencySettings(),
+      groups: [],
+      video_catalog: catalog
+    }
+    const wrapper = mount(ModelPlazaContent, {
+      props: { response: resp, loading: false },
+      global: {
+        plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en, zh } })],
+        stubs: { PlazaGroupSection: true, PlazaFilterBar: true, Icon: true }
+      }
+    })
+    expect(wrapper.get('[data-testid="video-model-card-alpha-sec"]').text()).toContain('$0.50')
+    await wrapper.get('[data-testid="plaza-currency-cny"]').trigger('click')
+    expect(wrapper.get('[data-testid="video-model-card-alpha-sec"]').text()).toContain('¥3.50')
+  })
+
   it('emits select when clicking a video card', async () => {
     const wrapper = mount(PlazaVideoSection, {
       props: { catalog },

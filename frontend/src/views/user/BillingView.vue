@@ -118,7 +118,12 @@ onMounted(() => refreshBalance())
 </script>
 
 <style scoped>
-.billing-option { @apply flex min-w-0 items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/50 p-4 transition-colors hover:border-primary-300 hover:bg-white dark:border-dark-700 dark:bg-dark-800/50 dark:hover:border-primary-700 dark:hover:bg-dark-800; }
+.billing-option {
+  @apply flex min-w-0 items-center gap-3 rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-500/35;
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-hairline);
+  box-shadow: var(--glass-highlight), 0 1px 2px rgb(15 23 42 / 0.04);
+}
 .billing-option-icon { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg; }
 .billing-option-title { @apply block font-semibold text-gray-900 dark:text-white; }
 .billing-option-description { @apply mt-1 block text-sm text-gray-500 dark:text-dark-300; }

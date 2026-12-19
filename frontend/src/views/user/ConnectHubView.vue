@@ -122,6 +122,14 @@
             <p v-if="importAttempted" role="status" class="text-sm leading-6 text-gray-600 dark:text-gray-400" data-testid="connect-import-help">{{ t('connectHub.importHelp') }}</p>
           </template>
           <template v-else-if="selectedClient === 'video'">
+            <p
+              v-if="liveVideoGroupId !== null && selectedKey.group_id !== liveVideoGroupId"
+              role="note"
+              data-testid="connect-video-group-mismatch"
+              class="rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              {{ t('connectHub.video.groupMismatch', { group: liveVideoGroupName || `#${liveVideoGroupId}` }) }}
+            </p>
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('connectHub.video.velaiTitle') }}</h3>
             <p class="text-sm leading-6 text-gray-600 dark:text-gray-400">{{ t('connectHub.video.velaiConsent') }}</p>
             <button
@@ -190,8 +198,9 @@ const initialClient = (): ConnectClient => {
   if (typeof q === 'string' && (CONNECT_CLIENTS as readonly string[]).includes(q)) {
     return q as ConnectClient
   }
-  return 'claude'
+  return 'video'
 }
+const hasExplicitClient = typeof route.query.client === 'string' && (CONNECT_CLIENTS as readonly string[]).includes(route.query.client)
 const selectedClient = ref<ConnectClient>(initialClient())
 const clientCards = computed(() => CONNECT_CLIENTS.filter(client => client !== 'ccswitch' || (settings.value && !settings.value.hide_ccs_import_button)).map(id => ({ id, name: t(`connectHub.clients.${id}`), summary: t(`connectHub.clientHints.${id}`) })))
 const guide = computed(() => CONNECT_GUIDES[selectedClient.value])
@@ -205,6 +214,8 @@ const velaiImportAttempted = ref(false)
 const activeVideoTab = ref<'quote' | 'create' | 'python' | 'json'>('quote')
 const videoCopied = ref(false)
 const liveVideoModel = ref<VideoPlazaModel | null>(null)
+const liveVideoGroupId = ref<number | null>(null)
+const liveVideoGroupName = ref('')
 let videoCatalogLoaded = false
 let plazaController: AbortController | undefined
 let videoCopyTimer: ReturnType<typeof setTimeout> | undefined
@@ -281,9 +292,13 @@ async function loadLiveVideoModel() {
     const plaza = await getModelPlaza({ signal: ctrl.signal })
     if (ctrl.signal.aborted || plazaController !== ctrl || !auth.user?.id) return
     liveVideoModel.value = plaza.video_catalog?.models?.[0] ?? null
+    liveVideoGroupId.value = plaza.video_catalog?.group_id ?? null
+    liveVideoGroupName.value = plaza.video_catalog?.group_name ?? ''
   } catch {
     if (ctrl.signal.aborted || plazaController !== ctrl) return
     liveVideoModel.value = null
+    liveVideoGroupId.value = null
+    liveVideoGroupName.value = ''
   }
 }
 
@@ -312,8 +327,12 @@ async function loadKeys() {
     total.value = result.total
     if (preferred) {
       selectedKeyId.value = preferred.id
-      if (!supportsConnectClient(preferred, selectedClient.value)) {
-        selectedClient.value = CONNECT_CLIENTS.find(client => supportsConnectClient(preferred, client)) || 'claude'
+      if (!hasExplicitClient && liveVideoGroupId.value !== null && preferred.group_id === liveVideoGroupId.value) {
+        selectedClient.value = 'video'
+      } else if (!hasExplicitClient && (!supportsConnectClient(preferred, selectedClient.value) || selectedClient.value === 'video')) {
+        selectedClient.value = CONNECT_CLIENTS.find(client => client !== 'video' && supportsConnectClient(preferred, client)) || CONNECT_CLIENTS.find(client => supportsConnectClient(preferred, client)) || 'video'
+      } else if (!supportsConnectClient(preferred, selectedClient.value)) {
+        selectedClient.value = CONNECT_CLIENTS.find(client => supportsConnectClient(preferred, client)) || 'video'
       }
     }
     preferredKeyId = null
@@ -336,7 +355,7 @@ watch(selectedClient, (client) => {
   importAttempted.value = false
   velaiImportAttempted.value = false
   if (client === 'video') void loadLiveVideoModel()
-}, { immediate: true })
+})
 watch(selectedKeyId, () => {
   showManual.value = false
   importAttempted.value = false
@@ -355,6 +374,8 @@ watch(() => auth.user?.id, (_userId, previousUserId) => {
   importAttempted.value = false
   velaiImportAttempted.value = false
   liveVideoModel.value = null
+  liveVideoGroupId.value = null
+  liveVideoGroupName.value = ''
   videoCatalogLoaded = false
   page.value = 1
   search.value = ''

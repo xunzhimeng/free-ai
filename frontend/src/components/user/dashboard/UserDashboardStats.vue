@@ -295,7 +295,15 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--signal-line, var(--dashboard-line));
 }
-.signal-stat-strip { border: 1px solid var(--signal-line, var(--dashboard-line)); border-radius: 10px; overflow: hidden; background: var(--signal-surface, var(--dashboard-surface)); border-top: 1px solid var(--signal-line, var(--dashboard-line)); box-shadow: 0 1px 2px rgb(0 0 0 / .03); }
+.signal-stat-strip {
+  border: 1px solid var(--glass-hairline, var(--signal-line, var(--dashboard-line)));
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--glass-card-bg, var(--signal-surface, var(--dashboard-surface)));
+  backdrop-filter: var(--glass-card-blur, none);
+  -webkit-backdrop-filter: var(--glass-card-blur, none);
+  box-shadow: var(--glass-highlight, none), var(--glass-shadow, 0 1px 2px rgb(0 0 0 / .03));
+}
 .signal-stat-strip--simple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .signal-metric, .signal-reading { min-width: 0; padding: 20px; }
 .signal-metric + .signal-metric, .signal-reading + .signal-reading { border-left: 1px solid var(--signal-line, var(--dashboard-line)); }

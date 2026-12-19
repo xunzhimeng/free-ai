@@ -142,6 +142,18 @@ export function buildVideoVelaiImportLink({
   return `velai://import?${query.toString()}`
 }
 
+/**
+ * Strip opaque trailing/inline hex hash segments (e.g. "HappyWan · 5C2A00BE4E · 按条"
+ * -> "HappyWan · 按条") for readable UI display while preserving exact model.id underneath.
+ */
+export function stripVideoTitleHash(name: string): string {
+  const cleaned = String(name || '')
+    .replace(/\s*[·・]\s*[0-9A-F]{8,12}(?=\s*(?:[·・]|$))/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s·・]+|[\s·・]+$/g, '')
+  return cleaned || String(name || '').trim()
+}
+
 /** Integer cent-unit scaling (0.01 wallet units) to avoid floating-point drift. */
 export function scaleCentAmount(amount: string | null | undefined): bigint | null {
   if (typeof amount !== 'string') return null

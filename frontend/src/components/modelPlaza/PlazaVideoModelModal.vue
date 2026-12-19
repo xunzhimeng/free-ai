@@ -1,22 +1,22 @@
 <template>
   <BaseDialog
     :show="Boolean(model)"
-    :title="model?.name || t('modelPlaza.videoModal.title')"
+    :title="model ? displayTitle(model.name) : t('modelPlaza.videoModal.title')"
     width="extra-wide"
     @close="emit('close')"
   >
-    <div v-if="model" class="space-y-5" data-testid="plaza-video-modal">
-      <!-- Meta header -->
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-dark-700 dark:text-dark-200">
+    <div v-if="model" class="space-y-3.5" data-testid="plaza-video-modal">
+      <!-- Compact Spec Strip -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <span class="rounded-md bg-gray-900/[0.06] px-2 py-0.5 font-medium text-gray-700 dark:bg-white/[0.08] dark:text-dark-200">
           {{ model.family }}
         </span>
         <span
           class="rounded-md px-2 py-0.5 font-medium"
           :class="
             model.billing_unit === 'second'
-              ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+              ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
+              : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
           "
         >
           {{
@@ -25,36 +25,44 @@
               : t('modelPlaza.video.unitGeneration')
           }}
         </span>
-        <code class="rounded-md bg-gray-100 px-2 py-0.5 font-mono text-gray-700 dark:bg-dark-800 dark:text-dark-200">
+        <span
+          v-if="model.prompt_max_length"
+          class="rounded-md bg-gray-900/[0.05] px-2 py-0.5 tabular-nums text-gray-600 dark:bg-white/[0.06] dark:text-dark-300"
+        >
+          {{ t('modelPlaza.videoModal.maxPromptSpec', { count: model.prompt_max_length }) }}
+        </span>
+        <code class="rounded-md bg-gray-900/[0.05] px-2 py-0.5 font-mono text-[11px] text-gray-700 dark:bg-white/[0.08] dark:text-dark-200">
           {{ model.id }}
         </code>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-gray-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-dark-600 dark:text-dark-300 dark:hover:text-primary-400"
+          class="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-gray-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-white/10 dark:text-dark-300 dark:hover:text-primary-400"
           @click="copyText(model.id, 'id')"
         >
-          <Icon :name="copiedKey === 'id' ? 'check' : 'copy'" size="xs" />
+          <Icon :name="copiedKey === 'id' ? 'check' : 'copy'" size="xs" :class="{ 'text-emerald-500': copiedKey === 'id' }" />
           {{ copiedKey === 'id' ? t('modelPlaza.video.copied') : t('modelPlaza.video.copyId') }}
         </button>
       </div>
 
-      <p v-if="model.description" class="text-sm leading-relaxed text-gray-600 dark:text-dark-300">
+      <!-- Full Untruncated Description -->
+      <p
+        v-if="model.description"
+        class="text-xs leading-relaxed text-gray-600 dark:text-dark-300"
+        data-testid="video-modal-description"
+      >
         {{ model.description }}
       </p>
 
-      <!-- Two-column layout: Estimator | API Snippets -->
-      <div class="grid gap-5 lg:grid-cols-2">
-        <!-- Estimator -->
-        <div
-          class="glass-card space-y-4 rounded-2xl p-4"
-        >
+      <!-- Clean Two-Column Layout (flat inner panels inside opaque elevated modal -> zero bleed) -->
+      <div class="grid gap-4 lg:grid-cols-2">
+        <!-- Left: Price Estimator -->
+        <div class="space-y-3 rounded-2xl border border-gray-200/80 bg-slate-50/90 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('modelPlaza.videoModal.estimatorTitle') }}
           </h4>
 
-          <!-- Mode -->
-          <div class="space-y-1.5">
-            <span class="block text-xs font-medium text-gray-600 dark:text-dark-300">
+          <div class="space-y-1">
+            <span class="block text-[11px] font-medium text-gray-500 dark:text-dark-400">
               {{ t('modelPlaza.videoModal.mode') }}
             </span>
             <div class="flex flex-wrap gap-1.5">
@@ -75,77 +83,76 @@
             </div>
           </div>
 
-          <!-- Resolution -->
-          <div class="space-y-1.5">
-            <span class="block text-xs font-medium text-gray-600 dark:text-dark-300">
-              {{ t('modelPlaza.videoModal.resolution') }}
-            </span>
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                v-for="res in model.resolutions"
-                :key="res"
-                type="button"
-                class="rounded-lg px-2.5 py-1 font-mono text-xs font-medium transition"
-                :class="
-                  selectedResolution === res
-                    ? 'bg-primary-600 text-white shadow-sm'
-                    : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
-                "
-                @click="selectedResolution = res"
-              >
-                {{ res }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Duration -->
-          <div class="space-y-1.5">
-            <label for="video-modal-duration" class="block text-xs font-medium text-gray-600 dark:text-dark-300">
-              {{ t('modelPlaza.videoModal.duration') }}
-            </label>
-            <div v-if="modeOptions.durations" class="flex flex-wrap gap-1.5">
-              <button
-                v-for="sec in modeOptions.durations"
-                :key="sec"
-                type="button"
-                class="rounded-lg px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition"
-                :class="
-                  selectedSeconds === sec
-                    ? 'bg-primary-600 text-white shadow-sm'
-                    : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
-                "
-                @click="selectedSeconds = sec"
-              >
-                {{ sec }}s
-              </button>
-            </div>
-            <div v-else class="flex items-center gap-3">
-              <input
-                id="video-modal-duration"
-                v-model.number="selectedSeconds"
-                type="number"
-                :min="modeOptions.min"
-                :max="modeOptions.max"
-                step="1"
-                class="input w-28 tabular-nums"
-              />
-              <span class="text-xs tabular-nums text-gray-500 dark:text-dark-400">
-                {{ modeOptions.min }}–{{ modeOptions.max }}s
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="space-y-1">
+              <span class="block text-[11px] font-medium text-gray-500 dark:text-dark-400">
+                {{ t('modelPlaza.videoModal.resolution') }}
               </span>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="res in model.resolutions"
+                  :key="res"
+                  type="button"
+                  class="rounded-lg px-2 py-1 font-mono text-xs font-medium transition"
+                  :class="
+                    selectedResolution === res
+                      ? 'bg-primary-600 text-white shadow-sm'
+                      : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
+                  "
+                  @click="selectedResolution = res"
+                >
+                  {{ res }}
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label for="video-modal-duration" class="block text-[11px] font-medium text-gray-500 dark:text-dark-400">
+                {{ t('modelPlaza.videoModal.duration') }}
+              </label>
+              <div v-if="modeOptions.durations" class="flex flex-wrap gap-1">
+                <button
+                  v-for="sec in modeOptions.durations"
+                  :key="sec"
+                  type="button"
+                  class="rounded-lg px-2 py-1 font-mono text-xs font-medium tabular-nums transition"
+                  :class="
+                    selectedSeconds === sec
+                      ? 'bg-primary-600 text-white shadow-sm'
+                      : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-dark-800 dark:text-dark-200 dark:ring-white/10'
+                  "
+                  @click="selectedSeconds = sec"
+                >
+                  {{ sec }}s
+                </button>
+              </div>
+              <div v-else class="flex items-center gap-2">
+                <input
+                  id="video-modal-duration"
+                  v-model.number="selectedSeconds"
+                  type="number"
+                  :min="modeOptions.min"
+                  :max="modeOptions.max"
+                  step="1"
+                  class="input h-8 w-24 py-1 text-xs tabular-nums"
+                />
+                <span class="text-[11px] tabular-nums text-gray-500 dark:text-dark-400">
+                  {{ modeOptions.min }}–{{ modeOptions.max }}s
+                </span>
+              </div>
             </div>
           </div>
 
-          <!-- Aspect Ratio -->
-          <div v-if="modeOptions.ratios.length > 0" class="space-y-1.5">
-            <span class="block text-xs font-medium text-gray-600 dark:text-dark-300">
+          <div v-if="modeOptions.ratios.length > 0" class="space-y-1">
+            <span class="block text-[11px] font-medium text-gray-500 dark:text-dark-400">
               {{ t('modelPlaza.videoModal.aspectRatio') }}
             </span>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex flex-wrap gap-1">
               <button
                 v-for="ratio in modeOptions.ratios"
                 :key="ratio"
                 type="button"
-                class="rounded-lg px-2.5 py-1 font-mono text-xs font-medium transition"
+                class="rounded-lg px-2 py-0.5 font-mono text-xs font-medium transition"
                 :class="
                   selectedAspect === ratio
                     ? 'bg-primary-600 text-white shadow-sm'
@@ -158,38 +165,35 @@
             </div>
           </div>
 
-          <!-- Reference Video Duration -->
-          <div v-if="modeOptions.allowVideo" class="space-y-1.5">
-            <label for="video-modal-ref" class="block text-xs font-medium text-gray-600 dark:text-dark-300">
+          <div v-if="modeOptions.allowVideo" class="flex items-center gap-2.5">
+            <label for="video-modal-ref" class="shrink-0 text-[11px] font-medium text-gray-500 dark:text-dark-400">
               {{ t('modelPlaza.videoModal.referenceDuration') }}
             </label>
-            <div class="flex items-center gap-3">
-              <input
-                id="video-modal-ref"
-                v-model.number="referenceSeconds"
-                type="number"
-                :min="modeOptions.requireVideo ? 1 : 0"
-                max="3600"
-                step="1"
-                class="input w-28 tabular-nums"
-              />
-              <span class="text-xs text-gray-500 dark:text-dark-400">
-                {{
-                  modeOptions.requireVideo
-                    ? t('modelPlaza.videoModal.referenceRequired')
-                    : t('modelPlaza.videoModal.referenceOptional')
-                }}
-              </span>
-            </div>
+            <input
+              id="video-modal-ref"
+              v-model.number="referenceSeconds"
+              type="number"
+              :min="modeOptions.requireVideo ? 1 : 0"
+              max="3600"
+              step="1"
+              class="input h-8 w-20 py-1 text-xs tabular-nums"
+            />
+            <span class="text-[11px] text-gray-400 dark:text-dark-500">
+              {{
+                modeOptions.requireVideo
+                  ? t('modelPlaza.videoModal.referenceRequired')
+                  : t('modelPlaza.videoModal.referenceOptional')
+              }}
+            </span>
           </div>
 
-          <!-- Breakdown Card -->
+          <!-- Solid Elevated Breakdown Card -->
           <div
-            class="rounded-xl border border-primary-200/70 bg-white/85 p-3.5 dark:border-primary-500/30 dark:bg-dark-800/70"
+            class="rounded-xl border border-primary-500/20 bg-white p-3 dark:border-primary-400/25 dark:bg-dark-900"
             data-testid="video-estimate-summary"
           >
             <template v-if="estimate">
-              <dl class="space-y-1.5 text-xs tabular-nums">
+              <dl class="space-y-1 text-xs tabular-nums">
                 <div class="flex items-center justify-between text-gray-600 dark:text-dark-300">
                   <dt>{{ t('modelPlaza.videoModal.baseCost') }}</dt>
                   <dd>{{ formatVideoAmount(estimate.base, priceDisplay) }}</dd>
@@ -202,13 +206,13 @@
                   <dd>{{ formatVideoAmount(estimate.extra, priceDisplay) }}</dd>
                 </div>
                 <div
-                  class="flex items-center justify-between border-t border-gray-200/70 pt-2 text-sm font-semibold text-gray-900 dark:border-white/10 dark:text-white"
+                  class="flex items-center justify-between border-t border-gray-100 pt-1.5 text-sm font-bold text-gray-900 dark:border-white/10 dark:text-white"
                 >
                   <dt>{{ t('modelPlaza.videoModal.totalEstimate') }}</dt>
                   <dd data-testid="video-estimate-total">{{ formatVideoAmount(estimate.total, priceDisplay) }}</dd>
                 </div>
               </dl>
-              <p class="mt-2 text-[11px] text-gray-400 dark:text-dark-500">
+              <p class="mt-1.5 text-[10px] text-gray-400 dark:text-dark-500">
                 {{ t('modelPlaza.videoModal.walletUnitNote') }}
               </p>
             </template>
@@ -218,18 +222,18 @@
           </div>
         </div>
 
-        <!-- API Snippets & Velai Pro -->
-        <div class="flex min-w-0 flex-col space-y-3">
+        <!-- Right: API Snippets & Velai Pro CTA -->
+        <div class="flex min-w-0 flex-col space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
               {{ t('modelPlaza.videoModal.apiTitle') }}
             </h4>
-            <div class="inline-flex rounded-xl bg-gray-100 p-1 dark:bg-dark-900/70">
+            <div class="inline-flex rounded-xl bg-gray-100 p-0.5 dark:bg-white/[0.06]">
               <button
                 v-for="tab in snippetTabs"
                 :key="tab.id"
                 type="button"
-                class="rounded-lg px-2.5 py-1 text-xs font-medium transition"
+                class="rounded-lg px-2 py-1 text-[11px] font-medium transition"
                 :class="
                   activeTab === tab.id
                     ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -256,30 +260,28 @@
               }}
             </button>
             <pre
-              class="max-h-72 overflow-auto rounded-2xl bg-slate-950 p-4 pr-20 font-mono text-xs leading-relaxed text-slate-100"
+              class="max-h-60 overflow-auto rounded-2xl bg-slate-950 p-3.5 pr-20 font-mono text-[11px] leading-relaxed text-slate-100"
             ><code>{{ activeSnippet }}</code></pre>
           </div>
           <p
             v-else
-            class="rounded-2xl border border-dashed border-gray-300 p-4 text-xs text-gray-500 dark:border-dark-600 dark:text-dark-400"
+            class="rounded-2xl border border-dashed border-gray-300 p-3.5 text-xs text-gray-500 dark:border-dark-600 dark:text-dark-400"
           >
             {{ t('modelPlaza.videoModal.templateUnavailable') }}
           </p>
 
-          <p class="text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">
+          <p class="text-[11px] leading-snug text-gray-500 dark:text-dark-400">
             {{ t('modelPlaza.videoModal.idempotencyNote') }}
           </p>
 
-          <div
-            class="rounded-2xl border border-primary-200/70 bg-primary-50/60 p-3.5 text-xs dark:border-primary-500/25 dark:bg-primary-500/10"
-          >
-            <p class="leading-relaxed text-gray-700 dark:text-dark-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary-500/20 bg-primary-50 p-3 dark:border-primary-400/25 dark:bg-primary-950/60">
+            <p class="min-w-0 flex-1 text-xs leading-snug text-gray-700 dark:text-dark-200">
               {{ t('modelPlaza.videoModal.velaiHint') }}
             </p>
-            <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            <div class="flex shrink-0 items-center gap-2">
               <a
                 href="/connect?client=video"
-                class="btn btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                class="btn btn-primary h-8 px-3 py-0 text-xs font-semibold"
                 @click.prevent="navigate('/connect?client=video')"
               >
                 <Icon name="link" size="xs" />
@@ -287,7 +289,7 @@
               </a>
               <a
                 href="/video-tasks"
-                class="btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                class="btn btn-secondary h-8 px-3 py-0 text-xs font-medium"
                 @click.prevent="navigate('/video-tasks')"
               >
                 {{ t('modelPlaza.videoModal.viewVideoTasks') }}
@@ -318,6 +320,7 @@ import {
   estimateVideoPrice,
   formatVideoAmount,
   getVideoOptionsFor,
+  stripVideoTitleHash,
   type VideoModeOptions
 } from '@/utils/videoImport'
 
@@ -342,6 +345,10 @@ const referenceSeconds = ref(0)
 const activeTab = ref<'quote' | 'create' | 'python' | 'json'>('quote')
 const copiedKey = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | undefined
+
+function displayTitle(name: string): string {
+  return stripVideoTitleHash(name)
+}
 
 function capabilityLabel(cap: string): string {
   if (Object.prototype.hasOwnProperty.call(VIDEO_CAPABILITY_KEYS, cap)) {

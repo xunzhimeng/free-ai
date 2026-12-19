@@ -4,10 +4,11 @@
     <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" embedded />
   </AppLayout>
 
-  <!-- 独立形态:自带导航条(logo/站名 + 登录/回后台) -->
-  <div v-else class="min-h-screen bg-gray-50 dark:bg-dark-950">
+  <!-- 独立形态:自带导航条(logo/站名 + 语言/主题 + 登录/回后台) + 极光背景 -->
+  <div v-else class="relative min-h-screen bg-[#f2f5fb] dark:bg-[#070b14]">
+    <div class="pointer-events-none fixed inset-0 bg-mesh-gradient" aria-hidden="true"></div>
     <PlazaNavBar />
-    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <main class="relative mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
       <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" />
     </main>
   </div>

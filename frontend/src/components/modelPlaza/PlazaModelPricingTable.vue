@@ -1,17 +1,17 @@
 <template>
-  <div class="plaza-pricing-table overflow-x-auto" :style="accentStyle">
-    <table class="w-full min-w-[1000px] table-auto border-collapse text-sm tabular-nums">
+  <div class="plaza-pricing-table max-h-[70vh] overflow-auto" :style="accentStyle">
+    <table class="w-full min-w-[780px] table-auto border-collapse text-sm tabular-nums">
       <colgroup>
-        <col class="w-[25%]" />
-        <col class="w-[11%]" />
+        <col class="w-[29%]" />
+        <col class="w-[10%]" />
         <col class="w-[9%]" />
-        <col class="w-[14%]" />
-        <col class="w-[11%]" />
+        <col class="w-[15%]" />
+        <col class="w-[9%]" />
         <col class="w-[8%]" />
-        <col class="w-[14%]" />
+        <col class="w-[12%]" />
         <col class="w-[8%]" />
       </colgroup>
-      <thead>
+      <thead class="sticky top-0 z-10 bg-[#f7f9fd] dark:bg-[#0e1526]">
         <tr
           class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-400"
         >
@@ -69,12 +69,13 @@
                 <span data-model-name class="min-w-0 break-words font-medium text-gray-900 dark:text-white">{{ m.name }}</span>
                 <button
                   type="button"
-                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-300 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-gray-900/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-white/10"
+                  :class="copiedKey === key ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400 hover:text-primary-600 dark:text-dark-400 dark:hover:text-primary-400'"
                   :title="t('modelPlaza.table.copyModelId', { model: m.name })"
                   :aria-label="t('modelPlaza.table.copyModelId', { model: m.name })"
-                  @click="copyToClipboard(m.name)"
+                  @click="handleCopyModel(m.name, key)"
                 >
-                  <Icon name="copy" size="sm" aria-hidden="true" />
+                  <Icon :name="copiedKey === key ? 'check' : 'copy'" size="sm" aria-hidden="true" />
                 </button>
               </span>
               <span v-if="billingMode(m) === BILLING_MODE_TOKEN && (m.pricing?.image_minimum_charge ?? 0) > 0"
@@ -127,20 +128,19 @@
             </div>
             <div
               v-if="basePriceMultipliers.get(m)?.length"
-              class="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] leading-4"
+              class="mt-1 flex flex-wrap items-center gap-1 text-[10px] leading-4"
               data-base-price-multipliers
-              :title="t('modelPlaza.table.basePriceMultiplierHint')"
+              :title="`${t(effectiveRate > 1 ? 'modelPlaza.table.basePriceMultiplierBasisByRate' : 'modelPlaza.table.basePriceMultiplierBasis')} — ${t('modelPlaza.table.basePriceMultiplierHint')}`"
             >
               <span class="font-medium text-amber-700 dark:text-amber-300">{{ t('modelPlaza.table.separatePricing') }}</span>
               <span
                 v-for="adjustment in basePriceMultipliers.get(m)"
                 :key="adjustment.field"
-                class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+                class="whitespace-nowrap rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"
                 :data-price-field="adjustment.field"
               >
                 {{ t(`modelPlaza.table.basePriceFields.${adjustment.field}`) }} {{ multiplierText(adjustment) }}×
               </span>
-              <span class="basis-full text-gray-500 dark:text-dark-400">{{ t(effectiveRate > 1 ? 'modelPlaza.table.basePriceMultiplierBasisByRate' : 'modelPlaza.table.basePriceMultiplierBasis') }}</span>
             </div>
           </td>
 
@@ -183,12 +183,12 @@
                   <template v-if="iv.cache_write_price != null || iv.cache_write_1h_price != null || iv.cache_write_12h_price != null || iv.cache_read_price != null">
                     <span class="font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
                     {{ paidPerMillion(iv.cache_write_price, period) }}
-                    <template v-if="iv.cache_write_1h_price != null"
+                    <span v-if="iv.cache_write_1h_price != null" class="whitespace-nowrap"
                       ><span class="font-sans font-normal text-gray-400 dark:text-dark-500"> (1h </span>{{ paidPerMillion(iv.cache_write_1h_price, period)
-                      }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></template
-                    ><template v-if="iv.cache_write_12h_price != null"
+                      }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></span
+                    ><span v-if="iv.cache_write_12h_price != null" class="whitespace-nowrap"
                       ><span class="font-sans font-normal text-gray-400 dark:text-dark-500"> (12h </span>{{ paidPerMillion(iv.cache_write_12h_price, period)
-                      }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></template
+                      }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></span
                     >
                     <span class="ml-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                     {{ paidPerMillion(iv.cache_read_price, period) }}
@@ -200,19 +200,19 @@
                 v-else-if="hasCachePricing(m)"
                 class="space-y-0.5 font-mono text-xs text-gray-800 dark:text-gray-200"
               >
-                <div>
-                  <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWrite') }}</span>
+                <div class="whitespace-nowrap">
+                  <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
                   {{ paidPerMillion(m.pricing?.cache_write_price, period)
-                  }}<template v-if="m.pricing?.cache_write_1h_price != null"
+                  }}<span v-if="m.pricing?.cache_write_1h_price != null" class="whitespace-nowrap"
                     ><span class="font-sans font-normal text-gray-400 dark:text-dark-500"> (1h </span>{{ paidPerMillion(m.pricing.cache_write_1h_price, period)
-                    }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></template
-                  ><template v-if="m.pricing?.cache_write_12h_price != null"
+                    }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></span
+                  ><span v-if="m.pricing?.cache_write_12h_price != null" class="whitespace-nowrap"
                     ><span class="font-sans font-normal text-gray-400 dark:text-dark-500"> (12h </span>{{ paidPerMillion(m.pricing.cache_write_12h_price, period)
-                    }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></template
+                    }}<span class="font-sans font-normal text-gray-400 dark:text-dark-500">)</span></span
                   >
                 </div>
-                <div>
-                  <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheRead') }}</span>
+                <div class="whitespace-nowrap">
+                  <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                   {{ paidPerMillion(m.pricing?.cache_read_price, period) }}
                 </div>
               </div>
@@ -287,12 +287,12 @@
                 <template v-if="iv.cache_write_price != null || iv.cache_write_1h_price != null || iv.cache_write_12h_price != null || iv.cache_read_price != null">
                   <span class="font-sans text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
                   {{ official(m, iv.cache_write_price) }}
-                  <template v-if="iv.cache_write_1h_price != null"
+                  <span v-if="iv.cache_write_1h_price != null" class="whitespace-nowrap"
                     ><span class="font-sans text-gray-400 dark:text-dark-500"> (1h </span>{{ official(m, iv.cache_write_1h_price)
-                    }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></template
-                  ><template v-if="iv.cache_write_12h_price != null"
+                    }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></span
+                  ><span v-if="iv.cache_write_12h_price != null" class="whitespace-nowrap"
                     ><span class="font-sans text-gray-400 dark:text-dark-500"> (12h </span>{{ official(m, iv.cache_write_12h_price)
-                    }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></template
+                    }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></span
                   >
                   <span class="ml-1 font-sans text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                   {{ official(m, iv.cache_read_price) }}
@@ -304,19 +304,19 @@
               v-else-if="m.official_pricing && hasOfficialCache(m.official_pricing)"
               class="space-y-0.5 font-mono text-xs text-gray-500 dark:text-dark-400"
             >
-              <div>
-                <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWrite') }}</span>
+              <div class="whitespace-nowrap">
+                <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
                 {{ official(m, m.official_pricing.cache_write_price)
-                }}<template v-if="m.official_pricing.cache_write_1h_price != null"
+                }}<span v-if="m.official_pricing.cache_write_1h_price != null" class="whitespace-nowrap"
                   ><span class="font-sans text-gray-400 dark:text-dark-500"> (1h </span>{{ official(m, m.official_pricing.cache_write_1h_price)
-                  }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></template
-                ><template v-if="m.official_pricing.cache_write_12h_price != null"
+                  }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></span
+                ><span v-if="m.official_pricing.cache_write_12h_price != null" class="whitespace-nowrap"
                   ><span class="font-sans text-gray-400 dark:text-dark-500"> (12h </span>{{ official(m, m.official_pricing.cache_write_12h_price)
-                  }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></template
+                  }}<span class="font-sans text-gray-400 dark:text-dark-500">)</span></span
                 >
               </div>
-              <div>
-                <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheRead') }}</span>
+              <div class="whitespace-nowrap">
+                <span class="mr-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                 {{ official(m, m.official_pricing.cache_read_price) }}
               </div>
             </div>
@@ -351,7 +351,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useClipboard } from '@/composables/useClipboard'
@@ -405,6 +405,21 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
+const copiedKey = ref('')
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+
+async function handleCopyModel(modelName: string, rowKey: string) {
+  await copyToClipboard(modelName)
+  copiedKey.value = rowKey
+  if (copyTimer) clearTimeout(copyTimer)
+  copyTimer = setTimeout(() => {
+    if (copiedKey.value === rowKey) copiedKey.value = ''
+  }, 1500)
+}
+
+onUnmounted(() => {
+  if (copyTimer) clearTimeout(copyTimer)
+})
 
 /** 实付分区只从平台拿一个主色,浅底/标题/下划线全部由 scoped CSS 用 color-mix 派生。 */
 const accentStyle = computed(() => ({ '--plaza-accent': platformAccentColor(props.platform ?? '') }))
@@ -437,7 +452,8 @@ const sortedModels = computed(() => {
 // apply them. Key by model object to keep equal names on different platforms apart.
 const basePriceMultipliers = computed(() => new Map(props.models.map(m => [m, plazaPriceMultipliers(m)])))
 function multiplierText(value: PlazaPriceMultiplier): string {
-  const format = (n: number) => Number(n.toPrecision(6)).toString()
+  const format = (n: number) =>
+    n >= 0.01 ? Number(n.toFixed(2)).toString() : Number(n.toPrecision(6)).toString()
   return Math.abs(value.max - value.min) < 0.0001
     ? format(value.min)
     : `${format(value.min)}–${format(value.max)}`

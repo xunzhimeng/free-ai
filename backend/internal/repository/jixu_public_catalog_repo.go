@@ -1156,8 +1156,8 @@ func jixuSanitizeDescription(raw string) string {
 		return ""
 	}
 	s = strings.NewReplacer("，。", "。", "；。", "。", "、。", "。", "（ ", "（", " ）", "）").Replace(s)
-	if runes := []rune(s); len(runes) > 360 {
-		s = strings.TrimRight(string(runes[:360]), "，、； ") + "…"
+	if runes := []rune(s); len(runes) > 1200 {
+		s = strings.TrimRight(string(runes[:1200]), "，、； ") + "…"
 	}
 	return strings.TrimSpace(s)
 }

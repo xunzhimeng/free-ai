@@ -63,8 +63,8 @@ export default {
   },
   connectHub: {
     ...connectHub,
-    clients: { ...connectHub.clients, video: 'Video API & Velai Pro' },
-    clientHints: { ...connectHub.clientHints, video: 'Quote, create & desktop import' },
+    clients: { ...connectHub.clients, video: 'Velai Pro · Video API' },
+    clientHints: { ...connectHub.clientHints, video: 'One-click import & API' },
     video: {
       title: 'Video API quickstart & Velai Pro import',
       description: 'Estimate cost via POST /v1/quote before submitting asynchronous jobs to POST /v1/videos with an Idempotency-Key header.',
@@ -82,7 +82,8 @@ export default {
       browseModels: 'Browse Video Models',
       viewTasks: 'Open Video Tasks',
       defaultPrompt: 'A serene sunrise over coastal cliffs, slow cinematic camera movement',
-      liveModelHint: 'Using live default model from catalog: {model}'
+      liveModelHint: 'Using live default model from catalog: {model}',
+      groupMismatch: 'Note: this Key is not in the active video catalog group ({group}). Make sure it has video access before importing.'
     }
   },
   billing,
@@ -307,6 +308,7 @@ export default {
     },
     ecosystem: {
       llmHeading: 'Language Models',
+      llmBrowse: 'Explore language models',
       videoHeading: 'Video Generation',
       videoAvailable: 'Available',
       videoBrowse: 'Explore video catalog',

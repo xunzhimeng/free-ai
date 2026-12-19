@@ -871,6 +871,25 @@ export default {
       explanation: '站内额度参考价值：1 额度 = {value} {currency}。客户价与官方参考价的币种由站点设置，官方价可按平台／模型不同；以金额符号和列标题为准。参考换算不改变实际扣费，也不代表充值优惠后的成本。',
       unavailable: '暂未取得换算配置：客户价显示站内额度，官方参考价显示美元。',
       minimumCharge: '单次最低 {amount}',
+      toggleLabel: '展示币种',
+      usd: 'USD',
+      cny: 'CNY'
+    },
+    controls: {
+      searchAllPlaceholder: '搜索语言或视频模型…',
+      expandAll: '展开全部',
+      collapseAll: '收起全部',
+      resetFilters: '重置',
+      videoJump: '视频 ({count})',
+      viewCards: '卡片',
+      viewTable: '表格',
+      minInputFrom: '{price} 起',
+      allPlatforms: '全部平台',
+      allGroups: '全部分组',
+      allRates: '全部倍率',
+      allFamilies: '全部系列',
+      allCapabilities: '全部模式',
+      allBilling: '全部计费'
     },
     filters: {
       platformLabel: '平台',
@@ -976,6 +995,15 @@ export default {
         image: '图生',
         frames: '首尾帧',
         reference: '参考'
+      },
+      table: {
+        model: '模型 / ID',
+        family: '系列',
+        modes: '能力',
+        unit: '计费',
+        resolutions: '分辨率',
+        starting: '起步价',
+        action: '操作'
       }
     },
     videoModal: {
@@ -1005,7 +1033,8 @@ export default {
       viewVideoTasks: '视频任务',
       templateUnavailable: '请调整参数以满足该模型的约束条件后再生成请求体。',
       promptDefault: '海岸悬崖上的宁静日出，缓慢推进的电影感镜头',
-      idempotencyNote: '调用 POST /v1/videos 时请携带唯一 Idempotency-Key 请求头以防重复扣费。'
+      idempotencyNote: '调用 POST /v1/videos 时请携带唯一 Idempotency-Key 请求头以防重复扣费。',
+      maxPromptSpec: '提示词上限 {count} 字'
     }
   },
 

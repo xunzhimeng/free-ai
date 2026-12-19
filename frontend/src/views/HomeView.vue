@@ -93,39 +93,37 @@
   <!-- Default Home Page -->
   <div
     v-else
-    class="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-[#070b14] dark:via-[#0b1120] dark:to-[#070b14]"
+    class="relative flex min-h-screen flex-col overflow-x-clip bg-[#f2f5fb] dark:bg-[#070b14]"
   >
-    <!-- Luminous 3-Orb Static Aurora Backdrop -->
-    <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div
-        class="absolute -left-28 -top-32 h-[34rem] w-[34rem] rounded-full bg-primary-400/25 blur-3xl dark:bg-primary-500/25"
-      ></div>
-      <div
-        class="absolute -right-24 -top-20 h-[32rem] w-[32rem] rounded-full bg-indigo-400/20 blur-3xl dark:bg-violet-500/25"
-      ></div>
-      <div
-        class="absolute -bottom-36 left-1/3 h-[30rem] w-[38rem] rounded-full bg-cyan-400/20 blur-3xl dark:bg-cyan-500/20"
-      ></div>
-      <div
-        class="absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.025)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] dark:bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)]"
-      ></div>
-    </div>
+    <!-- Unified 3-Orb Static Aurora Backdrop -->
+    <div class="pointer-events-none fixed inset-0 bg-mesh-gradient" aria-hidden="true"></div>
+    <div
+      class="pointer-events-none fixed inset-0 bg-[linear-gradient(rgba(15,23,42,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.025)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_72%)] dark:bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)]"
+      aria-hidden="true"
+    ></div>
 
     <!-- Frosted Glass Header -->
-    <header class="glass sticky top-0 z-20 border-b px-6 py-3.5">
-      <nav class="mx-auto flex max-w-6xl items-center justify-between gap-4">
-        <!-- Logo + Brand -->
-        <div class="flex min-w-0 items-center gap-3">
+    <header class="glass sticky top-0 z-20 border-b px-4 sm:px-6">
+      <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
+        <!-- Logo + Brand (monogram fallback eliminates blank flash while loading) -->
+        <div class="flex min-w-0 items-center gap-2.5">
           <div
-            class="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200/70 dark:bg-dark-800 dark:ring-white/10"
+            class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-600 to-primary-700 text-xs font-bold text-white shadow-sm ring-1 ring-inset ring-white/20"
           >
-            <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
+            <img
+              v-if="effectiveLogo"
+              :src="effectiveLogo"
+              alt="Logo"
+              class="h-full w-full bg-white object-contain dark:bg-dark-900"
+              @error="logoFailed = true"
+            />
+            <span v-else aria-hidden="true">{{ brandInitial }}</span>
           </div>
-          <span class="truncate text-sm font-semibold text-gray-900 dark:text-white">{{ siteName }}</span>
+          <span class="truncate text-sm font-semibold tracking-tight text-gray-900 dark:text-white">{{ siteName }}</span>
         </div>
 
         <!-- Nav Actions -->
-        <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <LocaleSwitcher />
 
           <a
@@ -133,49 +131,42 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-white/70 hover:text-gray-800 dark:text-dark-400 dark:hover:bg-white/10 dark:hover:text-white"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
             :title="t('home.viewDocs')"
           >
-            <Icon name="book" size="md" />
+            <Icon name="book" size="sm" />
           </a>
 
           <router-link
             v-if="showModelPlazaEntry"
             to="/model-plaza"
-            class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-white/70 hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/10 dark:hover:text-white"
+            class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
             :title="t('nav.modelPlaza')"
           >
-            <Icon name="grid" size="md" />
+            <Icon name="grid" size="sm" />
             <span class="hidden sm:inline">{{ t('nav.modelPlaza') }}</span>
           </router-link>
 
           <button
             @click="toggleTheme"
-            class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-white/70 hover:text-gray-800 dark:text-dark-400 dark:hover:bg-white/10 dark:hover:text-white"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
             :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
           >
-            <Icon v-if="isDark" name="sun" size="md" />
-            <Icon v-else name="moon" size="md" />
+            <Icon v-if="isDark" name="sun" size="sm" />
+            <Icon v-else name="moon" size="sm" />
           </button>
 
           <router-link
-            v-if="isAuthenticated"
-            :to="dashboardPath"
-            class="inline-flex items-center gap-1.5 rounded-full bg-gray-900 py-1.5 pl-1.5 pr-3 transition-colors hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"
+            :to="isAuthenticated ? dashboardPath : '/login'"
+            class="btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all"
           >
             <span
-              class="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-primary-400 to-primary-600 text-[10px] font-semibold text-white"
+              v-if="isAuthenticated && userInitial"
+              class="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px] font-semibold text-white"
             >
               {{ userInitial }}
             </span>
-            <span class="text-xs font-medium text-white dark:text-gray-900">{{ t('home.dashboard') }}</span>
-          </router-link>
-          <router-link
-            v-else
-            to="/login"
-            class="inline-flex items-center rounded-full bg-gray-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"
-          >
-            {{ t('home.login') }}
+            <span>{{ isAuthenticated ? t('home.dashboard') : t('home.login') }}</span>
           </router-link>
         </div>
       </nav>
@@ -201,14 +192,21 @@
               {{ siteName }}
             </h1>
             <p class="mx-auto mt-4 max-w-xl text-base leading-relaxed text-gray-600 dark:text-dark-300 md:text-lg lg:mx-0">
-              {{ siteSubtitle }}
+              {{ t('home.providers.description') }}
+            </p>
+            <p
+              v-if="siteSubtitle"
+              class="mx-auto mt-2.5 inline-flex max-w-xl items-center gap-1.5 rounded-full border border-gray-200/80 bg-white/55 px-3 py-1 text-xs font-medium text-gray-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-dark-300 lg:mx-0"
+            >
+              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-500"></span>
+              <span class="truncate">{{ siteSubtitle }}</span>
             </p>
 
             <!-- Primary & Secondary Glass Pills -->
-            <div class="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+            <div class="mt-7 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
               <router-link
                 :to="isAuthenticated ? dashboardPath : '/login'"
-                class="btn btn-primary rounded-xl px-6 py-3 text-sm font-semibold shadow-lg shadow-primary-500/25"
+                class="btn btn-primary rounded-xl px-6 py-3 text-sm font-semibold"
               >
                 {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
                 <Icon name="arrowRight" size="sm" class="ml-1.5" :stroke-width="2" />
@@ -227,33 +225,35 @@
                 v-if="showModelPlazaEntry"
                 to="/model-plaza?tab=video"
                 data-testid="home-video-plaza-link"
-                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl border-sky-200/80 px-4 py-3 text-sm font-medium text-sky-800 transition hover:-translate-y-0.5 dark:border-sky-500/30 dark:text-sky-200"
+                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl border-indigo-200/70 px-4 py-3 text-sm font-medium text-indigo-800 transition hover:-translate-y-0.5 dark:border-indigo-400/25 dark:text-indigo-200"
               >
-                <Icon name="play" size="sm" class="text-sky-600 dark:text-sky-300" />
+                <Icon name="play" size="sm" class="text-indigo-600 dark:text-indigo-300" />
                 {{ t('home.heroVideoCta') }}
               </router-link>
             </div>
 
-            <!-- Live Stats (rendered strictly from fetched Model Plaza data; never fabricated) -->
-            <div
-              v-if="liveLlmGroupCount > 0 || liveVideoModelCount > 0"
-              class="mt-6 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start"
-              data-testid="home-live-stats"
-            >
-              <span
-                v-if="liveLlmGroupCount > 0"
-                class="glass-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-gray-700 dark:text-dark-200"
+            <!-- Live Stats (reserved height prevents vertical layout jump on fetch) -->
+            <div class="mt-5 flex min-h-[28px] flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+              <div
+                v-if="liveLlmGroupCount > 0 || liveVideoModelCount > 0"
+                class="flex flex-wrap items-center gap-2.5"
+                data-testid="home-live-stats"
               >
-                <span class="h-1.5 w-1.5 rounded-full bg-primary-500"></span>
-                {{ t('home.liveStats.llmGroups', { count: liveLlmGroupCount }) }}
-              </span>
-              <span
-                v-if="liveVideoModelCount > 0"
-                class="glass-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-gray-700 dark:text-dark-200"
-              >
-                <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>
-                {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
-              </span>
+                <span
+                  v-if="liveLlmGroupCount > 0"
+                  class="glass-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-gray-700 dark:text-dark-200"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-primary-500"></span>
+                  {{ t('home.liveStats.llmGroups', { count: liveLlmGroupCount }) }}
+                </span>
+                <span
+                  v-if="liveVideoModelCount > 0"
+                  class="glass-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-gray-700 dark:text-dark-200"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
+                  {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -350,13 +350,13 @@
           </div>
         </section>
 
-        <!-- 4-Card Equal-Weight Bento Capabilities -->
-        <section class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-capabilities">
+        <!-- 4-Card Equal-Weight Bento Capabilities (cohesive monochrome-accented glass icons) -->
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-capabilities">
           <div
             class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
           >
             <div
-              class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-400 to-teal-600 text-white shadow-lg shadow-primary-500/30 ring-1 ring-inset ring-white/25 transition-transform group-hover:scale-105"
+              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-primary-500/20 bg-primary-500/10 text-primary-700 transition-transform group-hover:scale-105 dark:border-primary-400/20 dark:bg-primary-400/10 dark:text-primary-300"
             >
               <Icon name="server" size="md" />
             </div>
@@ -372,7 +372,7 @@
             class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
           >
             <div
-              class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white shadow-lg shadow-sky-500/30 ring-1 ring-inset ring-white/25 transition-transform group-hover:scale-105"
+              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 transition-transform group-hover:scale-105 dark:border-indigo-400/20 dark:bg-indigo-400/10 dark:text-indigo-300"
             >
               <Icon name="play" size="md" />
             </div>
@@ -388,7 +388,7 @@
             class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
           >
             <div
-              class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-400 to-purple-600 text-white shadow-lg shadow-violet-500/30 ring-1 ring-inset ring-white/25 transition-transform group-hover:scale-105"
+              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-gray-300/70 bg-gray-900/[0.05] text-gray-700 transition-transform group-hover:scale-105 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200"
             >
               <Icon name="shield" size="md" />
             </div>
@@ -404,7 +404,7 @@
             class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
           >
             <div
-              class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg shadow-amber-500/30 ring-1 ring-inset ring-white/25 transition-transform group-hover:scale-105"
+              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-gray-300/70 bg-gray-900/[0.05] text-gray-700 transition-transform group-hover:scale-105 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200"
             >
               <Icon name="chart" size="md" />
             </div>
@@ -431,26 +431,38 @@
           <div class="grid gap-5 lg:grid-cols-2">
             <!-- LLM Ecosystem -->
             <div
-              class="glass-card rounded-3xl p-6"
+              class="glass-card flex flex-col justify-between rounded-3xl p-6"
             >
-              <h3 class="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-300">
-                <span class="h-2 w-2 rounded-full bg-primary-500"></span>
-                {{ t('home.ecosystem.llmHeading') }}
-              </h3>
-              <div class="flex flex-wrap gap-2.5">
-                <div
-                  v-for="item in llmEcosystem"
-                  :key="item.name"
-                  class="inline-flex items-center gap-2 rounded-xl border border-primary-200/70 bg-white/75 px-3.5 py-2 dark:border-white/10 dark:bg-dark-900/60"
-                >
-                  <span
-                    class="flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold text-white"
-                    :class="item.gradient"
+              <div>
+                <h3 class="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-300">
+                  <span class="h-2 w-2 rounded-full bg-primary-500"></span>
+                  {{ t('home.ecosystem.llmHeading') }}
+                </h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div
+                    v-for="item in llmEcosystem"
+                    :key="item.name"
+                    class="inline-flex items-center gap-2.5 rounded-xl border border-gray-200/80 bg-white/75 px-3.5 py-2.5 dark:border-white/10 dark:bg-dark-900/60"
                   >
-                    {{ item.badge }}
-                  </span>
-                  <span class="text-sm font-medium text-gray-800 dark:text-dark-100">{{ item.name }}</span>
+                    <span
+                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary-500/20 bg-primary-500/10 text-xs font-bold text-primary-700 dark:border-primary-400/20 dark:bg-primary-400/15 dark:text-primary-300"
+                    >
+                      {{ item.badge }}
+                    </span>
+                    <span class="truncate text-sm font-medium text-gray-800 dark:text-dark-100">{{ item.name }}</span>
+                  </div>
                 </div>
+              </div>
+
+              <div v-if="showModelPlazaEntry" class="mt-5 border-t border-gray-200/60 pt-4 dark:border-white/10">
+                <router-link
+                  to="/model-plaza?tab=llm"
+                  data-testid="home-llm-plaza-link"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
+                >
+                  {{ t('home.ecosystem.llmBrowse') }}
+                  <Icon name="arrowRight" size="xs" />
+                </router-link>
               </div>
             </div>
 
@@ -459,26 +471,26 @@
               class="glass-card flex flex-col justify-between rounded-3xl p-6"
             >
               <div>
-                <h3 class="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-300">
-                  <span class="h-2 w-2 rounded-full bg-sky-500"></span>
+                <h3 class="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-300">
+                  <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
                   {{ t('home.ecosystem.videoHeading') }}
                 </h3>
                 <div class="flex flex-wrap gap-2.5">
                   <div
                     v-for="item in displayedVideoChips"
                     :key="item.name"
-                    class="inline-flex items-center gap-2 rounded-xl border border-sky-200/70 bg-white/75 px-3.5 py-2 dark:border-white/10 dark:bg-dark-900/60"
+                    class="inline-flex items-center gap-2 rounded-xl border border-gray-200/80 bg-white/75 px-3.5 py-2 dark:border-white/10 dark:bg-dark-900/60"
                   >
                     <span class="text-sm font-medium text-gray-800 dark:text-dark-100">{{ item.name }}</span>
                     <span
                       v-if="item.count !== null"
-                      class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-sky-700 dark:bg-sky-500/20 dark:text-sky-300"
+                      class="rounded-md bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200"
                     >
                       {{ item.count }}
                     </span>
                     <span
                       v-else
-                      class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-500/20 dark:text-sky-300"
+                      class="rounded-md bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200"
                     >
                       {{ t('home.ecosystem.videoAvailable') }}
                     </span>
@@ -486,10 +498,10 @@
                 </div>
               </div>
 
-              <div v-if="showModelPlazaEntry" class="mt-4">
+              <div v-if="showModelPlazaEntry" class="mt-5 border-t border-gray-200/60 pt-4 dark:border-white/10">
                 <router-link
                   to="/model-plaza?tab=video"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-800 dark:text-sky-300 dark:hover:text-sky-200"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-800 dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   {{ t('home.ecosystem.videoBrowse') }}
                   <Icon name="arrowRight" size="xs" />
@@ -534,7 +546,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
@@ -551,6 +563,10 @@ const appStore = useAppStore()
 // Site settings - directly from appStore (already initialized from injected config)
 const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'Sub2API')
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
+const logoFailed = ref(false)
+const effectiveLogo = computed(() => (!logoFailed.value && siteLogo.value ? siteLogo.value : ''))
+const brandInitial = computed(() => siteName.value.trim().charAt(0).toUpperCase() || 'A')
+watch(siteLogo, () => { logoFailed.value = false })
 const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_subtitle || 'AI API Gateway Platform')
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
@@ -591,10 +607,10 @@ const userInitial = computed(() => {
 })
 
 const llmEcosystem = computed(() => [
-  { name: t('home.providers.claude'), badge: 'C', gradient: 'bg-gradient-to-br from-orange-400 to-orange-500' },
-  { name: 'GPT', badge: 'G', gradient: 'bg-gradient-to-br from-emerald-500 to-emerald-600' },
-  { name: t('home.providers.gemini'), badge: 'G', gradient: 'bg-gradient-to-br from-blue-500 to-blue-600' },
-  { name: t('home.providers.antigravity'), badge: 'A', gradient: 'bg-gradient-to-br from-rose-500 to-pink-600' }
+  { name: t('home.providers.claude'), badge: 'C' },
+  { name: 'GPT', badge: 'G' },
+  { name: t('home.providers.gemini'), badge: 'G' },
+  { name: t('home.providers.antigravity'), badge: 'A' }
 ])
 
 const liveLlmGroupCount = computed(() => livePlaza.value?.groups?.length ?? 0)

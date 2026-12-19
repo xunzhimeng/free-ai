@@ -54,15 +54,23 @@ describe('Connection hub (upstream SEC-3/5/11 scenarios adapted to native Key AP
     expect(wrapper.findComponent(UseKeyModal).exists()).toBe(false)
     expect(wrapper.find('[data-testid="connect-manual"]').exists()).toBe(false)
   })
+  it('defaults to Velai Pro / Video API as the first client card', async () => {
+    const { wrapper } = await render()
+    const cards = wrapper.findAll('[data-testid^="connect-agent-card-"]')
+    expect(cards[0].attributes('data-testid')).toBe('connect-agent-card-video')
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
   it('disables unavailable keys and incompatible protocols', async () => {
     mocks.list.mockResolvedValue(result([key(1, 'openai'), key(2, 'anthropic', { status: 'inactive' }), key(3, 'anthropic', { expires_at: '2000-01-01T00:00:00Z' }), key(4, 'anthropic', { quota: 1, quota_used: 1 }), key(5, 'anthropic', { group: undefined })]))
     const { wrapper } = await render()
+    await pickClient(wrapper, 'claude')
     for (const option of wrapper.findAll('option').slice(1)) expect(option.attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid="connect-manual"]').exists()).toBe(false)
   })
   it('allows Claude only when the OpenAI group enables Messages dispatch', async () => {
     mocks.list.mockResolvedValue(result([key(1, 'openai', { group: { id: 1, name: 'Dispatch', platform: 'openai', status: 'active', allow_messages_dispatch: true } })]))
     const { wrapper } = await render()
+    await pickClient(wrapper, 'claude')
     await wrapper.get('select#connect-key').setValue('1')
     await wrapper.get('[data-testid="connect-manual"]').trigger('click')
     expect(wrapper.getComponent(UseKeyModal).props('allowMessagesDispatch')).toBe(true)

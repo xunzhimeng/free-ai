@@ -866,6 +866,25 @@ export default {
       explanation: 'Wallet reference value: 1 credit = {value} {currency}. Display currencies are set by this site; official references can vary by platform or model. Check the currency symbols and headings. Display conversion does not change billing or represent your cost after recharge offers.',
       unavailable: 'Conversion settings are unavailable: your prices are in wallet credits and official references are in USD.',
       minimumCharge: 'Minimum {amount} per request',
+      toggleLabel: 'Display currency',
+      usd: 'USD',
+      cny: 'CNY'
+    },
+    controls: {
+      searchAllPlaceholder: 'Search LLM or video models…',
+      expandAll: 'Expand all',
+      collapseAll: 'Collapse all',
+      resetFilters: 'Reset',
+      videoJump: 'Video ({count})',
+      viewCards: 'Cards',
+      viewTable: 'Table',
+      minInputFrom: 'from {price}',
+      allPlatforms: 'All platforms',
+      allGroups: 'All groups',
+      allRates: 'All rates',
+      allFamilies: 'All families',
+      allCapabilities: 'All modes',
+      allBilling: 'All billing'
     },
     filters: {
       platformLabel: 'Platform',
@@ -972,6 +991,15 @@ export default {
         image: 'Image',
         frames: 'Frames',
         reference: 'Ref'
+      },
+      table: {
+        model: 'Model / ID',
+        family: 'Family',
+        modes: 'Modes',
+        unit: 'Billing',
+        resolutions: 'Resolutions',
+        starting: 'Starting',
+        action: 'Action'
       }
     },
     videoModal: {
@@ -1001,7 +1029,8 @@ export default {
       viewVideoTasks: 'Video Tasks',
       templateUnavailable: 'Adjust parameters to match this model’s constraints to generate a payload.',
       promptDefault: 'A serene sunrise over coastal cliffs, slow cinematic camera movement',
-      idempotencyNote: 'Always send a unique Idempotency-Key header with POST /v1/videos to prevent duplicate billing.'
+      idempotencyNote: 'Always send a unique Idempotency-Key header with POST /v1/videos to prevent duplicate billing.',
+      maxPromptSpec: 'Max prompt {count} chars'
     }
   },
 

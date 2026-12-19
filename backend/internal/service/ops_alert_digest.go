@@ -147,6 +147,8 @@ func opsAlertDigestProblem(row OpsErrorInsightDetail) (string, string) {
 	switch {
 	case strings.Contains(reason, "account eligibility changed"):
 		return "账号可调度状态发生变化", "检查账号调度状态、并发占用和分组绑定。"
+	case strings.Contains(reason, "no eligible gateway account has quota") || strings.Contains(reason, "usage_limit_reached") || strings.Contains(reason, "insufficient_quota") || strings.Contains(reason, "quota_exceeded") || (strings.Contains(reason, "quota") && (strings.Contains(reason, "exhausted") || strings.Contains(reason, "exceeded"))):
+		return "使用额度已达限制", "核对账号套餐或 Key 限额及下一次重置时间。"
 	case strings.Contains(reason, "no available accounts") || strings.Contains(reason, "no eligible") || strings.Contains(reason, "no schedulable"):
 		return "未选到可用账号", "检查该分组可用账号、模型支持和限流状态。"
 	case strings.TrimSpace(reason) == "service temporarily unavailable":
@@ -157,8 +159,6 @@ func opsAlertDigestProblem(row OpsErrorInsightDetail) (string, string) {
 		return "上游并发达到限制", "检查供应账号的并发上限和当前占用。"
 	case strings.Contains(reason, "insufficient balance") || strings.Contains(reason, "balance exhausted"):
 		return "余额不足", "核对错误所属账号的钱包与 Key 额度，再决定是否充值。"
-	case strings.Contains(reason, "quota") && (strings.Contains(reason, "exhausted") || strings.Contains(reason, "exceeded")):
-		return "使用额度已达限制", "核对账号套餐或 Key 限额及下一次重置时间。"
 	}
 	label, _ := opsErrorClassText(row.Class, notificationEmailLocaleChinese)
 	action := "打开对应记录，核对具体原因与请求终态。"

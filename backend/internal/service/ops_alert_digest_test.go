@@ -147,3 +147,30 @@ func TestOpsAlertPreviewUsesChineseDigest(t *testing.T) {
 	require.Contains(t, body, "CPU 使用率")
 	require.NotContains(t, body, "请求失败率")
 }
+
+func TestOpsAlertDigestClassifiesNoEligibleQuotaAsQuotaExhausted(t *testing.T) {
+	accountID, groupID := int64(40), int64(4)
+	for _, reason := range []string{
+		"No eligible gateway account has quota for this request.",
+		"usage_limit_reached",
+		"insufficient_quota",
+		"quota_exceeded",
+	} {
+		problem, action := opsAlertDigestProblem(OpsErrorInsightDetail{
+			AccountID: &accountID,
+			GroupID:   &groupID,
+			Reason:    reason,
+			Class:     "platform",
+			Count:     1,
+		})
+		require.Equal(t, "使用额度已达限制", problem, "reason=%s", reason)
+		require.Equal(t, "核对账号套餐或 Key 限额及下一次重置时间。", action, "reason=%s", reason)
+	}
+	problem, _ := opsAlertDigestProblem(OpsErrorInsightDetail{
+		GroupID: &groupID,
+		Reason:  "No available accounts for group",
+		Class:   "platform",
+		Count:   1,
+	})
+	require.Equal(t, "未选到可用账号", problem)
+}

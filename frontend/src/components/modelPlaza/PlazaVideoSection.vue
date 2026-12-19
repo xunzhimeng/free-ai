@@ -82,9 +82,6 @@
           :aria-label="t('modelPlaza.videoModal.duration')"
           data-testid="video-duration-filters"
         >
-          <span class="mr-0.5 shrink-0 text-xs font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
-            {{ t('modelPlaza.videoModal.duration') }}
-          </span>
           <button
             type="button"
             data-testid="video-duration-all"

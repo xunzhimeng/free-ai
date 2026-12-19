@@ -45,8 +45,8 @@ export const DEFAULT_SITE_THEME: Readonly<SiteThemeSettings> = Object.freeze({
   theme_default_mode: 'system'
 })
 
-// Same fallbacks as tailwind.config.js, ending in PingFang SC / Microsoft YaHei / sans-serif.
-const SYSTEM_FONT_STACK = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif"
+// Same fallbacks as tailwind.config.js: keep system-ui first (useSiteTheme.spec.ts:79) followed by native SF Pro / PingFang SC / Microsoft YaHei.
+const SYSTEM_FONT_STACK = "system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif"
 
 /**
  * Font-family stacks only; nothing is downloaded (Google Fonts is blocked for

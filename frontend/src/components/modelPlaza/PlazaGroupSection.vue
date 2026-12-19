@@ -189,8 +189,8 @@ const longContextNote = computed(() => {
 <style scoped>
 .v6-group-card {
   background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
     inset 1px 0 0 rgba(255, 255, 255, 0.38),

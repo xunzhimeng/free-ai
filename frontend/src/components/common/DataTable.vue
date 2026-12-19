@@ -987,11 +987,9 @@ defineExpose({
 </script>
 
 <style scoped>
-/* 移动端珍珠玻璃卡片（linear-gradient 必须走 background 而非 background-color） */
+/* 移动端珍珠玻璃卡片（linear-gradient 必须走 background 而非 background-color；免除嵌套 backdrop-filter 降低 GPU 合成开销） */
 .mobile-glass-card {
   background: var(--v6-card-bg);
-  backdrop-filter: var(--v6-card-blur);
-  -webkit-backdrop-filter: var(--v6-card-blur);
   box-shadow: inset 0 1px 0.5px var(--v6-inner-spec), var(--v6-shadow-card);
 }
 

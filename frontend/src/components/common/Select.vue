@@ -566,8 +566,6 @@ onUnmounted(() => {
   @apply flex w-full items-center justify-between gap-2;
   @apply rounded-xl px-4 py-2.5 text-sm;
   background: var(--v6-ctrl-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--v6-ctrl-border);
   color: var(--v6-ink);
   box-shadow: inset 0 1px 0 var(--v6-inner-spec);
@@ -621,8 +619,8 @@ onUnmounted(() => {
   @apply w-max min-w-[200px];
   @apply rounded-2xl overflow-hidden;
   background-color: var(--glass-popover-bg);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid var(--v6-outline-soft);
   box-shadow: inset 0 1px 0 var(--v6-inner-spec), 0 18px 42px -12px rgba(30, 27, 75, 0.22);
   pointer-events: auto !important;

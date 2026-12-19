@@ -48,7 +48,8 @@ describe('DateRangePicker', () => {
       },
       global: {
         stubs: {
-          Icon: true
+          Icon: true,
+          Teleport: true
         }
       }
     })
@@ -67,7 +68,8 @@ describe('DateRangePicker', () => {
       },
       global: {
         stubs: {
-          Icon: true
+          Icon: true,
+          Teleport: true
         }
       }
     })
@@ -102,7 +104,7 @@ describe('DateRangePicker', () => {
     vi.setSystemTime(new Date(2026, 10, 9, 15))
     const wrapper = mount(DateRangePicker, {
       props: { startDate: '2026-11-08', endDate: '2026-11-09', showLast24Hours: false },
-      global: { stubs: { Icon: true } }
+      global: { stubs: { Icon: true, Teleport: true } }
     })
 
     expect(wrapper.get('.date-picker-trigger').text()).not.toContain('Last 24 Hours')
@@ -129,7 +131,7 @@ describe('DateRangePicker', () => {
     const endDate = rolling24Hours ? now.toISOString() : formatLocalDate(now)
     const wrapper = mount(DateRangePicker, {
       props: { startDate: '2026-10-01', endDate: '2026-10-07', rolling24Hours },
-      global: { stubs: { Icon: true } }
+      global: { stubs: { Icon: true, Teleport: true } }
     })
 
     await wrapper.get('.date-picker-trigger').trigger('click')

@@ -1023,21 +1023,37 @@ const handleColumnClickOutside = (event: MouseEvent) => {
   }
 }
 
+let isUnmounted = false
+let chartDelayTimer: number | null = null
+
 onMounted(() => {
+  isUnmounted = false
   applyRouteQueryFilters()
   void loadRouteUserFilterLabel()
   if (activeTab.value === 'errors') void loadAdminErrors()
-  loadLogs()
-  loadStats()
-  loadModelStats(modelDistributionSource.value, true)
-  window.setTimeout(() => {
-    void loadChartData()
+  // Let table rows + KPI stats finish first so heavy usage_logs scans don't contend on mount.
+  void Promise.allSettled([loadLogs(), loadStats()]).then(() => {
+    if (isUnmounted) return
+    void loadModelStats(modelDistributionSource.value, true)
+  })
+  chartDelayTimer = window.setTimeout(() => {
+    chartDelayTimer = null
+    if (!isUnmounted) void loadChartData()
   }, 120)
   loadSavedColumns()
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)
 })
-onUnmounted(() => { abortController?.abort(); exportAbortController?.abort(); document.removeEventListener('click', handleColumnClickOutside) })
+onUnmounted(() => {
+  isUnmounted = true
+  if (chartDelayTimer !== null) {
+    window.clearTimeout(chartDelayTimer)
+    chartDelayTimer = null
+  }
+  abortController?.abort()
+  exportAbortController?.abort()
+  document.removeEventListener('click', handleColumnClickOutside)
+})
 
 watch(() => route.fullPath, () => {
   applyRouteQueryFilters()

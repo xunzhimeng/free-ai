@@ -142,7 +142,7 @@ function rateEnabled(r: number): boolean {
   -webkit-appearance: none;
   border-radius: 12px;
   border: 1px solid rgba(15, 23, 42, 0.10);
-  background-color: rgba(255, 255, 255, 0.78);
+  background-color: rgba(255, 255, 255, 0.82);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B687E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
@@ -152,7 +152,6 @@ function rateEnabled(r: number): boolean {
   font-weight: 500;
   color: var(--v6-ink, #0f172a);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(16px);
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
@@ -177,7 +176,7 @@ function rateEnabled(r: number): boolean {
 <style>
 .dark .v6-plaza-filter .v6-select {
   border-color: rgba(255, 255, 255, 0.15);
-  background-color: rgba(255, 255, 255, 0.085);
+  background-color: rgba(255, 255, 255, 0.09);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23A8B6CC' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color: #ffffff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);

@@ -67,6 +67,7 @@ const mountDashboard = () => mount(DashboardView, {
       LoadingSpinner: true,
       Icon: true,
       Select: true,
+      Teleport: true,
       ModelDistributionChart: true,
       TokenUsageTrend: true,
       Line: true

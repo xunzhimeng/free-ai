@@ -13,7 +13,7 @@
       </p>
     </div>
     <p v-if="error && !expanded" class="mt-1 max-w-80 whitespace-normal text-red-600" role="alert">{{ error }}</p>
-    <button v-if="loadFailed" type="button" class="text-primary-600 underline" @click="load">{{ t('admin.accounts.timer.reload') }}</button>
+    <button v-if="loadFailed" type="button" class="text-primary-600 underline" @click="load(true)">{{ t('admin.accounts.timer.reload') }}</button>
     <BaseDialog v-if="expanded" :show="expanded" :title="accountName ? `${t('admin.accounts.timer.manage')} · ${accountName}` : t('admin.accounts.timer.manage')" width="normal" :close-on-escape="!busy && !switching" :show-close-button="!busy && !switching" @close="expanded = false">
       <div data-test="timer-form" class="max-w-full space-y-3 whitespace-normal text-sm">
       <p v-if="error" class="text-red-600" role="alert">{{ error }}</p>
@@ -108,6 +108,65 @@
   </div>
 </template>
 
+<script lang="ts">
+import type { TimerSnapshot as SharedTimerSnapshot } from '@/api/admin/schedulableTimers'
+
+// Shared across all table rows so /admin/accounts never bursts 20+ concurrent
+// schedulable-timers GETs or leaks queued requests when navigating away.
+const MAX_CONCURRENT_TIMER_LISTS = 3
+let activeTimerLists = 0
+const timerListQueue: Array<() => void> = []
+
+function drainTimerListQueue() {
+  while (activeTimerLists < MAX_CONCURRENT_TIMER_LISTS && timerListQueue.length > 0) {
+    const start = timerListQueue.shift()!
+    activeTimerLists++
+    start()
+  }
+}
+
+function enqueueTimerList(
+  fetcher: () => Promise<SharedTimerSnapshot>,
+  signal: AbortSignal
+): Promise<SharedTimerSnapshot> {
+  if (signal.aborted) {
+    return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+  }
+  return new Promise<SharedTimerSnapshot>((resolve, reject) => {
+    let started = false
+    const run = () => {
+      started = true
+      signal.removeEventListener('abort', cancelQueued)
+      if (signal.aborted) {
+        activeTimerLists--
+        drainTimerListQueue()
+        reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+        return
+      }
+      let request: Promise<SharedTimerSnapshot>
+      try {
+        request = fetcher()
+      } catch (err) {
+        request = Promise.reject(err)
+      }
+      request.then(resolve, reject).finally(() => {
+        activeTimerLists--
+        drainTimerListQueue()
+      })
+    }
+    const cancelQueued = () => {
+      if (started) return
+      const idx = timerListQueue.indexOf(run)
+      if (idx !== -1) timerListQueue.splice(idx, 1)
+      reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+    }
+    signal.addEventListener('abort', cancelQueued, { once: true })
+    timerListQueue.push(run)
+    drainTimerListQueue()
+  })
+}
+</script>
+
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -152,6 +211,16 @@ let interval: ReturnType<typeof setInterval> | undefined
 let refreshInterval: ReturnType<typeof setInterval> | undefined
 let disposed = false
 let loadSequence = 0
+let loadController: AbortController | null = null
+
+watch(() => pending.value.length, (count) => {
+  if (count > 0 && !disposed && !interval) {
+    interval = setInterval(() => { now.value = epoch + performance.now() - received }, 1000)
+  } else if (count === 0 && interval) {
+    clearInterval(interval)
+    interval = undefined
+  }
+})
 
 watch(form, () => { preview.value = null; dailyPreview.value = null; confirmed.value = false }, { flush: 'sync' })
 watch(action, () => { preview.value = null; confirmed.value = false }, { flush: 'sync' })
@@ -169,13 +238,17 @@ function showError(err: unknown) {
   error.value = reasonText(code && known.includes(code) ? code : 'internal')
   app.showError(error.value)
 }
-async function load() {
+async function load(priority = false) {
   if (!props.canManageTimers) return
+  loadController?.abort()
+  const controller = new AbortController()
+  loadController = controller
   const sequence = ++loadSequence
   loading.value = true
   try {
-    const data = await schedulableTimersAPI.list(props.accountId)
-    if (disposed || sequence !== loadSequence) return
+    const fetcher = () => schedulableTimersAPI.list(props.accountId, { signal: controller.signal })
+    const data = priority ? await fetcher() : await enqueueTimerList(fetcher, controller.signal)
+    if (disposed || sequence !== loadSequence || controller.signal.aborted) return
     const executed = data.tasks.some(task => snapshot.value?.tasks.some(previous =>
       previous.action === task.action && previous.status === 'pending' &&
       ((task.status === 'executed' && previous.version === task.version) ||
@@ -187,11 +260,15 @@ async function load() {
     now.value = epoch
     if (loadFailed.value) error.value = ''
     loadFailed.value = false
-  } catch {
-    if (disposed || sequence !== loadSequence) return
+  } catch (err) {
+    const code = (err as { code?: string; name?: string } | null)
+    if (disposed || sequence !== loadSequence || controller.signal.aborted || code?.name === 'AbortError' || code?.code === 'ERR_CANCELED') return
     loadFailed.value = true
     error.value = reasonText('internal')
-  } finally { if (sequence === loadSequence) loading.value = false }
+  } finally {
+    if (loadController === controller) loadController = null
+    if (sequence === loadSequence) loading.value = false
+  }
 }
 function localParts(timestamp: string, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset' }).formatToParts(new Date(timestamp))
@@ -225,7 +302,7 @@ function editOneShot(value: TimerAction) {
 async function begin(value?: TimerAction) {
   if (expanded.value && value === undefined) { expanded.value = false; return }
   if (!props.canManageTimers) { expanded.value = true; return }
-  await load()
+  await load(true)
   if (loadFailed.value) { expanded.value = true; return }
   for (const selected of ['open', 'close'] as const) editVersions[selected] = snapshot.value?.tasks.find(task => task.action === selected)?.version ?? 0
   const dailyOpen = pending.value.find(task => task.action === 'open' && task.recurrence === 'daily')
@@ -266,21 +343,20 @@ async function save() {
       if (request.mode === 'absolute') request.date = preview.value!.local_date
       await schedulableTimersAPI.save(props.accountId, { ...request, action: action.value, expected_version: editVersions[action.value], confirmed_at: request.mode === 'absolute' ? preview.value!.execute_at : undefined })
     }
-    app.showSuccess(t('admin.accounts.timer.saved')); expanded.value = false; await load()
+    app.showSuccess(t('admin.accounts.timer.saved')); expanded.value = false; await load(true)
   } catch (err) { showError(err) }
   finally { busy.value = false }
 }
 async function cancel(task: SchedulableTimer) {
   busy.value = true; error.value = ''
-  try { await schedulableTimersAPI.cancel(props.accountId, task.action, task.version); app.showSuccess(t('admin.accounts.timer.cancelled')); await load() }
+  try { await schedulableTimersAPI.cancel(props.accountId, task.action, task.version); app.showSuccess(t('admin.accounts.timer.cancelled')); await load(true) }
   catch (err) { showError(err) }
   finally { busy.value = false }
 }
 onMounted(() => {
   if (!props.canManageTimers) return
   void load()
-  interval = setInterval(() => { now.value = epoch + performance.now() - received }, 1000)
   refreshInterval = setInterval(() => { if (!busy.value && document.visibilityState === 'visible') void load() }, 30000)
 })
-onUnmounted(() => { disposed = true; loadSequence++; clearInterval(interval); clearInterval(refreshInterval) })
+onUnmounted(() => { disposed = true; loadSequence++; loadController?.abort(); loadController = null; clearInterval(interval); clearInterval(refreshInterval) })
 </script>

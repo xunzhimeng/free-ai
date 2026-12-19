@@ -66,8 +66,9 @@ export interface DailyWindowInput {
   expected_close_version: number
 }
 export const schedulableTimersAPI = {
-  async list(id: number) {
-    return (await apiClient.get<TimerSnapshot>(`/admin/accounts/${id}/schedulable-timers`)).data
+  async list(id: number, options?: { signal?: AbortSignal }) {
+    const config = options?.signal ? { signal: options.signal } : undefined
+    return (await apiClient.get<TimerSnapshot>(`/admin/accounts/${id}/schedulable-timers`, config)).data
   },
   async preview(id: number, input: TimerInput) {
     return (await apiClient.post<TimerPreview>(`/admin/accounts/${id}/schedulable-timers/preview`, input)).data

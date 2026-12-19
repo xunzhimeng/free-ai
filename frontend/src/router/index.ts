@@ -1169,13 +1169,13 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (requiresAdmin && authStore.isAdmin && to.meta.requiresRequestCapture) {
-    await adminSettingsStore.fetch(true)
+    await adminSettingsStore.fetch()
     if (!adminSettingsStore.requestCaptureEnabled) { next('/admin/settings'); return }
   }
 
   if ((requiresAdmin || to.meta.requiresAccountManagement) && authStore.isAdmin) {
     const adminComplianceStore = useAdminComplianceStore()
-    if (!adminComplianceStore.initialized) {
+    if (!adminComplianceStore.initialized && !adminComplianceStore.loading) {
       try {
         await adminComplianceStore.fetchStatus()
       } catch (error) {
@@ -1285,7 +1285,36 @@ router.afterEach((to) => {
 
   // 懒初始化预加载（首次导航时创建，传入 router 实例）
   if (!routePrefetch) {
-    routePrefetch = useRoutePrefetch(router)
+    const warmedExtraChunks = new Set<string>()
+    routePrefetch = useRoutePrefetch(router, {
+      getExtraImporters(currentRoute) {
+        const authStore = useAuthStore()
+        const importers: Array<() => Promise<unknown>> = []
+        const addOnce = (key: string, loader: () => Promise<unknown>) => {
+          if (warmedExtraChunks.has(key)) return
+          importers.push(() => {
+            warmedExtraChunks.add(key)
+            return loader()
+          })
+        }
+        // UsageEntryView wraps the real UsageView inside defineAsyncComponent, so warm the inner chunk too.
+        if (['/dashboard', '/keys', '/billing', '/profile'].includes(currentRoute.path)) {
+          if (authStore.isObserver) {
+            addOnce('admin-usage-view', () => import('@/views/admin/UsageView.vue'))
+          } else if (authStore.isAuthenticated) {
+            addOnce('user-usage-view', () => import('@/views/user/UsageView.vue'))
+          }
+        }
+        if (
+          authStore.isAdmin &&
+          ['/admin/dashboard', '/admin/accounts', '/admin/users', '/admin/groups'].includes(currentRoute.path)
+        ) {
+          addOnce('admin-usage-view', () => import('@/views/admin/UsageView.vue'))
+          addOnce('admin-settings-view', () => import('@/views/admin/SettingsView.vue'))
+        }
+        return importers
+      }
+    })
   }
   // 触发路由预加载（在浏览器空闲时执行）
   routePrefetch.triggerPrefetch(to)

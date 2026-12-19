@@ -12,7 +12,7 @@ afterEach(() => vi.useRealTimers())
 
 const mountPicker = (startDate = '2026-09-30', endDate = '2026-10-01') => mount(DateRangePicker, {
   props: { startDate, endDate, rolling24Hours: true },
-  global: { stubs: { Icon: true } }
+  global: { stubs: { Icon: true, Teleport: true } }
 })
 
 describe('DateRangePicker rolling 24 hours', () => {

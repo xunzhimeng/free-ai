@@ -26,6 +26,8 @@ const PREFETCH_ADJACENCY: Record<string, string[]> = {
   '/admin/users': ['/admin/groups', '/admin/dashboard'],
   '/admin/groups': ['/admin/subscriptions', '/admin/users'],
   '/admin/subscriptions': ['/admin/groups', '/admin/redeem'],
+  '/admin/usage': ['/admin/dashboard', '/admin/accounts'],
+  '/admin/settings': ['/admin/dashboard', '/admin/accounts'],
   // User routes
   '/dashboard': ['/keys', '/usage'],
   '/keys': ['/dashboard', '/usage'],
@@ -67,7 +69,12 @@ const cancelScheduledCallback = (handle: IdleCallbackHandle): void => {
  *
  * @param router - Vue Router 实例，用于获取路由组件
  */
-export function useRoutePrefetch(router?: Router) {
+export interface RoutePrefetchOptions {
+  /** Optional extra lazy importers (e.g. nested async views like UsageView) to warm during idle time. */
+  getExtraImporters?: (route: RouteLocationNormalized) => ComponentImportFn[]
+}
+
+export function useRoutePrefetch(router?: Router, options?: RoutePrefetchOptions) {
   // 当前挂起的预加载任务句柄
   const pendingPrefetchHandle = ref<IdleCallbackHandle | null>(null)
 
@@ -131,7 +138,8 @@ export function useRoutePrefetch(router?: Router) {
     cancelPendingPrefetch()
 
     const prefetchPaths = getPrefetchPaths(route)
-    if (prefetchPaths.length === 0) return
+    const extraImporters = options?.getExtraImporters?.(route) ?? []
+    if (prefetchPaths.length === 0 && extraImporters.length === 0) return
 
     pendingPrefetchHandle.value = scheduleIdleCallback(
       () => {
@@ -147,6 +155,10 @@ export function useRoutePrefetch(router?: Router) {
           if (importFn) {
             importFns.push(importFn)
           }
+        }
+        const extraImporters = options?.getExtraImporters?.(route) ?? []
+        for (const importFn of extraImporters) {
+          importFns.push(importFn)
         }
 
         if (importFns.length > 0) {

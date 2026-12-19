@@ -186,7 +186,7 @@
       data-testid="plaza-video-table"
     >
       <table class="w-full min-w-[780px] table-auto border-collapse text-xs">
-        <thead class="sticky top-0 z-10 border-b border-[rgba(15,23,42,0.08)] bg-[rgba(247,248,252,0.92)] text-[11px] font-semibold text-[color:var(--v6-ink-2,#334155)] backdrop-blur-md dark:border-white/10 dark:bg-[rgba(22,24,36,0.92)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+        <thead class="sticky top-0 z-10 border-b border-[rgba(15,23,42,0.08)] bg-[rgba(247,248,252,0.96)] text-[11px] font-semibold text-[color:var(--v6-ink-2,#334155)] dark:border-white/10 dark:bg-[rgba(22,24,36,0.96)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
           <tr>
             <th class="whitespace-nowrap py-2.5 pl-4 pr-3 text-left">{{ t('modelPlaza.video.table.model') }}</th>
             <th class="whitespace-nowrap px-3 py-2.5 text-left">{{ t('modelPlaza.video.table.family') }}</th>
@@ -746,8 +746,8 @@ onUnmounted(() => {
 <style scoped>
 .v6-pearl-panel {
   background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
     inset 1px 0 0 rgba(255, 255, 255, 0.38),
@@ -781,8 +781,8 @@ onUnmounted(() => {
   overflow: hidden;
   border-radius: 20px;
   background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
     inset 1px 0 0 rgba(255, 255, 255, 0.38),

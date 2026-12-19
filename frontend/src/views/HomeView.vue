@@ -95,16 +95,11 @@
     v-else
     class="v6-home relative flex min-h-screen flex-col overflow-x-clip"
   >
-    <!-- Velvety Editorial Silk Aurora Backdrop (inherits global style.css mood & glass-off tokens) -->
-    <div class="v6-silk-bg z-0" aria-hidden="true">
-      <div class="v6-blob v6-b1"></div>
-      <div class="v6-blob v6-b2"></div>
-      <div class="v6-blob v6-b3"></div>
-      <div class="v6-blob v6-b4"></div>
-    </div>
+    <!-- Velvety Editorial Silk Aurora Backdrop (inherits static radial-gradient style.css) -->
+    <div class="v6-silk-bg z-0" aria-hidden="true"></div>
 
     <!-- Floating Frosted Pearl Header -->
-    <header class="sticky top-0 z-20 border-b border-[rgba(15,23,42,0.068)] bg-[rgba(255,255,255,0.64)] px-4 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/10 dark:bg-[rgba(26,30,46,0.62)] sm:px-6">
+    <header class="sticky top-0 z-20 border-b border-[rgba(15,23,42,0.068)] bg-[rgba(255,255,255,0.76)] px-4 backdrop-blur-md backdrop-saturate-150 dark:border-white/10 dark:bg-[rgba(26,30,46,0.74)] sm:px-6">
       <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
         <!-- Brand: 光翼 SVG mark (or custom siteLogo) -->
         <div class="flex min-w-0 items-center gap-2.5">
@@ -739,8 +734,8 @@ onUnmounted(() => {
 .v6-pearl-card {
   position: relative;
   background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
     inset 1px 0 0 rgba(255, 255, 255, 0.38),
@@ -767,8 +762,7 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.82);
   border: 1px solid rgba(15, 23, 42, 0.10);
   color: var(--v6-ink, #0f172a);
   border-radius: 12px;
@@ -854,7 +848,7 @@ onUnmounted(() => {
 }
 
 .dark .v6-home .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.085);
+  background: rgba(255, 255, 255, 0.09);
   border-color: rgba(255, 255, 255, 0.15);
   color: #ffffff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);

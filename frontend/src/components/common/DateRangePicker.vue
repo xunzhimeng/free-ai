@@ -1,6 +1,7 @@
 <template>
   <div class="relative" ref="containerRef">
     <button
+      ref="triggerRef"
       type="button"
       @click="toggle"
       :class="['date-picker-trigger', isOpen && 'date-picker-trigger-open']"
@@ -20,63 +21,71 @@
       </span>
     </button>
 
-    <Transition name="date-picker-dropdown">
-      <div v-if="isOpen" class="date-picker-dropdown">
-        <!-- Quick presets -->
-        <div class="date-picker-presets">
-          <button
-            v-for="preset in visiblePresets"
-            :key="preset.value"
-            @click="selectPreset(preset)"
-            :class="['date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
-          >
-            {{ t(preset.labelKey) }}
-          </button>
-        </div>
-
-        <div class="date-picker-divider"></div>
-
-        <!-- Custom date range inputs -->
-        <div class="date-picker-custom">
-          <div class="date-picker-field">
-            <label class="date-picker-label">{{ t('dates.startDate') }}</label>
-            <input
-              type="date"
-              v-model="startDateInput"
-              :max="endDateInput || tomorrow()"
-              class="date-picker-input"
-              @change="onDateChange"
-            />
+    <Teleport to="body">
+      <Transition name="date-picker-dropdown">
+        <div
+          v-if="isOpen"
+          ref="dropdownRef"
+          class="date-picker-dropdown date-picker-dropdown-portal"
+          :style="dropdownStyle"
+        >
+          <!-- Quick presets -->
+          <div class="date-picker-presets">
+            <button
+              v-for="preset in visiblePresets"
+              :key="preset.value"
+              type="button"
+              @click="selectPreset(preset)"
+              :class="['date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
+            >
+              {{ t(preset.labelKey) }}
+            </button>
           </div>
-          <div class="date-picker-separator">
-            <Icon name="arrowRight" size="sm" class="text-gray-400" />
-          </div>
-          <div class="date-picker-field">
-            <label class="date-picker-label">{{ t('dates.endDate') }}</label>
-            <input
-              type="date"
-              v-model="endDateInput"
-              :min="startDateInput"
-              :max="tomorrow()"
-              class="date-picker-input"
-              @change="onDateChange"
-            />
-          </div>
-        </div>
 
-        <!-- Apply button -->
-        <div class="date-picker-actions">
-          <button @click="apply" class="date-picker-apply">
-            {{ t('dates.apply') }}
-          </button>
+          <div class="date-picker-divider"></div>
+
+          <!-- Custom date range inputs -->
+          <div class="date-picker-custom">
+            <div class="date-picker-field">
+              <label class="date-picker-label">{{ t('dates.startDate') }}</label>
+              <input
+                type="date"
+                v-model="startDateInput"
+                :max="endDateInput || tomorrow()"
+                class="date-picker-input"
+                @change="onDateChange"
+              />
+            </div>
+            <div class="date-picker-separator">
+              <Icon name="arrowRight" size="sm" class="text-[color:var(--v6-ink-3,#5B687E)]" />
+            </div>
+            <div class="date-picker-field">
+              <label class="date-picker-label">{{ t('dates.endDate') }}</label>
+              <input
+                type="date"
+                v-model="endDateInput"
+                :min="startDateInput"
+                :max="tomorrow()"
+                class="date-picker-input"
+                @change="onDateChange"
+              />
+            </div>
+          </div>
+
+          <!-- Apply button -->
+          <div class="date-picker-actions">
+            <button type="button" @click="apply" class="date-picker-apply">
+              {{ t('dates.apply') }}
+            </button>
+          </div>
         </div>
-      </div>
-    </Transition>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 
@@ -110,6 +119,13 @@ const { t, locale } = useI18n()
 
 const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const dropdownRef = ref<HTMLElement | null>(null)
+const dropdownStyle = ref<Record<string, string>>({})
+const DROPDOWN_VIEWPORT_PADDING = 8
+const DROPDOWN_MIN_WIDTH = 320
+const DROPDOWN_OFFSET = 8
+const DROPDOWN_ESTIMATED_HEIGHT = 280
 const localStartDate = ref(props.startDate)
 const localEndDate = ref(props.endDate)
 const activePreset = ref<string | null>('last24Hours')
@@ -291,6 +307,47 @@ const onDateChange = () => {
   detectPreset()
 }
 
+const updateDropdownPosition = () => {
+  if (!triggerRef.value || typeof window === 'undefined') return
+  const rect = triggerRef.value.getBoundingClientRect()
+  const viewportWidth = window.innerWidth
+  const viewportHeight = window.innerHeight
+  const width = Math.min(
+    Math.max(DROPDOWN_MIN_WIDTH, dropdownRef.value?.offsetWidth || DROPDOWN_MIN_WIDTH),
+    Math.max(0, viewportWidth - DROPDOWN_VIEWPORT_PADDING * 2)
+  )
+  const maxLeft = Math.max(DROPDOWN_VIEWPORT_PADDING, viewportWidth - width - DROPDOWN_VIEWPORT_PADDING)
+  const left = Math.min(Math.max(DROPDOWN_VIEWPORT_PADDING, rect.left), maxLeft)
+  const measuredHeight = dropdownRef.value?.offsetHeight || DROPDOWN_ESTIMATED_HEIGHT
+  const spaceBelow = viewportHeight - rect.bottom - DROPDOWN_VIEWPORT_PADDING
+  const spaceAbove = rect.top - DROPDOWN_VIEWPORT_PADDING
+  const openAbove = spaceBelow < measuredHeight && spaceAbove > spaceBelow
+  const style: Record<string, string> = {
+    position: 'fixed',
+    left: `${left}px`,
+    maxWidth: `${Math.max(0, viewportWidth - DROPDOWN_VIEWPORT_PADDING * 2)}px`,
+    zIndex: '9999'
+  }
+  if (openAbove) {
+    style.bottom = `${viewportHeight - rect.top + DROPDOWN_OFFSET}px`
+  } else {
+    style.top = `${rect.bottom + DROPDOWN_OFFSET}px`
+  }
+  dropdownStyle.value = style
+}
+
+const detachPositionListeners = () => {
+  if (typeof window === 'undefined') return
+  window.removeEventListener('scroll', updateDropdownPosition, { capture: true })
+  window.removeEventListener('resize', updateDropdownPosition)
+}
+
+const attachPositionListeners = () => {
+  if (typeof window === 'undefined') return
+  window.addEventListener('scroll', updateDropdownPosition, { capture: true, passive: true })
+  window.addEventListener('resize', updateDropdownPosition, { passive: true })
+}
+
 const toggle = () => {
   isOpen.value = !isOpen.value
 }
@@ -310,7 +367,11 @@ const apply = () => {
 }
 
 const handleClickOutside = (event: MouseEvent) => {
-  if (containerRef.value && !containerRef.value.contains(event.target as Node)) {
+  const target = event.target as Node | null
+  if (!target) return
+  const insideTrigger = containerRef.value?.contains(target) ?? false
+  const insideDropdown = dropdownRef.value?.contains(target) ?? false
+  if (!insideTrigger && !insideDropdown) {
     isOpen.value = false
   }
 }
@@ -323,7 +384,13 @@ const handleEscape = (event: KeyboardEvent) => {
 
 // Restore the applied range after dismissal, including parent updates from Apply.
 watch(isOpen, (open) => {
-  if (open) return
+  if (open) {
+    updateDropdownPosition()
+    attachPositionListeners()
+    void nextTick(() => updateDropdownPosition())
+    return
+  }
+  detachPositionListeners()
   localStartDate.value = props.startDate
   localEndDate.value = props.endDate
   detectAppliedRange()
@@ -346,6 +413,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  detachPositionListeners()
   document.removeEventListener('click', handleClickOutside)
   document.removeEventListener('keydown', handleEscape)
 })
@@ -354,116 +422,148 @@ onUnmounted(() => {
 <style scoped>
 .date-picker-trigger {
   @apply flex items-center gap-2;
-  @apply rounded-lg px-3 py-2 text-sm;
-  @apply bg-white dark:bg-dark-800;
-  @apply border border-slate-300 dark:border-dark-600;
-  @apply text-slate-700 dark:text-gray-300;
-  @apply shadow-[0_1px_2px_rgb(15_23_42/0.05)];
-  @apply transition-all duration-200;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
-  @apply hover:border-slate-400 dark:hover:border-dark-500;
+  @apply rounded-xl px-3 py-2 text-sm;
+  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.82));
+  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.10));
+  color: var(--v6-ink, #0F172A);
+  box-shadow: inset 0 1px 0 var(--v6-inner-spec, rgba(255, 255, 255, 0.96));
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  @apply focus:outline-none;
   @apply cursor-pointer;
 }
 
-.date-picker-trigger-open {
-  @apply border-primary-500 ring-2 ring-primary-500/30;
+.date-picker-trigger:hover {
+  background: var(--v6-ctrl-hover, rgba(255, 255, 255, 0.94));
+  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.30);
 }
 
-.date-picker-icon {
-  @apply text-gray-400 dark:text-dark-400;
+.date-picker-trigger:focus,
+.date-picker-trigger-open {
+  background: var(--v6-ctrl-hover, rgba(255, 255, 255, 0.94));
+  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.55);
+  box-shadow: 0 0 0 3px rgba(var(--v6-m1, 99, 102, 241), 0.14);
+}
+
+.date-picker-icon,
+.date-picker-chevron {
+  color: var(--v6-ink-3, #5B687E);
 }
 
 .date-picker-value {
   @apply font-medium;
 }
+</style>
 
-.date-picker-chevron {
-  @apply text-gray-400 dark:text-dark-400;
+<style>
+.date-picker-dropdown-portal {
+  min-width: 320px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--v6-outline-soft, rgba(15, 23, 42, 0.08));
+  color: var(--v6-ink, #0F172A);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 18px 44px -12px rgba(30, 27, 75, 0.24);
+  pointer-events: auto;
 }
 
-.date-picker-dropdown {
-  @apply absolute left-0 z-[100] mt-2;
-  @apply bg-white dark:bg-dark-800;
-  @apply rounded-xl;
-  @apply border border-slate-300 dark:border-dark-700;
-  @apply shadow-[0_12px_32px_-8px_rgb(15_23_42/0.16)] dark:shadow-black/30;
-  @apply overflow-hidden;
-  @apply min-w-[320px];
+.dark .date-picker-dropdown-portal {
+  background: #1E2233;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F8FAFC;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 52px -12px rgba(0, 0, 0, 0.65);
 }
 
-.date-picker-presets {
+.date-picker-dropdown-portal .date-picker-presets {
   @apply grid grid-cols-2 gap-1 p-2;
 }
 
-.date-picker-preset {
-  @apply rounded-md px-3 py-1.5 text-xs font-medium;
-  @apply text-gray-600 dark:text-gray-400;
-  @apply hover:bg-gray-100 dark:hover:bg-dark-700;
-  @apply transition-colors duration-150;
+.date-picker-dropdown-portal .date-picker-preset {
+  @apply rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150;
+  color: var(--v6-ink-2, #334155);
+  cursor: pointer;
 }
 
-.date-picker-preset-active {
-  @apply bg-primary-100 dark:bg-primary-900/30;
-  @apply text-primary-700 dark:text-primary-300;
+.date-picker-dropdown-portal .date-picker-preset:hover {
+  background: var(--v6-chip-bg, rgba(15, 23, 42, 0.055));
+  color: var(--v6-ink, #0F172A);
 }
 
-.date-picker-divider {
-  @apply border-t border-slate-200 dark:border-dark-700;
+.date-picker-dropdown-portal .date-picker-preset-active {
+  background: var(--v6-brand-soft, rgba(67, 56, 202, 0.11));
+  color: var(--v6-brand, #3730A3);
+  font-weight: 600;
 }
 
-.date-picker-custom {
+.dark .date-picker-dropdown-portal .date-picker-preset-active {
+  background: rgba(var(--v6-m1, 99, 102, 241), 0.24);
+  color: #FFFFFF;
+}
+
+.date-picker-dropdown-portal .date-picker-divider {
+  border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.08));
+}
+
+.date-picker-dropdown-portal .date-picker-custom {
   @apply flex items-end gap-2 p-3;
 }
 
-.date-picker-field {
-  @apply flex-1;
+.date-picker-dropdown-portal .date-picker-field {
+  @apply flex-1 min-w-0;
 }
 
-.date-picker-label {
-  @apply mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400;
+.date-picker-dropdown-portal .date-picker-label {
+  @apply mb-1 block text-xs font-medium;
+  color: var(--v6-ink-3, #5B687E);
 }
 
-.date-picker-input {
-  @apply w-full rounded-md px-2 py-1.5 text-sm;
-  @apply bg-white dark:bg-dark-700;
-  @apply border border-slate-300 hover:border-slate-400 dark:border-dark-600;
-  @apply text-gray-900 dark:text-gray-100;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
+.date-picker-dropdown-portal .date-picker-input {
+  @apply w-full rounded-lg px-2 py-1.5 text-sm focus:outline-none;
+  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.90));
+  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.12));
+  color: var(--v6-ink, #0F172A);
 }
 
-.date-picker-input::-webkit-calendar-picker-indicator {
-  @apply cursor-pointer opacity-60 hover:opacity-100;
-  filter: invert(0.5);
+.dark .date-picker-dropdown-portal .date-picker-input {
+  color-scheme: dark;
+  background: #252A3F;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #F8FAFC;
 }
 
-.dark .date-picker-input::-webkit-calendar-picker-indicator {
-  filter: none;
+.date-picker-dropdown-portal .date-picker-input:focus {
+  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.55);
+  box-shadow: 0 0 0 3px rgba(var(--v6-m1, 99, 102, 241), 0.14);
 }
 
-.date-picker-separator {
+.date-picker-dropdown-portal .date-picker-separator {
   @apply flex items-center justify-center pb-1;
 }
 
-.date-picker-actions {
+.date-picker-dropdown-portal .date-picker-actions {
   @apply flex justify-end p-2 pt-0;
 }
 
-.date-picker-apply {
-  @apply rounded-lg px-4 py-1.5 text-sm font-medium;
-  @apply bg-primary-600 text-white;
-  @apply hover:bg-primary-700;
-  @apply transition-colors duration-150;
+.date-picker-dropdown-portal .date-picker-apply {
+  @apply rounded-xl px-4 py-1.5 text-sm font-semibold transition-all duration-150;
+  background: var(--v6-cta-bg, linear-gradient(180deg, #252A3A 0%, #10131C 100%));
+  color: var(--v6-cta-fg, #FFFFFF);
+  box-shadow: var(--v6-cta-shadow, 0 8px 18px -6px rgba(15, 23, 42, 0.35));
+  cursor: pointer;
+}
+
+.date-picker-dropdown-portal .date-picker-apply:hover {
+  filter: brightness(1.07);
 }
 
 /* Dropdown animation */
 .date-picker-dropdown-enter-active,
 .date-picker-dropdown-leave-active {
-  transition: all 0.2s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .date-picker-dropdown-enter-from,
 .date-picker-dropdown-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-6px);
 }
 </style>

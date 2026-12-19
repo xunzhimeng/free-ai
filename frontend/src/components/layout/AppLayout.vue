@@ -1,17 +1,11 @@
 <template>
   <div class="relative min-h-screen bg-[var(--v6-canvas)] text-[color:var(--v6-ink)] transition-colors duration-300"
     :class="{ 'customer-layout': !isAdmin }">
-    <!-- v6 流璃 Iridescent Silk Aurora Backdrop (solid fallback when glass='off' / reduced transparency) -->
+    <!-- v6 流璃 Iridescent Silk Aurora Backdrop (static radial gradients; solid fallback when glass='off' / reduced transparency) -->
     <div
       class="v6-silk-bg customer-mesh"
       aria-hidden="true"
-    >
-      <div class="v6-blob v6-b1"></div>
-      <div class="v6-blob v6-b2"></div>
-      <div class="v6-blob v6-b3"></div>
-      <div class="v6-blob v6-b4"></div>
-      <div class="v6-noise-veil"></div>
-    </div>
+    ></div>
 
     <!-- Sidebar -->
     <AppSidebar />

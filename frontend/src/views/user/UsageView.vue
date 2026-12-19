@@ -890,13 +890,17 @@ const handleColumnClickOutside = (event: MouseEvent) => {
 }
 
 let filterController: AbortController | undefined
+let isUnmounted = false
 
 const loadApiKeys = async (signal: AbortSignal) => {
   const firstPage = await keysAPI.list(1, 100, undefined, { signal })
   const keys = [...firstPage.items]
-  for (let page = 2; !signal.aborted && page <= firstPage.pages && keys.length > 0; page++) {
-    const response = await keysAPI.list(page, 100, undefined, { signal })
-    if (response.items.length === 0) break
+  if (signal.aborted || keys.length === 0 || firstPage.pages <= 1) return keys
+  // Fetch remaining pages in parallel instead of sequentially.
+  const pageNumbers = Array.from({ length: firstPage.pages - 1 }, (_, index) => index + 2)
+  const restPages = await Promise.all(pageNumbers.map((page) => keysAPI.list(page, 100, undefined, { signal })))
+  for (const response of restPages) {
+    if (signal.aborted || response.items.length === 0) break
     keys.push(...response.items)
   }
   return keys
@@ -1025,14 +1029,21 @@ watch(activeTab, tab => {
 }, { flush: 'post' })
 
 onMounted(() => {
+  isUnmounted = false
   loadSavedColumns()
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)
   void loadFilterOptions()
-  refreshData()
+  // Let table rows + KPI stats finish first so 4 heavy usage_logs scans don't contend on mount.
+  void Promise.allSettled([loadLogs(), loadStats()]).then(() => {
+    if (isUnmounted || usageRefreshPending) return
+    void loadModelStats()
+    void loadChartData()
+  })
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   filterController?.abort()
   logsController?.abort()
   errorController?.abort()

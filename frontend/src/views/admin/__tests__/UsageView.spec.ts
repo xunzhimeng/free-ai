@@ -211,7 +211,7 @@ const mountRouteFilteredUsageView = (realDatePicker = false, realCleanupDialog =
     BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
     ConfirmDialog: { props: ['show'], emits: ['confirm'], template: '<button v-if="show" data-test="cleanup-confirm" @click="$emit(\'confirm\')">confirm</button>' },
     UserBalanceHistoryModal: true, Pagination: true, Select: true,
-    DateRangePicker: !realDatePicker, Icon: true, TokenUsageTrend: true,
+    DateRangePicker: !realDatePicker, Icon: true, Teleport: true, TokenUsageTrend: true,
     ModelDistributionChart: true, GroupDistributionChart: true,
     EndpointDistributionChart: true, UserTokenRanking: true,
     LatencyObservabilityPanel: LatencyObservabilityPanelStub,
@@ -1096,7 +1096,7 @@ describe('observer own usage view', () => {
     global: { stubs: {
       AppLayout: AppLayoutStub, UsageStatsCards: !realDatePickerAndCards, UsageFilters: UsageFiltersStub,
       UsageTable: UsageTableStub, UsageExportProgress: true, UsageCleanupDialog: true,
-      UserBalanceHistoryModal: true, Pagination: true, Select: true, DateRangePicker: !realDatePickerAndCards,
+      UserBalanceHistoryModal: true, Pagination: true, Select: true, DateRangePicker: !realDatePickerAndCards, Teleport: true,
       Icon: true, TokenUsageTrend: true, ModelDistributionChart: true, GroupDistributionChart: true,
       EndpointDistributionChart: true, UserTokenRanking: true, OpsErrorLogTable: true, OpsErrorDetailModal: true,
       LatencyObservabilityPanel: LatencyObservabilityPanelStub,

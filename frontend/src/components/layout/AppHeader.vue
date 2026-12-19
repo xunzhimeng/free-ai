@@ -63,7 +63,7 @@
         <!-- Balance Display -->
         <div
           v-if="user"
-          class="group relative hidden h-9 min-h-9 items-center gap-2 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-3 [box-shadow:inset_0_1px_0_var(--v6-inner-spec)] backdrop-blur-md transition-colors hover:bg-[var(--v6-ctrl-hover)] sm:flex"
+          class="group relative hidden h-9 min-h-9 items-center gap-2 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-3 [box-shadow:inset_0_1px_0_var(--v6-inner-spec)] transition-colors hover:bg-[var(--v6-ctrl-hover)] sm:flex"
         >
           <svg
             class="h-4 w-4 text-[color:var(--v6-brand)] dark:text-[#C7D2FE]"

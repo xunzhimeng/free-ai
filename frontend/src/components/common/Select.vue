@@ -566,11 +566,12 @@ onUnmounted(() => {
   @apply flex w-full items-center justify-between gap-2;
   @apply rounded-xl px-4 py-2.5 text-sm;
   @apply bg-white dark:bg-dark-800;
-  @apply border border-gray-200 dark:border-dark-600;
-  @apply text-gray-900 dark:text-gray-100;
+  @apply border border-slate-300 dark:border-dark-600;
+  @apply text-slate-900 dark:text-gray-100;
+  @apply shadow-[0_1px_2px_rgb(15_23_42/0.05)];
   @apply transition-all duration-200;
   @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
-  @apply hover:border-gray-300 dark:hover:border-dark-500;
+  @apply hover:border-slate-400 dark:hover:border-dark-500;
   @apply cursor-pointer;
 }
 
@@ -606,15 +607,15 @@ onUnmounted(() => {
   @apply w-max min-w-[200px];
   @apply bg-white dark:bg-dark-800;
   @apply rounded-xl;
-  @apply border border-gray-200 dark:border-dark-700;
-  @apply shadow-lg shadow-black/10 dark:shadow-black/30;
+  @apply border border-slate-300 dark:border-dark-700;
+  @apply shadow-[0_12px_32px_-8px_rgb(15_23_42/0.16)] dark:shadow-black/30;
   @apply overflow-hidden;
   pointer-events: auto !important;
 }
 
 .select-dropdown-portal .select-search {
   @apply flex items-center gap-2 px-3 py-2;
-  @apply border-b border-gray-100 dark:border-dark-700;
+  @apply border-b border-slate-200 dark:border-dark-700;
 }
 
 .select-dropdown-portal .select-search-input {

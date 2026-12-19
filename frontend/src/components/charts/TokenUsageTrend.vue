@@ -1,22 +1,22 @@
 <template>
-  <div class="card p-4">
-    <h3 class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+  <div class="card flex h-full flex-col p-4">
+    <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
       {{ t('admin.dashboard.tokenUsageTrend') }}
       <NewFeatureBadge
-        v-if="showRate && noticeUserId != null"
+        v-if="showBadges && showRate && noticeUserId != null"
         :notice-id="NEW_FEATURE_NOTICES.usageTrendRate"
         :user-id="noticeUserId"
       />
     </h3>
-    <div v-if="loading" class="flex h-48 items-center justify-center">
+    <div v-if="loading" class="flex h-56 items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="trendData.length > 0 && chartData" class="h-48">
+    <div v-else-if="trendData.length > 0 && chartData" class="h-56">
       <Line :data="chartData" :options="lineOptions" />
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      class="flex h-56 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-dark-700 dark:text-gray-400"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -68,18 +68,21 @@ const props = withDefaults(defineProps<{
   rateContext?: UsageTrendRateContext | null
   /** Admin who owns the new-feature badge dismissal; omit to hide the badge. */
   noticeUserId?: number | null
+  showBadges?: boolean
 }>(), {
   loading: false,
   animationDuration: 1000,
   showRate: false,
   rateContext: null,
   noticeUserId: null,
+  showBadges: true,
 })
 
 const themeColors = useThemeChartColors()
 const chartColors = computed(() => ({
   text: themeColors.value.text,
   grid: themeColors.value.grid,
+  areaAlpha: themeColors.value.areaAlpha,
   ...themeColors.value.tokens
 }))
 
@@ -95,7 +98,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.input_tokens),
         borderColor: chartColors.value.input,
         pointBackgroundColor: chartColors.value.input,
-        backgroundColor: `${chartColors.value.input}0d`,
+        backgroundColor: `${chartColors.value.input}${chartColors.value.areaAlpha}`,
         fill: false,
         tension: 0.3
       },
@@ -106,7 +109,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.output_tokens),
         borderColor: chartColors.value.output,
         pointBackgroundColor: chartColors.value.output,
-        backgroundColor: `${chartColors.value.output}0d`,
+        backgroundColor: `${chartColors.value.output}${chartColors.value.areaAlpha}`,
         fill: false,
         tension: 0.3
       },
@@ -117,7 +120,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.cache_creation_tokens),
         borderColor: chartColors.value.cacheCreation,
         pointBackgroundColor: chartColors.value.cacheCreation,
-        backgroundColor: `${chartColors.value.cacheCreation}0d`,
+        backgroundColor: `${chartColors.value.cacheCreation}${chartColors.value.areaAlpha}`,
         fill: false,
         tension: 0.3
       },
@@ -128,7 +131,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
         pointBackgroundColor: chartColors.value.cacheRead,
-        backgroundColor: `${chartColors.value.cacheRead}0a`,
+        backgroundColor: `${chartColors.value.cacheRead}${chartColors.value.areaAlpha}`,
         fill: true,
         tension: 0.3
       },

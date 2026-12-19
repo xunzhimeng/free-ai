@@ -42,7 +42,7 @@
             class="mb-2 flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
             :class="preset === null
               ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:border-primary-400/50 dark:bg-primary-400/15 dark:text-primary-300'
-              : 'border-gray-200/70 bg-white/40 text-gray-700 hover:border-gray-300 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200'"
+              : 'border-slate-300/90 bg-slate-50/80 text-slate-700 hover:border-slate-400 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200'"
           >
             <input type="radio" name="customer-preset" class="sr-only" :checked="preset === null" @change="setPreset(null)">
             <span>{{ zh ? '跟随站点主题' : 'Site default' }}</span>
@@ -55,7 +55,7 @@
               class="flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
               :class="preset === item.id
                 ? 'bg-primary-500/10 text-gray-900 shadow-sm dark:bg-primary-400/[0.12] dark:text-white'
-                : 'border-gray-200/70 bg-white/40 text-gray-700 hover:bg-white/70 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.07]'"
+                : 'border-slate-300/90 bg-slate-50/80 text-slate-700 hover:border-slate-400 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.07]'"
               :style="{ borderColor: preset === item.id ? swatch(item) : undefined }"
             >
               <input type="radio" name="customer-preset" class="sr-only" :value="item.id" :checked="preset === item.id" @change="setPreset(item.id)">
@@ -66,9 +66,9 @@
           </div>
         </fieldset>
 
-        <fieldset class="mt-3.5 border-t border-gray-200/60 pt-3 dark:border-white/10">
-          <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
-          <div class="grid grid-cols-4 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+        <fieldset class="mt-3.5 border-t border-slate-200 pt-3 dark:border-white/10">
+          <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
+          <div class="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
             <label
               class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
               :class="override === null
@@ -92,9 +92,9 @@
           </div>
         </fieldset>
 
-        <fieldset class="mt-3.5 border-t border-gray-200/60 pt-3 dark:border-white/10">
-          <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '玻璃质感' : 'Glass surface' }}</legend>
-          <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+        <fieldset class="mt-3.5 border-t border-slate-200 pt-3 dark:border-white/10">
+          <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '玻璃质感' : 'Glass surface' }}</legend>
+          <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
             <label
               v-for="option in glassOptions"
               :key="option.id"
@@ -109,10 +109,10 @@
           </div>
         </fieldset>
 
-        <div class="mt-3.5 grid grid-cols-2 gap-3 border-t border-gray-200/60 pt-3 dark:border-white/10">
+        <div class="mt-3.5 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
           <fieldset>
-            <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '信息密度' : 'Density' }}</legend>
-            <div class="grid grid-cols-2 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+            <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '信息密度' : 'Density' }}</legend>
+            <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
               <label
                 v-for="option in densityOptions"
                 :key="option.id"
@@ -128,8 +128,8 @@
           </fieldset>
 
           <fieldset>
-            <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '圆角' : 'Radius' }}</legend>
-            <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+            <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '圆角' : 'Radius' }}</legend>
+            <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
               <label
                 v-for="option in radiusOptions"
                 :key="option.id"

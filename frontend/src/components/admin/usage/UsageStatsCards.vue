@@ -1,24 +1,24 @@
 <template>
   <div
-    class="grid grid-cols-2 gap-4"
-    :class="showRate ? 'lg:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)]' : 'lg:grid-cols-4'"
+    class="grid grid-cols-2 gap-3.5"
+    :class="showRate ? 'md:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'"
   >
-    <div class="card p-4 flex items-center gap-3">
-      <div class="rounded-lg bg-blue-100 p-2 dark:bg-blue-900/30 text-blue-600">
+    <div class="card flex items-center gap-3.5 border-l-2 border-l-blue-500/80 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-500/30 dark:bg-blue-900/30 dark:text-blue-400">
         <Icon name="document" size="md" />
       </div>
-      <div>
-        <p class="text-xs font-medium text-gray-500">{{ t('usage.totalRequests') }}</p>
-        <p class="text-xl font-bold">{{ stats?.total_requests?.toLocaleString() || '0' }}</p>
-        <p class="text-xs text-gray-400">{{ t('usage.inSelectedRange') }}</p>
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.totalRequests') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{{ stats?.total_requests?.toLocaleString() || '0' }}</p>
+        <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{{ t('usage.inSelectedRange') }}</p>
       </div>
     </div>
-    <div class="card p-4 flex items-center gap-3">
-      <div class="rounded-lg bg-amber-100 p-2 dark:bg-amber-900/30 text-amber-600"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>
-      <div>
-        <p class="text-xs font-medium text-gray-500">{{ t('usage.totalTokens') }}</p>
-        <p class="text-xl font-bold">{{ formatTokens(stats?.total_tokens || 0) }}</p>
-        <p class="flex flex-wrap items-center gap-x-1 text-xs text-gray-500">
+    <div class="card flex items-center gap-3.5 border-l-2 border-l-amber-500/80 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-500/30 dark:bg-amber-900/30 dark:text-amber-400"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.totalTokens') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{{ formatTokens(stats?.total_tokens || 0) }}</p>
+        <p class="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px] text-slate-500 dark:text-slate-400">
           <span>{{ t('usage.in') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
           <span>/</span>
           <span>{{ t('usage.out') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
@@ -28,7 +28,7 @@
               <span class="inline-flex cursor-help items-center gap-0.5">
                 <span>{{ cacheLabel() }}: {{ formatTokens(stats?.total_cache_tokens || 0) }}</span>
                 <svg
-                  class="h-3.5 w-3.5 text-gray-400"
+                  class="h-3.5 w-3.5 text-slate-400 dark:text-slate-500"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -61,39 +61,40 @@
     </div>
     <div
       v-if="showRate"
-      class="card flex flex-col justify-center gap-1 p-4 2xl:min-w-[10rem]"
+      class="card flex flex-col justify-center gap-1.5 border-l-2 border-l-cyan-500/80 p-4"
       data-testid="usage-rate-card"
       :title="t('usage.rateCardHint')"
     >
       <p class="flex items-baseline justify-between gap-3">
-        <span class="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+        <span class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
           RPM
           <NewFeatureBadge
-            v-if="noticeUserId != null"
+            v-if="showBadges && noticeUserId != null"
             :notice-id="NEW_FEATURE_NOTICES.usageRateCard"
             :user-id="noticeUserId"
             compact
           />
         </span>
-        <span class="text-lg font-bold tabular-nums" data-testid="usage-rpm">{{ formatUsageRate(rpm) }}</span>
+        <span class="text-lg font-bold tracking-tight tabular-nums text-slate-900 dark:text-white" data-testid="usage-rpm">{{ formatUsageRate(rpm) }}</span>
       </p>
+      <div class="border-t border-slate-200 dark:border-dark-700" />
       <p class="flex items-baseline justify-between gap-3">
-        <span class="text-xs font-medium text-gray-500">TPM</span>
-        <span class="text-lg font-bold tabular-nums" data-testid="usage-tpm">{{ formatUsageRate(tpm) }}</span>
+        <span class="text-xs font-medium text-slate-600 dark:text-slate-300">TPM</span>
+        <span class="text-lg font-bold tracking-tight tabular-nums text-slate-900 dark:text-white" data-testid="usage-tpm">{{ formatUsageRate(tpm) }}</span>
       </p>
     </div>
-    <div class="card p-4 flex items-center gap-3">
-      <div class="rounded-lg bg-green-100 p-2 dark:bg-green-900/30 text-green-600">
+    <div class="card flex items-center gap-3.5 border-l-2 border-l-emerald-500/80 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-900/30 dark:text-emerald-400">
         <Icon name="dollar" size="md" />
       </div>
       <div class="min-w-0 flex-1">
-        <p class="text-xs font-medium text-gray-500">{{ t('usage.totalCost') }}</p>
-        <p class="text-xl font-bold text-green-600">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.totalCost') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
           ${{ (stats?.total_actual_cost || 0).toFixed(4) }}
         </p>
-        <p class="text-xs text-gray-400">
+        <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
           <template v-if="showAccountCost && totalAccountCost != null">
-            <span class="text-orange-500">{{ t('usage.accountCost') }} ${{ totalAccountCost.toFixed(4) }}</span>
+            <span class="font-medium text-orange-600 dark:text-orange-400">{{ t('usage.accountCost') }} ${{ totalAccountCost.toFixed(4) }}</span>
             <span> · </span>
           </template>
           <span>
@@ -103,11 +104,14 @@
         </p>
       </div>
     </div>
-    <div class="card p-4 flex items-center gap-3">
-      <div class="rounded-lg bg-purple-100 p-2 dark:bg-purple-900/30 text-purple-600">
+    <div class="card flex items-center gap-3.5 border-l-2 border-l-violet-500/80 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-600 dark:border-violet-500/30 dark:bg-violet-900/30 dark:text-violet-400">
         <Icon name="clock" size="md" />
       </div>
-      <div><p class="text-xs font-medium text-gray-500">{{ t('usage.avgDuration') }}</p><p class="text-xl font-bold">{{ formatDuration(stats?.average_duration_ms || 0) }}</p></div>
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.avgDuration') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{{ formatDuration(stats?.average_duration_ms || 0) }}</p>
+      </div>
     </div>
   </div>
 </template>
@@ -132,12 +136,14 @@ const props = withDefaults(defineProps<{
   rateWindow?: UsageRateWindow | null
   /** Admin who owns the new-feature badge dismissal; omit to hide the badge. */
   noticeUserId?: number | null
+  showBadges?: boolean
 }>(), {
   showAccountCost: true,
   strikeStandardCost: false,
   showRate: false,
   rateWindow: null,
   noticeUserId: null,
+  showBadges: true,
 })
 
 const { t } = useI18n()

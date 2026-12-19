@@ -76,7 +76,7 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(thead) {
-  @apply bg-gray-50/80 dark:bg-dark-800/80 backdrop-blur-sm;
+  @apply bg-slate-50 dark:bg-dark-800/90 backdrop-blur-sm;
 }
 
 .table-scroll-container :deep(tbody) {
@@ -85,11 +85,11 @@ onUnmounted(() => {
 
 .table-scroll-container :deep(th) {
   padding: var(--density-table-py, 0.5rem) var(--density-table-px, 0.75rem);
-  @apply text-left text-xs font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
+  @apply text-left text-xs font-medium text-slate-600 dark:text-dark-300 border-b border-slate-200 dark:border-dark-700;
 }
 
 .table-scroll-container :deep(td) {
-  @apply text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+  @apply text-sm text-slate-700 dark:text-gray-300 border-b border-slate-200/90 dark:border-dark-800;
 }
 
 .table-scroll-container :deep(td:not(.table-empty-cell)) {

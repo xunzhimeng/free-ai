@@ -1,29 +1,29 @@
 <template>
-  <div class="card p-4">
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+  <div class="card flex h-full flex-col p-4">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="text-sm font-semibold text-slate-900 dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
       <div
         v-if="showMetricToggle"
-        class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+        class="inline-flex rounded-lg border border-slate-300/80 bg-slate-100 p-0.5 dark:border-dark-600 dark:bg-dark-800"
       >
         <button
           type="button"
-          class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+          class="rounded-md px-2.5 py-1 text-xs font-medium transition-all"
           :class="metric === 'tokens'
-            ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-            : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 dark:bg-dark-700 dark:text-white dark:ring-white/10'
+            : 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-gray-200'"
           @click="emit('update:metric', 'tokens')"
         >
           {{ t('admin.dashboard.metricTokens') }}
         </button>
         <button
           type="button"
-          class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+          class="rounded-md px-2.5 py-1 text-xs font-medium transition-all"
           :class="metric === 'actual_cost'
-            ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-            : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 dark:bg-dark-700 dark:text-white dark:ring-white/10'
+            : 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-gray-200'"
           @click="emit('update:metric', 'actual_cost')"
         >
           {{ t('admin.dashboard.metricActualCost') }}
@@ -33,32 +33,32 @@
     <div v-if="loading" class="flex h-48 items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="h-48 w-48 shrink-0">
+    <div v-else-if="displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-3">
+      <div class="h-36 w-36 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
+      <div class="max-h-48 w-full min-w-0 overflow-auto rounded-lg border border-slate-200 dark:border-dark-700">
         <table class="w-full text-xs">
-          <thead>
-            <tr class="text-gray-500 dark:text-gray-400">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
+          <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm dark:border-dark-700 dark:bg-dark-800/95">
+            <tr class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <th class="whitespace-nowrap px-2.5 py-1.5 text-left">{{ t('admin.dashboard.group') }}</th>
+              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.requests') }}</th>
+              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.tokens') }}</th>
+              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.actual') }}</th>
+              <th v-if="showAccountCost" class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.accountCost') }}</th>
+              <th class="whitespace-nowrap px-2.5 py-1.5 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
           <tbody>
             <template v-for="group in displayGroupStats" :key="group.group_id">
               <tr
-                class="border-t border-gray-100 transition-colors dark:border-dark-700"
-                :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
+                class="border-t border-slate-200/80 transition-colors first:border-t-0 dark:border-dark-700"
+                :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-700/40' : ''"
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
                 <td
-                  class="max-w-[100px] truncate py-1.5 font-medium"
-                  :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
+                  class="max-w-[200px] truncate px-2.5 py-1.5 font-medium"
+                  :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-slate-900 dark:text-white'"
                   :title="group.group_name || String(group.group_id)"
                 >
                   <span class="inline-flex items-center gap-1">
@@ -67,19 +67,19 @@
                     {{ group.group_name || t('admin.dashboard.noGroup') }}
                   </span>
                 </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                   {{ formatNumber(group.requests) }}
                 </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-700 dark:text-gray-300">
                   {{ formatTokens(group.total_tokens) }}
                 </td>
-                <td class="py-1.5 text-right text-green-600 dark:text-green-400">
+                <td class="whitespace-nowrap px-2.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                   ${{ formatCost(group.actual_cost) }}
                 </td>
-                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
+                <td v-if="showAccountCost" class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-orange-600 dark:text-orange-400">
                   ${{ formatCost(group.account_cost) }}
                 </td>
-                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500">
+                <td class="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
                   ${{ formatCost(group.cost) }}
                 </td>
               </tr>
@@ -100,7 +100,7 @@
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      class="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-dark-700 dark:text-gray-400"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -206,7 +206,8 @@ const chartData = computed(() => {
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
         backgroundColor: themeColors.value.series.slice(0, displayGroupStats.value.length),
-        borderWidth: 0
+        borderWidth: 2,
+        borderColor: themeColors.value.surface
       }
     ]
   }

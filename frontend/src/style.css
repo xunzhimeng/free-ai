@@ -10,19 +10,19 @@
   html {
     @apply scroll-smooth antialiased;
     color-scheme: light;
-    /* Default tier: Linear / Stripe Precision Glass */
-    --glass-chrome-bg: rgb(255 255 255 / 0.72);
-    --glass-card-bg: rgb(255 255 255 / 0.78);
-    --glass-popover-bg: rgb(255 255 255 / 0.88);
-    --glass-modal-bg: rgb(255 255 255 / 0.97);
-    --glass-border: rgb(15 23 42 / 0.08);
-    --glass-hairline: rgb(15 23 42 / 0.08);
-    --glass-outline: rgb(255 255 255 / 0.55);
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.92);
-    --glass-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -16px rgb(15 23 42 / 0.14);
-    --glass-shadow-hover: 0 6px 20px -6px rgb(var(--c-primary-600, 13 148 136) / 0.16), 0 18px 42px -18px rgb(15 23 42 / 0.18);
-    --glass-blur: blur(18px) saturate(150%);
-    --glass-card-blur: blur(12px) saturate(135%);
+    /* Default tier: Crisp Modern SaaS (Linear / Stripe Light Mode) */
+    --glass-chrome-bg: rgb(255 255 255 / 0.88);
+    --glass-card-bg: rgb(255 255 255 / 0.98);
+    --glass-popover-bg: rgb(255 255 255 / 0.96);
+    --glass-modal-bg: rgb(255 255 255);
+    --glass-border: rgb(15 23 42 / 0.14);
+    --glass-hairline: rgb(15 23 42 / 0.14);
+    --glass-outline: transparent;
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
+    --glass-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 12px -4px rgb(15 23 42 / 0.08);
+    --glass-shadow-hover: 0 6px 18px -6px rgb(var(--c-primary-600, 13 148 136) / 0.18), 0 10px 24px -10px rgb(15 23 42 / 0.12);
+    --glass-blur: blur(14px) saturate(140%);
+    --glass-card-blur: none;
     --density-card-px: 1.5rem;
     --density-card-py: 1rem;
     --density-card-body-p: 1.5rem;
@@ -35,66 +35,70 @@
 
   .dark {
     color-scheme: dark;
-    --glass-chrome-bg: rgb(10 15 28 / 0.68);
-    --glass-card-bg: rgb(15 23 42 / 0.72);
-    --glass-popover-bg: rgb(15 23 42 / 0.88);
-    --glass-modal-bg: rgb(15 23 42 / 0.96);
-    --glass-border: rgb(255 255 255 / 0.10);
-    --glass-hairline: rgb(255 255 255 / 0.10);
-    --glass-outline: rgb(0 0 0 / 0.35);
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --glass-shadow: 0 1px 3px rgb(0 0 0 / 0.38), 0 16px 40px -18px rgb(0 0 0 / 0.62);
-    --glass-shadow-hover: 0 8px 24px -6px rgb(var(--c-primary-500, 20 184 166) / 0.22), 0 24px 52px -18px rgb(0 0 0 / 0.72);
-    --glass-blur: blur(20px) saturate(155%);
-    --glass-card-blur: blur(12px) saturate(140%);
+    --glass-chrome-bg: rgb(10 15 28 / 0.78);
+    --glass-card-bg: rgb(15 23 42 / 0.92);
+    --glass-popover-bg: rgb(15 23 42 / 0.96);
+    --glass-modal-bg: rgb(15 23 42 / 0.98);
+    --glass-border: rgb(255 255 255 / 0.13);
+    --glass-hairline: rgb(255 255 255 / 0.13);
+    --glass-outline: transparent;
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.09);
+    --glass-shadow: 0 1px 3px rgb(0 0 0 / 0.42), 0 8px 24px -10px rgb(0 0 0 / 0.58);
+    --glass-shadow-hover: 0 8px 22px -6px rgb(var(--c-primary-500, 20 184 166) / 0.24), 0 16px 36px -12px rgb(0 0 0 / 0.68);
+    --glass-blur: blur(16px) saturate(145%);
+    --glass-card-blur: none;
   }
 
   html[data-glass='subtle'] {
-    --glass-chrome-bg: rgb(255 255 255 / 0.86);
-    --glass-card-bg: rgb(255 255 255 / 0.89);
-    --glass-popover-bg: rgb(255 255 255 / 0.94);
-    --glass-modal-bg: rgb(255 255 255 / 0.98);
-    --glass-border: rgb(15 23 42 / 0.08);
-    --glass-hairline: rgb(15 23 42 / 0.08);
+    --glass-chrome-bg: rgb(255 255 255 / 0.90);
+    --glass-card-bg: rgb(255 255 255 / 0.98);
+    --glass-popover-bg: rgb(255 255 255 / 0.97);
+    --glass-modal-bg: rgb(255 255 255);
+    --glass-border: rgb(15 23 42 / 0.14);
+    --glass-hairline: rgb(15 23 42 / 0.14);
+    --glass-outline: transparent;
     --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
     --glass-blur: blur(10px) saturate(125%);
-    --glass-card-blur: blur(6px) saturate(115%);
+    --glass-card-blur: none;
   }
 
   html.dark[data-glass='subtle'] {
-    --glass-chrome-bg: rgb(12 18 32 / 0.82);
-    --glass-card-bg: rgb(15 23 42 / 0.84);
-    --glass-popover-bg: rgb(15 23 42 / 0.92);
-    --glass-modal-bg: rgb(15 23 42 / 0.97);
-    --glass-border: rgb(255 255 255 / 0.09);
-    --glass-hairline: rgb(255 255 255 / 0.09);
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.09);
+    --glass-chrome-bg: rgb(12 18 32 / 0.84);
+    --glass-card-bg: rgb(15 23 42 / 0.94);
+    --glass-popover-bg: rgb(15 23 42 / 0.96);
+    --glass-modal-bg: rgb(15 23 42 / 0.98);
+    --glass-border: rgb(255 255 255 / 0.13);
+    --glass-hairline: rgb(255 255 255 / 0.13);
+    --glass-outline: transparent;
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
     --glass-blur: blur(10px) saturate(125%);
-    --glass-card-blur: blur(6px) saturate(115%);
+    --glass-card-blur: none;
   }
 
   html[data-glass='frosted'] {
-    --glass-chrome-bg: rgb(255 255 255 / 0.72);
-    --glass-card-bg: rgb(255 255 255 / 0.78);
-    --glass-popover-bg: rgb(255 255 255 / 0.88);
-    --glass-modal-bg: rgb(255 255 255 / 0.97);
-    --glass-border: rgb(15 23 42 / 0.08);
-    --glass-hairline: rgb(15 23 42 / 0.08);
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.92);
-    --glass-blur: blur(18px) saturate(150%);
-    --glass-card-blur: blur(12px) saturate(135%);
+    --glass-chrome-bg: rgb(255 255 255 / 0.82);
+    --glass-card-bg: rgb(255 255 255 / 0.90);
+    --glass-popover-bg: rgb(255 255 255 / 0.94);
+    --glass-modal-bg: rgb(255 255 255 / 0.98);
+    --glass-border: rgb(15 23 42 / 0.15);
+    --glass-hairline: rgb(15 23 42 / 0.15);
+    --glass-outline: transparent;
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.90);
+    --glass-blur: blur(14px) saturate(145%);
+    --glass-card-blur: blur(10px) saturate(130%);
   }
 
   html.dark[data-glass='frosted'] {
-    --glass-chrome-bg: rgb(10 15 28 / 0.68);
-    --glass-card-bg: rgb(15 23 42 / 0.72);
-    --glass-popover-bg: rgb(15 23 42 / 0.88);
-    --glass-modal-bg: rgb(15 23 42 / 0.96);
-    --glass-border: rgb(255 255 255 / 0.10);
-    --glass-hairline: rgb(255 255 255 / 0.10);
-    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --glass-blur: blur(20px) saturate(155%);
-    --glass-card-blur: blur(12px) saturate(140%);
+    --glass-chrome-bg: rgb(10 15 28 / 0.72);
+    --glass-card-bg: rgb(15 23 42 / 0.80);
+    --glass-popover-bg: rgb(15 23 42 / 0.92);
+    --glass-modal-bg: rgb(15 23 42 / 0.97);
+    --glass-border: rgb(255 255 255 / 0.14);
+    --glass-hairline: rgb(255 255 255 / 0.14);
+    --glass-outline: transparent;
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.10);
+    --glass-blur: blur(18px) saturate(150%);
+    --glass-card-blur: blur(10px) saturate(135%);
   }
 
   html[data-glass='off'] {
@@ -102,8 +106,8 @@
     --glass-card-bg: rgb(255 255 255);
     --glass-popover-bg: rgb(255 255 255);
     --glass-modal-bg: rgb(255 255 255);
-    --glass-border: rgb(var(--c-neutral-200, 226 232 240));
-    --glass-hairline: rgb(var(--c-neutral-200, 226 232 240));
+    --glass-border: rgb(203 213 225);
+    --glass-hairline: rgb(203 213 225);
     --glass-outline: transparent;
     --glass-highlight: inset 0 0 0 transparent;
     --glass-blur: none;
@@ -115,8 +119,8 @@
     --glass-card-bg: rgb(var(--c-neutral-900, 15 23 42));
     --glass-popover-bg: rgb(var(--c-neutral-900, 15 23 42));
     --glass-modal-bg: rgb(var(--c-neutral-900, 15 23 42));
-    --glass-border: rgb(var(--c-neutral-700, 51 65 85) / 0.85);
-    --glass-hairline: rgb(var(--c-neutral-700, 51 65 85) / 0.75);
+    --glass-border: rgb(var(--c-neutral-700, 51 65 85) / 0.90);
+    --glass-hairline: rgb(var(--c-neutral-700, 51 65 85) / 0.85);
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -126,8 +130,8 @@
       --glass-card-bg: rgb(255 255 255);
       --glass-popover-bg: rgb(255 255 255);
       --glass-modal-bg: rgb(255 255 255);
-      --glass-border: rgb(var(--c-neutral-200, 226 232 240));
-      --glass-hairline: rgb(var(--c-neutral-200, 226 232 240));
+      --glass-border: rgb(203 213 225);
+      --glass-hairline: rgb(203 213 225);
       --glass-outline: transparent;
       --glass-highlight: inset 0 0 0 transparent;
       --glass-blur: none;
@@ -140,8 +144,8 @@
       --glass-card-bg: rgb(var(--c-neutral-900, 15 23 42));
       --glass-popover-bg: rgb(var(--c-neutral-900, 15 23 42));
       --glass-modal-bg: rgb(var(--c-neutral-900, 15 23 42));
-      --glass-border: rgb(var(--c-neutral-700, 51 65 85) / 0.85);
-      --glass-hairline: rgb(var(--c-neutral-700, 51 65 85) / 0.75);
+      --glass-border: rgb(var(--c-neutral-700, 51 65 85) / 0.90);
+      --glass-hairline: rgb(var(--c-neutral-700, 51 65 85) / 0.85);
     }
   }
 
@@ -157,7 +161,7 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 dark:bg-dark-950 dark:text-gray-100;
+    @apply bg-[#e9eef5] text-slate-900 dark:bg-[#070b14] dark:text-slate-100;
     @apply min-h-screen;
   }
 
@@ -228,10 +232,10 @@
 
   .btn-secondary {
     @apply bg-white dark:bg-dark-800;
-    @apply text-gray-700 dark:text-gray-200;
-    @apply border border-gray-200 dark:border-dark-600;
-    @apply shadow-sm hover:bg-gray-50 dark:hover:bg-dark-700;
-    @apply hover:border-gray-300 dark:hover:border-dark-500;
+    @apply text-slate-700 dark:text-gray-200;
+    @apply border border-slate-300 dark:border-dark-600;
+    @apply shadow-[0_1px_2px_rgb(15_23_42/0.05)] hover:bg-slate-50 dark:hover:bg-dark-700;
+    @apply hover:border-slate-400 dark:hover:border-dark-500;
   }
 
   .btn-ghost {
@@ -307,9 +311,10 @@
   .input {
     @apply w-full rounded-xl px-4 py-2.5 text-sm;
     @apply bg-white dark:bg-dark-800;
-    @apply border border-gray-200 dark:border-dark-600;
-    @apply text-gray-900 dark:text-gray-100;
-    @apply placeholder:text-gray-400 dark:placeholder:text-dark-400;
+    @apply border border-slate-300 dark:border-dark-600;
+    @apply text-slate-900 dark:text-gray-100;
+    @apply shadow-[0_1px_2px_rgb(15_23_42/0.04)] hover:border-slate-400 dark:hover:border-dark-500;
+    @apply placeholder:text-slate-400 dark:placeholder:text-dark-400;
     @apply transition-all duration-200;
     @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
     @apply disabled:cursor-not-allowed disabled:bg-gray-100 dark:disabled:bg-dark-900;
@@ -406,7 +411,7 @@
   }
 
   .card-header {
-    @apply border-b border-gray-100/80 dark:border-dark-700/70;
+    @apply border-b border-slate-200 dark:border-dark-700;
     padding: var(--density-card-py) var(--density-card-px);
   }
 
@@ -415,7 +420,7 @@
   }
 
   .card-footer {
-    @apply border-t border-gray-100/80 dark:border-dark-700/70;
+    @apply border-t border-slate-200 dark:border-dark-700;
     padding: var(--density-card-py) var(--density-card-px);
   }
 
@@ -457,7 +462,7 @@
   }
 
   .stat-label {
-    @apply text-sm text-gray-500 dark:text-dark-400;
+    @apply text-sm text-slate-600 dark:text-dark-400;
   }
 
   .stat-trend {
@@ -474,7 +479,7 @@
 
   /* ============ 表格样式 ============ */
   .table-container {
-    @apply overflow-x-auto rounded-xl border border-gray-200 dark:border-dark-700;
+    @apply overflow-x-auto rounded-xl border border-slate-300/80 dark:border-dark-700;
   }
 
   .table {
@@ -484,15 +489,15 @@
   .table th {
     padding: var(--density-table-py) var(--density-table-px);
     @apply text-left font-medium;
-    @apply text-gray-600 dark:text-dark-300;
-    @apply bg-gray-50/80 dark:bg-dark-800/50;
-    @apply border-b border-gray-200/80 dark:border-dark-700/80;
+    @apply text-slate-600 dark:text-dark-300;
+    @apply bg-slate-50 dark:bg-dark-800/70;
+    @apply border-b border-slate-200 dark:border-dark-700;
   }
 
   .table td {
     padding: var(--density-table-py) var(--density-table-px);
-    @apply text-gray-700 dark:text-gray-300;
-    @apply border-b border-gray-100/80 dark:border-dark-800/80;
+    @apply text-slate-700 dark:text-gray-300;
+    @apply border-b border-slate-200/80 dark:border-dark-800;
   }
 
   .table tr:last-child td {
@@ -713,28 +718,28 @@
     @apply border-l-primary-500;
   }
 
-  /* ============ 侧边栏 ============ */
+  /* ============ 侧边栏（独立纯色导航栏，与浅灰画布明确分层） ============ */
   .sidebar {
     @apply fixed inset-y-0 left-0 z-40;
     @apply w-64;
     @apply flex flex-col;
     @apply transition-transform duration-300;
     transition-property: width, transform;
-    background-color: var(--glass-chrome-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border-right: 1px solid var(--glass-hairline);
-    box-shadow: var(--glass-highlight), 12px 0 36px -24px rgb(15 23 42 / 0.16);
+    background-color: #ffffff;
+    border-right: 1px solid rgb(15 23 42 / 0.14);
+    box-shadow: 1px 0 3px rgb(15 23 42 / 0.04);
   }
 
   .dark .sidebar {
-    box-shadow: var(--glass-highlight), 12px 0 42px -22px rgb(0 0 0 / 0.65);
+    background-color: #0b1120;
+    border-right-color: rgb(255 255 255 / 0.10);
+    box-shadow: 4px 0 24px -10px rgb(0 0 0 / 0.65);
   }
 
   .sidebar-header {
     @apply h-16 px-6;
     @apply flex items-center gap-3;
-    @apply border-b border-gray-200/50 dark:border-white/[0.08];
+    @apply border-b border-slate-200 dark:border-white/[0.08];
     transition:
       padding 0.2s ease,
       gap 0.2s ease;
@@ -803,7 +808,7 @@
   .sidebar-section-title {
     @apply mb-2 px-3;
     @apply text-xs font-semibold uppercase tracking-wider;
-    @apply text-gray-400 dark:text-dark-500;
+    @apply text-slate-500 dark:text-dark-400;
   }
 
   /* ============ 页面头部 ============ */
@@ -812,11 +817,11 @@
   }
 
   .page-title {
-    @apply text-2xl font-bold tracking-[-0.025em] text-gray-900 dark:text-white;
+    @apply text-2xl font-bold tracking-[-0.025em] text-slate-900 dark:text-white;
   }
 
   .page-description {
-    @apply mt-1 text-sm text-gray-500 dark:text-dark-400;
+    @apply mt-1 text-sm text-slate-600 dark:text-dark-400;
   }
 
   /* ============ 空状态 ============ */
@@ -1001,12 +1006,12 @@
 .modal-fullscreen { width: 100vw !important; max-width: none !important; height: 100vh !important; max-height: none !important; border-radius: 0 !important; }
 .modal-fullscreen .modal-body { max-height: none !important; }
 
-/* 3-orb static aurora backdrop tuned separately for crisp light canvas and obsidian dark */
+/* 3-orb static aurora backdrop: ultra-subtle in light mode so canvas stays crisp, lush in obsidian dark */
 .bg-mesh-gradient {
   background-image:
-    radial-gradient(ellipse 62% 52% at 10% 6%, rgb(var(--c-primary-500, 20 184 166) / 0.14) 0%, transparent 60%),
-    radial-gradient(ellipse 52% 46% at 90% 10%, rgb(99 102 241 / 0.12) 0%, transparent 58%),
-    radial-gradient(ellipse 58% 48% at 52% 94%, rgb(14 165 233 / 0.10) 0%, transparent 60%);
+    radial-gradient(ellipse 62% 52% at 10% 6%, rgb(var(--c-primary-500, 20 184 166) / 0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 52% 46% at 90% 10%, rgb(99 102 241 / 0.05) 0%, transparent 58%),
+    radial-gradient(ellipse 58% 48% at 52% 94%, rgb(14 165 233 / 0.04) 0%, transparent 60%);
 }
 .dark .bg-mesh-gradient {
   background-image:

@@ -24,8 +24,10 @@ export function useThemeChartColors() {
         cacheRead: color('teal'),
         cacheHitRate: color('violet')
       },
-      text: paletteHex(theme.theme_neutral, isDark.value ? 300 : 600),
-      grid: `${paletteHex(theme.theme_neutral, isDark.value ? 700 : 200)}80`
+      text: paletteHex(theme.theme_neutral, isDark.value ? 300 : 700),
+      grid: `${paletteHex(theme.theme_neutral, isDark.value ? 700 : 300)}${isDark.value ? '99' : 'a8'}`,
+      surface: isDark.value ? '#0f172a' : '#ffffff',
+      areaAlpha: isDark.value ? '2e' : '22'
     }
   })
 }

@@ -153,7 +153,7 @@
             :class="[
               'sticky-header-cell density-cell-y whitespace-nowrap text-left text-xs font-semibold uppercase leading-tight tracking-wider text-[#334155] dark:text-[#E2E8F4]',
               getAdaptivePaddingClass(),
-              { 'cursor-pointer hover:bg-white/70 dark:hover:bg-white/[0.08]': column.sortable },
+              { 'cursor-pointer hover:bg-[var(--v6-sticky-hover-bg)]': column.sortable },
               getStickyColumnClass(column, index),
               column.class
             ]"
@@ -1025,18 +1025,18 @@ defineExpose({
   isolation: isolate;
 }
 
-/* 表头容器，确保在滚动时覆盖表体内容（柔和半透明磨砂，防止滚动穿透） */
+/* 表头容器，100% 不透明背景，彻底杜绝横向/纵向滚动时表头文字穿透 */
 .table-wrapper .table-header {
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: rgba(246, 247, 252, 0.92);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  background-color: var(--v6-sticky-bg, #F6F7FB);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .dark .table-wrapper .table-header {
-  background-color: rgba(34, 38, 56, 0.92);
+  background-color: var(--v6-sticky-bg, #24283A);
 }
 
 /* 表体保持在表头下方 */
@@ -1045,17 +1045,19 @@ defineExpose({
   z-index: 0;
 }
 
-/* 所有表头单元格固定在顶部 */
+/* 所有表头单元格固定在顶部（100% 不透明背景，杜绝粘性列名称/操作穿透） */
 .sticky-header-cell {
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: rgba(246, 247, 252, 0.94);
+  background-color: var(--v6-sticky-bg, #F6F7FB);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--v6-line);
 }
 
 .dark .sticky-header-cell {
-  background-color: rgba(34, 38, 56, 0.94);
+  background-color: var(--v6-sticky-bg, #24283A);
 }
 
 html[data-glass='off'] .table-wrapper .table-header,

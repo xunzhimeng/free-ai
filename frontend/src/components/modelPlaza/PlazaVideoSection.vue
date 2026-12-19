@@ -596,25 +596,40 @@ function modelSupportsDuration(model: VideoPlazaModel, target: number): boolean 
   return meta.discrete.includes(target) || meta.ranges.some(([lo, hi]) => target >= lo && target <= hi)
 }
 
+const FILM_DURATION_ANCHORS = [4, 5, 6, 8, 10, 12, 15, 20, 30, 45, 60]
+const CORE_DURATION_ANCHORS = [5, 10, 15, 30, 45, 60]
+
 const durationFilterOptions = computed(() => {
   if (durationMetaMap.value.size === 0) return []
   const candidates = new Set<number>()
   for (const meta of durationMetaMap.value.values()) {
     for (const sec of meta.discrete) candidates.add(sec)
     for (const [lo, hi] of meta.ranges) {
-      for (const cp of [4, 5, 8, 10, 12, 15, 20, 30, 45, 60]) {
+      for (const cp of CORE_DURATION_ANCHORS) {
         if (cp >= lo && cp <= hi) candidates.add(cp)
       }
     }
   }
-  return [...candidates]
-    .sort((a, b) => a - b)
-    .map((seconds) => ({
-      seconds,
-      count: props.catalog.models.filter((m) => modelSupportsDuration(m, seconds)).length
-    }))
-    .filter((opt) => opt.count > 0)
-    .slice(0, 8)
+  const counts = new Map<number, number>()
+  for (const sec of candidates) {
+    const count = props.catalog.models.filter((m) => modelSupportsDuration(m, sec)).length
+    if (count > 0 || sec === selectedDuration.value) {
+      counts.set(sec, count)
+    }
+  }
+  let sorted = [...counts.keys()].sort((a, b) => a - b)
+  if (sorted.length > 7) {
+    const curated = sorted.filter((s) => FILM_DURATION_ANCHORS.includes(s) || s === selectedDuration.value)
+    if (curated.length > 0) sorted = curated
+  }
+  if (sorted.length > 7) {
+    const core = sorted.filter((s) => CORE_DURATION_ANCHORS.includes(s) || s === selectedDuration.value)
+    sorted = core.length > 0 ? core : sorted.slice(0, 7)
+  }
+  return sorted.map((seconds) => ({
+    seconds,
+    count: counts.get(seconds) ?? 0
+  }))
 })
 
 const hasActiveVideoFilter = computed(
@@ -743,11 +758,17 @@ onUnmounted(() => {
 
 .v6-video-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
   gap: 1rem;
 }
 
-@media (max-width: 460px) {
+@media (max-width: 1180px) {
+  .v6-video-grid {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+}
+
+@media (max-width: 779px) {
   .v6-video-grid {
     grid-template-columns: 1fr;
   }

@@ -47,3 +47,12 @@ func TestApplyMigrationsFS_NonTransactionalMigration_PerfHotReadIndexesDropsInva
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestValidateMigrationExecutionMode_DropIndexNamedCreatedAt(t *testing.T) {
+	nonTx, err := validateMigrationExecutionMode(
+		"435_drop_redundant_usage_logs_indexes_notx.sql",
+		"DROP INDEX CONCURRENTLY IF EXISTS idx_usage_logs_api_key_created_at;\n",
+	)
+	require.NoError(t, err)
+	require.True(t, nonTx)
+}

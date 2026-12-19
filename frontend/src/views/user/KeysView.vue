@@ -136,13 +136,13 @@
 
           <template #cell-key="{ value, row }">
             <span v-if="!value">{{ t('apps.managed') }}</span>
-            <div v-else class="flex items-center gap-2">
+            <div v-else class="flex items-center gap-1">
               <code class="code text-xs">
                 {{ maskApiKey(value) }}
               </code>
               <button
                 @click="copyToClipboard(value, row.id)"
-                class="rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="rounded-lg p-0.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
                 :class="
                   copiedKeyId === row.id
                     ? 'text-green-500'
@@ -162,13 +162,13 @@
           </template>
 
           <template #cell-name="{ value, row }">
-            <div class="flex items-center gap-1.5">
+            <div class="flex max-w-[140px] items-start gap-1 whitespace-normal break-words text-xs leading-snug">
               <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
                 name="shield"
                 size="sm"
-                class="text-blue-500"
+                class="mt-0.5 shrink-0 text-blue-500"
                 :title="t('keys.ipRestrictionEnabled')"
               />
             </div>
@@ -180,12 +180,12 @@
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 :disabled="!row.key"
                 @click="multiGroupEnabled && (row.group_ids?.length ?? 0) > 1 ? editKey(row) : openGroupSelector(row)"
-                class="key-group-control -mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="key-group-control -mx-1.5 -my-1 flex max-w-[175px] cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-left transition-all duration-200 hover:bg-gray-100 dark:hover:bg-dark-700"
                 :title="t('keys.clickToChangeGroup')"
               >
                 <GroupBadge
                   v-if="row.group"
-                  class="key-group-badge"
+                  class="key-group-badge min-w-0 max-w-full whitespace-normal"
                   :truncate="false"
                   :name="row.group.name"
                   :platform="row.group.platform"
@@ -197,13 +197,13 @@
                   :peak-end="row.group.peak_end"
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
-                <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
+                <span v-else class="text-xs text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
                 }}</span>
-                <span v-if="multiGroupEnabled && (row.group_ids?.length ?? 0) > 1" class="key-group-hint text-xs text-primary-600">{{ t('keys.multiGroupCount', { count: row.group_ids.length }) }}</span>
-                <span v-else class="key-group-hint text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
+                <span v-if="multiGroupEnabled && (row.group_ids?.length ?? 0) > 1" class="key-group-hint shrink-0 text-[11px] text-primary-600">{{ t('keys.multiGroupCount', { count: row.group_ids.length }) }}</span>
+                <span v-else class="key-group-hint sr-only">{{ t('keys.selectGroup') }}</span>
                 <svg
-                  class="h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
+                  class="h-3.5 w-3.5 shrink-0 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -278,8 +278,8 @@
           </template>
 
           <template #cell-usage="{ row }">
-            <div class="key-usage-cell text-sm">
-              <div class="flex items-center gap-1.5">
+            <div class="key-usage-cell text-xs leading-snug">
+              <div class="flex items-center gap-1">
                 <span class="key-usage-label text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
                 <span v-if="usageLoading" data-test="usage-pending"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600" />
@@ -428,12 +428,12 @@
 
           <template #cell-expires_at="{ value }">
             <span v-if="value" :class="[
-              'text-sm',
+              'block max-w-[88px] whitespace-normal text-xs leading-tight tabular-nums',
               new Date(value) < new Date() ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-dark-400'
             ]">
               {{ formatDateTime(value) }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
+            <span v-else class="text-xs text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
           </template>
 
           <template #cell-status="{ value }">
@@ -463,19 +463,19 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="block max-w-[88px] whitespace-normal text-xs leading-tight tabular-nums text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
           </template>
 
           <template #cell-actions="{ row }">
             <a v-if="!row.key" href="/settings/app-grants" class="text-[color:var(--v6-brand)] hover:underline">{{ t('apps.grants') }}</a>
-            <div v-else class="flex items-center gap-0.5 whitespace-nowrap">
+            <div v-else class="keys-actions-row flex items-center gap-0.5 whitespace-nowrap">
               <button
                 v-if="isCodexQuickConfigPlatform(row.group?.platform)"
                 type="button"
                 @click="openCodexQuickConfigModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="quick-config-button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-slate-900/[0.06] hover:text-[color:var(--v6-ink)] disabled:opacity-50 dark:hover:bg-white/[0.10]"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-slate-900/[0.06] hover:text-[color:var(--v6-ink)] disabled:opacity-50 dark:hover:bg-white/[0.10]"
                 :title="t('keys.quickConfigure')"
                 :aria-label="t('keys.quickConfigure')"
               >
@@ -488,7 +488,7 @@
                 @click="openUseKeyModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="use-key-button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-emerald-500/10 hover:text-emerald-700 disabled:opacity-50 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-emerald-500/10 hover:text-emerald-700 disabled:opacity-50 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
                 :title="t('keys.useKey')"
                 :aria-label="t('keys.useKey')"
               >
@@ -502,7 +502,7 @@
                 @click="importToCcswitch(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="ccswitch-import-button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-indigo-500/10 hover:text-indigo-700 disabled:opacity-50 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-indigo-500/10 hover:text-indigo-700 disabled:opacity-50 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
                 :title="t('keys.importToCcSwitch')"
                 :aria-label="t('keys.importToCcSwitch')"
               >
@@ -514,7 +514,7 @@
                 @click="importToMagpie(row)"
                 :disabled="publicSettingsLoading"
                 data-testid="magpie-import-button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-sky-500/10 hover:text-sky-700 disabled:opacity-50 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-sky-500/10 hover:text-sky-700 disabled:opacity-50 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
                 :title="t('keys.magpieImport.preview')"
                 :aria-label="t('keys.importToMagpie')"
               >
@@ -526,7 +526,7 @@
                 type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors',
+                  'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors',
                   row.status === 'active'
                     ? 'text-[color:var(--v6-ink-2)] hover:bg-amber-500/10 hover:text-amber-700 dark:hover:bg-amber-500/15 dark:hover:text-amber-300'
                     : 'text-[color:var(--v6-ink-2)] hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300'
@@ -542,7 +542,7 @@
               <button
                 type="button"
                 @click="editKey(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-slate-900/[0.06] hover:text-[color:var(--v6-ink)] dark:hover:bg-white/[0.10]"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-slate-900/[0.06] hover:text-[color:var(--v6-ink)] dark:hover:bg-white/[0.10]"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
               >
@@ -553,7 +553,7 @@
               <button
                 type="button"
                 @click="confirmDelete(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-rose-500/10 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-rose-500/10 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
               >
@@ -2585,6 +2585,45 @@ onUnmounted(() => {
   .keys-page-layout :deep(.layout-section-scrollable) {
     min-height: 14rem;
   }
+
+  .keys-page-layout :deep(th),
+  .keys-page-layout :deep(td:not(.table-empty-cell)) {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+}
+
+/* Keep the jx-guard injected Velai import button aligned with native 24px icon actions
+   even before jx-guard is rebuilt with the matching velai_import.mjs update. */
+.keys-page-layout :deep([data-testid='velai-import-button']) {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 0.5rem;
+  color: var(--v6-ink-2);
+}
+
+.keys-page-layout :deep([data-testid='velai-import-button']:hover) {
+  background-color: rgba(99, 102, 241, 0.1);
+  color: rgb(67, 56, 202);
+}
+
+.keys-page-layout :deep([data-testid='velai-import-button'] > span) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
 }
 
 @media (max-width: 1023px) {
@@ -2646,5 +2685,12 @@ onUnmounted(() => {
 :deep([data-field='current_concurrency'] > div) {
   flex-shrink: 0;
   margin-left: auto;
+}
+</style>
+
+<style>
+.dark .keys-page-layout [data-testid='velai-import-button']:hover {
+  background-color: rgba(99, 102, 241, 0.16);
+  color: rgb(165, 180, 252);
 }
 </style>

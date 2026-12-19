@@ -149,7 +149,7 @@
             @click="emit('select', model)"
           >
             <td class="py-2.5 pl-4 pr-3">
-              <div class="font-semibold text-gray-900 dark:text-white">{{ displayTitle(model.name) }}</div>
+              <div class="font-semibold text-gray-900 dark:text-white">{{ displayTitle(model) }}</div>
               <div class="mt-0.5 flex items-center gap-1">
                 <code class="font-mono text-[11px] text-gray-500 dark:text-dark-400">{{ model.id }}</code>
                 <button
@@ -250,7 +250,7 @@
           <!-- Cleaned Title & Copyable Exact ID -->
           <div>
             <h3 class="text-sm font-semibold leading-snug text-gray-900 dark:text-white">
-              {{ displayTitle(model.name) }}
+              {{ displayTitle(model) }}
             </h3>
             <div class="mt-0.5 flex items-center gap-1">
               <code class="truncate font-mono text-[11px] text-gray-500 dark:text-dark-400">
@@ -347,6 +347,7 @@ import type { PlazaPriceDisplay } from '@/utils/plazaCurrency'
 import {
   VIDEO_CAPABILITIES,
   VIDEO_CAPABILITY_KEYS,
+  buildVideoDisplayTitleMap,
   formatVideoAmount,
   getVideoStartingPrice,
   matchesVideoFilter,
@@ -416,8 +417,10 @@ function capabilityShortLabel(cap: string): string {
   return cap
 }
 
-function displayTitle(name: string): string {
-  return stripVideoTitleHash(name)
+const displayTitleMap = computed(() => buildVideoDisplayTitleMap(props.catalog.models))
+
+function displayTitle(model: VideoPlazaModel): string {
+  return displayTitleMap.value.get(model.id) ?? stripVideoTitleHash(model.name)
 }
 
 const filteredModels = computed(() =>

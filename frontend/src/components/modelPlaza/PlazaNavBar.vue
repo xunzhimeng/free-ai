@@ -8,14 +8,17 @@
       >
         <template v-if="settings">
           <span
-            class="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/[0.08] dark:bg-dark-800 dark:ring-white/10"
+            class="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-gray-900/[0.08] dark:ring-white/10"
+            :class="showLogoImage ? 'bg-white dark:bg-dark-800' : 'bg-gradient-to-br from-primary-600 to-primary-700 text-sm font-bold text-white'"
           >
             <img
-              :src="resolvedLogo"
+              v-if="showLogoImage"
+              :src="siteLogo"
               alt="Logo"
               class="h-full w-full object-contain"
               @error="logoFailed = true"
             />
+            <span v-else aria-hidden="true">{{ siteInitial }}</span>
           </span>
           <span class="truncate text-sm font-semibold tracking-[-0.015em] text-gray-900 dark:text-white">
             {{ siteName }}
@@ -83,7 +86,8 @@ const logoFailed = ref(false)
 watch(siteLogo, () => {
   logoFailed.value = false
 })
-const resolvedLogo = computed(() => (logoFailed.value || !siteLogo.value ? '/logo.svg' : siteLogo.value))
+const showLogoImage = computed(() => Boolean(siteLogo.value) && !logoFailed.value)
+const siteInitial = computed(() => Array.from(siteName.value.trim())[0]?.toUpperCase() || 'A')
 
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/dashboard'))

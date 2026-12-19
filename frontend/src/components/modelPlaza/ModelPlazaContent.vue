@@ -177,34 +177,69 @@
         </button>
       </div>
 
-      <!-- 1-Line Horizontal Jump-to-Group TOC Rail -->
-      <nav
-        v-if="showTocRail"
-        class="scrollbar-hide flex items-center gap-1.5 overflow-x-auto pb-0.5"
-        aria-label="Groups"
-        data-testid="plaza-toc-rail"
-      >
+      <!-- 1-Line Horizontal Jump-to-Group TOC Rail with Fade Masks & Scroll Chevrons -->
+      <div v-if="showTocRail" class="relative flex items-center">
+        <div
+          v-show="tocCanScrollLeft"
+          class="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#f2f5fb] to-transparent dark:from-[#070b14]"
+          aria-hidden="true"
+        ></div>
         <button
-          v-for="g in filteredGroups"
-          :key="`toc-${g.id}`"
+          v-show="tocCanScrollLeft"
           type="button"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-900/[0.08] bg-white/70 px-2.5 py-1 text-[11px] font-medium text-gray-700 transition hover:border-primary-400 hover:text-primary-700 dark:border-white/10 dark:bg-dark-900/55 dark:text-dark-200 dark:hover:border-primary-400/50 dark:hover:text-primary-300"
-          @click="jumpToGroup(g.id)"
+          data-testid="plaza-toc-scroll-left"
+          class="absolute left-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-gray-900/10 bg-white/95 text-gray-600 shadow-sm transition hover:text-gray-900 dark:border-white/15 dark:bg-dark-800/95 dark:text-dark-200 dark:hover:text-white"
+          aria-label="Scroll left"
+          @click="scrollToc(-220)"
         >
-          <span class="max-w-[10rem] truncate">{{ g.name }}</span>
-          <span class="tabular-nums text-gray-400 dark:text-dark-500">{{ g.models.length }}</span>
+          <Icon name="chevronLeft" size="xs" />
         </button>
+
+        <nav
+          ref="tocRef"
+          class="scrollbar-hide flex w-full items-center gap-1.5 overflow-x-auto pb-0.5"
+          aria-label="Groups"
+          data-testid="plaza-toc-rail"
+          @scroll="updateTocScrollState"
+        >
+          <button
+            v-for="g in filteredGroups"
+            :key="`toc-${g.id}`"
+            type="button"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-900/[0.08] bg-white/70 px-2.5 py-1 text-[11px] font-medium text-gray-700 transition hover:border-primary-400 hover:text-primary-700 dark:border-white/10 dark:bg-dark-900/55 dark:text-dark-200 dark:hover:border-primary-400/50 dark:hover:text-primary-300"
+            @click="jumpToGroup(g.id)"
+          >
+            <span class="max-w-[10rem] truncate">{{ g.name }}</span>
+            <span class="tabular-nums text-gray-400 dark:text-dark-500">{{ g.models.length }}</span>
+          </button>
+          <button
+            v-if="showVideoSection && videoCatalog"
+            type="button"
+            data-testid="plaza-toc-video"
+            class="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200/80 bg-sky-50/90 px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300"
+            @click="jumpToVideo"
+          >
+            <Icon name="play" size="xs" class="h-3 w-3" />
+            {{ t('modelPlaza.controls.videoJump', { count: videoModelsCount }) }}
+          </button>
+        </nav>
+
+        <div
+          v-show="tocCanScrollRight"
+          class="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#f2f5fb] to-transparent dark:from-[#070b14]"
+          aria-hidden="true"
+        ></div>
         <button
-          v-if="showVideoSection && videoCatalog"
+          v-show="tocCanScrollRight"
           type="button"
-          data-testid="plaza-toc-video"
-          class="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200/80 bg-sky-50/90 px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300"
-          @click="jumpToVideo"
+          data-testid="plaza-toc-scroll-right"
+          class="absolute right-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-gray-900/10 bg-white/95 text-gray-600 shadow-sm transition hover:text-gray-900 dark:border-white/15 dark:bg-dark-800/95 dark:text-dark-200 dark:hover:text-white"
+          aria-label="Scroll right"
+          @click="scrollToc(220)"
         >
-          <Icon name="play" size="xs" class="h-3 w-3" />
-          {{ t('modelPlaza.controls.videoJump', { count: videoModelsCount }) }}
+          <Icon name="chevronRight" size="xs" />
         </button>
-      </nav>
+      </div>
 
       <!-- LLM Groups Section -->
       <div v-if="showLlmSection" class="space-y-3">
@@ -244,6 +279,7 @@
       <PlazaVideoModelModal
         v-if="hasVideoCatalog"
         :model="selectedVideoModel"
+        :display-title="selectedVideoDisplayTitle"
         :price-display="effectivePriceDisplay"
         @close="selectedVideoModel = null"
       />
@@ -252,7 +288,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { routeLocationKey } from 'vue-router'
 import { marked } from 'marked'
@@ -265,6 +301,7 @@ import PlazaVideoModelModal from './PlazaVideoModelModal.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse, VideoPlazaModel } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
 import { hasPlazaCurrencyRates, type PlazaCurrency, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
+import { buildVideoDisplayTitleMap } from '@/utils/videoImport'
 
 type ModalityTab = 'all' | 'llm' | 'video'
 
@@ -318,6 +355,10 @@ const exchangeRateLabel = computed(() =>
 const videoCatalog = computed(() => props.response?.video_catalog ?? null)
 const videoModelsCount = computed(() => videoCatalog.value?.models?.length ?? 0)
 const hasVideoCatalog = computed(() => videoModelsCount.value > 0)
+const videoDisplayTitleMap = computed(() => buildVideoDisplayTitleMap(videoCatalog.value?.models ?? []))
+const selectedVideoDisplayTitle = computed(() =>
+  selectedVideoModel.value ? videoDisplayTitleMap.value.get(selectedVideoModel.value.id) : undefined
+)
 const llmModelsCount = computed(() =>
   (props.response?.groups ?? []).reduce((sum, g) => sum + g.models.length, 0)
 )
@@ -420,8 +461,39 @@ const filteredGroups = computed(() => {
   )
 })
 
-// Collapse groups after the first 2 by default to eliminate 23,000px monolith scroll.
+// Smart auto-expand: skip empty-price groups (e.g. muse) and open first 2 priced groups by default.
 const expandedOverrides = ref<Record<number, boolean>>({})
+
+function groupHasPricing(g: ModelPlazaGroup): boolean {
+  return g.models.some((m) => {
+    const p = m.pricing
+    if (!p) return false
+    return (
+      (p.input_price != null && p.input_price > 0) ||
+      (p.output_price != null && p.output_price > 0) ||
+      (p.per_request_price != null && p.per_request_price > 0) ||
+      (p.cache_read_price != null && p.cache_read_price > 0) ||
+      (p.cache_write_price != null && p.cache_write_price > 0) ||
+      (p.intervals?.some((iv) =>
+        (iv.input_price != null && iv.input_price > 0) ||
+        (iv.output_price != null && iv.output_price > 0) ||
+        (iv.per_request_price != null && iv.per_request_price > 0)
+      ) ?? false)
+    )
+  })
+}
+
+const defaultExpandedIds = computed<Set<number>>(() => {
+  const groups = filteredGroups.value
+  const priced = groups.filter(groupHasPricing).slice(0, 2).map((g) => g.id)
+  if (priced.length >= 2) return new Set(priced)
+  const chosen = new Set(priced)
+  for (const g of groups) {
+    if (chosen.size >= 2) break
+    chosen.add(g.id)
+  }
+  return chosen
+})
 
 function isGroupExpanded(id: number): boolean {
   if (filterNarrowed.value) {
@@ -430,8 +502,7 @@ function isGroupExpanded(id: number): boolean {
   if (Object.prototype.hasOwnProperty.call(expandedOverrides.value, id)) {
     return expandedOverrides.value[id]
   }
-  const idx = filteredGroups.value.findIndex((g) => g.id === id)
-  return idx >= 0 && idx < 2
+  return defaultExpandedIds.value.has(id)
 }
 
 function setGroupExpanded(id: number, value: boolean) {
@@ -458,6 +529,50 @@ watch(filterNarrowed, () => {
 const showTocRail = computed(
   () => showLlmSection.value && (filteredGroups.value.length > 2 || (showVideoSection.value && videoModelsCount.value > 0))
 )
+
+const tocRef = ref<HTMLElement | null>(null)
+const tocCanScrollLeft = ref(false)
+const tocCanScrollRight = ref(false)
+let tocObserver: ResizeObserver | undefined
+
+function updateTocScrollState() {
+  const el = tocRef.value
+  if (!el) {
+    tocCanScrollLeft.value = false
+    tocCanScrollRight.value = false
+    return
+  }
+  tocCanScrollLeft.value = el.scrollLeft > 4
+  tocCanScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+}
+
+function scrollToc(delta: number) {
+  tocRef.value?.scrollBy({ left: delta, behavior: 'smooth' })
+}
+
+watch([showTocRail, () => filteredGroups.value.length, videoModelsCount], () => {
+  void nextTick(updateTocScrollState)
+})
+
+watch(
+  tocRef,
+  (el) => {
+    tocObserver?.disconnect()
+    tocObserver = undefined
+    void nextTick(() => {
+      updateTocScrollState()
+      if (el && typeof ResizeObserver !== 'undefined') {
+        tocObserver = new ResizeObserver(updateTocScrollState)
+        tocObserver.observe(el)
+      }
+    })
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  tocObserver?.disconnect()
+})
 
 async function jumpToGroup(id: number) {
   setGroupExpanded(id, true)

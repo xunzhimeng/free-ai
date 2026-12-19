@@ -169,6 +169,29 @@ describe('HomeView compact mode', () => {
     expect(wrapper.get('[data-testid="home-video-plaza-link"]').props('to')).toBe('/model-plaza?tab=video')
   })
 
+  it('shows live stat skeleton pills while getModelPlaza is pending and hides them after resolve', async () => {
+    let resolvePlaza: (value: unknown) => void = () => {}
+    getModelPlaza.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePlaza = resolve
+        }),
+    )
+    const wrapper = mountHome({
+      model_plaza_enabled: true,
+      model_plaza_require_auth: false,
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="home-live-stats-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="home-live-stats"]').exists()).toBe(false)
+
+    resolvePlaza({ description: '', groups: [] })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="home-live-stats-skeleton"]').exists()).toBe(false)
+  })
+
   it('links unauthenticated visitors to login', () => {
     expect(compactDestination(mountHome({ compact_home_enabled: true }))).toBe('/login')
   })

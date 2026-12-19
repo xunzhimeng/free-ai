@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoPlazaModel } from '@/api/modelPlaza'
 import {
+  buildVideoDisplayTitleMap,
   buildVideoRequestTemplate,
   buildVideoVelaiImportLink,
   estimateVideoPrice,
@@ -111,5 +112,21 @@ describe('videoImport utilities', () => {
     expect(stripVideoTitleHash('SampleModel · 5C2A00BE4E · Per video')).toBe('SampleModel · Per video')
     expect(stripVideoTitleHash('Clean Title · Auto')).toBe('Clean Title · Auto')
     expect(stripVideoTitleHash('ModelName · 1A2B3C4D5E')).toBe('ModelName')
+  })
+
+  it('disambiguates colliding video display titles using resolution then short tag', () => {
+    const models: VideoPlazaModel[] = [
+      { ...sampleModel, id: 'uniq-1', name: 'Unique · AABBCCDD11 · 按条', resolutions: ['720p'] },
+      { ...sampleModel, id: 'hw-720', name: 'Series · 5C2A00BE4E · 按条', resolutions: ['720p'] },
+      { ...sampleModel, id: 'hw-multi', name: 'Series · 9F1B2C3D4E · 按条', resolutions: ['1080p', '480p'] },
+      { ...sampleModel, id: 'hw-dup-a', name: 'Dup · 1111AAAA99 · 按秒', resolutions: ['720p'] },
+      { ...sampleModel, id: 'hw-dup-b', name: 'Dup · 2222BBBB88 · 按秒', resolutions: ['720p'] }
+    ]
+    const titles = buildVideoDisplayTitleMap(models)
+    expect(titles.get('uniq-1')).toBe('Unique · 按条')
+    expect(titles.get('hw-720')).toBe('Series · 按条 · 720p')
+    expect(titles.get('hw-multi')).toBe('Series · 按条 · 480p–1080p')
+    expect(titles.get('hw-dup-a')).toBe('Dup · 按秒 · 720p · #1111')
+    expect(titles.get('hw-dup-b')).toBe('Dup · 按秒 · 720p · #2222')
   })
 })

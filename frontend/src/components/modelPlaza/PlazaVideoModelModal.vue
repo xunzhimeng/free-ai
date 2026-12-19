@@ -1,7 +1,7 @@
 <template>
   <BaseDialog
     :show="Boolean(model)"
-    :title="model ? displayTitle(model.name) : t('modelPlaza.videoModal.title')"
+    :title="model ? resolvedTitle : t('modelPlaza.videoModal.title')"
     width="extra-wide"
     @close="emit('close')"
   >
@@ -326,6 +326,7 @@ import {
 
 const props = defineProps<{
   model: VideoPlazaModel | null
+  displayTitle?: string
   priceDisplay?: PlazaPriceDisplay
 }>()
 
@@ -346,9 +347,9 @@ const activeTab = ref<'quote' | 'create' | 'python' | 'json'>('quote')
 const copiedKey = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | undefined
 
-function displayTitle(name: string): string {
-  return stripVideoTitleHash(name)
-}
+const resolvedTitle = computed(() =>
+  props.displayTitle || (props.model ? stripVideoTitleHash(props.model.name) : '')
+)
 
 function capabilityLabel(cap: string): string {
   if (Object.prototype.hasOwnProperty.call(VIDEO_CAPABILITY_KEYS, cap)) {

@@ -372,7 +372,7 @@
   }
 
   .glass-card {
-    @apply rounded-2xl transition-all duration-300;
+    @apply rounded-2xl transition-[transform,box-shadow,border-color] duration-200;
     background-color: var(--glass-card-bg);
     backdrop-filter: var(--glass-card-blur);
     -webkit-backdrop-filter: var(--glass-card-blur);
@@ -382,7 +382,7 @@
 
   /* ============ 卡片样式 ============ */
   .card {
-    @apply rounded-2xl border transition-all duration-300;
+    @apply rounded-2xl border transition-[transform,box-shadow,border-color] duration-200;
     background-color: var(--glass-card-bg);
     border-color: var(--glass-hairline);
     box-shadow: var(--glass-highlight), 0 0 0 1px var(--glass-outline), var(--glass-shadow);
@@ -683,7 +683,7 @@
 
   /* ============ Toast 通知 ============ */
   .toast {
-    @apply fixed right-4 top-4 z-[100];
+    @apply fixed right-4 top-[72px] z-[100];
     @apply min-w-[320px] max-w-md;
     @apply rounded-xl shadow-lg;
     @apply border-l-4;

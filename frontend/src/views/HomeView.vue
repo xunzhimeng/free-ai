@@ -158,15 +158,9 @@
 
           <router-link
             :to="isAuthenticated ? dashboardPath : '/login'"
-            class="btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all"
+            class="btn-primary inline-flex h-9 items-center rounded-xl px-3.5 text-xs font-semibold transition-[transform,box-shadow,filter] duration-150 sm:text-sm"
           >
-            <span
-              v-if="isAuthenticated && userInitial"
-              class="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px] font-semibold text-white"
-            >
-              {{ userInitial }}
-            </span>
-            <span>{{ isAuthenticated ? t('home.dashboard') : t('home.login') }}</span>
+            {{ isAuthenticated ? t('home.dashboard') : t('home.login') }}
           </router-link>
         </div>
       </nav>
@@ -215,7 +209,7 @@
               <router-link
                 v-if="showModelPlazaEntry"
                 to="/model-plaza"
-                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 transition hover:-translate-y-0.5 dark:text-white"
+                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 dark:text-white"
               >
                 <Icon name="grid" size="sm" class="text-primary-600 dark:text-primary-400" />
                 {{ t('home.heroModelPlazaCta') }}
@@ -225,7 +219,7 @@
                 v-if="showModelPlazaEntry"
                 to="/model-plaza?tab=video"
                 data-testid="home-video-plaza-link"
-                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl border-indigo-200/70 px-4 py-3 text-sm font-medium text-indigo-800 transition hover:-translate-y-0.5 dark:border-indigo-400/25 dark:text-indigo-200"
+                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl border-indigo-200/70 px-4 py-3 text-sm font-medium text-indigo-800 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 dark:border-indigo-400/25 dark:text-indigo-200"
               >
                 <Icon name="play" size="sm" class="text-indigo-600 dark:text-indigo-300" />
                 {{ t('home.heroVideoCta') }}
@@ -253,6 +247,15 @@
                   <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
                   {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
                 </span>
+              </div>
+              <div
+                v-else-if="plazaLoading"
+                class="flex flex-wrap items-center gap-2.5"
+                data-testid="home-live-stats-skeleton"
+                aria-hidden="true"
+              >
+                <span class="h-[26px] w-24 animate-pulse rounded-full bg-gray-900/[0.06] dark:bg-white/[0.08]"></span>
+                <span class="h-[26px] w-28 animate-pulse rounded-full bg-gray-900/[0.06] dark:bg-white/[0.08]"></span>
               </div>
             </div>
           </div>
@@ -353,7 +356,7 @@
         <!-- 4-Card Equal-Weight Bento Capabilities (cohesive monochrome-accented glass icons) -->
         <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-capabilities">
           <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
+            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
           >
             <div
               class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-primary-500/20 bg-primary-500/10 text-primary-700 transition-transform group-hover:scale-105 dark:border-primary-400/20 dark:bg-primary-400/10 dark:text-primary-300"
@@ -369,7 +372,7 @@
           </div>
 
           <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
+            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
           >
             <div
               class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 transition-transform group-hover:scale-105 dark:border-indigo-400/20 dark:bg-indigo-400/10 dark:text-indigo-300"
@@ -385,7 +388,7 @@
           </div>
 
           <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
+            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
           >
             <div
               class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-gray-300/70 bg-gray-900/[0.05] text-gray-700 transition-transform group-hover:scale-105 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200"
@@ -401,7 +404,7 @@
           </div>
 
           <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1"
+            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
           >
             <div
               class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-gray-300/70 bg-gray-900/[0.05] text-gray-700 transition-transform group-hover:scale-105 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200"
@@ -584,6 +587,7 @@ const isHomeContentUrl = computed(() => {
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const heroProtocol = ref<'llm' | 'video'>('llm')
 const livePlaza = ref<ModelPlazaResponse | null>(null)
+const plazaLoading = ref(false)
 let plazaController: AbortController | undefined
 let isUnmounted = false
 
@@ -600,11 +604,6 @@ const showModelPlazaEntry = computed(
 )
 const isAdmin = computed(() => authStore.isAdmin)
 const dashboardPath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
-const userInitial = computed(() => {
-  const user = authStore.user
-  if (!user || !user.email) return ''
-  return user.email.charAt(0).toUpperCase()
-})
 
 const llmEcosystem = computed(() => [
   { name: t('home.providers.claude'), badge: 'C' },
@@ -671,14 +670,24 @@ function initTheme() {
 }
 
 async function loadPublicPlazaPreview() {
-  if (hasHomeContent.value || compactHomeEnabled.value || !showModelPlazaEntry.value) return
+  if (hasHomeContent.value || compactHomeEnabled.value || !showModelPlazaEntry.value) {
+    plazaLoading.value = false
+    return
+  }
   plazaController?.abort()
-  plazaController = new AbortController()
+  const controller = new AbortController()
+  plazaController = controller
+  plazaLoading.value = true
   try {
-    livePlaza.value = await getModelPlaza({ signal: plazaController.signal })
+    livePlaza.value = await getModelPlaza({ signal: controller.signal })
   } catch {
+    if (plazaController !== controller) return
     // Fail-soft on public landing page: keep static ecosystem chips with zero fabricated prices.
     livePlaza.value = null
+  } finally {
+    if (plazaController === controller && !isUnmounted) {
+      plazaLoading.value = false
+    }
   }
 }
 

@@ -127,6 +127,42 @@ describe('PlazaVideoSection & ModelPlazaContent modality switcher', () => {
     expect(wrapper.get('[data-testid="video-model-card-alpha-sec"]').text()).toContain('¥3.50')
   })
 
+  it('auto-expands first 2 priced groups and skips empty-price groups', () => {
+    const emptyGroup = {
+      id: 1, name: 'muse', description: '', platform: 'openai', subscription_type: 'standard', rate_multiplier: 1,
+      peak_rate_enabled: false, peak_start: '', peak_end: '', peak_rate_multiplier: 1, is_exclusive: false,
+      image_rate_independent: false, image_rate_multiplier: 1, video_rate_independent: false, video_rate_multiplier: 1,
+      long_context_pricing_enabled: false,
+      models: [{ name: 'empty-m', platform: 'openai', pricing: null, official_pricing: null }]
+    }
+    const pricedGroup = (id: number, name: string) => ({
+      ...emptyGroup,
+      id,
+      name,
+      models: [{
+        name: `m-${id}`,
+        platform: 'openai',
+        pricing: { billing_mode: 'token' as const, input_price: 1e-6, output_price: 2e-6, cache_write_price: null, cache_read_price: null, image_input_price: null, image_output_price: null, per_request_price: null, intervals: [] },
+        official_pricing: null
+      }]
+    })
+    const resp: ModelPlazaResponse = {
+      description: '',
+      groups: [emptyGroup, pricedGroup(2, 'alpha'), pricedGroup(3, 'beta'), pricedGroup(4, 'gamma')]
+    }
+    const wrapper = mount(ModelPlazaContent, {
+      props: { response: resp, loading: false },
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en, zh } })],
+        stubs: { PlazaGroupSection: { props: ['group', 'expanded'], template: '<div :data-expanded="String(expanded)" :data-group="group.id" />' }, PlazaFilterBar: true, Icon: true }
+      }
+    })
+    expect(wrapper.get('[data-group="1"]').attributes('data-expanded')).toBe('false')
+    expect(wrapper.get('[data-group="2"]').attributes('data-expanded')).toBe('true')
+    expect(wrapper.get('[data-group="3"]').attributes('data-expanded')).toBe('true')
+    expect(wrapper.get('[data-group="4"]').attributes('data-expanded')).toBe('false')
+  })
+
   it('emits select when clicking a video card', async () => {
     const wrapper = mount(PlazaVideoSection, {
       props: { catalog },

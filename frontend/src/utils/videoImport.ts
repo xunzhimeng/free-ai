@@ -142,16 +142,84 @@ export function buildVideoVelaiImportLink({
   return `velai://import?${query.toString()}`
 }
 
+const HEX_HASH_SEGMENT_RE = /\s*[·・]\s*([0-9A-F]{8,12})(?=\s*(?:[·・]|$))/gi
+
 /**
  * Strip opaque trailing/inline hex hash segments (e.g. "HappyWan · 5C2A00BE4E · 按条"
  * -> "HappyWan · 按条") for readable UI display while preserving exact model.id underneath.
  */
 export function stripVideoTitleHash(name: string): string {
   const cleaned = String(name || '')
-    .replace(/\s*[·・]\s*[0-9A-F]{8,12}(?=\s*(?:[·・]|$))/gi, '')
+    .replace(HEX_HASH_SEGMENT_RE, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s·・]+|[\s·・]+$/g, '')
   return cleaned || String(name || '').trim()
+}
+
+function summarizeVideoResolutions(resolutions: string[]): string {
+  const list = [...new Set((resolutions || []).map((r) => r.trim()).filter(Boolean))]
+  if (list.length === 0) return ''
+  if (list.length === 1) return list[0]
+  const parsed = list.map((r) => {
+    const m = /^(\d+)p$/i.exec(r)
+    return { raw: r, n: m ? Number(m[1]) : NaN }
+  })
+  if (parsed.every((p) => Number.isFinite(p.n))) {
+    parsed.sort((a, b) => a.n - b.n)
+    return `${parsed[0].raw}–${parsed[parsed.length - 1].raw}`
+  }
+  return list.slice(0, 2).join('/')
+}
+
+function shortVideoTag(model: Pick<VideoPlazaModel, 'id' | 'name'>): string {
+  const hashMatch = /[·・]\s*([0-9A-F]{8,12})(?=\s*(?:[·・]|$))/i.exec(model.name || '')
+  if (hashMatch) return `#${hashMatch[1].slice(0, 4).toUpperCase()}`
+  const alnum = String(model.id || '').replace(/[^a-zA-Z0-9]/g, '')
+  if (alnum.length >= 4) return `#${alnum.slice(-4).toUpperCase()}`
+  return alnum ? `#${alnum.toUpperCase()}` : ''
+}
+
+/**
+ * Collision-aware display title builder for live video catalogs.
+ * - Unique stripped title -> stays clean verbatim.
+ * - Colliding stripped titles -> disambiguated by resolution summary (e.g. 720p, 480p–1080p).
+ * - Still colliding -> adds compact 4-char tag (#5C2A) derived from hash/model ID.
+ */
+export function buildVideoDisplayTitleMap(models: VideoPlazaModel[]): Map<string, string> {
+  const byStripped = new Map<string, VideoPlazaModel[]>()
+  for (const m of models) {
+    const stripped = stripVideoTitleHash(m.name)
+    const bucket = byStripped.get(stripped)
+    if (bucket) bucket.push(m)
+    else byStripped.set(stripped, [m])
+  }
+
+  const result = new Map<string, string>()
+  for (const [stripped, bucket] of byStripped) {
+    if (bucket.length === 1) {
+      result.set(bucket[0].id, stripped)
+      continue
+    }
+    const withRes = new Map<string, VideoPlazaModel[]>()
+    for (const m of bucket) {
+      const resLabel = summarizeVideoResolutions(m.resolutions)
+      const candidate = resLabel ? `${stripped} · ${resLabel}` : stripped
+      const group = withRes.get(candidate)
+      if (group) group.push(m)
+      else withRes.set(candidate, [m])
+    }
+    for (const [candidate, resBucket] of withRes) {
+      if (resBucket.length === 1) {
+        result.set(resBucket[0].id, candidate)
+      } else {
+        for (const m of resBucket) {
+          const tag = shortVideoTag(m)
+          result.set(m.id, tag ? `${candidate} · ${tag}` : candidate)
+        }
+      }
+    }
+  }
+  return result
 }
 
 /** Integer cent-unit scaling (0.01 wallet units) to avoid floating-point drift. */

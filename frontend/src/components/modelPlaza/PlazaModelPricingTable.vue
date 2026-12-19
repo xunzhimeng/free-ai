@@ -2,14 +2,14 @@
   <div class="plaza-pricing-table max-h-[70vh] overflow-auto" :style="accentStyle">
     <table class="w-full min-w-[780px] table-auto border-collapse text-sm tabular-nums">
       <colgroup>
-        <col class="w-[29%]" />
+        <col class="w-[27%]" />
         <col class="w-[10%]" />
         <col class="w-[9%]" />
         <col class="w-[15%]" />
         <col class="w-[9%]" />
         <col class="w-[8%]" />
         <col class="w-[12%]" />
-        <col class="w-[8%]" />
+        <col class="w-[10%]" />
       </colgroup>
       <thead class="sticky top-0 z-10 bg-[#f7f9fd] dark:bg-[#0e1526]">
         <tr
@@ -17,11 +17,11 @@
         >
           <th
             rowspan="2"
-            class="border-r border-gray-100 py-2.5 pl-5 pr-4 text-left align-middle dark:border-dark-700/60"
+            class="whitespace-nowrap border-r border-gray-100 py-2.5 pl-5 pr-4 text-left align-middle dark:border-dark-700/60"
           >
             {{ t('modelPlaza.table.model') }}
           </th>
-          <th colspan="3" class="pz-bg pt-2 text-center">
+          <th colspan="3" class="pz-bg whitespace-nowrap pt-2 text-center">
             <div class="pz-title border-b pb-2 font-semibold">
               {{ t(effectiveRate > 1 ? 'modelPlaza.table.paidPriceByRate' : 'modelPlaza.table.paidPrice') }} · {{ paidCurrencyLabel }}
               <span v-if="hasTokenPricing" class="pz-unit ml-1 normal-case font-normal">{{ t('modelPlaza.table.unitPerMillion') }}</span>
@@ -29,7 +29,7 @@
           </th>
           <th
             colspan="3"
-            class="border-l border-gray-100 pt-2 text-center dark:border-dark-700/60"
+            class="whitespace-nowrap border-l border-gray-100 pt-2 text-center dark:border-dark-700/60"
           >
             <div class="border-b border-gray-200 pb-2 text-gray-400 dark:border-dark-600 dark:text-dark-500">
               {{ t('modelPlaza.table.officialPrice') }} · {{ officialCurrencyLabel }}
@@ -38,7 +38,7 @@
           </th>
           <th
             rowspan="2"
-            class="border-l border-gray-100 py-2.5 pl-3 pr-5 text-right align-middle dark:border-dark-700/60"
+            class="whitespace-nowrap border-l border-gray-100 py-2.5 pl-3 pr-5 text-right align-middle dark:border-dark-700/60"
           >
             {{ t('modelPlaza.table.rate') }}
           </th>
@@ -46,14 +46,14 @@
         <tr
           class="border-b border-gray-200 text-left text-[11px] font-medium uppercase leading-4 tracking-wide text-gray-400 dark:border-dark-700 dark:text-dark-500"
         >
-          <th class="pz-bg px-3 py-2 font-medium">{{ t('modelPlaza.table.input') }}</th>
-          <th class="pz-bg px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
-          <th class="pz-bg px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
-          <th class="border-l border-gray-100 px-3 py-2 font-medium dark:border-dark-700/60">
+          <th class="pz-bg whitespace-nowrap px-3 py-2 font-medium">{{ t('modelPlaza.table.input') }}</th>
+          <th class="pz-bg whitespace-nowrap px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
+          <th class="pz-bg whitespace-nowrap px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
+          <th class="whitespace-nowrap border-l border-gray-100 px-3 py-2 font-medium dark:border-dark-700/60">
             {{ t('modelPlaza.table.input') }}
           </th>
-          <th class="px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
-          <th class="px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
+          <th class="whitespace-nowrap px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
+          <th class="whitespace-nowrap px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -128,7 +128,7 @@
             </div>
             <div
               v-if="basePriceMultipliers.get(m)?.length"
-              class="mt-1 flex flex-wrap items-center gap-1 text-[10px] leading-4"
+              class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] leading-tight"
               data-base-price-multipliers
               :title="`${t(effectiveRate > 1 ? 'modelPlaza.table.basePriceMultiplierBasisByRate' : 'modelPlaza.table.basePriceMultiplierBasis')} — ${t('modelPlaza.table.basePriceMultiplierHint')}`"
             >
@@ -136,7 +136,7 @@
               <span
                 v-for="adjustment in basePriceMultipliers.get(m)"
                 :key="adjustment.field"
-                class="whitespace-nowrap rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"
+                class="whitespace-nowrap rounded bg-amber-500/10 px-1.5 py-[1px] text-[10px] leading-tight text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"
                 :data-price-field="adjustment.field"
               >
                 {{ t(`modelPlaza.table.basePriceFields.${adjustment.field}`) }} {{ multiplierText(adjustment) }}×

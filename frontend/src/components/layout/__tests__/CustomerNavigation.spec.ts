@@ -54,18 +54,33 @@ describe('customer navigation rendered behavior', () => {
       }
     }
   })
-  it('exposes video history in the default-collapsed user tools section and auto-expands on visit', async () => {
-    const router = await setup(false, true)
+  it('elevates video tasks into the open workspace section while keeping tools collapsed', async () => {
+    await setup(true, true)
     const toolsToggle = wrapper!.get('[data-customer-section="connect"] button')
     expect(toolsToggle.attributes('aria-expanded')).toBe('false')
-    expect(paths()).toContain('/video-tasks')
-    expect(wrapper!.get('a[href="/video-tasks"]').text()).toContain('视频任务')
-    await router.push('/video-tasks')
-    await flushPromises()
-    expect(toolsToggle.attributes('aria-expanded')).toBe('true')
+    const videoLink = wrapper!.get('[data-customer-section="workspace"] a[href="/video-tasks"]')
+    expect(videoLink.text()).toContain('视频任务')
     fixture.auth.isAdmin = true
     await flushPromises()
     expect(paths()).not.toContain('/video-tasks')
+  })
+  it('shows model plaza in workspace when enabled and elevates custom admin menus beside proxies', async () => {
+    fixture.app.cachedPublicSettings.model_plaza_enabled = true
+    await setup(true, true)
+    expect(wrapper!.get('[data-customer-section="workspace"] a[href="/model-plaza?embedded=1"]').exists()).toBe(true)
+
+    fixture.auth.isAdmin = true
+    fixture.admin.customMenuItems = [
+      { id: 'jixu-video', label: '视频管理', visibility: 'admin', sort_order: 1, icon_svg: '' },
+    ]
+    await flushPromises()
+    const adminPaths = paths()
+    const proxyIdx = adminPaths.indexOf('/admin/proxies')
+    const customIdx = adminPaths.indexOf('/custom/jixu-video')
+    const settingsIdx = adminPaths.indexOf('/admin/settings')
+    expect(proxyIdx).toBeGreaterThan(-1)
+    expect(customIdx).toBe(proxyIdx + 1)
+    expect(customIdx).toBeLessThan(settingsIdx)
   })
   it('uses the configured documentation URL and rejects unsafe schemes', async () => {
     await setup()

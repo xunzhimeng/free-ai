@@ -1184,7 +1184,7 @@ var ProviderSet = wire.NewSet(
 	NewChannelService,
 	wire.Bind(new(ChannelCacheInvalidator), new(*ChannelService)),
 	NewModelPricingResolver,
-	NewModelPlazaService,
+	ProvideModelPlazaService,
 	ProvideContentModerationService,
 	NewAffiliateService,
 	ProvidePaymentConfigService,
@@ -1416,6 +1416,24 @@ func ProvideGeminiMessagesCompatService(accountRepo AccountRepository, groupRepo
 	upstream HTTPUpstream, antigravity *AntigravityGatewayService, cfg *config.Config, openAI *OpenAIGatewayService) *GeminiMessagesCompatService {
 	s := NewGeminiMessagesCompatService(accountRepo, groupRepo, cache, snapshot, tokens, limits, upstream, antigravity, cfg)
 	s.upstreamBridge = openAI
+	return s
+}
+
+// ProvideModelPlazaService wires ModelPlazaService with the production 60s
+// base-catalog cache and the optional read-only video catalog reader while
+// keeping NewModelPlazaService uncached for direct unit tests.
+func ProvideModelPlazaService(
+	channelRepo ChannelRepository,
+	groupRepo GroupRepository,
+	pricingService *PricingService,
+	billingService *BillingService,
+	resolver *ModelPricingResolver,
+	gatewayService *GatewayService,
+	videoCatalog VideoCatalogReader,
+) *ModelPlazaService {
+	s := NewModelPlazaService(channelRepo, groupRepo, pricingService, billingService, resolver, gatewayService)
+	s.SetCacheTTL(defaultModelPlazaCacheTTL)
+	s.SetVideoCatalogReader(videoCatalog)
 	return s
 }
 

@@ -3,8 +3,8 @@ import type { ApiKey } from '@/types'
 // Adapted from kiss-kedaya/sub2api 7c17e8a01fcdd2cb2afcc2137269a91f6e57133d:
 // choose a client, then a user's Key, then configure it. Protocol support stays
 // with this fork's UseKeyModal and CC Switch adapter; no imported model catalog.
-export type ConnectClient = 'claude' | 'codex' | 'gemini' | 'ccswitch'
-export const CONNECT_CLIENTS: ConnectClient[] = ['claude', 'codex', 'gemini', 'ccswitch']
+export type ConnectClient = 'claude' | 'codex' | 'gemini' | 'ccswitch' | 'video'
+export const CONNECT_CLIENTS: ConnectClient[] = ['claude', 'codex', 'gemini', 'ccswitch', 'video']
 
 export function isConnectKeyUsable(key: ApiKey, now = Date.now()): boolean {
   return key.status === 'active' && !!key.key?.trim() && !!key.group &&
@@ -16,6 +16,10 @@ export function isConnectKeyUsable(key: ApiKey, now = Date.now()): boolean {
 export function supportsConnectClient(key: ApiKey, client: ConnectClient): boolean {
   const platform = key.group?.platform
   if (!platform || platform === 'typesafe') return false
+  if (client === 'video') {
+    // Dedicated video sidecar groups use platform='openai'; also allow minimax video keys.
+    return platform === 'openai' || platform === 'minimax'
+  }
   if (client === 'ccswitch') {
     // The existing adapter only defines explicit endpoints for these platforms.
     return ['anthropic', 'openai', 'gemini', 'antigravity', 'grok'].includes(platform)

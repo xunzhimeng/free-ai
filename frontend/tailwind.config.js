@@ -52,7 +52,7 @@ export default {
         'gradient-glass':
           'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
         'mesh-gradient':
-          'radial-gradient(at 40% 20%, rgb(var(--c-primary-500) / 0.12) 0px, transparent 50%), radial-gradient(at 80% 0%, rgb(var(--c-primary-400) / 0.08) 0px, transparent 50%), radial-gradient(at 0% 50%, rgb(var(--c-primary-500) / 0.08) 0px, transparent 50%)'
+          'radial-gradient(at 14% 12%, rgb(var(--c-primary-500) / 0.18) 0px, transparent 46%), radial-gradient(at 86% 10%, rgb(139 92 246 / 0.15) 0px, transparent 44%), radial-gradient(at 52% 90%, rgb(6 182 212 / 0.14) 0px, transparent 50%)'
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out',

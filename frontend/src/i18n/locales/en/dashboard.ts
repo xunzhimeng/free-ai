@@ -934,6 +934,74 @@ export default {
     nav: {
       login: 'Sign In',
       backToDashboard: 'Back to Console'
+    },
+    modalities: {
+      label: 'Modality',
+      all: 'All',
+      llm: 'Language Models',
+      video: 'Video Generation'
+    },
+    video: {
+      sectionTitle: 'Video Generation Models',
+      sectionSubtitle: 'Unified /v1/quote and /v1/videos API with exact pre-flight pricing estimates',
+      familyLabel: 'Family',
+      capabilityLabel: 'Capability',
+      billingLabel: 'Billing',
+      searchPlaceholder: 'Search video models, ID or family',
+      all: 'All',
+      unitSecond: 'Per second',
+      unitGeneration: 'Per video',
+      unitSuffixSecond: 's',
+      unitSuffixGeneration: 'video',
+      startingFrom: 'From',
+      liveQuote: 'Live quote',
+      estimateAndUse: 'Estimate & API',
+      copyId: 'Copy model ID',
+      copied: 'Copied',
+      noMatch: 'No video models match your filters',
+      empty: 'No video models available',
+      modelCount: '{count} models',
+      capabilities: {
+        text: 'Text to Video',
+        image: 'Image to Video',
+        frames: 'First/Last Frame',
+        reference: 'Reference Video'
+      },
+      capabilitiesShort: {
+        text: 'Text',
+        image: 'Image',
+        frames: 'Frames',
+        reference: 'Ref'
+      }
+    },
+    videoModal: {
+      title: 'Video Estimator & API',
+      estimatorTitle: 'Price Estimator',
+      mode: 'Generation mode',
+      resolution: 'Resolution',
+      duration: 'Duration (seconds)',
+      aspectRatio: 'Aspect ratio',
+      referenceDuration: 'Reference video duration (s)',
+      referenceRequired: 'Required for this model',
+      referenceOptional: '0 if no reference video',
+      baseCost: 'Base charge',
+      referenceSurcharge: 'Reference surcharge',
+      totalEstimate: 'Estimated total',
+      walletUnitNote: 'Unit: wallet credits (scaled by site display settings when configured)',
+      estimateUnavailable: 'Exact estimate unavailable for this combination — call POST /v1/quote for live pricing.',
+      apiTitle: 'API & Desktop Import',
+      tabJson: 'JSON',
+      tabQuote: 'Quote cURL',
+      tabCreate: 'Create cURL',
+      tabPython: 'Python',
+      copySnippet: 'Copy snippet',
+      copied: 'Copied',
+      velaiHint: 'Want one-click setup in Velai Pro? Open Connect Hub with your active video API key.',
+      openConnectHub: 'Open Connect Hub',
+      viewVideoTasks: 'Video Tasks',
+      templateUnavailable: 'Adjust parameters to match this model’s constraints to generate a payload.',
+      promptDefault: 'A serene sunrise over coastal cliffs, slow cinematic camera movement',
+      idempotencyNote: 'Always send a unique Idempotency-Key header with POST /v1/videos to prevent duplicate billing.'
     }
   },
 

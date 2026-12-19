@@ -6,7 +6,11 @@
       <p class="mt-1.5 text-sm text-gray-500 dark:text-dark-400">{{ t('modelPlaza.description') }}</p>
     </div>
 
-    <div v-if="!loading && !error && response" class="rounded-2xl border border-gray-100 bg-white px-5 py-4 dark:border-dark-700 dark:bg-dark-800/50" data-testid="plaza-currency">
+    <div
+      v-if="!loading && !error && response"
+      class="glass-card rounded-2xl px-5 py-4"
+      data-testid="plaza-currency"
+    >
       <div v-if="priceDisplay" class="flex flex-wrap items-center justify-between gap-3">
         <span class="text-sm font-medium text-gray-700 dark:text-dark-200">{{ t('modelPlaza.currency.customerLabel', { currency: priceDisplay.settings.customer_currency }) }}</span>
         <span class="text-xs text-gray-500 dark:text-dark-400">{{ t('modelPlaza.currency.reference', { rate: exchangeRateLabel }) }}</span>
@@ -19,7 +23,7 @@
     <!-- 全局价格说明(管理员配置,Markdown) -->
     <div
       v-if="descriptionHtml"
-      class="plaza-description rounded-2xl border border-gray-100 bg-white px-5 py-4 text-sm shadow-card dark:border-dark-700/50 dark:bg-dark-800/50"
+      class="plaza-description glass-card rounded-2xl px-5 py-4 text-sm"
       v-html="descriptionHtml"
     ></div>
 
@@ -43,46 +47,110 @@
       {{ t('modelPlaza.loadFailed') }}
     </div>
     <template v-else>
-      <!-- 筛选区:平台 → 分组 → 倍率 -->
-      <PlazaFilterBar
-        :platforms="platforms"
-        :groups="groupOptions"
-        :rates="rates"
-        :platform="selectedPlatform"
-        :group-id="selectedGroupId"
-        :rate="selectedRate"
-        :search="searchQuery"
-        @update:platform="selectedPlatform = $event"
-        @update:group-id="selectedGroupId = $event"
-        @update:rate="selectedRate = $event"
-        @update:search="searchQuery = $event"
-      />
-
-      <!-- 分组分节的模型清单(默认按生效倍率升序) -->
-      <div v-if="filteredGroups.length > 0" class="space-y-5">
-        <PlazaGroupSection v-for="g in filteredGroups" :key="g.id" :group="g" :price-display="priceDisplay" />
-      </div>
+      <!-- Glass Modality Switcher (auto-hidden when no video models exist) -->
       <div
-        v-else
-        class="rounded-2xl border border-dashed border-gray-300 px-5 py-12 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
+        v-if="hasVideoCatalog"
+        class="glass-card inline-flex flex-wrap items-center gap-1 rounded-2xl p-1.5"
+        role="tablist"
+        :aria-label="t('modelPlaza.modalities.label')"
+        data-testid="plaza-modality-switcher"
       >
-        {{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}
+        <button
+          v-for="tab in modalityTabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeModality === tab.id"
+          :data-testid="`plaza-tab-${tab.id}`"
+          class="inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-medium transition"
+          :class="
+            activeModality === tab.id
+              ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-sm shadow-primary-500/25'
+              : 'text-gray-600 hover:bg-white/60 hover:text-gray-900 dark:text-dark-300 dark:hover:bg-dark-700/60 dark:hover:text-white'
+          "
+          @click="activeModality = tab.id"
+        >
+          <span>{{ tab.label }}</span>
+          <span
+            class="rounded-full px-1.5 py-0.5 text-[11px] tabular-nums"
+            :class="
+              activeModality === tab.id
+                ? 'bg-white/20 text-white'
+                : 'bg-gray-200/70 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
+            "
+          >
+            {{ tab.count }}
+          </span>
+        </button>
       </div>
+
+      <!-- 语言模型区 -->
+      <div v-if="showLlmSection" class="space-y-5">
+        <!-- 筛选区:平台 → 分组 → 倍率 -->
+        <PlazaFilterBar
+          :platforms="platforms"
+          :groups="groupOptions"
+          :rates="rates"
+          :platform="selectedPlatform"
+          :group-id="selectedGroupId"
+          :rate="selectedRate"
+          :search="searchQuery"
+          @update:platform="selectedPlatform = $event"
+          @update:group-id="selectedGroupId = $event"
+          @update:rate="selectedRate = $event"
+          @update:search="searchQuery = $event"
+        />
+
+        <!-- 分组分节的模型清单(默认按生效倍率升序) -->
+        <div v-if="filteredGroups.length > 0" class="space-y-5">
+          <PlazaGroupSection v-for="g in filteredGroups" :key="g.id" :group="g" :price-display="priceDisplay" />
+        </div>
+        <div
+          v-else
+          class="rounded-2xl border border-dashed border-gray-300 px-5 py-12 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
+        >
+          {{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}
+        </div>
+      </div>
+
+      <!-- 视频生成模型区 -->
+      <div
+        v-if="showVideoSection && videoCatalog"
+        :class="{ 'border-t border-gray-200/60 pt-6 dark:border-white/10': showLlmSection }"
+      >
+        <PlazaVideoSection
+          :catalog="videoCatalog"
+          :price-display="priceDisplay"
+          @select="selectedVideoModel = $event"
+        />
+      </div>
+
+      <PlazaVideoModelModal
+        v-if="hasVideoCatalog"
+        :model="selectedVideoModel"
+        :price-display="priceDisplay"
+        @close="selectedVideoModel = null"
+      />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { routeLocationKey } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import Icon from '@/components/icons/Icon.vue'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
-import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
+import PlazaVideoSection from './PlazaVideoSection.vue'
+import PlazaVideoModelModal from './PlazaVideoModelModal.vue'
+import type { ModelPlazaGroup, ModelPlazaResponse, VideoPlazaModel } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
 import { hasPlazaCurrencyRates, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
+
+type ModalityTab = 'all' | 'llm' | 'video'
 
 const props = defineProps<{
   response: ModelPlazaResponse | null
@@ -94,6 +162,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const authStore = useAuthStore()
+const route = inject(routeLocationKey, null)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 const priceDisplay = computed<PlazaPriceDisplay | undefined>(() => {
@@ -103,6 +172,46 @@ const priceDisplay = computed<PlazaPriceDisplay | undefined>(() => {
   return { usdToCny: usdToCny!, settings: settings! }
 })
 const exchangeRateLabel = computed(() => priceDisplay.value?.usdToCny.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 }))
+
+const videoCatalog = computed(() => props.response?.video_catalog ?? null)
+const videoModelsCount = computed(() => videoCatalog.value?.models?.length ?? 0)
+const hasVideoCatalog = computed(() => videoModelsCount.value > 0)
+const llmModelsCount = computed(() =>
+  (props.response?.groups ?? []).reduce((sum, g) => sum + g.models.length, 0)
+)
+
+const initialTabFromRoute = (): ModalityTab => {
+  const tab = route?.query?.tab
+  if (tab === 'video' || tab === 'llm' || tab === 'all') return tab
+  return 'all'
+}
+
+const activeModality = ref<ModalityTab>(initialTabFromRoute())
+const selectedVideoModel = ref<VideoPlazaModel | null>(null)
+
+watch(
+  () => route?.query?.tab,
+  (tab) => {
+    if (tab === 'video' || tab === 'llm' || tab === 'all') {
+      activeModality.value = tab
+    }
+  }
+)
+
+watch(hasVideoCatalog, (hasVideo) => {
+  if (!hasVideo && activeModality.value === 'video') {
+    activeModality.value = 'all'
+  }
+})
+
+const modalityTabs = computed(() => [
+  { id: 'all' as const, label: t('modelPlaza.modalities.all'), count: llmModelsCount.value + videoModelsCount.value },
+  { id: 'llm' as const, label: t('modelPlaza.modalities.llm'), count: llmModelsCount.value },
+  { id: 'video' as const, label: t('modelPlaza.modalities.video'), count: videoModelsCount.value }
+])
+
+const showLlmSection = computed(() => !hasVideoCatalog.value || activeModality.value !== 'video')
+const showVideoSection = computed(() => hasVideoCatalog.value && activeModality.value !== 'llm')
 
 const selectedPlatform = ref<string>('all')
 const selectedGroupId = ref<number | 'all'>('all')

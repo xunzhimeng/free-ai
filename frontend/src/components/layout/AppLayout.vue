@@ -1,8 +1,12 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-dark-950"
+  <div class="min-h-screen bg-[#f4f7fc] dark:bg-[#070b14]"
     :class="{ 'customer-layout': !isAdmin }">
-    <!-- Background Decoration -->
-    <div v-if="isAdmin" class="pointer-events-none fixed inset-0 bg-mesh-gradient"></div>
+    <!-- Background Decoration (shared static GPU dual-orb mesh for admin & customer) -->
+    <div
+      class="pointer-events-none fixed inset-0 bg-mesh-gradient"
+      :class="{ 'customer-mesh': !isAdmin }"
+      aria-hidden="true"
+    ></div>
 
     <!-- Sidebar -->
     <AppSidebar />
@@ -16,7 +20,7 @@
       <AppHeader />
 
       <!-- Main Content -->
-      <main class="p-4 md:p-6 lg:p-8">
+      <main class="p-4 md:p-[var(--density-main-p,1.5rem)] lg:p-7">
         <slot />
       </main>
     </div>

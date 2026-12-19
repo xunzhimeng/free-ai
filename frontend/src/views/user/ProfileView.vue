@@ -48,7 +48,153 @@
       <ProfileTotpCard />
       <ProfilePasskeyCard :enabled="passkeyEnabled" />
 
-      <div class="card divide-y divide-gray-100 dark:divide-dark-700" data-testid="profile-quick-links">
+      <section class="card p-6" data-testid="profile-appearance-card">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-500/[0.12] text-primary-700 dark:bg-primary-400/15 dark:text-primary-300">
+              <Icon name="sparkles" size="sm" />
+            </div>
+            <div>
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ isZh ? '外观与个性化' : 'Appearance & Personalization' }}
+              </h2>
+              <p class="text-xs text-gray-500 dark:text-dark-400">
+                {{ isZh ? '仅保存在当前浏览器，可随时恢复站点默认主题。' : 'Saved locally in this browser. Reset any time.' }}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-testid="profile-theme-reset"
+            @click="resetPersonalPreferences"
+          >
+            <Icon name="refresh" size="xs" />
+            {{ isZh ? '恢复站点默认' : 'Reset defaults' }}
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <fieldset>
+            <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">
+              {{ isZh ? '主题色' : 'Accent color' }}
+            </legend>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="inline-flex min-h-9 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all"
+                :class="preset === null
+                  ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:border-primary-400/50 dark:bg-primary-400/15 dark:text-primary-300'
+                  : 'border-gray-200/80 text-gray-700 hover:bg-gray-900/[0.04] dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.06]'"
+                @click="setPreset(null)"
+              >
+                {{ isZh ? '跟随站点' : 'Site default' }}
+              </button>
+              <button
+                v-for="item in THEME_PRESETS"
+                :key="item.id"
+                type="button"
+                class="inline-flex min-h-9 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all"
+                :class="preset === item.id
+                  ? 'bg-primary-500/10 text-gray-900 shadow-sm dark:bg-primary-400/15 dark:text-white'
+                  : 'border-gray-200/80 text-gray-700 hover:bg-gray-900/[0.04] dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.06]'"
+                :style="{ borderColor: preset === item.id ? presetSwatch(item) : undefined }"
+                :data-testid="`profile-preset-${item.id}`"
+                @click="setPreset(item.id)"
+              >
+                <span class="h-3 w-3 shrink-0 rounded-full" :style="{ background: presetSwatch(item) }" aria-hidden="true" />
+                {{ isZh ? item.zh : item.en }}
+              </button>
+            </div>
+          </fieldset>
+
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <fieldset>
+              <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">
+                {{ isZh ? '明暗模式' : 'Color mode' }}
+              </legend>
+              <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+                <button
+                  v-for="mode in modeOptions"
+                  :key="mode.id"
+                  type="button"
+                  class="rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
+                  :class="modePreference === mode.id
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                    : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+                  @click="setColorMode(mode.id)"
+                >
+                  {{ isZh ? mode.zh : mode.en }}
+                </button>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">
+                {{ isZh ? '玻璃质感' : 'Glass surface' }}
+              </legend>
+              <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+                <button
+                  v-for="option in glassOptions"
+                  :key="option.id"
+                  type="button"
+                  class="rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
+                  :class="glassIntensity === option.id
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                    : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+                  :data-testid="`profile-glass-${option.id}`"
+                  @click="setGlassIntensity(option.id)"
+                >
+                  {{ isZh ? option.zh : option.en }}
+                </button>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">
+                {{ isZh ? '信息密度' : 'Density' }}
+              </legend>
+              <div class="grid grid-cols-2 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+                <button
+                  v-for="option in densityOptions"
+                  :key="option.id"
+                  type="button"
+                  class="rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
+                  :class="density === option.id
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                    : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+                  :data-testid="`profile-density-${option.id}`"
+                  @click="setDensity(option.id)"
+                >
+                  {{ isZh ? option.zh : option.en }}
+                </button>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">
+                {{ isZh ? '圆角' : 'Radius' }}
+              </legend>
+              <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+                <button
+                  v-for="option in radiusOptions"
+                  :key="option.id"
+                  type="button"
+                  class="rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
+                  :class="radius === option.id
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                    : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+                  @click="setRadius(option.id)"
+                >
+                  {{ isZh ? option.zh : option.en }}
+                </button>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+      </section>
+
+      <div class="card divide-y divide-gray-100/80 dark:divide-dark-700/70" data-testid="profile-quick-links">
         <router-link
           to="/settings/app-grants"
           class="flex items-center justify-between gap-3 px-6 py-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800/60"
@@ -87,10 +233,42 @@ import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.v
 import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard.vue'
 import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard.vue'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
+import { THEME_PRESETS, useSiteColorMode, useSiteTheme } from '@/composables/useSiteTheme'
+import { paletteHex } from '@/theme/palettes'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => (locale?.value ?? 'zh').startsWith('zh'))
+const {
+  preset, setPreset,
+  glassIntensity, setGlassIntensity,
+  density, setDensity,
+  radius, setRadius,
+  resetPersonalPreferences
+} = useSiteTheme()
+const { preference: modePreference, setPreference: setColorMode } = useSiteColorMode()
+const modeOptions = [
+  { id: 'light', zh: '浅色', en: 'Light' },
+  { id: 'dark', zh: '深色', en: 'Dark' },
+  { id: 'system', zh: '系统', en: 'System' }
+] as const
+const glassOptions = [
+  { id: 'off', zh: '关闭', en: 'Off' },
+  { id: 'subtle', zh: '轻柔', en: 'Subtle' },
+  { id: 'frosted', zh: '磨砂', en: 'Frosted' }
+] as const
+const densityOptions = [
+  { id: 'comfortable', zh: '舒适', en: 'Comfy' },
+  { id: 'compact', zh: '紧凑', en: 'Dense' }
+] as const
+const radiusOptions = [
+  { id: 0.25, zh: '方', en: 'S' },
+  { id: 0.375, zh: '中', en: 'M' },
+  { id: 0.5, zh: '圆', en: 'L' }
+] as const
+const presetSwatch = (item: typeof THEME_PRESETS[number]) =>
+  paletteHex(item.primary === 'black' ? 'neutral' : item.primary, 600)
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const user = computed(() => authStore.user)

@@ -91,6 +91,61 @@ export interface PlazaCurrencySettings {
   official_model_currencies: Record<string, 'CNY' | 'USD'>
 }
 
+export type VideoPlazaCapability =
+  | 'text-to-video'
+  | 'image-to-video'
+  | 'first-last-frame-to-video'
+  | 'reference-to-video'
+
+export type VideoPlazaBillingUnit = 'second' | 'generation'
+
+export interface VideoPlazaPrice {
+  mode: VideoPlazaCapability | 'reference-surcharge'
+  resolution: string
+  amount: string
+  unit: VideoPlazaBillingUnit
+}
+
+export interface VideoPlazaConstraintRule {
+  supportedAspectRatios?: string[]
+  supportedDurationSeconds?: number[]
+  minimumDurationSeconds?: number
+  maximumDurationSeconds?: number
+  minimumImageCount?: number
+  maximumImageCount?: number
+  minimumVideoCount?: number
+  maximumVideoCount?: number
+  minimumAudioCount?: number
+  maximumAudioCount?: number
+  byResolution?: Record<string, VideoPlazaConstraintRule>
+}
+
+export type VideoPlazaConstraints = Partial<Record<VideoPlazaCapability, VideoPlazaConstraintRule>>
+
+export interface VideoPlazaModel {
+  id: string
+  name: string
+  family: string
+  description?: string
+  capabilities: VideoPlazaCapability[]
+  billing_unit: VideoPlazaBillingUnit
+  resolutions: string[]
+  prompt_max_length?: number
+  locked_settings?: string[]
+  constraints?: VideoPlazaConstraints
+  prices: VideoPlazaPrice[]
+  charge_reference_duration: boolean
+  starting_price?: string
+}
+
+export interface VideoPlazaCatalog {
+  group_id: number
+  group_name: string
+  group_description?: string
+  is_exclusive: boolean
+  models: VideoPlazaModel[]
+}
+
 export interface ModelPlazaResponse {
   /** Display reference only: CNY per real USD, independent of wallet credits. */
   usd_to_cny_rate?: number
@@ -99,6 +154,8 @@ export interface ModelPlazaResponse {
   /** 管理员配置的全局价格说明（Markdown）。 */
   description: string
   groups: ModelPlazaGroup[]
+  /** 可选：只读视频模型零售目录（无配置或无可见模型时省略）。 */
+  video_catalog?: VideoPlazaCatalog
 }
 
 /** 获取模型广场数据。开关未启用时后端返回 404。 */

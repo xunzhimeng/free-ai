@@ -1,38 +1,153 @@
 <template>
   <div ref="root" class="relative" @keydown.esc="closeAndFocus">
-    <button ref="trigger" type="button" class="btn-ghost btn-icon" :aria-label="label" :title="label" :aria-expanded="open" aria-controls="customer-theme-picker" @click="toggle">
-      <Icon name="sun" size="md" />
+    <button
+      ref="trigger"
+      type="button"
+      class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-all hover:bg-gray-900/[0.05] hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+      :aria-label="label"
+      :title="label"
+      :aria-expanded="open"
+      aria-controls="customer-theme-picker"
+      @click="toggle"
+    >
+      <Icon name="sparkles" size="sm" />
     </button>
-    <div v-if="open" id="customer-theme-picker" class="fixed right-2 top-16 z-50 mt-2 w-72 sm:absolute sm:right-0 sm:top-full max-w-[calc(100vw-1rem)] rounded-xl border border-gray-200 bg-white p-4 shadow-xl dark:border-dark-700 dark:bg-dark-900">
-      <fieldset>
-        <legend class="mb-3 font-semibold">{{ label }}</legend>
-        <label class="mb-3 flex cursor-pointer items-center gap-2 text-sm">
-          <input type="radio" name="customer-preset" :checked="preset === null" @change="setPreset(null)">
-          {{ zh ? '跟随站点主题' : 'Site default' }}
-        </label>
-        <div class="grid grid-cols-2 gap-2">
-          <label v-for="item in THEME_PRESETS" :key="item.id" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 p-2 text-sm dark:border-dark-700" :style="{ borderColor: preset === item.id ? swatch(item) : undefined }">
-            <input type="radio" name="customer-preset" :value="item.id" :checked="preset === item.id" @change="setPreset(item.id)">
-            <span class="h-3 w-3 shrink-0 rounded-full" :style="{ background: swatch(item) }" aria-hidden="true" />
-            {{ zh ? item.zh : item.en }}
-          </label>
+    <transition name="theme-popover">
+      <div
+        v-if="open"
+        id="customer-theme-picker"
+        class="glass-popover fixed right-2 top-16 z-50 mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-2xl p-4 sm:absolute sm:right-0 sm:top-full"
+      >
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-500/[0.12] text-primary-700 dark:bg-primary-400/15 dark:text-primary-300">
+              <Icon name="sparkles" size="xs" />
+            </span>
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ label }}</h3>
+          </div>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gray-500 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+            data-testid="theme-reset-btn"
+            @click="resetPersonalPreferences"
+          >
+            <Icon name="refresh" size="xs" />
+            {{ zh ? '重置' : 'Reset' }}
+          </button>
         </div>
-      </fieldset>
-      <fieldset class="mt-4 border-t border-gray-200 pt-3 dark:border-dark-700">
-        <legend class="px-1 text-sm">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
-        <div class="flex flex-wrap gap-3">
-          <label class="flex min-h-10 cursor-pointer items-center gap-1 text-sm">
-            <input type="radio" name="customer-mode" :checked="override === null" @change="setPreference(null)">
-            {{ zh ? '站点默认' : 'Site default' }}
+
+        <fieldset>
+          <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '主题色' : 'Accent color' }}</legend>
+          <label
+            class="mb-2 flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+            :class="preset === null
+              ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:border-primary-400/50 dark:bg-primary-400/15 dark:text-primary-300'
+              : 'border-gray-200/70 bg-white/40 text-gray-700 hover:border-gray-300 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200'"
+          >
+            <input type="radio" name="customer-preset" class="sr-only" :checked="preset === null" @change="setPreset(null)">
+            <span>{{ zh ? '跟随站点主题' : 'Site default' }}</span>
+            <Icon v-if="preset === null" name="check" size="xs" />
           </label>
-          <label v-for="mode in modes" :key="mode.id" class="flex min-h-10 cursor-pointer items-center gap-1 text-sm">
-            <input type="radio" name="customer-mode" :checked="override === mode.id" @change="setPreference(mode.id)">
-            {{ zh ? mode.zh : mode.en }}
-          </label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label
+              v-for="item in THEME_PRESETS"
+              :key="item.id"
+              class="flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+              :class="preset === item.id
+                ? 'bg-primary-500/10 text-gray-900 shadow-sm dark:bg-primary-400/[0.12] dark:text-white'
+                : 'border-gray-200/70 bg-white/40 text-gray-700 hover:bg-white/70 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.07]'"
+              :style="{ borderColor: preset === item.id ? swatch(item) : undefined }"
+            >
+              <input type="radio" name="customer-preset" class="sr-only" :value="item.id" :checked="preset === item.id" @change="setPreset(item.id)">
+              <span class="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/80 dark:ring-dark-900/80" :style="{ background: swatch(item) }" aria-hidden="true" />
+              <span class="truncate">{{ zh ? item.zh : item.en }}</span>
+              <Icon v-if="preset === item.id" name="check" size="xs" class="ml-auto shrink-0 text-primary-600 dark:text-primary-400" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="mt-3.5 border-t border-gray-200/60 pt-3 dark:border-white/10">
+          <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
+          <div class="grid grid-cols-4 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+            <label
+              class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+              :class="override === null
+                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+            >
+              <input type="radio" name="customer-mode" class="sr-only" :checked="override === null" @change="setPreference(null)">
+              {{ zh ? '默认' : 'Site' }}
+            </label>
+            <label
+              v-for="mode in modes"
+              :key="mode.id"
+              class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+              :class="override === mode.id
+                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+            >
+              <input type="radio" name="customer-mode" class="sr-only" :checked="override === mode.id" @change="setPreference(mode.id)">
+              {{ zh ? mode.zh : mode.en }}
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="mt-3.5 border-t border-gray-200/60 pt-3 dark:border-white/10">
+          <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '玻璃质感' : 'Glass surface' }}</legend>
+          <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+            <label
+              v-for="option in glassOptions"
+              :key="option.id"
+              class="flex cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+              :class="glassIntensity === option.id
+                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+            >
+              <input type="radio" name="customer-glass" class="sr-only" :value="option.id" :checked="glassIntensity === option.id" @change="setGlassIntensity(option.id)">
+              {{ zh ? option.zh : option.en }}
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="mt-3.5 grid grid-cols-2 gap-3 border-t border-gray-200/60 pt-3 dark:border-white/10">
+          <fieldset>
+            <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '信息密度' : 'Density' }}</legend>
+            <div class="grid grid-cols-2 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+              <label
+                v-for="option in densityOptions"
+                :key="option.id"
+                class="flex cursor-pointer items-center justify-center rounded-lg px-1 py-1 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+                :class="density === option.id
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+              >
+                <input type="radio" name="customer-density" class="sr-only" :value="option.id" :checked="density === option.id" @change="setDensity(option.id)">
+                {{ zh ? option.zh : option.en }}
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend class="mb-2 text-xs font-medium text-gray-500 dark:text-dark-400">{{ zh ? '圆角' : 'Radius' }}</legend>
+            <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-900/[0.05] p-1 dark:bg-white/[0.06]">
+              <label
+                v-for="option in radiusOptions"
+                :key="option.id"
+                class="flex cursor-pointer items-center justify-center rounded-lg px-1 py-1 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+                :class="radius === option.id
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+              >
+                <input type="radio" name="customer-radius" class="sr-only" :value="String(option.id)" :checked="radius === option.id" @change="setRadius(option.id)">
+                {{ zh ? option.zh : option.en }}
+              </label>
+            </div>
+          </fieldset>
         </div>
-      </fieldset>
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ zh ? '仅保存在当前浏览器。可随时恢复站点主题。' : 'Saved in this browser. Restore the site theme at any time.' }}</p>
-    </div>
+
+        <p class="mt-3 text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">{{ zh ? '仅保存在当前浏览器，可随时恢复站点默认主题。' : 'Saved locally in this browser. Reset any time.' }}</p>
+      </div>
+    </transition>
   </div>
 </template>
 <script setup lang="ts">
@@ -44,12 +159,21 @@ import { paletteHex } from '@/theme/palettes'
 const { locale } = useI18n()
 const zh = computed(() => locale.value.startsWith('zh'))
 const label = computed(() => zh.value ? '外观与主题' : 'Appearance and themes')
-const { preset, setPreset } = useSiteTheme()
+const {
+  preset, setPreset,
+  glassIntensity, setGlassIntensity,
+  density, setDensity,
+  radius, setRadius,
+  resetPersonalPreferences
+} = useSiteTheme()
 const { override, setPreference } = useSiteColorMode()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const modes = [{ id: 'light', zh: '浅色', en: 'Light' }, { id: 'dark', zh: '深色', en: 'Dark' }, { id: 'system', zh: '系统', en: 'System' }] as const
+const glassOptions = [{ id: 'off', zh: '关闭', en: 'Off' }, { id: 'subtle', zh: '轻柔', en: 'Subtle' }, { id: 'frosted', zh: '磨砂', en: 'Frosted' }] as const
+const densityOptions = [{ id: 'comfortable', zh: '舒适', en: 'Comfy' }, { id: 'compact', zh: '紧凑', en: 'Dense' }] as const
+const radiusOptions = [{ id: 0.25, zh: '方', en: 'S' }, { id: 0.375, zh: '中', en: 'M' }, { id: 0.5, zh: '圆', en: 'L' }] as const
 const swatch = (item: typeof THEME_PRESETS[number]) => paletteHex(item.primary === 'black' ? 'neutral' : item.primary, 600)
 async function toggle() {
   open.value = !open.value
@@ -60,3 +184,14 @@ function outside(event: PointerEvent) { if (!root.value?.contains(event.target a
 onMounted(() => document.addEventListener('pointerdown', outside))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', outside))
 </script>
+<style scoped>
+.theme-popover-enter-active,
+.theme-popover-leave-active {
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.theme-popover-enter-from,
+.theme-popover-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+}
+</style>

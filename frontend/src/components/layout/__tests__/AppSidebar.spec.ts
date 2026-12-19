@@ -125,11 +125,15 @@ describe('AppSidebar menu simplification', () => {
     expect(componentSource).toMatch(/: \{ path: '\/admin\/channels\/pricing', label: t\('nav\.channelPricing'\)/)
   })
 
-  it('keeps connect section and admin personal section collapsed by default while keeping custom menus in workspace', () => {
+  it('keeps connect section and admin personal section collapsed by default while keeping custom menus, model plaza, and video tasks in workspace', () => {
     expect(componentSource).toContain("const closedCustomerSections = ref(new Set<string>(['connect']))")
     expect(componentSource).toContain('const adminPersonalExpanded = ref(false)')
     const workspaceBlock = componentSource.slice(componentSource.indexOf("id: 'workspace'"), componentSource.indexOf("id: 'connect'"))
     expect(workspaceBlock).toContain('customMenuItemsForUser.value.map')
+    expect(workspaceBlock).toContain("path: '/model-plaza?embedded=1'")
+    expect(workspaceBlock).toContain("path: '/video-tasks'")
+    expect(componentSource.indexOf('...customAdminItems')).toBeGreaterThan(componentSource.indexOf("path: '/admin/proxies'"))
+    expect(componentSource.indexOf('...customAdminItems')).toBeLessThan(componentSource.indexOf("path: '/admin/smart-ops'"))
   })
 })
 

@@ -938,6 +938,74 @@ export default {
     nav: {
       login: '登录',
       backToDashboard: '回到后台'
+    },
+    modalities: {
+      label: '模型类型',
+      all: '全部',
+      llm: '语言模型',
+      video: '视频生成'
+    },
+    video: {
+      sectionTitle: '视频生成模型',
+      sectionSubtitle: '统一 /v1/quote 与 /v1/videos 接口，调用前精准预估费用',
+      familyLabel: '系列',
+      capabilityLabel: '能力',
+      billingLabel: '计费',
+      searchPlaceholder: '搜索视频模型名称、ID 或系列',
+      all: '全部',
+      unitSecond: '按秒计费',
+      unitGeneration: '按条计费',
+      unitSuffixSecond: '秒',
+      unitSuffixGeneration: '条',
+      startingFrom: '起步',
+      liveQuote: '实时询价',
+      estimateAndUse: '测算与调用',
+      copyId: '复制模型 ID',
+      copied: '已复制',
+      noMatch: '没有符合条件的视频模型',
+      empty: '暂无可用视频模型',
+      modelCount: '{count} 个模型',
+      capabilities: {
+        text: '文生视频',
+        image: '图生视频',
+        frames: '首尾帧',
+        reference: '参考生视频'
+      },
+      capabilitiesShort: {
+        text: '文生',
+        image: '图生',
+        frames: '首尾帧',
+        reference: '参考'
+      }
+    },
+    videoModal: {
+      title: '视频费用测算与 API',
+      estimatorTitle: '费用测算',
+      mode: '生成模式',
+      resolution: '分辨率',
+      duration: '时长（秒）',
+      aspectRatio: '画幅比例',
+      referenceDuration: '参考视频时长（秒）',
+      referenceRequired: '此模型必填',
+      referenceOptional: '无参考视频填 0',
+      baseCost: '基础费用',
+      referenceSurcharge: '参考视频附加费',
+      totalEstimate: '预估合计',
+      walletUnitNote: '按站内余额口径计算（配置展示汇率时同步折算）',
+      estimateUnavailable: '当前参数组合暂无法本地试算，请调用 POST /v1/quote 获取实时报价。',
+      apiTitle: 'API 调用与客户端导入',
+      tabJson: 'JSON',
+      tabQuote: '询价 cURL',
+      tabCreate: '创建 cURL',
+      tabPython: 'Python',
+      copySnippet: '复制代码',
+      copied: '已复制',
+      velaiHint: '在 Velai Pro 中一键导入？前往接入中心并选择你的视频分组 API Key。',
+      openConnectHub: '前往接入中心',
+      viewVideoTasks: '视频任务',
+      templateUnavailable: '请调整参数以满足该模型的约束条件后再生成请求体。',
+      promptDefault: '海岸悬崖上的宁静日出，缓慢推进的电影感镜头',
+      idempotencyNote: '调用 POST /v1/videos 时请携带唯一 Idempotency-Key 请求头以防重复扣费。'
     }
   },
 

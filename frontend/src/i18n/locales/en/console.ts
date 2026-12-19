@@ -56,8 +56,35 @@ import errorInsights from './errorInsights'
 
 export default {
   loadBalancer,
-  videoTasks,
-  connectHub,
+  videoTasks: {
+    ...videoTasks,
+    browseModels: 'Video Models',
+    connectHub: 'Connect API'
+  },
+  connectHub: {
+    ...connectHub,
+    clients: { ...connectHub.clients, video: 'Video API & Velai Pro' },
+    clientHints: { ...connectHub.clientHints, video: 'Quote, create & desktop import' },
+    video: {
+      title: 'Video API quickstart & Velai Pro import',
+      description: 'Estimate cost via POST /v1/quote before submitting asynchronous jobs to POST /v1/videos with an Idempotency-Key header.',
+      tabQuote: 'cURL /v1/quote',
+      tabCreate: 'cURL /v1/videos',
+      tabPython: 'Python',
+      tabJson: 'JSON Payload',
+      copy: 'Copy',
+      copied: 'Copied',
+      velaiTitle: 'One-click import into Velai Pro',
+      velaiConsent: 'Clicking import sends this Key and your gateway endpoint to Velai Pro on this device. Only do this on a trusted device.',
+      velaiButton: 'Import into Velai Pro',
+      velaiHelp: 'The browser cannot confirm that Velai Pro opened. If nothing happens, verify Velai Pro is installed or copy the snippets above.',
+      velaiUnavailable: 'One-click import requires an HTTPS gateway URL (or localhost HTTP) and an active compatible Key.',
+      browseModels: 'Browse Video Models',
+      viewTasks: 'Open Video Tasks',
+      defaultPrompt: 'A serene sunrise over coastal cliffs, slow cinematic camera movement',
+      liveModelHint: 'Using live default model from catalog: {model}'
+    }
+  },
   billing,
   errorInsights,
   imageUsage,
@@ -251,6 +278,44 @@ export default {
     scopes: { profile: 'Read ID and name', email: 'Read email', 'balance:read': 'Read balance or subscription', 'usage:read': 'Read app spend', 'models:read': 'List models', 'inference:invoke': 'Run models', offline_access: 'Refresh access offline' }
   },
   ...landing,
+  home: {
+    ...landing.home,
+    dualBadge: 'Dual-Pillar AI Gateway · LLM + Video',
+    heroModelPlazaCta: 'Model Plaza',
+    heroVideoCta: 'Video Models',
+    protocolToggle: {
+      llm: 'LLM · /v1/messages',
+      video: 'Video · /v1/videos',
+      llmComment: '# Smart routing & sticky session',
+      videoComment: '# Pre-flight quote & idempotent job',
+      llmStatus: '200 OK',
+      videoStatus: '202 Accepted'
+    },
+    liveStats: {
+      llmGroups: '{count} LLM groups',
+      videoModels: '{count} video models'
+    },
+    capabilities: {
+      llmTitle: 'Unified LLM Gateway',
+      llmDesc: 'Route Claude, GPT, Gemini and Antigravity through one OpenAI- & Anthropic-compatible API key.',
+      videoTitle: 'AI Video Generation',
+      videoDesc: 'Text, image, first/last frame and reference video generation via /v1/quote and /v1/videos.',
+      failoverTitle: 'Failover & Sticky Sessions',
+      failoverDesc: 'Multi-group fallback and sticky account affinity keep long workflows resilient and fast.',
+      billingTitle: 'Transparent Billing',
+      billingDesc: 'Clear per-token and per-second / per-video rates with pre-flight quotes and refundable failures.'
+    },
+    ecosystem: {
+      llmHeading: 'Language Models',
+      videoHeading: 'Video Generation',
+      videoAvailable: 'Available',
+      videoBrowse: 'Explore video catalog',
+      capText: 'Text to Video',
+      capImage: 'Image to Video',
+      capFrames: 'First / Last Frame',
+      capReference: 'Reference Video'
+    }
+  },
   ...common,
   ...dashboard,
   ...channelMonitorV3,

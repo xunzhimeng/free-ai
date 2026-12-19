@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-3">
+  <div class="space-y-3 rounded-2xl border border-white/60 bg-white/65 p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-dark-800/50">
     <!-- 一级:平台 -->
     <div class="flex items-start gap-2">
       <span class="min-w-[4.5rem] w-auto shrink-0 whitespace-nowrap pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">

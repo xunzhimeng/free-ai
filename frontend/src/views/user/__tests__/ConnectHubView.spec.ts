@@ -9,9 +9,10 @@ import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 import { useNewFeatureNoticeStore } from '@/stores/newFeatureNotices'
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), settings: vi.fn(), auth: { user: { id: 41 } as { id: number } | null, isAdmin: false } }))
+const mocks = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), settings: vi.fn(), plaza: vi.fn(), auth: { user: { id: 41 } as { id: number } | null, isAdmin: false } }))
 vi.mock('@/api/keys', () => ({ keysAPI: { list: mocks.list, getById: mocks.getById } }))
 vi.mock('@/api/auth', () => ({ authAPI: { getPublicSettings: mocks.settings } }))
+vi.mock('@/api/modelPlaza', () => ({ getModelPlaza: mocks.plaza }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('vue-i18n', async (original) => ({ ...await original<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
@@ -38,6 +39,7 @@ beforeEach(() => {
   mocks.list.mockReset().mockResolvedValue(result([key(1), key(2, 'openai'), key(3, 'gemini')]))
   mocks.getById.mockReset()
   mocks.settings.mockReset().mockResolvedValue({ api_base_url: 'https://gateway.example.invalid', site_name: 'Fictional site', hide_ccs_import_button: false })
+  mocks.plaza.mockReset().mockResolvedValue({ description: '', groups: [] })
 })
 afterEach(() => vi.restoreAllMocks())
 describe('Connection hub (upstream SEC-3/5/11 scenarios adapted to native Key API)', () => {
@@ -145,6 +147,50 @@ describe('Connection hub (upstream SEC-3/5/11 scenarios adapted to native Key AP
   it('links to the existing create form with a fixed return target', async () => {
     const { wrapper } = await render()
     expect(wrapper.get('[data-testid="connect-create"]').attributes('href')).toBe('/keys?create=1&returnTo=connect')
+  })
+  it('supports Video API tab with live catalog sample model and click-only Velai Pro import without leaking secrets', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    mocks.plaza.mockResolvedValue({
+      description: '',
+      groups: [],
+      video_catalog: {
+        group_id: 30,
+        group_name: 'Video',
+        is_exclusive: false,
+        models: [
+          {
+            id: 'dynamic-vid-model',
+            name: 'Dynamic Vid',
+            family: 'DynamicFamily',
+            capabilities: ['text-to-video'],
+            billing_unit: 'second',
+            resolutions: ['720p'],
+            prices: [{ mode: 'text-to-video', resolution: '720p', amount: '0.25', unit: 'second' }],
+            charge_reference_duration: false
+          }
+        ]
+      }
+    })
+    const { wrapper } = await render('/connect?client=video')
+    expect(mocks.plaza).toHaveBeenCalledOnce()
+    expect(wrapper.get('[data-testid="connect-video-panel"]').text()).toContain('dynamic-vid-model')
+    expect(wrapper.html()).not.toContain('fixture-only')
+    await wrapper.get('select#connect-key').setValue('2')
+    expect(wrapper.html()).not.toContain('fixture-only')
+    expect(open).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="connect-velai-import"]').trigger('click')
+    const url = new URL(String(open.mock.calls[0][0]))
+    expect(url.protocol).toBe('velai:')
+    expect(url.searchParams.get('key')).toBe('fixture-only-2')
+    expect(url.searchParams.get('video_model')).toBe('dynamic-vid-model')
+    expect(wrapper.find('[data-testid="connect-velai-import-help"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="connect-manual"]').exists()).toBe(false)
+  })
+  it('hides Velai Pro import button on non-HTTPS gateway URLs', async () => {
+    mocks.settings.mockResolvedValue({ api_base_url: 'http://insecure.example.invalid', site_name: 'Insecure', hide_ccs_import_button: false })
+    const { wrapper } = await render('/connect?client=video')
+    await wrapper.get('select#connect-key').setValue('2')
+    expect(wrapper.find('[data-testid="connect-velai-import"]').exists()).toBe(false)
   })
   it('persists administrator notice dismissal without hiding future announcements', async () => {
     mocks.auth.isAdmin = true

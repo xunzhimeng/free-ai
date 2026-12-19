@@ -11,7 +11,9 @@
 
       <section class="card p-4 sm:p-6" aria-labelledby="connect-client-heading">
         <h2 id="connect-client-heading" class="mb-4 font-semibold">{{ t('connectHub.chooseClient') }}</h2>
-        <ConnectAgentGrid v-model="selectedClient" :items="clientCards" />
+        <div :class="{ 'connect-grid-five': clientCards.length >= 5 }">
+          <ConnectAgentGrid v-model="selectedClient" :items="clientCards" />
+        </div>
       </section>
 
       <section class="card space-y-4 p-4 sm:p-6" aria-labelledby="connect-key-heading" :aria-busy="loading">
@@ -62,6 +64,46 @@
         <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('connectHub.launch') }} <code>{{ guide.launchCommand }}</code></p>
       </section>
 
+      <section v-if="selectedClient === 'video'" class="glass-card space-y-4 rounded-2xl p-4 sm:p-6" aria-labelledby="connect-video-heading" data-testid="connect-video-panel">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="connect-video-heading" class="font-semibold text-gray-900 dark:text-white">{{ t('connectHub.video.title') }}</h2>
+            <p class="mt-1 text-xs leading-5 text-gray-600 dark:text-dark-300">{{ t('connectHub.video.description') }}</p>
+            <p v-if="liveVideoModel" class="mt-1 text-xs text-primary-700 dark:text-primary-300">
+              {{ t('connectHub.video.liveModelHint', { model: liveVideoModel.id }) }}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <RouterLink to="/model-plaza?tab=video" class="btn btn-secondary text-xs">{{ t('connectHub.video.browseModels') }}</RouterLink>
+            <RouterLink to="/video-tasks" class="btn btn-secondary text-xs">{{ t('connectHub.video.viewTasks') }}</RouterLink>
+          </div>
+        </div>
+
+        <div class="inline-flex flex-wrap rounded-xl bg-gray-100 p-1 dark:bg-dark-900/70">
+          <button
+            v-for="tab in videoTabs"
+            :key="tab.id"
+            type="button"
+            class="rounded-lg px-3 py-1 text-xs font-medium transition"
+            :class="activeVideoTab === tab.id ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-dark-400 dark:hover:text-white'"
+            @click="activeVideoTab = tab.id"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+
+        <div class="relative min-w-0">
+          <button
+            type="button"
+            class="absolute right-2.5 top-2.5 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-medium text-gray-200 transition hover:bg-white/20"
+            @click="copyVideoSnippet"
+          >
+            {{ videoCopied ? t('connectHub.video.copied') : t('connectHub.video.copy') }}
+          </button>
+          <pre class="max-h-72 max-w-full overflow-auto rounded-2xl bg-slate-950 p-4 pr-20 font-mono text-xs leading-relaxed text-slate-100"><code>{{ activeVideoSnippet }}</code></pre>
+        </div>
+      </section>
+
       <section class="card space-y-4 p-4 sm:p-6" aria-labelledby="connect-config-heading">
         <h2 id="connect-config-heading" class="font-semibold">{{ t('connectHub.configure') }}</h2>
         <template v-if="selectedKey && canConfigure">
@@ -79,12 +121,29 @@
             <button type="button" class="btn btn-primary min-h-11" data-testid="connect-import" @click="importKey">{{ t('connectHub.import') }}</button>
             <p v-if="importAttempted" role="status" class="text-sm leading-6 text-gray-600 dark:text-gray-400" data-testid="connect-import-help">{{ t('connectHub.importHelp') }}</p>
           </template>
-          <button type="button" class="btn btn-secondary min-h-11" data-testid="connect-manual" @click="openManual">{{ t('connectHub.manual') }}</button>
+          <template v-else-if="selectedClient === 'video'">
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('connectHub.video.velaiTitle') }}</h3>
+            <p class="text-sm leading-6 text-gray-600 dark:text-gray-400">{{ t('connectHub.video.velaiConsent') }}</p>
+            <button
+              v-if="velaiOriginAllowed"
+              type="button"
+              class="btn btn-primary min-h-11"
+              data-testid="connect-velai-import"
+              @click="importVelai"
+            >
+              {{ t('connectHub.video.velaiButton') }}
+            </button>
+            <p v-else class="text-xs text-amber-700 dark:text-amber-300">{{ t('connectHub.video.velaiUnavailable') }}</p>
+            <p v-if="velaiImportAttempted" role="status" class="text-sm leading-6 text-gray-600 dark:text-gray-400" data-testid="connect-velai-import-help">
+              {{ t('connectHub.video.velaiHelp') }}
+            </p>
+          </template>
+          <button v-if="selectedClient !== 'video'" type="button" class="btn btn-secondary min-h-11" data-testid="connect-manual" @click="openManual">{{ t('connectHub.manual') }}</button>
         </template>
         <p v-else class="text-sm text-gray-600 dark:text-gray-400">{{ t('connectHub.selectHint') }}</p>
         <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">{{ t('connectHub.secretHint') }}</p>
       </section>
-      <UseKeyModal v-if="showManual && selectedKey && canConfigure" :show="showManual"
+      <UseKeyModal v-if="showManual && selectedKey && canConfigure && selectedClient !== 'video'" :show="showManual"
         :api-key="selectedKey.key" :base-url="settings?.api_base_url || origin" :site-name="settings?.site_name"
         :platform="selectedKey.group?.platform || null" :allow-messages-dispatch="selectedKey.group?.allow_messages_dispatch || false"
         :initial-client="selectedClient === 'ccswitch' ? undefined : selectedClient" @close="showManual = false" />
@@ -105,10 +164,20 @@ import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 import { useAuthStore } from '@/stores/auth'
 import { keysAPI } from '@/api/keys'
 import { authAPI } from '@/api/auth'
+import { getModelPlaza, type VideoPlazaModel } from '@/api/modelPlaza'
 import type { ApiKey } from '@/types'
 import { CONNECT_CLIENTS, isConnectKeyUsable, supportsConnectClient, type ConnectClient } from '@/data/connectHub'
 import { buildCcSwitchImportDeeplink, CC_SWITCH_USAGE_SCRIPT, type CcSwitchClientType } from '@/utils/ccswitchImport'
 import { resolveSiteProviderName } from '@/utils/codexQuickConfig'
+import {
+  buildVideoCreateCurl,
+  buildVideoPythonSnippet,
+  buildVideoQuoteCurl,
+  buildVideoRequestTemplate,
+  buildVideoVelaiImportLink,
+  getVideoOptionsFor,
+  isVideoImportUrlAllowed
+} from '@/utils/videoImport'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -116,7 +185,14 @@ const route = useRoute()
 const origin = window.location.origin
 const keys = ref<ApiKey[]>([])
 const settings = ref<Awaited<ReturnType<typeof authAPI.getPublicSettings>> | null>(null)
-const selectedClient = ref<ConnectClient>('claude')
+const initialClient = (): ConnectClient => {
+  const q = route.query.client
+  if (typeof q === 'string' && (CONNECT_CLIENTS as readonly string[]).includes(q)) {
+    return q as ConnectClient
+  }
+  return 'claude'
+}
+const selectedClient = ref<ConnectClient>(initialClient())
 const clientCards = computed(() => CONNECT_CLIENTS.filter(client => client !== 'ccswitch' || (settings.value && !settings.value.hide_ccs_import_button)).map(id => ({ id, name: t(`connectHub.clients.${id}`), summary: t(`connectHub.clientHints.${id}`) })))
 const guide = computed(() => CONNECT_GUIDES[selectedClient.value])
 const selectedKeyId = ref<number | null>(null)
@@ -125,6 +201,13 @@ const canConfigure = computed(() => !loading.value && !error.value && !!settings
 const showManual = ref(false)
 const ccClient = ref<CcSwitchClientType>('claude')
 const importAttempted = ref(false)
+const velaiImportAttempted = ref(false)
+const activeVideoTab = ref<'quote' | 'create' | 'python' | 'json'>('quote')
+const videoCopied = ref(false)
+const liveVideoModel = ref<VideoPlazaModel | null>(null)
+let videoCatalogLoaded = false
+let plazaController: AbortController | undefined
+let videoCopyTimer: ReturnType<typeof setTimeout> | undefined
 const search = ref('')
 const page = ref(1)
 const pageSize = 20
@@ -134,6 +217,75 @@ const error = ref(false)
 let controller: AbortController | undefined
 let sequence = 0
 let preferredKeyId = Number(route.query.key) || null
+
+const effectiveBaseUrl = computed(() => settings.value?.api_base_url || origin)
+const velaiOriginAllowed = computed(() => isVideoImportUrlAllowed(effectiveBaseUrl.value, origin) !== null)
+
+const videoTabs = computed(() => [
+  { id: 'quote' as const, label: t('connectHub.video.tabQuote') },
+  { id: 'create' as const, label: t('connectHub.video.tabCreate') },
+  { id: 'python' as const, label: t('connectHub.video.tabPython') },
+  { id: 'json' as const, label: t('connectHub.video.tabJson') }
+])
+
+const sampleVideoPayload = computed(() => {
+  const model = liveVideoModel.value
+  if (model && model.capabilities.length > 0 && model.resolutions.length > 0) {
+    const mode = model.capabilities[0]
+    const resolution = model.resolutions[0]
+    const opts = getVideoOptionsFor(model, mode, resolution)
+    const built = buildVideoRequestTemplate(
+      model,
+      mode,
+      resolution,
+      opts.seconds,
+      opts.ratios[0] || '',
+      opts.requireVideo ? 5 : 0,
+      t('connectHub.video.defaultPrompt')
+    )
+    if (built) return built
+  }
+  return JSON.stringify(
+    {
+      model: '<video-model-id>',
+      prompt: t('connectHub.video.defaultPrompt'),
+      mode: 'text-to-video',
+      resolution: '720p',
+      seconds: 5
+    },
+    null,
+    2
+  )
+})
+
+const activeVideoSnippet = computed(() => {
+  switch (activeVideoTab.value) {
+    case 'quote':
+      return buildVideoQuoteCurl(effectiveBaseUrl.value, sampleVideoPayload.value)
+    case 'create':
+      return buildVideoCreateCurl(effectiveBaseUrl.value, sampleVideoPayload.value)
+    case 'python':
+      return buildVideoPythonSnippet(effectiveBaseUrl.value, sampleVideoPayload.value)
+    case 'json':
+      return sampleVideoPayload.value
+  }
+})
+
+async function loadLiveVideoModel() {
+  if (videoCatalogLoaded || !auth.user?.id) return
+  videoCatalogLoaded = true
+  plazaController?.abort()
+  const ctrl = new AbortController()
+  plazaController = ctrl
+  try {
+    const plaza = await getModelPlaza({ signal: ctrl.signal })
+    if (ctrl.signal.aborted || plazaController !== ctrl || !auth.user?.id) return
+    liveVideoModel.value = plaza.video_catalog?.models?.[0] ?? null
+  } catch {
+    if (ctrl.signal.aborted || plazaController !== ctrl) return
+    liveVideoModel.value = null
+  }
+}
 
 async function loadKeys() {
   if (!auth.user?.id) return
@@ -178,29 +330,50 @@ async function loadKeys() {
   }
 }
 
-watch(selectedClient, () => {
+watch(selectedClient, (client) => {
   if (selectedKey.value && !supportsConnectClient(selectedKey.value, selectedClient.value)) selectedKeyId.value = null
   showManual.value = false
   importAttempted.value = false
+  velaiImportAttempted.value = false
+  if (client === 'video') void loadLiveVideoModel()
+}, { immediate: true })
+watch(selectedKeyId, () => {
+  showManual.value = false
+  importAttempted.value = false
+  velaiImportAttempted.value = false
+  ccClient.value = 'claude'
 })
-watch(selectedKeyId, () => { showManual.value = false; importAttempted.value = false; ccClient.value = 'claude' })
 watch(() => auth.user?.id, (_userId, previousUserId) => {
   if (previousUserId !== undefined) preferredKeyId = null
   sequence++
   controller?.abort()
+  plazaController?.abort()
   keys.value = []
   settings.value = null
   selectedKeyId.value = null
   showManual.value = false
   importAttempted.value = false
+  velaiImportAttempted.value = false
+  liveVideoModel.value = null
+  videoCatalogLoaded = false
   page.value = 1
   search.value = ''
   loading.value = false
   error.value = false
   total.value = 0
-  if (auth.user?.id) void loadKeys()
+  if (auth.user?.id) {
+    void loadKeys()
+    if (selectedClient.value === 'video') void loadLiveVideoModel()
+  }
 }, { immediate: true })
-onUnmounted(() => { sequence++; controller?.abort(); keys.value = []; settings.value = null })
+onUnmounted(() => {
+  sequence++
+  controller?.abort()
+  plazaController?.abort()
+  if (videoCopyTimer) clearTimeout(videoCopyTimer)
+  keys.value = []
+  settings.value = null
+})
 
 function openManual() {
   if (canConfigure.value && selectedKey.value && isConnectKeyUsable(selectedKey.value)) showManual.value = true
@@ -220,4 +393,37 @@ function importKey() {
   importAttempted.value = true
   try { window.open(deeplink, '_self') } catch { /* The persistent help also covers unsupported handlers. */ }
 }
+function importVelai() {
+  const key = selectedKey.value
+  if (!canConfigure.value || !key || !isConnectKeyUsable(key) || selectedClient.value !== 'video') return
+  const deeplink = buildVideoVelaiImportLink({
+    origin,
+    baseUrl: effectiveBaseUrl.value,
+    siteName: settings.value?.site_name,
+    keyRow: key,
+    groupName: key.group?.name,
+    videoModel: liveVideoModel.value?.id
+  })
+  if (!deeplink) return
+  velaiImportAttempted.value = true
+  try { window.open(deeplink, '_self') } catch { /* Persistent help covers unsupported handlers. */ }
+}
+async function copyVideoSnippet() {
+  try {
+    await navigator.clipboard.writeText(activeVideoSnippet.value)
+    videoCopied.value = true
+    if (videoCopyTimer) clearTimeout(videoCopyTimer)
+    videoCopyTimer = setTimeout(() => { videoCopied.value = false }, 1500)
+  } catch {
+    // Snippet stays selectable in <pre>.
+  }
+}
 </script>
+
+<style scoped>
+@media (min-width: 640px) {
+  .connect-grid-five :deep([data-testid="connect-agent-grid"]) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+</style>

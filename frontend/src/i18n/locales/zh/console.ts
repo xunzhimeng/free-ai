@@ -56,8 +56,35 @@ import errorInsights from './errorInsights'
 
 export default {
   loadBalancer,
-  videoTasks,
-  connectHub,
+  videoTasks: {
+    ...videoTasks,
+    browseModels: '视频模型',
+    connectHub: '接入 API'
+  },
+  connectHub: {
+    ...connectHub,
+    clients: { ...connectHub.clients, video: '视频 API & Velai Pro' },
+    clientHints: { ...connectHub.clientHints, video: '询价、生成与桌面端导入' },
+    video: {
+      title: '视频 API 快速接入与 Velai Pro 导入',
+      description: '先调用 POST /v1/quote 获取报价，再携带唯一 Idempotency-Key 调用 POST /v1/videos 提交异步生成任务。',
+      tabQuote: '询价 cURL',
+      tabCreate: '创建 cURL',
+      tabPython: 'Python',
+      tabJson: 'JSON 请求体',
+      copy: '复制',
+      copied: '已复制',
+      velaiTitle: '一键导入 Velai Pro',
+      velaiConsent: '点击导入将把此 Key 与网关地址发送到本机 Velai Pro，请仅在可信设备上操作。',
+      velaiButton: '导入 Velai Pro',
+      velaiHelp: '浏览器无法确认是否已成功唤起 Velai Pro。若未响应，请确认已安装桌面端或复制上方代码手动接入。',
+      velaiUnavailable: '一键导入需要 HTTPS 网关地址（或本机 localhost HTTP）及兼容的可用 Key。',
+      browseModels: '浏览视频模型',
+      viewTasks: '查看视频任务',
+      defaultPrompt: '海岸悬崖上的宁静日出，缓慢推进的电影感镜头',
+      liveModelHint: '当前示例使用在线目录模型：{model}'
+    }
+  },
   billing,
   errorInsights,
   imageUsage,
@@ -251,6 +278,44 @@ export default {
     scopes: { profile: '读取用户标识与昵称', email: '读取邮箱', 'balance:read': '查询余额或订阅', 'usage:read': '查询应用消费', 'models:read': '查看模型', 'inference:invoke': '调用模型', offline_access: '离线刷新授权' }
   },
   ...landing,
+  home: {
+    ...landing.home,
+    dualBadge: '双引擎 AI 网关 · 大模型 + 视频',
+    heroModelPlazaCta: '模型广场',
+    heroVideoCta: '视频模型',
+    protocolToggle: {
+      llm: '大模型 · /v1/messages',
+      video: '视频 · /v1/videos',
+      llmComment: '# 智能路由与会话保持',
+      videoComment: '# 预估报价与幂等提交',
+      llmStatus: '200 OK',
+      videoStatus: '202 Accepted'
+    },
+    liveStats: {
+      llmGroups: '{count} 个对话分组',
+      videoModels: '{count} 款视频模型'
+    },
+    capabilities: {
+      llmTitle: '统一大模型网关',
+      llmDesc: '一个 API Key 统一接入 Claude、GPT、Gemini 与 Antigravity，兼容主流协议。',
+      videoTitle: 'AI 视频生成',
+      videoDesc: '通过 /v1/quote 与 /v1/videos 支持文生、图生、首尾帧与参考生视频。',
+      failoverTitle: '多分组容灾与会话保持',
+      failoverDesc: '支持多分组顺序切换与粘性会话调度，保障长任务高可用与低抖动。',
+      billingTitle: '透明按量计费',
+      billingDesc: '按 Token、按秒或按条清晰计价，调用前可预估报价，失败自动核对退费。'
+    },
+    ecosystem: {
+      llmHeading: '语言模型生态',
+      videoHeading: '视频生成生态',
+      videoAvailable: '已接入',
+      videoBrowse: '浏览全部视频模型',
+      capText: '文生视频',
+      capImage: '图生视频',
+      capFrames: '首尾帧',
+      capReference: '参考生视频'
+    }
+  },
   ...common,
   ...dashboard,
   ...channelMonitorV3,

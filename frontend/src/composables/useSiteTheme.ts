@@ -14,11 +14,17 @@ export const THEME_NEUTRAL_OPTIONS = NEUTRAL_PALETTE_NAMES
 export const THEME_RADIUS_OPTIONS = [0, 0.125, 0.25, 0.375, 0.5] as const
 export const THEME_FONT_OPTIONS = ['system', 'public-sans', 'inter', 'noto-sans-sc'] as const
 export const THEME_MODE_OPTIONS = ['system', 'light', 'dark'] as const
+export const THEME_GLASS_OPTIONS = ['off', 'subtle', 'frosted'] as const
+export const THEME_DENSITY_OPTIONS = ['comfortable', 'compact'] as const
+export const THEME_PERSONAL_RADIUS_OPTIONS = [0.25, 0.375, 0.5] as const
 
 export type ThemePrimary = (typeof THEME_PRIMARY_OPTIONS)[number]
 export type ThemeRadius = (typeof THEME_RADIUS_OPTIONS)[number]
 export type ThemeFont = (typeof THEME_FONT_OPTIONS)[number]
 export type ThemeMode = (typeof THEME_MODE_OPTIONS)[number]
+export type ThemeGlass = (typeof THEME_GLASS_OPTIONS)[number]
+export type ThemeDensity = (typeof THEME_DENSITY_OPTIONS)[number]
+export type ThemePersonalRadius = (typeof THEME_PERSONAL_RADIUS_OPTIONS)[number]
 
 /** Same field names as the public settings and /admin/settings/theme responses. */
 export interface SiteThemeSettings {
@@ -199,6 +205,7 @@ export function applySiteTheme(input: unknown, options: ApplySiteThemeOptions = 
   const theme = normalizeSiteTheme(input)
   appliedTheme.value = theme
   writeTheme(visitorTheme(theme))
+  syncRootAppearanceAttributes()
   if (options.colorMode) {
     watchColorMode()
     visitorMode.value = savedVisitorMode()
@@ -231,6 +238,16 @@ export function useSiteTheme() {
     effectiveTheme: computed(() => visitorTheme(appliedTheme.value)),
     preset: readonly(visitorPreset),
     setPreset: setThemePreset,
+    glassIntensity: computed<ThemeGlass>(() => visitorGlass.value ?? 'frosted'),
+    glassOverride: readonly(visitorGlass),
+    setGlassIntensity: setGlassPreference,
+    density: computed<ThemeDensity>(() => visitorDensity.value ?? 'comfortable'),
+    densityOverride: readonly(visitorDensity),
+    setDensity: setDensityPreference,
+    radius: computed<ThemeRadius>(() => visitorRadius.value ?? appliedTheme.value.theme_radius),
+    radiusOverride: readonly(visitorRadius),
+    setRadius: setRadiusPreference,
+    resetPersonalPreferences,
     apply: applySiteTheme,
     preview: previewSiteTheme,
     previewMode: previewSiteThemeMode,
@@ -281,21 +298,56 @@ export const THEME_PRESETS = [
   { id: 'blue', primary: 'blue', neutral: 'slate', zh: '海蓝', en: 'Ocean blue' },
   { id: 'violet', primary: 'violet', neutral: 'zinc', zh: '柔紫', en: 'Soft violet' },
   { id: 'graphite', primary: 'black', neutral: 'neutral', zh: '石墨', en: 'Graphite' },
+  { id: 'emerald', primary: 'emerald', neutral: 'slate', zh: '翠绿', en: 'Emerald' },
+  { id: 'rose', primary: 'rose', neutral: 'stone', zh: '玫瑰', en: 'Rose' },
 ] as const
 export type ThemePreset = typeof THEME_PRESETS[number]['id']
+const GLASS_STORAGE_KEY = 'site-theme-glass'
+const DENSITY_STORAGE_KEY = 'site-theme-density'
+const RADIUS_STORAGE_KEY = 'site-theme-radius'
 function readPreset(): ThemePreset | null {
   try {
     const value = localStorage.getItem('site-theme-preset')
     return THEME_PRESETS.find(p => p.id === value)?.id ?? null
   } catch { return null }
 }
+function readGlass(): ThemeGlass | null {
+  try {
+    const value = localStorage.getItem(GLASS_STORAGE_KEY)
+    return THEME_GLASS_OPTIONS.find(option => option === value) ?? null
+  } catch { return null }
+}
+function readDensity(): ThemeDensity | null {
+  try {
+    const value = localStorage.getItem(DENSITY_STORAGE_KEY)
+    return THEME_DENSITY_OPTIONS.find(option => option === value) ?? null
+  } catch { return null }
+}
+function readRadius(): ThemePersonalRadius | null {
+  try {
+    const raw = localStorage.getItem(RADIUS_STORAGE_KEY)
+    if (raw === null) return null
+    const parsed = Number(raw)
+    return THEME_PERSONAL_RADIUS_OPTIONS.find(option => option === parsed) ?? null
+  } catch { return null }
+}
 const visitorPreset = ref<ThemePreset | null>(readPreset())
+const visitorGlass = ref<ThemeGlass | null>(readGlass())
+const visitorDensity = ref<ThemeDensity | null>(readDensity())
+const visitorRadius = ref<ThemePersonalRadius | null>(readRadius())
+function syncRootAppearanceAttributes(): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.dataset.glass = visitorGlass.value ?? 'frosted'
+  document.documentElement.dataset.density = visitorDensity.value ?? 'comfortable'
+}
+syncRootAppearanceAttributes()
 export function presetTheme(id: string, base: SiteThemeSettings): SiteThemeSettings {
   const preset = THEME_PRESETS.find(p => p.id === id)
   return preset ? { ...base, theme_primary: preset.primary, theme_neutral: preset.neutral } : base
 }
 function visitorTheme(base: SiteThemeSettings): SiteThemeSettings {
-  return visitorPreset.value ? presetTheme(visitorPreset.value, base) : base
+  const withPreset = visitorPreset.value ? presetTheme(visitorPreset.value, base) : base
+  return visitorRadius.value !== null ? { ...withPreset, theme_radius: visitorRadius.value } : withPreset
 }
 export function setThemePreset(id: string | null): void {
   visitorPreset.value = THEME_PRESETS.find(p => p.id === id)?.id ?? null
@@ -305,10 +357,53 @@ export function setThemePreset(id: string | null): void {
   } catch { /* The current tab still applies preferences when storage is unavailable. */ }
   writeTheme(visitorTheme(appliedTheme.value))
 }
+export function setGlassPreference(value: ThemeGlass | null): void {
+  visitorGlass.value = value === null ? null : THEME_GLASS_OPTIONS.find(option => option === value) ?? null
+  try {
+    if (visitorGlass.value) localStorage.setItem(GLASS_STORAGE_KEY, visitorGlass.value)
+    else localStorage.removeItem(GLASS_STORAGE_KEY)
+  } catch { /* Storage may be disabled in private browsing. */ }
+  syncRootAppearanceAttributes()
+}
+export function setDensityPreference(value: ThemeDensity | null): void {
+  visitorDensity.value = value === null ? null : THEME_DENSITY_OPTIONS.find(option => option === value) ?? null
+  try {
+    if (visitorDensity.value) localStorage.setItem(DENSITY_STORAGE_KEY, visitorDensity.value)
+    else localStorage.removeItem(DENSITY_STORAGE_KEY)
+  } catch { /* Storage may be disabled in private browsing. */ }
+  syncRootAppearanceAttributes()
+}
+export function setRadiusPreference(value: ThemePersonalRadius | null): void {
+  visitorRadius.value = value === null ? null : THEME_PERSONAL_RADIUS_OPTIONS.find(option => option === value) ?? null
+  try {
+    if (visitorRadius.value !== null) localStorage.setItem(RADIUS_STORAGE_KEY, String(visitorRadius.value))
+    else localStorage.removeItem(RADIUS_STORAGE_KEY)
+  } catch { /* Storage may be disabled in private browsing. */ }
+  writeTheme(visitorTheme(appliedTheme.value))
+}
+export function resetPersonalPreferences(): void {
+  setThemePreset(null)
+  setColorModePreference(null)
+  setGlassPreference(null)
+  setDensityPreference(null)
+  setRadiusPreference(null)
+}
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', event => {
     if (event.key === 'site-theme-preset' || event.key === null) {
       visitorPreset.value = readPreset()
+      writeTheme(visitorTheme(appliedTheme.value))
+    }
+    if (event.key === GLASS_STORAGE_KEY || event.key === null) {
+      visitorGlass.value = readGlass()
+      syncRootAppearanceAttributes()
+    }
+    if (event.key === DENSITY_STORAGE_KEY || event.key === null) {
+      visitorDensity.value = readDensity()
+      syncRootAppearanceAttributes()
+    }
+    if (event.key === RADIUS_STORAGE_KEY || event.key === null) {
+      visitorRadius.value = readRadius()
       writeTheme(visitorTheme(appliedTheme.value))
     }
     if (event.key === 'theme' || event.key === null) {

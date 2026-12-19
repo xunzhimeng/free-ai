@@ -5,6 +5,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -306,4 +307,103 @@ func TestModelPlazaHandler_VaryKeepsCORSOrigin(t *testing.T) {
 		require.Contains(t, w.Body.String(), `"usd_to_cny_rate":7.2`)
 		require.Contains(t, w.Body.String(), `"wallet_currency":"USD"`)
 	}
+}
+
+type plazaStubVideoCatalogReader struct {
+	catalog *service.VideoPlazaCatalog
+	err     error
+}
+
+func (r plazaStubVideoCatalogReader) GetPublicVideoCatalog(context.Context) (*service.VideoPlazaCatalog, error) {
+	return r.catalog, r.err
+}
+
+func TestFilterPlazaVideoCatalog_VisibilityAndDeniedModels(t *testing.T) {
+	cat := &service.VideoPlazaCatalog{
+		GroupID:     30,
+		GroupName:   "自由视频",
+		IsExclusive: false,
+		Models: []service.VideoPlazaModel{
+			{ID: "happywan-standard-sec", Name: "HappyWan · 标准 · 按秒", Family: "HappyWan", BillingUnit: "second", StartingPrice: "0.45"},
+			{ID: "minimax-h3-auto", Name: "MiniMax H3 · 自动模式 · 按条", Family: "MiniMax H3", BillingUnit: "generation", StartingPrice: "1.2"},
+		},
+	}
+
+	// Anonymous sees public video catalog.
+	anon := filterPlazaVideoCatalog(cat, nil, false, nil)
+	require.NotNil(t, anon)
+	require.Len(t, anon.Models, 2)
+
+	// Exclusive catalog is hidden from anonymous and ungranted authed users.
+	exclusive := cat.Clone()
+	exclusive.IsExclusive = true
+	require.Nil(t, filterPlazaVideoCatalog(exclusive, nil, false, nil))
+	require.Nil(t, filterPlazaVideoCatalog(exclusive, map[int64]struct{}{1: {}}, false, nil))
+	require.NotNil(t, filterPlazaVideoCatalog(exclusive, map[int64]struct{}{30: {}}, false, nil))
+
+	// Restricted authed user only sees video catalog when group 30 is allowed.
+	require.Nil(t, filterPlazaVideoCatalog(cat, map[int64]struct{}{1: {}}, true, nil))
+	require.NotNil(t, filterPlazaVideoCatalog(cat, map[int64]struct{}{30: {}}, true, nil))
+
+	// Denied model matched by public ID or display name is removed; all denied omits catalog.
+	byID := filterPlazaVideoCatalog(cat, map[int64]struct{}{30: {}}, false, map[int64][]string{30: {"minimax-h3-auto"}})
+	require.NotNil(t, byID)
+	require.Len(t, byID.Models, 1)
+	require.Equal(t, "happywan-standard-sec", byID.Models[0].ID)
+
+	byName := filterPlazaVideoCatalog(cat, map[int64]struct{}{30: {}}, false, map[int64][]string{30: {"HappyWan · 标准 · 按秒"}})
+	require.NotNil(t, byName)
+	require.Len(t, byName.Models, 1)
+	require.Equal(t, "minimax-h3-auto", byName.Models[0].ID)
+
+	require.Nil(t, filterPlazaVideoCatalog(cat, map[int64]struct{}{30: {}}, false, map[int64][]string{30: {"*"}}))
+}
+
+func TestModelPlazaHandler_VideoCatalogAnonymousAndFailSoft(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	svc := service.NewModelPlazaService(plazaVaryChannelRepo{}, plazaVaryGroupRepo{}, nil, nil, nil, nil)
+	svc.SetVideoCatalogReader(plazaStubVideoCatalogReader{
+		catalog: &service.VideoPlazaCatalog{
+			GroupID:          30,
+			GroupName:        "自由视频",
+			GroupDescription: "Video models",
+			Models: []service.VideoPlazaModel{{
+				ID:            "happywan-standard-sec",
+				Name:          "HappyWan · 标准 · 按秒",
+				Family:        "HappyWan",
+				Capabilities:  []string{"text-to-video"},
+				BillingUnit:   "second",
+				Resolutions:   []string{"720p"},
+				Constraints:   map[string]service.VideoPlazaConstraint{},
+				Prices:        []service.VideoPlazaPrice{{Mode: "text-to-video", Resolution: "720p", Amount: "0.45", Unit: "second"}},
+				StartingPrice: "0.45",
+			}},
+		},
+	})
+	h := NewModelPlazaHandler(svc, nil, service.NewSettingService(plazaVarySettingRepo{}, &config.Config{}))
+	r := gin.New()
+	r.GET("/api/v1/model-plaza", h.Get)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/model-plaza", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"video_catalog"`)
+	require.Contains(t, w.Body.String(), `"happywan-standard-sec"`)
+	require.Contains(t, w.Body.String(), `"starting_price":"0.45"`)
+
+	// Video catalog read failure degrades gracefully without failing LLM Model Plaza.
+	svcErr := service.NewModelPlazaService(plazaVaryChannelRepo{}, plazaVaryGroupRepo{}, nil, nil, nil, nil)
+	svcErr.SetVideoCatalogReader(plazaStubVideoCatalogReader{err: errors.New("video db timeout")})
+	hErr := NewModelPlazaHandler(svcErr, nil, service.NewSettingService(plazaVarySettingRepo{}, &config.Config{}))
+	rErr := gin.New()
+	rErr.GET("/api/v1/model-plaza", hErr.Get)
+
+	wErr := httptest.NewRecorder()
+	rErr.ServeHTTP(wErr, httptest.NewRequest(http.MethodGet, "/api/v1/model-plaza", nil))
+
+	require.Equal(t, http.StatusOK, wErr.Code, wErr.Body.String())
+	require.NotContains(t, wErr.Body.String(), `"video_catalog"`)
 }

@@ -107,6 +107,7 @@ type modelPlazaResponse struct {
 	USDToCNYRate float64                            `json:"usd_to_cny_rate"`
 	Currency     service.ModelPlazaCurrencySettings `json:"currency"`
 	Groups       []modelPlazaGroup                  `json:"groups"`
+	VideoCatalog *service.VideoPlazaCatalog         `json:"video_catalog,omitempty"`
 }
 
 // Get 返回模型广场数据。
@@ -183,12 +184,59 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			}
 		}
 	}
+	videoCatalog, videoErr := h.plazaService.GetVideoCatalog(c.Request.Context())
+	if videoErr != nil {
+		slog.Warn("model_plaza_video_catalog_failed", "error", videoErr)
+		videoCatalog = nil
+	}
+	visibleVideo := filterPlazaVideoCatalog(videoCatalog, allowedGroups, restrictPublicGroups, deniedModels)
+
 	response.Success(c, modelPlazaResponse{
 		Description:  rt.Description,
 		USDToCNYRate: rt.USDToCNYRate,
 		Currency:     visiblePlazaCurrency(rt.Currency, out),
 		Groups:       out,
+		VideoCatalog: visibleVideo,
 	})
+}
+
+// filterPlazaVideoCatalog applies the same group-visibility and per-user denied-model
+// rules as LLM groups, omitting the video section when nothing remains visible.
+func filterPlazaVideoCatalog(
+	catalog *service.VideoPlazaCatalog,
+	allowedGroups map[int64]struct{},
+	restrictPublicGroups bool,
+	deniedModels map[int64][]string,
+) *service.VideoPlazaCatalog {
+	if catalog == nil || len(catalog.Models) == 0 {
+		return nil
+	}
+	if catalog.IsExclusive || (restrictPublicGroups && allowedGroups != nil) {
+		if allowedGroups == nil {
+			return nil
+		}
+		if _, ok := allowedGroups[catalog.GroupID]; !ok {
+			return nil
+		}
+	}
+	denied := deniedModels[catalog.GroupID]
+	models := make([]service.VideoPlazaModel, 0, len(catalog.Models))
+	for _, m := range catalog.Models {
+		if service.UserGroupDeniesModel(denied, m.ID) || service.UserGroupDeniesModel(denied, m.Name) {
+			continue
+		}
+		models = append(models, m.Clone())
+	}
+	if len(models) == 0 {
+		return nil
+	}
+	return &service.VideoPlazaCatalog{
+		GroupID:          catalog.GroupID,
+		GroupName:        catalog.GroupName,
+		GroupDescription: catalog.GroupDescription,
+		IsExclusive:      catalog.IsExclusive,
+		Models:           models,
+	}
 }
 
 // filterPlazaVisibleGroups 按登录态裁剪分组可见性。

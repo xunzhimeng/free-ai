@@ -5,7 +5,288 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/singleflight"
 )
+
+const (
+	defaultModelPlazaCacheTTL     = 60 * time.Second
+	modelPlazaCacheRefreshTimeout = 30 * time.Second
+)
+
+// VideoCatalogReader loads the read-only, retail-projected video model catalog
+// for Model Plaza. Implementations must never read or expose provider secrets,
+// upstream model IDs, cost multipliers, or raw supplier credit tariffs.
+type VideoCatalogReader interface {
+	GetPublicVideoCatalog(ctx context.Context) (*VideoPlazaCatalog, error)
+}
+
+// VideoPlazaPrice is a single retail-rounded video price row.
+type VideoPlazaPrice struct {
+	Mode       string `json:"mode"`
+	Resolution string `json:"resolution"`
+	Amount     string `json:"amount"`
+	Unit       string `json:"unit"`
+}
+
+// VideoPlazaConstraint mirrors the typed public video constraints allowlist.
+type VideoPlazaConstraint struct {
+	Ratios       []string                        `json:"supportedAspectRatios,omitempty"`
+	Durations    []int                           `json:"supportedDurationSeconds,omitempty"`
+	Min          *int                            `json:"minimumDurationSeconds,omitempty"`
+	Max          *int                            `json:"maximumDurationSeconds,omitempty"`
+	MinImages    *int                            `json:"minimumImageCount,omitempty"`
+	MaxImages    *int                            `json:"maximumImageCount,omitempty"`
+	MinVideos    *int                            `json:"minimumVideoCount,omitempty"`
+	MaxVideos    *int                            `json:"maximumVideoCount,omitempty"`
+	MinAudios    *int                            `json:"minimumAudioCount,omitempty"`
+	MaxAudios    *int                            `json:"maximumAudioCount,omitempty"`
+	ByResolution map[string]VideoPlazaConstraint `json:"byResolution,omitempty"`
+}
+
+// Clone returns a deep copy of the constraint tree.
+func (c VideoPlazaConstraint) Clone() VideoPlazaConstraint {
+	out := VideoPlazaConstraint{
+		Min:       cloneIntPtr(c.Min),
+		Max:       cloneIntPtr(c.Max),
+		MinImages: cloneIntPtr(c.MinImages),
+		MaxImages: cloneIntPtr(c.MaxImages),
+		MinVideos: cloneIntPtr(c.MinVideos),
+		MaxVideos: cloneIntPtr(c.MaxVideos),
+		MinAudios: cloneIntPtr(c.MinAudios),
+		MaxAudios: cloneIntPtr(c.MaxAudios),
+	}
+	if c.Ratios != nil {
+		out.Ratios = append([]string(nil), c.Ratios...)
+	}
+	if c.Durations != nil {
+		out.Durations = append([]int(nil), c.Durations...)
+	}
+	if len(c.ByResolution) > 0 {
+		out.ByResolution = make(map[string]VideoPlazaConstraint, len(c.ByResolution))
+		for k, v := range c.ByResolution {
+			out.ByResolution[k] = v.Clone()
+		}
+	}
+	return out
+}
+
+// VideoPlazaModel is a strict allowlist retail projection of one enabled video model.
+type VideoPlazaModel struct {
+	ID                      string                          `json:"id"`
+	Name                    string                          `json:"name"`
+	Family                  string                          `json:"family"`
+	Description             string                          `json:"description,omitempty"`
+	Capabilities            []string                        `json:"capabilities"`
+	BillingUnit             string                          `json:"billing_unit"`
+	Resolutions             []string                        `json:"resolutions"`
+	PromptMaxLength         int                             `json:"prompt_max_length,omitempty"`
+	LockedSettings          []string                        `json:"locked_settings,omitempty"`
+	Constraints             map[string]VideoPlazaConstraint `json:"constraints"`
+	Prices                  []VideoPlazaPrice               `json:"prices"`
+	ChargeReferenceDuration bool                            `json:"charge_reference_duration"`
+	StartingPrice           string                          `json:"starting_price,omitempty"`
+}
+
+// Clone returns a deep copy of the video model projection.
+func (m VideoPlazaModel) Clone() VideoPlazaModel {
+	out := m
+	if m.Capabilities != nil {
+		out.Capabilities = append([]string(nil), m.Capabilities...)
+	} else {
+		out.Capabilities = []string{}
+	}
+	if m.Resolutions != nil {
+		out.Resolutions = append([]string(nil), m.Resolutions...)
+	} else {
+		out.Resolutions = []string{}
+	}
+	if len(m.LockedSettings) > 0 {
+		out.LockedSettings = append([]string(nil), m.LockedSettings...)
+	} else {
+		out.LockedSettings = nil
+	}
+	out.Constraints = make(map[string]VideoPlazaConstraint, len(m.Constraints))
+	for k, v := range m.Constraints {
+		out.Constraints[k] = v.Clone()
+	}
+	if m.Prices != nil {
+		out.Prices = append([]VideoPlazaPrice(nil), m.Prices...)
+	} else {
+		out.Prices = []VideoPlazaPrice{}
+	}
+	return out
+}
+
+// VideoPlazaCatalog is the optional read-only video catalog section of Model Plaza.
+type VideoPlazaCatalog struct {
+	GroupID          int64             `json:"group_id"`
+	GroupName        string            `json:"group_name"`
+	GroupDescription string            `json:"group_description"`
+	IsExclusive      bool              `json:"is_exclusive"`
+	Models           []VideoPlazaModel `json:"models"`
+}
+
+// Clone returns a deep copy of the video catalog projection.
+func (c *VideoPlazaCatalog) Clone() *VideoPlazaCatalog {
+	if c == nil {
+		return nil
+	}
+	out := &VideoPlazaCatalog{
+		GroupID:          c.GroupID,
+		GroupName:        c.GroupName,
+		GroupDescription: c.GroupDescription,
+		IsExclusive:      c.IsExclusive,
+		Models:           make([]VideoPlazaModel, len(c.Models)),
+	}
+	for i := range c.Models {
+		out.Models[i] = c.Models[i].Clone()
+	}
+	return out
+}
+
+func cloneIntPtr(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func cloneFloat64Ptr(p *float64) *float64 {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func clonePricingIntervals(src []PricingInterval) []PricingInterval {
+	if src == nil {
+		return nil
+	}
+	out := make([]PricingInterval, len(src))
+	for i := range src {
+		it := src[i]
+		it.MaxTokens = cloneIntPtr(it.MaxTokens)
+		it.InputPrice = cloneFloat64Ptr(it.InputPrice)
+		it.OutputPrice = cloneFloat64Ptr(it.OutputPrice)
+		it.CacheWritePrice = cloneFloat64Ptr(it.CacheWritePrice)
+		it.CacheWrite1hPrice = cloneFloat64Ptr(it.CacheWrite1hPrice)
+		it.CacheWrite12hPrice = cloneFloat64Ptr(it.CacheWrite12hPrice)
+		it.CacheReadPrice = cloneFloat64Ptr(it.CacheReadPrice)
+		it.InputMultiplier = cloneFloat64Ptr(it.InputMultiplier)
+		it.OutputMultiplier = cloneFloat64Ptr(it.OutputMultiplier)
+		it.CacheWriteMultiplier = cloneFloat64Ptr(it.CacheWriteMultiplier)
+		it.CacheReadMultiplier = cloneFloat64Ptr(it.CacheReadMultiplier)
+		it.PerRequestPrice = cloneFloat64Ptr(it.PerRequestPrice)
+		out[i] = it
+	}
+	return out
+}
+
+func cloneChannelModelPricing(p *ChannelModelPricing) *ChannelModelPricing {
+	if p == nil {
+		return nil
+	}
+	out := *p
+	out.ImageMinimumCharge = cloneFloat64Ptr(p.ImageMinimumCharge)
+	out.InputPrice = cloneFloat64Ptr(p.InputPrice)
+	out.OutputPrice = cloneFloat64Ptr(p.OutputPrice)
+	out.CacheWritePrice = cloneFloat64Ptr(p.CacheWritePrice)
+	out.CacheWrite1hPrice = cloneFloat64Ptr(p.CacheWrite1hPrice)
+	out.CacheWrite12hPrice = cloneFloat64Ptr(p.CacheWrite12hPrice)
+	out.CacheReadPrice = cloneFloat64Ptr(p.CacheReadPrice)
+	out.FastMultiplier = cloneFloat64Ptr(p.FastMultiplier)
+	out.FlexMultiplier = cloneFloat64Ptr(p.FlexMultiplier)
+	out.UltrafastMultiplier = cloneFloat64Ptr(p.UltrafastMultiplier)
+	out.ImageInputPrice = cloneFloat64Ptr(p.ImageInputPrice)
+	out.ImageOutputPrice = cloneFloat64Ptr(p.ImageOutputPrice)
+	out.PerRequestPrice = cloneFloat64Ptr(p.PerRequestPrice)
+	if p.Models != nil {
+		out.Models = append([]string(nil), p.Models...)
+	}
+	if len(p.ReasoningEffortMultipliers) > 0 {
+		out.ReasoningEffortMultipliers = make(map[string]float64, len(p.ReasoningEffortMultipliers))
+		for k, v := range p.ReasoningEffortMultipliers {
+			out.ReasoningEffortMultipliers[k] = v
+		}
+	} else if p.ReasoningEffortMultipliers != nil {
+		out.ReasoningEffortMultipliers = map[string]float64{}
+	}
+	out.Intervals = clonePricingIntervals(p.Intervals)
+	if p.TimePricing != nil {
+		tp := *p.TimePricing
+		if p.TimePricing.Periods != nil {
+			tp.Periods = append([]ChannelTimePricingPeriod(nil), p.TimePricing.Periods...)
+		}
+		out.TimePricing = &tp
+	}
+	return &out
+}
+
+func cloneOfficialPricing(p *PlazaOfficialPricing) *PlazaOfficialPricing {
+	if p == nil {
+		return nil
+	}
+	return &PlazaOfficialPricing{
+		InputPrice:         cloneFloat64Ptr(p.InputPrice),
+		OutputPrice:        cloneFloat64Ptr(p.OutputPrice),
+		CacheWritePrice:    cloneFloat64Ptr(p.CacheWritePrice),
+		CacheWrite1hPrice:  cloneFloat64Ptr(p.CacheWrite1hPrice),
+		CacheWrite12hPrice: cloneFloat64Ptr(p.CacheWrite12hPrice),
+		CacheReadPrice:     cloneFloat64Ptr(p.CacheReadPrice),
+		Intervals:          clonePricingIntervals(p.Intervals),
+	}
+}
+
+func cloneTimePricingSchedule(p *TimePricingSchedule) *TimePricingSchedule {
+	if p == nil {
+		return nil
+	}
+	out := *p
+	if p.Periods != nil {
+		out.Periods = append([]TimePricingPeriod(nil), p.Periods...)
+	}
+	return &out
+}
+
+func clonePlazaGroups(src []PlazaGroup) []PlazaGroup {
+	if src == nil {
+		return nil
+	}
+	out := make([]PlazaGroup, len(src))
+	for i := range src {
+		g := src[i]
+		if len(g.I18n) > 0 {
+			i18nCopy := make(GroupI18n, len(g.I18n))
+			for k, v := range g.I18n {
+				i18nCopy[k] = v
+			}
+			g.I18n = i18nCopy
+		}
+		if g.Models != nil {
+			models := make([]PlazaModel, len(g.Models))
+			for j := range g.Models {
+				m := g.Models[j]
+				m.Pricing = cloneChannelModelPricing(m.Pricing)
+				m.OfficialPricing = cloneOfficialPricing(m.OfficialPricing)
+				m.TimePricing = cloneTimePricingSchedule(m.TimePricing)
+				models[j] = m
+			}
+			g.Models = models
+		}
+		out[i] = g
+	}
+	return out
+}
+
+type modelPlazaCacheEntry struct {
+	groups    []PlazaGroup
+	expiresAt time.Time
+}
 
 // PlazaOfficialPricing 模型广场展示用的官方参考价（USD per token），与计费同源：
 // LiteLLM → 内置兜底价卡 → 模型策略。字段为 nil 表示该项缺失（0 视为未配置）。
@@ -66,12 +347,19 @@ type PlazaGroup struct {
 // 模型枚举来自网关账号目录及渠道配置；token 模型的展示单价与阶梯由 BillingService 的阶梯表
 // 查询给出（与扣费走同一条解析链与计费函数），图片/按次模型沿用渠道/分组档位价。
 type ModelPlazaService struct {
-	channelRepo    ChannelRepository
-	groupRepo      GroupRepository
-	pricingService *PricingService
-	billingService *BillingService
-	resolver       *ModelPricingResolver
-	gatewayService *GatewayService
+	channelRepo        ChannelRepository
+	groupRepo          GroupRepository
+	pricingService     *PricingService
+	billingService     *BillingService
+	resolver           *ModelPricingResolver
+	gatewayService     *GatewayService
+	videoCatalogReader VideoCatalogReader
+
+	cacheMu     sync.RWMutex
+	cacheTTL    time.Duration
+	cache       *modelPlazaCacheEntry
+	listGroupSF singleflight.Group
+	nowFn       func() time.Time
 }
 
 // NewModelPlazaService 创建模型广场服务。
@@ -93,6 +381,52 @@ func NewModelPlazaService(
 	}
 }
 
+// SetCacheTTL enables (ttl > 0) or disables (ttl <= 0) the in-memory base-catalog cache
+// and clears any previously cached snapshot.
+func (s *ModelPlazaService) SetCacheTTL(ttl time.Duration) {
+	if s == nil {
+		return
+	}
+	s.cacheMu.Lock()
+	s.cacheTTL = ttl
+	s.cache = nil
+	s.cacheMu.Unlock()
+}
+
+// InvalidateCache drops the cached base Model Plaza catalog snapshot.
+func (s *ModelPlazaService) InvalidateCache() {
+	if s == nil {
+		return
+	}
+	s.cacheMu.Lock()
+	s.cache = nil
+	s.cacheMu.Unlock()
+}
+
+// SetVideoCatalogReader attaches the optional read-only video catalog reader.
+func (s *ModelPlazaService) SetVideoCatalogReader(reader VideoCatalogReader) {
+	if s == nil {
+		return
+	}
+	s.videoCatalogReader = reader
+}
+
+// GetVideoCatalog returns the optional read-only retail video catalog projection.
+// It returns (nil, nil) when no video catalog reader is configured or available.
+func (s *ModelPlazaService) GetVideoCatalog(ctx context.Context) (*VideoPlazaCatalog, error) {
+	if s == nil || s.videoCatalogReader == nil {
+		return nil, nil
+	}
+	return s.videoCatalogReader.GetPublicVideoCatalog(ctx)
+}
+
+func (s *ModelPlazaService) now() time.Time {
+	if s != nil && s.nowFn != nil {
+		return s.nowFn()
+	}
+	return time.Now()
+}
+
 // ListGroups 返回模型广场数据：每个活跃分组附带其可用模型与定价。
 //
 // 合并网关模型目录与 Active 渠道专用模型，按分组平台和模型白名单隔离：
@@ -106,6 +440,56 @@ func NewModelPlazaService(
 //
 // 可见性过滤（专属分组）不在此层做，由 handler 按登录态裁剪。
 func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error) {
+	s.cacheMu.RLock()
+	ttl := s.cacheTTL
+	if ttl > 0 && s.cache != nil && s.now().Before(s.cache.expiresAt) {
+		cached := s.cache.groups
+		s.cacheMu.RUnlock()
+		return clonePlazaGroups(cached), nil
+	}
+	s.cacheMu.RUnlock()
+
+	if ttl <= 0 {
+		return s.loadGroups(ctx)
+	}
+
+	val, err, _ := s.listGroupSF.Do("groups", func() (any, error) {
+		s.cacheMu.RLock()
+		currentTTL := s.cacheTTL
+		if currentTTL > 0 && s.cache != nil && s.now().Before(s.cache.expiresAt) {
+			cached := s.cache.groups
+			s.cacheMu.RUnlock()
+			return cached, nil
+		}
+		s.cacheMu.RUnlock()
+
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), modelPlazaCacheRefreshTimeout)
+		defer cancel()
+
+		loaded, loadErr := s.loadGroups(loadCtx)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		if currentTTL > 0 {
+			s.cacheMu.Lock()
+			if s.cacheTTL == currentTTL {
+				s.cache = &modelPlazaCacheEntry{
+					groups:    loaded,
+					expiresAt: s.now().Add(currentTTL),
+				}
+			}
+			s.cacheMu.Unlock()
+		}
+		return loaded, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	groups, _ := val.([]PlazaGroup)
+	return clonePlazaGroups(groups), nil
+}
+
+func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error) {
 	channels, err := s.channelRepo.ListAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list channels: %w", err)

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 
 import HomeView from '../HomeView.vue'
 
-const { appStore, authStore } = vi.hoisted(() => ({
+const { appStore, authStore, getModelPlaza } = vi.hoisted(() => ({
   appStore: {
     cachedPublicSettings: {} as Record<string, unknown>,
     siteName: 'Fallback site',
@@ -18,6 +18,11 @@ const { appStore, authStore } = vi.hoisted(() => ({
     user: null as { email?: string } | null,
     checkAuth: vi.fn(),
   },
+  getModelPlaza: vi.fn(),
+}))
+
+vi.mock('@/api/modelPlaza', () => ({
+  getModelPlaza,
 }))
 
 vi.mock('@/stores', () => ({
@@ -73,6 +78,7 @@ describe('HomeView compact mode', () => {
     authStore.user = null
     authStore.checkAuth.mockClear()
     appStore.fetchPublicSettings.mockClear()
+    getModelPlaza.mockReset().mockResolvedValue({ description: '', groups: [] })
     localStorage.clear()
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList)
   })
@@ -108,7 +114,59 @@ describe('HomeView compact mode', () => {
     const wrapper = mountHome(settings)
 
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
-    expect(wrapper.find('.terminal-container').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="hero-protocol-card"]').exists()).toBe(true)
+  })
+
+  it('toggles hero dual-protocol preview between LLM and Video without hardcoding stale families', async () => {
+    const wrapper = mountHome({
+      model_plaza_enabled: false,
+      model_plaza_require_auth: false,
+    })
+    await flushPromises()
+
+    expect(getModelPlaza).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="hero-protocol-card"]').text()).toContain('/v1/messages')
+    expect(wrapper.text()).toContain('home.ecosystem.capText')
+
+    await wrapper.get('[data-testid="hero-protocol-video"]').trigger('click')
+    expect(wrapper.get('[data-testid="hero-protocol-card"]').text()).toContain('/v1/videos')
+    expect(wrapper.get('[data-testid="hero-protocol-card"]').text()).toContain('<video-model-id>')
+  })
+
+  it('skips getModelPlaza when sign-in is required for anonymous visitors', async () => {
+    mountHome({
+      model_plaza_enabled: true,
+      model_plaza_require_auth: true,
+    })
+    await flushPromises()
+    expect(getModelPlaza).not.toHaveBeenCalled()
+  })
+
+  it('renders live video families and sample model ID from getModelPlaza when public', async () => {
+    getModelPlaza.mockResolvedValue({
+      description: '',
+      groups: [{ id: 1, name: 'Default', description: '', platform: 'openai', subscription_type: 'standard', rate_multiplier: 1, peak_rate_enabled: false, peak_start: '', peak_end: '', peak_rate_multiplier: 1, is_exclusive: false, image_rate_independent: false, image_rate_multiplier: 1, video_rate_independent: false, video_rate_multiplier: 1, long_context_pricing_enabled: false, models: [] }],
+      video_catalog: {
+        group_id: 30,
+        group_name: 'Video Group',
+        is_exclusive: false,
+        models: [
+          { id: 'live-gen-v9', name: 'Live Gen V9', family: 'LiveFamily', capabilities: ['text-to-video'], billing_unit: 'second', resolutions: ['1080p'], prices: [], charge_reference_duration: false }
+        ]
+      }
+    })
+    const wrapper = mountHome({
+      model_plaza_enabled: true,
+      model_plaza_require_auth: false,
+    })
+    await flushPromises()
+
+    expect(getModelPlaza).toHaveBeenCalledOnce()
+    expect(wrapper.get('[data-testid="home-live-stats"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('LiveFamily')
+    await wrapper.get('[data-testid="hero-protocol-video"]').trigger('click')
+    expect(wrapper.get('[data-testid="hero-protocol-card"]').text()).toContain('live-gen-v9')
+    expect(wrapper.get('[data-testid="home-video-plaza-link"]').props('to')).toBe('/model-plaza?tab=video')
   })
 
   it('links unauthenticated visitors to login', () => {

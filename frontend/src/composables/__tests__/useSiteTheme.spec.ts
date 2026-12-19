@@ -12,6 +12,10 @@ import {
   useSiteColorMode,
   useSiteTheme,
   setThemePreset,
+  setGlassPreference,
+  setDensityPreference,
+  setRadiusPreference,
+  resetPersonalPreferences,
   THEME_PRESETS,
   presetTheme
 } from '../useSiteTheme'
@@ -44,7 +48,7 @@ describe('useSiteTheme', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.classList.remove('dark')
-    setThemePreset(null)
+    resetPersonalPreferences()
     applySiteTheme(DEFAULT_SITE_THEME)
   })
 
@@ -196,5 +200,44 @@ describe('useSiteTheme', () => {
     await Promise.resolve()
     expect(mode.isDark.value).toBe(true)
     expect(useSiteColorMode().preference.value).toBe('dark')
+  })
+
+  it('persists glass, density, and radius overrides with 7 presets and cross-tab sync', () => {
+    expect(THEME_PRESETS.map(p => p.id)).toEqual([
+      'orange', 'teal', 'blue', 'violet', 'graphite', 'emerald', 'rose'
+    ])
+    const state = useSiteTheme()
+    expect(document.documentElement.dataset.glass).toBe('frosted')
+    expect(document.documentElement.dataset.density).toBe('comfortable')
+
+    setGlassPreference('subtle')
+    setDensityPreference('compact')
+    setRadiusPreference(0.5)
+    expect(document.documentElement.dataset.glass).toBe('subtle')
+    expect(document.documentElement.dataset.density).toBe('compact')
+    expect(css()).toContain('--ui-radius:0.5rem;')
+    expect(state.glassIntensity.value).toBe('subtle')
+    expect(state.density.value).toBe('compact')
+    expect(state.radius.value).toBe(0.5)
+
+    localStorage.setItem('site-theme-glass', 'off')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'site-theme-glass' }))
+    expect(document.documentElement.dataset.glass).toBe('off')
+
+    localStorage.setItem('site-theme-density', 'invalid')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'site-theme-density' }))
+    expect(document.documentElement.dataset.density).toBe('comfortable')
+
+    localStorage.setItem('site-theme-radius', '0.25')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'site-theme-radius' }))
+    expect(css()).toContain('--ui-radius:0.25rem;')
+
+    resetPersonalPreferences()
+    expect(document.documentElement.dataset.glass).toBe('frosted')
+    expect(document.documentElement.dataset.density).toBe('comfortable')
+    expect(localStorage.getItem('site-theme-glass')).toBeNull()
+    expect(localStorage.getItem('site-theme-density')).toBeNull()
+    expect(localStorage.getItem('site-theme-radius')).toBeNull()
+    expect(css()).toContain('--ui-radius:0.375rem;')
   })
 })

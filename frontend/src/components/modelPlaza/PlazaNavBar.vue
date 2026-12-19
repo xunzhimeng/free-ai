@@ -1,6 +1,6 @@
 <template>
   <header
-    class="glass sticky top-0 z-30 border-b border-gray-200/50 dark:border-dark-700/50"
+    class="glass sticky top-0 z-30 border-b border-white/60 bg-white/75 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-dark-950/75"
   >
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
       <!-- 左:站点 logo + 名称 -->

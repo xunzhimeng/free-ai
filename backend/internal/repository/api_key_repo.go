@@ -768,6 +768,35 @@ func (r *apiKeyRepository) VerifyOwnership(ctx context.Context, userID int64, ap
 	return ids, nil
 }
 
+func (r *apiKeyRepository) HasActiveBatchImageAccess(ctx context.Context, userID int64) (bool, error) {
+	if r == nil || r.sql == nil {
+		return false, errors.New("api key repository sql executor unavailable")
+	}
+	var hasAccess bool
+	err := scanSingleRow(
+		ctx,
+		r.sql,
+		`SELECT EXISTS (
+			SELECT 1
+			FROM api_keys k
+			JOIN groups g ON g.id = k.group_id
+			WHERE k.user_id = $1
+			  AND k.status = $2
+			  AND k.team_id IS NULL
+			  AND k.deleted_at IS NULL
+			  AND g.deleted_at IS NULL
+			  AND g.platform = $3
+			  AND g.allow_batch_image_generation = TRUE
+		)`,
+		[]any{userID, service.StatusActive, service.PlatformGemini},
+		&hasAccess,
+	)
+	if err != nil {
+		return false, err
+	}
+	return hasAccess, nil
+}
+
 func (r *apiKeyRepository) CountByUserID(ctx context.Context, userID int64) (int64, error) {
 	count, err := r.activeQuery().Where(apikey.UserIDEQ(userID)).Count(ctx)
 	return int64(count), err

@@ -424,17 +424,13 @@ const (
 	channelMonitorIntervalMin      = 15
 	channelMonitorIntervalMax      = 3600
 	channelMonitorIntervalFallback = 60
-	defaultChannelMonitorMode      = ChannelMonitorModeV1
+	defaultChannelMonitorMode      = ChannelMonitorModeV3
 )
 
-// normalizeChannelMonitorMode accepts only v1/v2/v3; empty/invalid → v1 (safe default).
+// normalizeChannelMonitorMode normalizes legacy/empty/invalid values to v3.
 func normalizeChannelMonitorMode(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case ChannelMonitorModeV1, "":
-		return ChannelMonitorModeV1
-	case ChannelMonitorModeV2:
-		return ChannelMonitorModeV2
-	case ChannelMonitorModeV3:
+	case "", ChannelMonitorModeV1, ChannelMonitorModeV2, ChannelMonitorModeV3:
 		return ChannelMonitorModeV3
 	default:
 		return defaultChannelMonitorMode
@@ -504,7 +500,7 @@ func (r ChannelMonitorRuntime) V3Active() bool {
 }
 
 // GetChannelMonitorRuntime reads the channel monitor feature flags directly from
-// the settings store. Fail-open: on error returns Enabled=true, Mode=v1, default interval.
+// the settings store. Fail-open: on error returns Enabled=true, Mode=v3, default interval.
 func (s *SettingService) GetChannelMonitorRuntime(ctx context.Context) ChannelMonitorRuntime {
 	if s == nil || s.settingRepo == nil {
 		return ChannelMonitorRuntime{

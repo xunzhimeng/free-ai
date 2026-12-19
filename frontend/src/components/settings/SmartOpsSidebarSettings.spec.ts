@@ -45,7 +45,11 @@ describe('smart operations sidebar settings', () => {
     await channelConfig.trigger('click')
     expect(wrapper.vm.hidden).toContain('/admin/channel-config')
     expect(channelConfig.attributes('aria-checked')).toBe('false')
-    expect(wrapper.get('#smart-ops-sidebar-token-guard-v2').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('#smart-ops-sidebar-token-guard-v2').attributes('aria-checked')).toBe('false')
+    expect(wrapper.get('#smart-ops-sidebar-pelican-tests').attributes('aria-checked')).toBe('true')
+    for (const id of ['ai-ops', 'media-generation', 'announcements', 'redeem', 'promo-codes']) {
+      expect(wrapper.get(`#smart-ops-sidebar-${id}`).attributes('aria-checked')).toBe('false')
+    }
     await wrapper.findAll('button').find(button => button.text() === '全部隐藏')!.trigger('click')
     expect(SMART_OPS_MENU_ITEMS.every(item => wrapper.vm.hidden.includes(item.path))).toBe(true)
     await wrapper.findAll('button').find(button => button.text() === '全部显示')!.trigger('click')

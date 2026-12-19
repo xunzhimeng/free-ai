@@ -4,17 +4,24 @@ import "encoding/json"
 
 const SettingKeySmartOpsHiddenMenuItems = "smart_ops_hidden_menu_items"
 
-// New installations show auto config, priority scheduling, channel configuration,
-// quality operations, credential operations v2 and pelican tests. Keep this list
-// aligned with frontend/src/constants/smartOpsMenu.ts.
+// New installations keep channel configuration, account quality,
+// priority scheduling, and pelican tests visible by default in the smart operations group.
+// Keep this list aligned with frontend/src/constants/smartOpsMenu.ts.
 func defaultSmartOpsHiddenMenuItems() []string {
 	return []string{
 		"/admin/lottery",
 		"/admin/qqbot/overview",
-		"/admin/controlled-experiments",
-		"/admin/group-cache-tests",
 		"/admin/request-captures",
 		"/admin/oauth-apps",
+		"/admin/ai-ops",
+		"/admin/usage-discount",
+		"/admin/load-balancer",
+		"/admin/token-guard-v2",
+		"/admin/auto-config",
+		"/admin/media-generation",
+		"/admin/announcements",
+		"/admin/redeem",
+		"/admin/promo-codes",
 	}
 }
 

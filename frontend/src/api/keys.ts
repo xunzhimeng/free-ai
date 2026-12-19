@@ -173,7 +173,16 @@ export async function getConcurrency(ids: number[] = [], options?: { signal?: Ab
   return data
 }
 
+/** Check whether the current user has an active Gemini API key with batch image generation enabled. */
+export async function getBatchImageAccess(options?: { signal?: AbortSignal }): Promise<{ has_access: boolean }> {
+  const { data } = await apiClient.get<{ has_access: boolean }>('/keys/batch-image-access', {
+    signal: options?.signal
+  })
+  return data
+}
+
 export const keysAPI = {
+  getBatchImageAccess,
   getConcurrency,
   list,
   getById,

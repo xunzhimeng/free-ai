@@ -1262,22 +1262,25 @@ describe("admin SettingsView payment visible method controls", () => {
     wrapper.unmount();
   });
 
-  it("leaves the monitor mode alone unless it was changed here", async () => {
+  it("omits legacy channel monitor mode and V1/V2 controls (V3-only)", async () => {
     getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, channel_monitor_enabled: true, channel_monitor_mode: "v3" });
     const wrapper = mountView();
     await flushPromises();
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-    // The monitor page may have switched the mode since this page loaded.
-    expect(updateSettings.mock.calls[0]?.[0]?.channel_monitor_mode).toBeUndefined();
-
     const featuresTab = wrapper.findAll("button").find((node) => node.text().includes("admin.settings.tabs.features"));
     await featuresTab?.trigger("click");
     await flushPromises();
-    await wrapper.get('[data-testid="settings-monitor-mode-v1"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-monitor-mode-v1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="settings-monitor-mode-v2"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="settings-monitor-mode-v3"]').exists()).toBe(false);
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
-    expect(updateSettings.mock.calls[1]?.[0]).toMatchObject({ channel_monitor_mode: "v1" });
+    const payload = updateSettings.mock.calls[0]?.[0];
+    expect(payload).toMatchObject({ channel_monitor_enabled: true });
+    expect(payload).not.toHaveProperty("channel_monitor_mode");
+    expect(payload).not.toHaveProperty("channel_monitor_default_interval_seconds");
+    expect(payload).not.toHaveProperty("channel_monitor_hide_throughput");
+    expect(payload).not.toHaveProperty("channel_monitor_show_quota");
+    expect(payload).not.toHaveProperty("channel_monitor_hide_user_ranking");
     wrapper.unmount();
   });
 
@@ -1912,6 +1915,7 @@ describe("admin SettingsView payment visible method controls", () => {
 
     const wrapper = mountView();
     await flushPromises();
+    await openSecurityTab(wrapper);
 
     expect(getPanelRateLimitSettings).toHaveBeenCalled();
     expect(wrapper.text()).toContain("admin.settings.panelRateLimit.title");
@@ -3486,5 +3490,87 @@ describe("admin SettingsView platform quota matrix", () => {
     const quotas = payload["default_platform_quotas"] as Record<string, Record<string, unknown>>;
     // 不管输入是什么，提交值应为 null（而非 "" 或 NaN）
     expect(quotas["anthropic"]?.["daily"]).toBe(null);
+  });
+
+  it("lazy-loads tab-specific settings only when each tab is activated", async () => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    getGroups.mockReset().mockResolvedValue([]);
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    getPanelRateLimitSettings.mockReset().mockResolvedValue({ enabled: true, user_rpm: 240, heavy_rpm: 60, exempt_admin: true, public_ip_rpm: 300 });
+    getUpstreamBillingProbeSettings.mockReset().mockResolvedValue({ enabled: true, interval_minutes: 30 });
+    getOllamaCloudUsageSettings.mockReset().mockResolvedValue({ enabled: false, interval_minutes: 60, debounce_minutes: 1 });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: false, cooldown_minutes: 10 });
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: false, cooldown_seconds: 60 });
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: false, action: "none", temp_unsched_minutes: 1, threshold_count: 1, threshold_window_minutes: 1 });
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: false, thinking_signature_enabled: false, thinking_budget_enabled: false, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    // Default general tab only loads core settings.
+    expect(getSettings).toHaveBeenCalledTimes(1);
+    expect(getAdminApiKey).not.toHaveBeenCalled();
+    expect(getPanelRateLimitSettings).not.toHaveBeenCalled();
+    expect(getGroups).not.toHaveBeenCalled();
+    expect(getUpstreamBillingProbeSettings).not.toHaveBeenCalled();
+    expect(getOllamaCloudUsageSettings).not.toHaveBeenCalled();
+    expect(getOverloadCooldownSettings).not.toHaveBeenCalled();
+    expect(getRateLimit429CooldownSettings).not.toHaveBeenCalled();
+    expect(getStreamTimeoutSettings).not.toHaveBeenCalled();
+    expect(getOpenAIResponseHeaderTimeoutSettings).not.toHaveBeenCalled();
+    expect(getRectifierSettings).not.toHaveBeenCalled();
+    expect(getBetaPolicySettings).not.toHaveBeenCalled();
+    expect(getProviders).not.toHaveBeenCalled();
+
+    await openSecurityTab(wrapper);
+    expect(getAdminApiKey).toHaveBeenCalledTimes(1);
+    expect(getPanelRateLimitSettings).toHaveBeenCalledTimes(1);
+    expect(getProviders).not.toHaveBeenCalled();
+
+    await openUsersTab(wrapper);
+    expect(getGroups).toHaveBeenCalledTimes(1);
+
+    await openPaymentTab(wrapper);
+    expect(getProviders).toHaveBeenCalledTimes(1);
+
+    await openGatewayTab(wrapper);
+    expect(getUpstreamBillingProbeSettings).toHaveBeenCalledTimes(1);
+    expect(getOllamaCloudUsageSettings).toHaveBeenCalledTimes(1);
+    expect(getOverloadCooldownSettings).toHaveBeenCalledTimes(1);
+    expect(getRateLimit429CooldownSettings).toHaveBeenCalledTimes(1);
+    expect(getStreamTimeoutSettings).toHaveBeenCalledTimes(1);
+    expect(getOpenAIResponseHeaderTimeoutSettings).toHaveBeenCalledTimes(1);
+    expect(getRectifierSettings).toHaveBeenCalledTimes(1);
+    expect(getBetaPolicySettings).toHaveBeenCalledTimes(1);
+
+    // Revisiting an already-loaded tab does not re-fetch.
+    await openSecurityTab(wrapper);
+    await openPaymentTab(wrapper);
+    expect(getAdminApiKey).toHaveBeenCalledTimes(1);
+    expect(getProviders).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a lazy-loaded tab on revisit after a transient fetch failure", async () => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    getProviders.mockReset()
+      .mockRejectedValueOnce(new Error("transient outage"))
+      .mockResolvedValueOnce({ data: [] });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await openPaymentTab(wrapper);
+    expect(getProviders).toHaveBeenCalledTimes(1);
+
+    await openUsersTab(wrapper);
+    await openPaymentTab(wrapper);
+    expect(getProviders).toHaveBeenCalledTimes(2);
+
+    // Once all loaders succeed, revisiting does not re-fetch.
+    await openUsersTab(wrapper);
+    await openPaymentTab(wrapper);
+    expect(getProviders).toHaveBeenCalledTimes(2);
   });
 });

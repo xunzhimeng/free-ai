@@ -47,4 +47,20 @@ describe('request capture page', () => {
     wrapper.unmount()
   })
 
+  it('skips 3s polling ticks while the document is hidden', async () => {
+    vi.useFakeTimers()
+    const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    const wrapper = mount(View, options); await flushPromises()
+    expect(mocks.listTasks).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(9_000)
+    await flushPromises()
+    expect(mocks.listTasks).toHaveBeenCalledTimes(1)
+    hiddenSpy.mockReturnValue(false)
+    await vi.advanceTimersByTimeAsync(3_000)
+    await flushPromises()
+    expect(mocks.listTasks).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
 })

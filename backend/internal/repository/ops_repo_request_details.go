@@ -18,8 +18,12 @@ func (r *opsRepository) ListRequestDetails(ctx context.Context, filter *service.
 	page, pageSize, startTime, endTime := filter.Normalize()
 	offset := (page - 1) * pageSize
 
-	conditions := make([]string, 0, 16)
+	conditions := make([]string, 0, 8)
+	usageConds := []string{"ul.created_at >= $1", "ul.created_at < $2"}
+	errorConds := []string{"o.created_at >= $1", "o.created_at < $2", "(COALESCE(o.status_code, 0) >= 400 OR o.error_type = 'transport_error')"}
 	args := make([]any, 0, 24)
+	includeSuccess := true
+	includeError := true
 
 	// Placeholders $1/$2 reserved for time window inside the CTE.
 	args = append(args, startTime.UTC(), endTime.UTC())
@@ -28,37 +32,50 @@ func (r *opsRepository) ListRequestDetails(ctx context.Context, filter *service.
 		conditions = append(conditions, condition)
 		args = append(args, values...)
 	}
+	addBranchCondition := func(usageCond, errorCond string, value any) {
+		placeholder := fmt.Sprintf("$%d", len(args)+1)
+		usageConds = append(usageConds, fmt.Sprintf(usageCond, placeholder))
+		errorConds = append(errorConds, fmt.Sprintf(errorCond, placeholder))
+		args = append(args, value)
+	}
 
 	if filter != nil {
 		if kind := strings.TrimSpace(strings.ToLower(filter.Kind)); kind != "" && kind != "all" {
-			if kind != string(service.OpsRequestKindSuccess) && kind != string(service.OpsRequestKindError) {
+			switch kind {
+			case string(service.OpsRequestKindSuccess):
+				includeError = false
+			case string(service.OpsRequestKindError):
+				includeSuccess = false
+			default:
 				return nil, 0, fmt.Errorf("invalid kind")
 			}
-			addCondition(fmt.Sprintf("kind = $%d", len(args)+1), kind)
 		}
 
 		if platform := strings.TrimSpace(strings.ToLower(filter.Platform)); platform != "" {
 			addCondition(fmt.Sprintf("platform = $%d", len(args)+1), platform)
 		}
 		if filter.GroupID != nil && *filter.GroupID > 0 {
-			addCondition(fmt.Sprintf("group_id = $%d", len(args)+1), *filter.GroupID)
+			addBranchCondition("ul.group_id = %s", "o.group_id = %s", *filter.GroupID)
 		}
 
 		if filter.UserID != nil && *filter.UserID > 0 {
-			addCondition(fmt.Sprintf("user_id = $%d", len(args)+1), *filter.UserID)
+			addBranchCondition("ul.user_id = %s", "o.user_id = %s", *filter.UserID)
 		}
 		if filter.APIKeyID != nil && *filter.APIKeyID > 0 {
-			addCondition(fmt.Sprintf("api_key_id = $%d", len(args)+1), *filter.APIKeyID)
+			addBranchCondition("ul.api_key_id = %s", "o.api_key_id = %s", *filter.APIKeyID)
 		}
 		if filter.AccountID != nil && *filter.AccountID > 0 {
-			addCondition(fmt.Sprintf("account_id = $%d", len(args)+1), *filter.AccountID)
+			addBranchCondition("ul.account_id = %s", "o.account_id = %s", *filter.AccountID)
 		}
 
 		if model := strings.TrimSpace(filter.Model); model != "" {
-			addCondition(fmt.Sprintf("model = $%d", len(args)+1), model)
+			addBranchCondition("ul.model = %s", "o.model = %s", model)
 		}
 		if requestID := strings.TrimSpace(filter.RequestID); requestID != "" {
-			addCondition(fmt.Sprintf("request_id = $%d", len(args)+1), requestID)
+			placeholder := fmt.Sprintf("$%d", len(args)+1)
+			usageConds = append(usageConds, "ul.request_id = "+placeholder)
+			errorConds = append(errorConds, fmt.Sprintf("(o.request_id = %s OR (COALESCE(o.request_id, '') = '' AND o.client_request_id = %s))", placeholder, placeholder))
+			args = append(args, requestID)
 		}
 		if q := strings.TrimSpace(filter.Query); q != "" {
 			like := "%" + strings.ToLower(q) + "%"
@@ -84,8 +101,9 @@ func (r *opsRepository) ListRequestDetails(ctx context.Context, filter *service.
 		where = "WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	cte := `
-WITH combined AS (
+	branches := make([]string, 0, 2)
+	if includeSuccess {
+		branches = append(branches, `
   SELECT
     'success'::TEXT AS kind,
     ul.created_at AS created_at,
@@ -107,10 +125,10 @@ WITH combined AS (
   FROM usage_logs ul
   LEFT JOIN groups g ON g.id = ul.group_id
   LEFT JOIN accounts a ON a.id = ul.account_id
-  WHERE ul.created_at >= $1 AND ul.created_at < $2
-
-  UNION ALL
-
+  WHERE `+strings.Join(usageConds, " AND "))
+	}
+	if includeError {
+		branches = append(branches, `
   SELECT
     'error'::TEXT AS kind,
     o.created_at AS created_at,
@@ -132,8 +150,11 @@ WITH combined AS (
   FROM ops_error_logs o
   LEFT JOIN groups g ON g.id = o.group_id
   LEFT JOIN accounts a ON a.id = o.account_id
-  WHERE o.created_at >= $1 AND o.created_at < $2
-    AND (COALESCE(o.status_code, 0) >= 400 OR o.error_type = 'transport_error')
+  WHERE `+strings.Join(errorConds, " AND "))
+	}
+
+	cte := `
+WITH combined AS (` + strings.Join(branches, "\n\n  UNION ALL\n") + `
 )
 `
 

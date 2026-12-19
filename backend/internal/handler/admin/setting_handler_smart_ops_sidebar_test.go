@@ -22,7 +22,7 @@ func TestSmartOpsSidebarSettingsRoundTripAndOmission(t *testing.T) {
 		return gjson.Get(rec.Body.String(), "data.smart_ops_hidden_menu_items").Raw
 	}
 	defaults := get()
-	require.JSONEq(t, `["/admin/lottery","/admin/qqbot/overview","/admin/controlled-experiments","/admin/group-cache-tests","/admin/request-captures","/admin/oauth-apps"]`, defaults, "unconfigured installations display only the six default entries")
+	require.JSONEq(t, `["/admin/lottery","/admin/qqbot/overview","/admin/request-captures","/admin/oauth-apps","/admin/ai-ops","/admin/usage-discount","/admin/load-balancer","/admin/token-guard-v2","/admin/auto-config","/admin/media-generation","/admin/announcements","/admin/redeem","/admin/promo-codes"]`, defaults, "unconfigured installations display only the four default entries")
 	rec := doUpdateSettings(t, h, map[string]any{"site_name": "example"}, nil)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.NotContains(t, repo.values, service.SettingKeySmartOpsHiddenMenuItems, "omitted fields remain unconfigured")

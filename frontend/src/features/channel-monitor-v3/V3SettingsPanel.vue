@@ -6,7 +6,7 @@
       role="status"
       data-testid="monitor-v3-mode-banner"
     >
-      {{ t(siteMode === 'v2' ? 'channelMonitorV3.admin.modeBannerV2' : 'channelMonitorV3.admin.modeBanner', { mode: t(`channelMonitorV3.modes.${siteMode}`) }) }}
+      {{ t('channelMonitorV3.admin.modeBanner', { mode: t(`channelMonitorV3.modes.${siteMode}`) }) }}
     </div>
 
     <div v-if="loading && !settings" class="h-64 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
@@ -76,7 +76,7 @@
                   :data-category="category"
                   @click="toggleIgnored(category)"
                 >
-                  {{ t(`channelMonitorV2.errorCategories.${category}`) }}
+                  {{ t(`channelMonitorV3.errorCategories.${category}`) }}
                 </button>
               </div>
               <p class="mt-1 text-xs text-gray-400">{{ t('channelMonitorV3.admin.ignoredHint') }}</p>
@@ -286,7 +286,6 @@ import {
 import { useAppStore } from '@/stores/app'
 import type { AdminGroup } from '@/types'
 import { extractApiErrorMessage } from '@/utils/apiError'
-import { getChannelMonitorMode } from '@/utils/featureFlags'
 import { platformBadgeLightClass, platformLabel } from '@/utils/platformColors'
 import ComponentEditorDialog from './ComponentEditorDialog.vue'
 import IdleProbeSettings from './IdleProbeSettings.vue'
@@ -317,7 +316,7 @@ const deleting = ref<{ kind: 'category' | 'component'; id: number; name: string 
 const editor = reactive<{ show: boolean; component: MonitorV3Component | null; categoryId: number | null }>({ show: false, component: null, categoryId: null })
 const categoryEditor = reactive({ show: false, id: 0, name: '', description: '' })
 
-const siteMode = computed(() => (appStore.cachedPublicSettings?.channel_monitor_enabled === false ? 'off' : getChannelMonitorMode()))
+const siteMode = computed<'off' | 'v3'>(() => (appStore.cachedPublicSettings?.channel_monitor_enabled === false ? 'off' : 'v3'))
 const dirty = computed(() => !!draft.value && JSON.stringify(draft.value) !== original.value)
 const intervalOptions = MONITOR_V3_INTERVALS.map((value) => ({ value, label: t('channelMonitorV3.admin.minutes', { count: value }) }))
 const rangeOptions = MONITOR_V3_RANGES.map((value) => ({ value, label: t(`channelMonitorV3.page.availabilityRange.r${value}`) }))

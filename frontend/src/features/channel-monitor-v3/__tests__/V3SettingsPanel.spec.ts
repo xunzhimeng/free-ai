@@ -9,16 +9,15 @@ import type { MonitorV3Component, MonitorV3Settings } from '@/api/channelMonitor
 const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(), getStatus: vi.fn(), updateConfig: vi.fn(), reorder: vi.fn(), deleteCategory: vi.fn(),
   deleteComponent: vi.fn(), createComponent: vi.fn(), updateComponent: vi.fn(), createCategory: vi.fn(), updateCategory: vi.fn(),
-  groups: vi.fn(), error: vi.fn(), success: vi.fn(), mode: 'v2',
+  groups: vi.fn(), error: vi.fn(), success: vi.fn(), enabled: true,
 }))
 vi.mock('vue-i18n', async () => ({
   ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
   useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key), te: () => true }),
 }))
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ cachedPublicSettings: { channel_monitor_enabled: true }, showError: mocks.error, showSuccess: mocks.success }),
+  useAppStore: () => ({ cachedPublicSettings: { channel_monitor_enabled: mocks.enabled }, showError: mocks.error, showSuccess: mocks.success }),
 }))
-vi.mock('@/utils/featureFlags', () => ({ getChannelMonitorMode: () => mocks.mode }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 7 } }) }))
 vi.mock('@/api/admin/groups', () => ({ getModelAllowlistCandidates: async () => ['sol', 'astra', 'terra'] }))
 vi.mock('@/api/admin', () => ({ adminAPI: { groups: { getAll: mocks.groups } } }))
@@ -73,7 +72,7 @@ function settings(extra: Partial<MonitorV3Settings> = {}): MonitorV3Settings {
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
-  mocks.mode = 'v2'
+  mocks.enabled = false
   mocks.getSettings.mockImplementation(async () => settings())
   mocks.getStatus.mockResolvedValue(null)
   mocks.groups.mockResolvedValue([{ id: 41, name: 'Group 1', platform: 'openai', status: 'active', rate_multiplier: 0.2 }])
@@ -89,13 +88,13 @@ describe('V3 settings panel', () => {
     expect(sections[0].text()).toContain('channelMonitorV3.admin.allModels')
     expect(sections[2].text()).toContain('channelMonitorV3.admin.uncategorized')
     expect(sections[2].text()).toContain('channelMonitorV3.admin.featuredBadge')
-    expect(wrapper.get('[data-testid="monitor-v3-mode-banner"]').text()).toContain('channelMonitorV3.admin.modeBannerV2')
+    expect(wrapper.get('[data-testid="monitor-v3-mode-banner"]').text()).toContain('channelMonitorV3.admin.modeBanner')
     expect(wrapper.get('[data-testid="monitor-v3-freshness"]').text()).toContain('channelMonitorV3.page.dataThrough')
     expect(mocks.getStatus).toHaveBeenCalledWith(null, true)
   })
 
-  it('warns when the passive statistics are missing or stale and hides the banner in V3', async () => {
-    mocks.mode = 'v3'
+  it('warns when the passive statistics are missing or stale and hides the banner when enabled', async () => {
+    mocks.enabled = true
     mocks.getSettings.mockImplementation(async () => settings({ data_through: null }))
     let wrapper = mount(V3SettingsPanel, { global: { stubs } })
     await flushPromises()

@@ -112,31 +112,13 @@ func newChannelMonitorRunner(svc monitorRunnerSvc, settingService *SettingServic
 	}
 }
 
-// Start 加载所有 enabled monitor 并为每个建立独立定时任务。
-// 调用方需保证只调一次（wire ProvideChannelMonitorRunner 内只调一次）。
+// Start is a no-op: V1 active channel-monitor polling has been retired.
+// The constructor and Stop lifecycle remain wired for compatibility.
 func (r *ChannelMonitorRunner) Start() {
-	if r == nil || r.svc == nil {
+	if r == nil {
 		return
 	}
-	r.mu.Lock()
-	if r.started || r.stopped {
-		r.mu.Unlock()
-		return
-	}
-	r.started = true
-	r.mu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), monitorStartupLoadTimeout)
-	defer cancel()
-	enabled, err := r.svc.ListEnabledMonitors(ctx)
-	if err != nil {
-		slog.Error("channel_monitor: load enabled monitors failed at startup", "error", err)
-		return
-	}
-	for _, m := range enabled {
-		r.Schedule(m)
-	}
-	slog.Info("channel_monitor: runner started", "scheduled_tasks", len(enabled))
+	slog.Info("channel_monitor: V1 active polling runner retired (no-op)")
 }
 
 // Schedule 为指定监控创建（或重置）独立定时任务。

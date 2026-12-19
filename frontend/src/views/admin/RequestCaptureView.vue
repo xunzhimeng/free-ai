@@ -129,6 +129,6 @@ function selectStage(value: string) { stage.value = value; part.value = stagePar
 function selectPart(name: string) { part.value = stageParts.value.find(item => item.name === name); content.value = ''; contentVersion++; if (part.value && part.value.bytes > 0) void readContent(0) }
 async function readContent(offset: number) { if (!detail.value || !part.value) return; const version = ++contentVersion; contentLoading.value = true; try { const result = await api.getContent(detail.value.task_id, detail.value.id, part.value.name, offset); if (version !== contentVersion || disposed) return; content.value = result.text; contentOffset.value = offset; nextOffset.value = result.next_offset; contentMore.value = result.has_more } catch (err) { report(err) } finally { if (version === contentVersion) contentLoading.value = false } }
 watch([targetType, search], () => { targetID.value = 0; clearTimeout(debounce); debounce = setTimeout(() => { void loadTargets(1) }, 250) })
-onMounted(() => { void refresh(); void loadTargets(); poll = setInterval(() => { now.value = Date.now(); void refresh() }, 3000) })
+onMounted(() => { void refresh(); void loadTargets(); poll = setInterval(() => { if (document.hidden) return; now.value = Date.now(); void refresh() }, 3000) })
 onUnmounted(() => { disposed = true; clearInterval(poll); clearTimeout(debounce); searchAbort?.abort(); detailVersion++; contentVersion++ })
 </script>

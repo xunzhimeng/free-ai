@@ -236,6 +236,8 @@ export default {
       windowsRun: '下载 .cmd 文件后双击运行，无需安装额外包。确认系统弹窗或终端结果后按任意键关闭窗口；配置成功后完全退出并重启 Codex。'
     },
     useKeyModal: {
+      oneTimeConfig: '本次配置包含明文密钥。请先保存到安全位置，关闭窗口后无法再次查看。',
+      configTemplateHint: '请用本地保存的 API 密钥替换 YOUR_TEAM_API_KEY。',
       title: '使用 API 密钥',
       description: '将以下环境变量添加到您的终端配置文件或直接在终端中运行。',
       copy: '复制',

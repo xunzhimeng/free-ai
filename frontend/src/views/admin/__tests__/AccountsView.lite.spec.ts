@@ -232,6 +232,7 @@ describe('admin AccountsView lite account list', () => {
 
   it('refreshes performance evidence every 30 seconds independently of unchanged list ETags', async () => {
     vi.useFakeTimers()
+    const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
     const wrapper = mountView()
     await flushPromises()
     expect(getPerformance).toHaveBeenCalledWith([42], expect.any(AbortSignal))
@@ -240,6 +241,15 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
     expect(getPerformance).toHaveBeenCalledTimes(1)
     expect(getPerformance).toHaveBeenCalledWith([42], expect.any(AbortSignal))
+    getPerformance.mockClear()
+    hiddenSpy.mockReturnValue(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flushPromises()
+    expect(getPerformance).not.toHaveBeenCalled()
+    hiddenSpy.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(getPerformance).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 

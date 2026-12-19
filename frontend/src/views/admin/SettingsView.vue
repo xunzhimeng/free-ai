@@ -7845,91 +7845,6 @@
               </div>
               <Toggle v-model="form.channel_monitor_enabled" />
             </div>
-
-            <div v-if="form.channel_monitor_enabled" class="space-y-5">
-              <div>
-                <label class="input-label">
-                  {{ t('admin.settings.features.channelMonitor.mode') }}
-                </label>
-                <div class="mt-1.5 inline-flex w-full max-w-xl rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-dark-600 dark:bg-dark-900/40">
-                  <button
-                    v-for="mode in channelMonitorModes"
-                    :key="mode"
-                    type="button"
-                    class="inline-flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                    :class="
-                      form.channel_monitor_mode === mode
-                        ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                        : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
-                    "
-                    :data-testid="`settings-monitor-mode-${mode}`"
-                    @click="form.channel_monitor_mode = mode"
-                  >
-                    {{ t(`admin.settings.features.channelMonitor.mode${mode.toUpperCase()}`) }}
-                  </button>
-                </div>
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t(`admin.settings.features.channelMonitor.mode${(form.channel_monitor_mode || 'v1').toUpperCase()}Hint`) }}
-                </p>
-                <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                  {{ t('admin.settings.features.channelMonitor.modeHint') }}
-                </p>
-              </div>
-
-              <div v-if="form.channel_monitor_mode === 'v1'">
-                <label class="input-label">
-                  {{ t('admin.settings.features.channelMonitor.defaultInterval') }}
-                  <span class="text-red-500">*</span>
-                </label>
-                <input
-                  v-model.number="form.channel_monitor_default_interval_seconds"
-                  type="number"
-                  min="15"
-                  max="3600"
-                  class="input"
-                />
-                <p class="mt-1 text-xs text-gray-400">
-                  {{ t('admin.settings.features.channelMonitor.defaultIntervalHint') }}
-                </p>
-              </div>
-
-              <div v-if="form.channel_monitor_mode === 'v2'" class="space-y-4">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">
-                      {{ t('admin.settings.features.channelMonitor.hideThroughput') }}
-                    </p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      {{ t('admin.settings.features.channelMonitor.hideThroughputHint') }}
-                    </p>
-                  </div>
-                  <Toggle v-model="form.channel_monitor_hide_throughput" />
-                </div>
-                <div class="flex items-start justify-between gap-4">
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">
-                      {{ t('admin.settings.features.channelMonitor.hideUserRanking') }}
-                    </p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      {{ t('admin.settings.features.channelMonitor.hideUserRankingHint') }}
-                    </p>
-                  </div>
-                  <Toggle v-model="form.channel_monitor_hide_user_ranking" />
-                </div>
-              </div>
-
-              <div v-if="form.channel_monitor_mode === 'v1'" class="flex items-start justify-between gap-4">
-                <div class="min-w-0">
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ t('admin.settings.features.channelMonitor.showQuota') }}
-                  </p>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t('admin.settings.features.channelMonitor.showQuotaHint') }}
-                  </p>
-                </div>
-                <Toggle v-model="form.channel_monitor_show_quota" />
-              </div>
-            </div>
           </div>
         </div>
 
@@ -10678,14 +10593,16 @@ type SettingsForm = Omit<
   | "wechat_connect_mp_enabled"
   | "wechat_connect_mobile_enabled"
   | "openai_oauth_scheduling_rate_multiplier"
+  | "channel_monitor_mode"
+  | "channel_monitor_default_interval_seconds"
+  | "channel_monitor_hide_throughput"
+  | "channel_monitor_show_quota"
+  | "channel_monitor_hide_user_ranking"
 > & {
   /** Form always binds a concrete boolean (SystemSettings marks this optional). */
   api_key_multi_group_enabled: boolean;
   catfk_enabled: boolean;
   api_key_group_quality_routing_enabled: boolean;
-  channel_monitor_hide_throughput: boolean;
-  channel_monitor_show_quota: boolean;
-  channel_monitor_hide_user_ranking: boolean;
   smtp_password: string;
   resend_api_key: string;
   turnstile_secret_key: string;
@@ -10735,10 +10652,6 @@ type SettingsForm = Omit<
 
 const schedulingThresholdPlatforms = SCHEDULING_THRESHOLD_PLATFORMS;
 
-// The stored monitor mode; the save payload omits an unchanged mode so a switch
-// made on the monitor page is not overwritten by this page's older copy.
-let loadedChannelMonitorMode: 'v1' | 'v2' | 'v3' = 'v1'
-const channelMonitorModes = ['v1', 'v2', 'v3'] as const
 // 平台限额表格的行：平台清单顺序中、已在归一化 map 里的平台（清单晚于设置加载时
 // 不渲染尚未归一化的平台，保持模板非空绑定）。
 function platformQuotaRows(map: DefaultPlatformQuotasMap | undefined): string[] {
@@ -11049,13 +10962,8 @@ const form = reactive<SettingsForm>({
   subscription_expiry_notify_enabled: true,
   account_quota_notify_enabled: false,
   account_quota_notify_emails: [] as NotifyEmailEntry[],
-  // Channel Monitor feature switch
+  // Channel Monitor feature switch (V3-only)
   channel_monitor_enabled: true,
-  channel_monitor_mode: 'v1' as 'v1' | 'v2' | 'v3',
-  channel_monitor_default_interval_seconds: 60,
-  channel_monitor_hide_throughput: false,
-  channel_monitor_show_quota: false,
-  channel_monitor_hide_user_ranking: false,
   // Available Channels feature switch
   available_channels_enabled: false,
   // Subscription feature switch (user sidebar "My Subscriptions" entry)
@@ -12122,20 +12030,6 @@ async function loadSettings() {
       : defaultFingerprintSignalRows();
     form.login_agreement_mode =
       settings.login_agreement_mode === "checkbox" ? "checkbox" : "modal";
-    form.channel_monitor_mode =
-      settings.channel_monitor_mode === "v2" || settings.channel_monitor_mode === "v3"
-        ? settings.channel_monitor_mode
-        : "v1";
-    loadedChannelMonitorMode = form.channel_monitor_mode;
-    form.channel_monitor_hide_throughput = Boolean(
-      settings.channel_monitor_hide_throughput
-    );
-    form.channel_monitor_show_quota = Boolean(
-      settings.channel_monitor_show_quota
-    );
-    form.channel_monitor_hide_user_ranking = Boolean(
-      settings.channel_monitor_hide_user_ranking
-    );
     form.api_key_group_quality_routing_enabled = settings.api_key_group_quality_routing_enabled === true;
     form.api_key_multi_group_enabled = settings.api_key_multi_group_enabled !== false;
     form.excel_bps_enabled = settings.excel_bps_enabled !== false;
@@ -12284,15 +12178,17 @@ async function loadSettings() {
   }
 }
 
-async function loadSubscriptionGroups() {
+async function loadSubscriptionGroups(): Promise<boolean> {
   try {
     const groups = await adminAPI.groups.getAll();
     subscriptionGroups.value = groups.filter(
       (group) =>
         group.subscription_type === "subscription" && group.status === "active",
     );
+    return true;
   } catch (_error: unknown) {
     subscriptionGroups.value = [];
+    return false;
   }
 }
 
@@ -12910,16 +12806,8 @@ async function saveSettings() {
       account_quota_notify_emails: (
         form.account_quota_notify_emails || []
       ).filter((e) => e.email.trim() !== ""),
-      // Channel Monitor feature switch
+      // Channel Monitor feature switch (V3-only)
       channel_monitor_enabled: form.channel_monitor_enabled,
-      // Sent only when changed here: the monitor page can switch the mode on its own.
-      channel_monitor_mode:
-        form.channel_monitor_mode === loadedChannelMonitorMode ? undefined : form.channel_monitor_mode,
-      channel_monitor_default_interval_seconds:
-        Number(form.channel_monitor_default_interval_seconds) || 60,
-      channel_monitor_hide_throughput: Boolean(form.channel_monitor_hide_throughput),
-      channel_monitor_show_quota: Boolean(form.channel_monitor_show_quota),
-      channel_monitor_hide_user_ranking: Boolean(form.channel_monitor_hide_user_ranking),
       // Available Channels feature switch
       available_channels_enabled: form.available_channels_enabled,
       // Subscription feature switch
@@ -13027,7 +12915,6 @@ async function saveSettings() {
       form.openai_oauth_scheduling_rate_multiplier = null;
     }
     Object.assign(authSourceDefaults, buildAuthSourceDefaultsState(updated));
-    loadedChannelMonitorMode = form.channel_monitor_mode || 'v1';
     form.default_platform_quotas = normalizePlatformQuotasMap(updated.default_platform_quotas);
     form.account_scheduling_thresholds = normalizeAccountSchedulingThresholdsMap(
       updated.account_scheduling_thresholds,
@@ -13192,14 +13079,16 @@ async function sendTestEmail() {
 }
 
 // Admin API Key 方法
-async function loadAdminApiKey() {
+async function loadAdminApiKey(): Promise<boolean> {
   adminApiKeyLoading.value = true;
   try {
     const status = await adminAPI.settings.getAdminApiKey();
     adminApiKeyExists.value = status.exists;
     adminApiKeyMasked.value = status.masked_key;
+    return true;
   } catch (_error: unknown) {
     // Silent fail - admin API key status is non-critical
+    return false;
   } finally {
     adminApiKeyLoading.value = false;
   }
@@ -13256,15 +13145,17 @@ function copyNewKey() {
     });
 }
 
-async function loadUpstreamBillingProbeSettings() {
+async function loadUpstreamBillingProbeSettings(): Promise<boolean> {
   upstreamBillingProbeLoading.value = true;
   try {
     Object.assign(
       upstreamBillingProbeForm,
       await adminAPI.accounts.getUpstreamBillingProbeSettings(),
     );
+    return true;
   } catch (_error: unknown) {
     // Keep defaults when this optional setting cannot be loaded.
+    return false;
   } finally {
     upstreamBillingProbeLoading.value = false;
   }
@@ -13290,15 +13181,17 @@ async function saveUpstreamBillingProbeSettings() {
   }
 }
 
-async function loadOllamaCloudUsageSettings() {
+async function loadOllamaCloudUsageSettings(): Promise<boolean> {
   ollamaCloudUsageLoading.value = true;
   try {
     Object.assign(
       ollamaCloudUsageForm,
       await adminAPI.accounts.getOllamaCloudUsageSettings(),
     );
+    return true;
   } catch (_error: unknown) {
     // Keep the fail-safe disabled defaults when this optional setting cannot be loaded.
+    return false;
   } finally {
     ollamaCloudUsageLoading.value = false;
   }
@@ -13321,15 +13214,17 @@ async function saveOllamaCloudUsageSettings() {
   }
 }
 
-async function loadOpenCodeGoUsageSettings() {
+async function loadOpenCodeGoUsageSettings(): Promise<boolean> {
   opencodeGoUsageLoading.value = true;
   try {
     Object.assign(
       opencodeGoUsageForm,
       await adminAPI.accounts.getOpenCodeGoUsageSettings(),
     );
+    return true;
   } catch (_error: unknown) {
     // Keep the fail-safe disabled defaults when this optional setting cannot be loaded.
+    return false;
   } finally {
     opencodeGoUsageLoading.value = false;
   }
@@ -13353,13 +13248,15 @@ async function saveOpenCodeGoUsageSettings() {
 }
 
 // Overload Cooldown 方法
-async function loadOverloadCooldownSettings() {
+async function loadOverloadCooldownSettings(): Promise<boolean> {
   overloadCooldownLoading.value = true;
   try {
     const settings = await adminAPI.settings.getOverloadCooldownSettings();
     Object.assign(overloadCooldownForm, settings);
+    return true;
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
+    return false;
   } finally {
     overloadCooldownLoading.value = false;
   }
@@ -13387,13 +13284,15 @@ async function saveOverloadCooldownSettings() {
 }
 
 // Panel API Rate Limit 方法
-async function loadPanelRateLimitSettings() {
+async function loadPanelRateLimitSettings(): Promise<boolean> {
   panelRateLimitLoading.value = true;
   try {
     const settings = await adminAPI.settings.getPanelRateLimitSettings();
     Object.assign(panelRateLimitForm, settings);
+    return true;
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
+    return false;
   } finally {
     panelRateLimitLoading.value = false;
   }
@@ -13424,13 +13323,15 @@ async function savePanelRateLimitSettings() {
 }
 
 // Rate Limit Cooldown (429) 方法
-async function loadRateLimit429CooldownSettings() {
+async function loadRateLimit429CooldownSettings(): Promise<boolean> {
   rateLimit429CooldownLoading.value = true;
   try {
     const settings = await adminAPI.settings.getRateLimit429CooldownSettings();
     Object.assign(rateLimit429CooldownForm, settings);
+    return true;
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
+    return false;
   } finally {
     rateLimit429CooldownLoading.value = false;
   }
@@ -13458,13 +13359,15 @@ async function saveRateLimit429CooldownSettings() {
 }
 
 // Stream Timeout 方法
-async function loadStreamTimeoutSettings() {
+async function loadStreamTimeoutSettings(): Promise<boolean> {
   streamTimeoutLoading.value = true;
   try {
     const settings = await adminAPI.settings.getStreamTimeoutSettings();
     Object.assign(streamTimeoutForm, settings);
+    return true;
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
+    return false;
   } finally {
     streamTimeoutLoading.value = false;
   }
@@ -13495,7 +13398,7 @@ async function saveStreamTimeoutSettings() {
 }
 
 // OpenAI Response Header Timeout 方法
-async function loadOpenAIResponseHeaderTimeoutSettings() {
+async function loadOpenAIResponseHeaderTimeoutSettings(): Promise<boolean> {
   openAIResponseHeaderTimeoutLoading.value = true;
   openAIResponseHeaderTimeoutLoadFailed.value = false;
   try {
@@ -13505,8 +13408,10 @@ async function loadOpenAIResponseHeaderTimeoutSettings() {
     ]);
     Object.assign(openAIResponseHeaderTimeoutForm, settings);
     openAIImageTimeoutGroups.value = groups;
+    return true;
   } catch (_error: unknown) {
     openAIResponseHeaderTimeoutLoadFailed.value = true;
+    return false;
   } finally {
     openAIResponseHeaderTimeoutLoading.value = false;
   }
@@ -13536,7 +13441,7 @@ async function saveOpenAIResponseHeaderTimeoutSettings() {
 }
 
 // Rectifier 方法
-async function loadRectifierSettings() {
+async function loadRectifierSettings(): Promise<boolean> {
   rectifierLoading.value = true;
   try {
     const settings = await adminAPI.settings.getRectifierSettings();
@@ -13545,8 +13450,10 @@ async function loadRectifierSettings() {
     if (!Array.isArray(rectifierForm.apikey_signature_patterns)) {
       rectifierForm.apikey_signature_patterns = [];
     }
+    return true;
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
+    return false;
   } finally {
     rectifierLoading.value = false;
   }
@@ -13654,13 +13561,15 @@ function addQuickPattern(
   }
 }
 
-async function loadBetaPolicySettings() {
+async function loadBetaPolicySettings(): Promise<boolean> {
   betaPolicyLoading.value = true;
   try {
     const settings = await adminAPI.settings.getBetaPolicySettings();
     betaPolicyForm.rules = settings.rules;
+    return true;
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
+    return false;
   } finally {
     betaPolicyLoading.value = false;
   }
@@ -13977,7 +13886,7 @@ function showProviderEnablementConflict(
   );
 }
 
-async function loadProviders() {
+async function loadProviders(): Promise<boolean> {
   providersLoading.value = true;
   try {
     const res = await adminAPI.payment.getProviders();
@@ -13990,8 +13899,10 @@ async function loadProviders() {
         ? p.supported_types
         : [],
     }));
+    return true;
   } catch (err: unknown) {
     appStore.showError(extractI18nErrorMessage(err, t, "payment.errors", t("common.error")));
+    return false;
   } finally {
     providersLoading.value = false;
   }
@@ -14145,21 +14056,53 @@ async function handleDeleteProvider() {
   }
 }
 
+const loadedTabs = new Set<SettingsTab>();
+const pendingTabs = new Set<SettingsTab>();
+
+async function ensureTabLoaded(tab: SettingsTab) {
+  if (loadedTabs.has(tab) || pendingTabs.has(tab)) return;
+  let loaders: Array<() => Promise<boolean>> = [];
+  if (tab === "security") {
+    loaders = [loadAdminApiKey, loadPanelRateLimitSettings];
+  } else if (tab === "users") {
+    loaders = [loadSubscriptionGroups];
+  } else if (tab === "gateway") {
+    loaders = [
+      loadUpstreamBillingProbeSettings,
+      loadOllamaCloudUsageSettings,
+      loadOpenCodeGoUsageSettings,
+      loadOverloadCooldownSettings,
+      loadRateLimit429CooldownSettings,
+      loadStreamTimeoutSettings,
+      loadOpenAIResponseHeaderTimeoutSettings,
+      loadRectifierSettings,
+      loadBetaPolicySettings,
+    ];
+  } else if (tab === "payment") {
+    loaders = [loadProviders];
+  } else {
+    loadedTabs.add(tab);
+    return;
+  }
+
+  pendingTabs.add(tab);
+  try {
+    const results = await Promise.all(loaders.map((loader) => loader()));
+    if (results.every(Boolean)) {
+      loadedTabs.add(tab);
+    }
+  } finally {
+    pendingTabs.delete(tab);
+  }
+}
+
+watch(activeTab, (tab) => {
+  void ensureTabLoaded(tab);
+});
+
 onMounted(() => {
   loadSettings();
-  loadSubscriptionGroups();
-  loadAdminApiKey();
-  loadUpstreamBillingProbeSettings();
-  loadOllamaCloudUsageSettings();
-  loadOpenCodeGoUsageSettings();
-  loadOverloadCooldownSettings();
-  loadRateLimit429CooldownSettings();
-  loadPanelRateLimitSettings();
-  loadStreamTimeoutSettings();
-  loadOpenAIResponseHeaderTimeoutSettings();
-  loadRectifierSettings();
-  loadBetaPolicySettings();
-  loadProviders();
+  void ensureTabLoaded(activeTab.value);
 });
 
 // =========================

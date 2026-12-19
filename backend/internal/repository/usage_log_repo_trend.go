@@ -31,50 +31,61 @@ func (r *usageLogRepository) GetAPIKeyUsageTrend(ctx context.Context, startTime,
 	dateFormat := safeDateFormat(granularity)
 
 	query := fmt.Sprintf(`
-		WITH top_keys AS (
+		WITH bucketed AS (
+			SELECT
+				TO_CHAR(u.created_at, '%s') AS date,
+				u.api_key_id,
+				COUNT(*) AS requests,
+				COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) AS tokens
+			FROM usage_logs u
+			WHERE u.created_at >= $1 AND u.created_at < $2
+			GROUP BY 1, u.api_key_id
+		),
+		top_keys AS (
 			SELECT api_key_id
-			FROM usage_logs
-			WHERE created_at >= $1 AND created_at < $2
+			FROM bucketed
 			GROUP BY api_key_id
-			ORDER BY SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) DESC
+			ORDER BY SUM(tokens) DESC, api_key_id ASC
 			LIMIT $3
 		)
 		SELECT
-			TO_CHAR(u.created_at, '%s') as date,
-			u.api_key_id,
-			COALESCE(k.name, '') as key_name,
-			COUNT(*) as requests,
-			COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) as tokens
-		FROM usage_logs u
-		LEFT JOIN api_keys k ON u.api_key_id = k.id
-		WHERE u.api_key_id IN (SELECT api_key_id FROM top_keys)
-		  AND u.created_at >= $4 AND u.created_at < $5
-		GROUP BY date, u.api_key_id, k.name
-		ORDER BY date ASC, tokens DESC
+			b.date,
+			b.api_key_id,
+			COALESCE(k.name, '') AS key_name,
+			b.requests,
+			b.tokens
+		FROM bucketed b
+		JOIN top_keys t ON t.api_key_id = b.api_key_id
+		LEFT JOIN api_keys k ON b.api_key_id = k.id
+		ORDER BY b.date ASC, b.tokens DESC
 	`, dateFormat)
 
-	rows, err := r.sql.QueryContext(ctx, query, startTime, endTime, limit, startTime, endTime)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		// 保持主错误优先；仅在无错误时回传 Close 失败。
-		// 同时清空返回值，避免误用不完整结果。
-		if closeErr := rows.Close(); closeErr != nil && err == nil {
-			err = closeErr
-			results = nil
+	err = r.withAnalyticsTimeout(ctx, func(exec sqlExecutor) (qErr error) {
+		rows, err := exec.QueryContext(ctx, query, startTime, endTime, limit)
+		if err != nil {
+			return err
 		}
-	}()
+		defer func() {
+			if closeErr := rows.Close(); closeErr != nil && qErr == nil {
+				qErr = closeErr
+				results = nil
+			}
+		}()
 
-	results = make([]APIKeyUsageTrendPoint, 0)
-	for rows.Next() {
-		var row APIKeyUsageTrendPoint
-		if err = rows.Scan(&row.Date, &row.APIKeyID, &row.KeyName, &row.Requests, &row.Tokens); err != nil {
-			return nil, err
+		results = make([]APIKeyUsageTrendPoint, 0)
+		for rows.Next() {
+			var row APIKeyUsageTrendPoint
+			if err = rows.Scan(&row.Date, &row.APIKeyID, &row.KeyName, &row.Requests, &row.Tokens); err != nil {
+				return err
+			}
+			results = append(results, row)
 		}
-		results = append(results, row)
-	}
-	if err = rows.Err(); err != nil {
+		if err = rows.Err(); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -84,59 +95,72 @@ func (r *usageLogRepository) GetAPIKeyUsageTrend(ctx context.Context, startTime,
 // GetUserUsageTrend returns usage trend data grouped by user and date
 func (r *usageLogRepository) GetUserUsageTrend(ctx context.Context, startTime, endTime time.Time, granularity string, limit int, metric string) (results []UserUsageTrendPoint, err error) {
 	dateFormat := safeDateFormat(granularity)
-	rankExpr := "SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)"
+	rankExpr := "SUM(tokens)"
 	if metric == "actual_cost" {
 		rankExpr = "SUM(actual_cost)"
 	}
 
 	query := fmt.Sprintf(`
-		WITH top_users AS (
+		WITH bucketed AS (
+			SELECT
+				TO_CHAR(u.created_at, '%s') AS date,
+				u.user_id,
+				COUNT(*) AS requests,
+				COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) AS tokens,
+				COALESCE(SUM(u.total_cost), 0) AS cost,
+				COALESCE(SUM(u.actual_cost), 0) AS actual_cost
+			FROM usage_logs u
+			WHERE u.created_at >= $1 AND u.created_at < $2
+			GROUP BY 1, u.user_id
+		),
+		top_users AS (
 			SELECT user_id
-			FROM usage_logs
-			WHERE created_at >= $1 AND created_at < $2
+			FROM bucketed
 			GROUP BY user_id
 			ORDER BY %s DESC, user_id ASC
 			LIMIT $3
 		)
 		SELECT
-			TO_CHAR(u.created_at, '%s') as date,
-			u.user_id,
-			COALESCE(us.email, '') as email,
-			COALESCE(us.username, '') as username,
-			COUNT(*) as requests,
-			COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) as tokens,
-			COALESCE(SUM(u.total_cost), 0) as cost,
-			COALESCE(SUM(u.actual_cost), 0) as actual_cost
-		FROM usage_logs u
-		LEFT JOIN users us ON u.user_id = us.id
-		WHERE u.user_id IN (SELECT user_id FROM top_users)
-		  AND u.created_at >= $4 AND u.created_at < $5
-		GROUP BY date, u.user_id, us.email, us.username
-		ORDER BY date ASC, tokens DESC
-	`, rankExpr, dateFormat)
+			b.date,
+			b.user_id,
+			COALESCE(us.email, '') AS email,
+			COALESCE(us.username, '') AS username,
+			b.requests,
+			b.tokens,
+			b.cost,
+			b.actual_cost
+		FROM bucketed b
+		JOIN top_users t ON t.user_id = b.user_id
+		LEFT JOIN users us ON b.user_id = us.id
+		ORDER BY b.date ASC, b.tokens DESC
+	`, dateFormat, rankExpr)
 
-	rows, err := r.sql.QueryContext(ctx, query, startTime, endTime, limit, startTime, endTime)
+	err = r.withAnalyticsTimeout(ctx, func(exec sqlExecutor) (qErr error) {
+		rows, err := exec.QueryContext(ctx, query, startTime, endTime, limit)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if closeErr := rows.Close(); closeErr != nil && qErr == nil {
+				qErr = closeErr
+				results = nil
+			}
+		}()
+
+		results = make([]UserUsageTrendPoint, 0)
+		for rows.Next() {
+			var row UserUsageTrendPoint
+			if err = rows.Scan(&row.Date, &row.UserID, &row.Email, &row.Username, &row.Requests, &row.Tokens, &row.Cost, &row.ActualCost); err != nil {
+				return err
+			}
+			results = append(results, row)
+		}
+		if err = rows.Err(); err != nil {
+			return err
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		// 保持主错误优先；仅在无错误时回传 Close 失败。
-		// 同时清空返回值，避免误用不完整结果。
-		if closeErr := rows.Close(); closeErr != nil && err == nil {
-			err = closeErr
-			results = nil
-		}
-	}()
-
-	results = make([]UserUsageTrendPoint, 0)
-	for rows.Next() {
-		var row UserUsageTrendPoint
-		if err = rows.Scan(&row.Date, &row.UserID, &row.Email, &row.Username, &row.Requests, &row.Tokens, &row.Cost, &row.ActualCost); err != nil {
-			return nil, err
-		}
-		results = append(results, row)
-	}
-	if err = rows.Err(); err != nil {
 		return nil, err
 	}
 
@@ -192,38 +216,45 @@ func (r *usageLogRepository) GetUserSpendingRanking(ctx context.Context, startTi
 		ORDER BY actual_cost DESC, tokens DESC, user_id ASC
 	`
 
-	rows, err := r.sql.QueryContext(ctx, query, startTime, endTime, limit)
+	err = r.withAnalyticsTimeout(ctx, func(exec sqlExecutor) (qErr error) {
+		rows, err := exec.QueryContext(ctx, query, startTime, endTime, limit)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if closeErr := rows.Close(); closeErr != nil && qErr == nil {
+				qErr = closeErr
+				result = nil
+			}
+		}()
+
+		ranking := make([]UserSpendingRankingItem, 0)
+		totalActualCost := 0.0
+		totalRequests := int64(0)
+		totalTokens := int64(0)
+		for rows.Next() {
+			var row UserSpendingRankingItem
+			if err = rows.Scan(&row.UserID, &row.Email, &row.Username, &row.ActualCost, &row.Requests, &row.Tokens, &totalActualCost, &totalRequests, &totalTokens); err != nil {
+				return err
+			}
+			ranking = append(ranking, row)
+		}
+		if err = rows.Err(); err != nil {
+			return err
+		}
+
+		result = &UserSpendingRankingResponse{
+			Ranking:         ranking,
+			TotalActualCost: totalActualCost,
+			TotalRequests:   totalRequests,
+			TotalTokens:     totalTokens,
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		if closeErr := rows.Close(); closeErr != nil && err == nil {
-			err = closeErr
-			result = nil
-		}
-	}()
-
-	ranking := make([]UserSpendingRankingItem, 0)
-	totalActualCost := 0.0
-	totalRequests := int64(0)
-	totalTokens := int64(0)
-	for rows.Next() {
-		var row UserSpendingRankingItem
-		if err = rows.Scan(&row.UserID, &row.Email, &row.Username, &row.ActualCost, &row.Requests, &row.Tokens, &totalActualCost, &totalRequests, &totalTokens); err != nil {
-			return nil, err
-		}
-		ranking = append(ranking, row)
-	}
-	if err = rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return &UserSpendingRankingResponse{
-		Ranking:         ranking,
-		TotalActualCost: totalActualCost,
-		TotalRequests:   totalRequests,
-		TotalTokens:     totalTokens,
-	}, nil
+	return result, nil
 }
 
 // GetUserUsageTrendByUserID 获取指定用户的使用趋势
@@ -340,43 +371,66 @@ func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, start
 	}
 	query += " GROUP BY date ORDER BY date ASC"
 
-	rows, err := r.sql.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		// 保持主错误优先；仅在无错误时回传 Close 失败。
-		// 同时清空返回值，避免误用不完整结果。
-		if closeErr := rows.Close(); closeErr != nil && err == nil {
-			err = closeErr
-			results = nil
+	err = r.withAnalyticsTimeout(ctx, func(exec sqlExecutor) (qErr error) {
+		rows, err := exec.QueryContext(ctx, query, args...)
+		if err != nil {
+			return err
 		}
-	}()
+		defer func() {
+			if closeErr := rows.Close(); closeErr != nil && qErr == nil {
+				qErr = closeErr
+				results = nil
+			}
+		}()
 
-	results, err = scanTrendRows(rows)
+		results, err = scanTrendRows(rows)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 	return results, nil
 }
 
-// Aggregates are generated in the configured server timezone. The current
-// read-side bucket mapping is only proven equivalent for UTC-aligned UTC data;
-// all other zones and boundaries must use raw logs.
+// Aggregates are generated in the configured server timezone. Only fixed
+// whole-hour offsets with zero DST shifts across [start, end] and local-bucket
+// aligned boundaries are provably equivalent to raw log queries.
 func (r *usageLogRepository) trendRangeMatchesAggregateBuckets(start, end time.Time, granularity string) bool {
-	if r.timezoneName() != "UTC" {
+	if granularity != "hour" && granularity != "day" {
 		return false
 	}
-	var bucket time.Duration
-	switch granularity {
-	case "hour":
-		bucket = time.Hour
-	case "day":
-		bucket = 24 * time.Hour
-	default:
+	tzName := r.timezoneName()
+	loc := r.timezoneLocation()
+	if tzName == "" || loc == nil {
 		return false
 	}
-	return start.Equal(start.UTC().Truncate(bucket)) && end.Equal(end.UTC().Truncate(bucket))
+	startLocal := start.In(loc)
+	endLocal := end.In(loc)
+	if !endLocal.After(startLocal) {
+		return false
+	}
+	_, startOffset := startLocal.Zone()
+	_, endOffset := endLocal.Zone()
+	if startOffset != endOffset || startOffset%3600 != 0 {
+		return false
+	}
+	// Guard against DST transitions inside [start, end] that start and end on the same offset.
+	if endLocal.Sub(startLocal) > 400*24*time.Hour {
+		return false
+	}
+	for probe := startLocal.Add(6 * time.Hour); probe.Before(endLocal); probe = probe.Add(6 * time.Hour) {
+		if _, off := probe.Zone(); off != startOffset {
+			return false
+		}
+	}
+	if startLocal.Minute() != 0 || startLocal.Second() != 0 || startLocal.Nanosecond() != 0 ||
+		endLocal.Minute() != 0 || endLocal.Second() != 0 || endLocal.Nanosecond() != 0 {
+		return false
+	}
+	if granularity == "day" && (startLocal.Hour() != 0 || endLocal.Hour() != 0) {
+		return false
+	}
+	return true
 }
 
 func shouldUsePreaggregatedTrend(granularity string, userID, apiKeyID, accountID, groupID int64, model string, requestType *int16, stream *bool, billingType *int8, billingMode string, upstreamModelMismatch *bool, nativeCompactionV2 *bool) bool {
@@ -398,16 +452,16 @@ func shouldUsePreaggregatedTrend(granularity string, userID, apiKeyID, accountID
 
 func (r *usageLogRepository) getUsageTrendFromAggregates(ctx context.Context, startTime, endTime time.Time, granularity string) (results []TrendDataPoint, err error) {
 	dateFormat := safeDateFormat(granularity)
+	loc := r.timezoneLocation()
+	tzName := r.timezoneName()
 	query := ""
-	// Daily parameters are cast directly to date: encode UTC dates even when
-	// the caller expressed these UTC-aligned instants using a different offset.
-	args := []any{startTime.UTC(), endTime.UTC()}
+	var args []any
 
 	switch granularity {
 	case "hour":
 		query = fmt.Sprintf(`
 			SELECT
-				TO_CHAR(bucket_start, '%s') as date,
+				TO_CHAR(bucket_start AT TIME ZONE $3, '%s') as date,
 				total_requests as requests,
 				input_tokens,
 				output_tokens,
@@ -420,6 +474,7 @@ func (r *usageLogRepository) getUsageTrendFromAggregates(ctx context.Context, st
 			WHERE bucket_start >= $1 AND bucket_start < $2
 			ORDER BY bucket_start ASC
 		`, dateFormat)
+		args = []any{startTime.UTC(), endTime.UTC(), tzName}
 	case "day":
 		query = fmt.Sprintf(`
 			SELECT
@@ -436,22 +491,26 @@ func (r *usageLogRepository) getUsageTrendFromAggregates(ctx context.Context, st
 			WHERE bucket_date >= $1::date AND bucket_date < $2::date
 			ORDER BY bucket_date ASC
 		`, dateFormat)
+		args = []any{startTime.In(loc).Format("2006-01-02"), endTime.In(loc).Format("2006-01-02")}
 	default:
 		return nil, nil
 	}
 
-	rows, err := r.sql.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if closeErr := rows.Close(); closeErr != nil && err == nil {
-			err = closeErr
-			results = nil
+	err = r.withAnalyticsTimeout(ctx, func(exec sqlExecutor) (qErr error) {
+		rows, err := exec.QueryContext(ctx, query, args...)
+		if err != nil {
+			return err
 		}
-	}()
+		defer func() {
+			if closeErr := rows.Close(); closeErr != nil && qErr == nil {
+				qErr = closeErr
+				results = nil
+			}
+		}()
 
-	results, err = scanTrendRows(rows)
+		results, err = scanTrendRows(rows)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}

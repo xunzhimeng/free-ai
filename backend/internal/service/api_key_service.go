@@ -829,6 +829,43 @@ func (s *APIKeyService) VerifyOwnership(ctx context.Context, userID int64, apiKe
 	return validIDs, nil
 }
 
+type apiKeyBatchImageAccessChecker interface {
+	HasActiveBatchImageAccess(ctx context.Context, userID int64) (bool, error)
+}
+
+// HasBatchImageAccess reports whether the user owns an active API key bound to
+// an active (non-deleted) Gemini group allowing batch image generation.
+func (s *APIKeyService) HasBatchImageAccess(ctx context.Context, userID int64) (bool, error) {
+	if checker, ok := s.apiKeyRepo.(apiKeyBatchImageAccessChecker); ok {
+		hasAccess, err := checker.HasActiveBatchImageAccess(ctx, userID)
+		if err != nil {
+			return false, fmt.Errorf("check batch image access: %w", err)
+		}
+		return hasAccess, nil
+	}
+	const pageSize = 100
+	for page := 1; ; page++ {
+		keys, pageResult, err := s.apiKeyRepo.ListByUserID(ctx, userID, pagination.PaginationParams{
+			Page:      page,
+			PageSize:  pageSize,
+			SortBy:    "created_at",
+			SortOrder: "desc",
+		}, APIKeyListFilters{Status: StatusActive})
+		if err != nil {
+			return false, fmt.Errorf("check batch image access: %w", err)
+		}
+		for i := range keys {
+			if keys[i].Status == StatusActive && keys[i].Group != nil &&
+				keys[i].Group.Platform == PlatformGemini && keys[i].Group.AllowBatchImageGeneration {
+				return true, nil
+			}
+		}
+		if len(keys) == 0 || len(keys) < pageSize || (pageResult != nil && pageResult.Pages > 0 && page >= pageResult.Pages) {
+			return false, nil
+		}
+	}
+}
+
 // GetByID 根据ID获取API Key
 func (s *APIKeyService) GetByID(ctx context.Context, id int64) (*APIKey, error) {
 	apiKey, err := s.apiKeyRepo.GetByID(ctx, id)

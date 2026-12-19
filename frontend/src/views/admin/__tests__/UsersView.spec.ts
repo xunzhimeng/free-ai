@@ -22,7 +22,8 @@ const {
   getAllGroups,
   getBatchUsersUsage,
   listEnabledDefinitions,
-  getBatchUserAttributes
+  getBatchUserAttributes,
+  appStoreState
 } = vi.hoisted(() => ({
   listUsers: vi.fn(),
   getLiveUsage: vi.fn(),
@@ -34,7 +35,8 @@ const {
   getAllGroups: vi.fn(),
   getBatchUsersUsage: vi.fn(),
   listEnabledDefinitions: vi.fn(),
-  getBatchUserAttributes: vi.fn()
+  getBatchUserAttributes: vi.fn(),
+  appStoreState: { cachedPublicSettings: undefined as undefined | { subscription_enabled?: boolean } }
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -64,7 +66,8 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: true, user: { 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
-    showSuccess
+    showSuccess,
+    get cachedPublicSettings() { return appStoreState.cachedPublicSettings }
   })
 }))
 
@@ -216,6 +219,7 @@ describe('admin UsersView', () => {
     getBatchUsersUsage.mockReset()
     listEnabledDefinitions.mockReset()
     getBatchUserAttributes.mockReset()
+    appStoreState.cachedPublicSettings = undefined
 
     listUsers.mockResolvedValue({
       items: [createAdminUser()],
@@ -496,7 +500,9 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
     expect(getLiveUsage).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(getLiveUsage).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(getLiveUsage).toHaveBeenCalledTimes(2)
     expect(listUsers).toHaveBeenCalledTimes(1)
     hiddenSpy.mockReturnValue(true)
@@ -520,10 +526,25 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
     expect(getLiveUsage).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(15_000)
     expect(getLiveUsage).toHaveBeenCalledTimes(2)
     expect(listUsers).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+
+  it('omits include_subscriptions only when subscription_enabled is explicitly false', async () => {
+    appStoreState.cachedPublicSettings = { subscription_enabled: false }
+    const disabled = mountBulkDeleteView()
+    await flushPromises()
+    expect(listUsers.mock.calls[0][2]).not.toHaveProperty('include_subscriptions')
+    disabled.unmount()
+
+    listUsers.mockClear()
+    appStoreState.cachedPublicSettings = { subscription_enabled: true }
+    const enabled = mountBulkDeleteView()
+    await flushPromises()
+    expect(listUsers.mock.calls[0][2]).toHaveProperty('include_subscriptions', true)
+    enabled.unmount()
   })
 
   it('keeps the real table visible while metrics hang and avoids overlapping polls', async () => {

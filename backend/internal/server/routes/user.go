@@ -122,6 +122,7 @@ func RegisterUserRoutes(
 			}, h.APIKey.List)
 			// 必须在动态 /:id 路由之前注册，避免被参数路由吞掉。
 			keys.GET("/concurrency", h.APIKey.GetConcurrencyQueue)
+			keys.GET("/batch-image-access", h.APIKey.GetBatchImageAccess)
 			keys.GET("/:id", h.APIKey.GetByID)
 			keys.POST("", h.APIKey.Create)
 			keys.PUT("/:id", h.APIKey.Update)
@@ -213,31 +214,11 @@ func RegisterUserRoutes(
 			subscriptions.GET("/summary", h.Subscription.GetSummary)
 		}
 
-		// 渠道监控（用户只读）
-		monitors := authenticated.Group("/channel-monitors")
-		{
-			monitors.GET("", h.ChannelMonitor.List)
-			monitors.GET("/:id/status", h.ChannelMonitor.GetStatus)
-		}
-
 		// 鹈鹕测智展示（用户只读；功能关闭时返回空画廊）
 		showcase := authenticated.Group("/pelican-showcase")
 		{
 			showcase.GET("", h.PelicanShowcase.List)
 			showcase.GET("/items/:id", h.PelicanShowcase.GetItem)
-		}
-
-		// V2 passive views require feature on + mode=v2.
-		monitorV2 := authenticated.Group("/channel-monitor-v2")
-		monitorV2.Use(panelRateLimiter.Heavy())
-		monitorV2.Use(channelMonitorModeV2Guard(settingService))
-		{
-			monitorV2.GET("/dimensions", h.ChannelMonitorV2.Dimensions)
-			monitorV2.GET("/snapshot", h.ChannelMonitorV2.Snapshot)
-			monitorV2.GET("/models", h.ChannelMonitorV2.Models)
-			monitorV2.GET("/matrix", h.ChannelMonitorV2.Matrix)
-			monitorV2.GET("/errors", h.ChannelMonitorV2.Errors)
-			monitorV2.GET("/users", h.ChannelMonitorV2.Users)
 		}
 
 		// V3 component status page requires feature on + mode=v3.

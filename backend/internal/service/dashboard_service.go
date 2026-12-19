@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,11 +13,13 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
 	defaultDashboardStatsFreshTTL       = 15 * time.Second
 	defaultDashboardStatsCacheTTL       = 30 * time.Second
+	defaultDashboardQueryCacheTTL       = 20 * time.Second
 	defaultDashboardStatsRefreshTimeout = 30 * time.Second
 )
 
@@ -27,6 +31,13 @@ type DashboardStatsCache interface {
 	GetDashboardStats(ctx context.Context) (string, error)
 	SetDashboardStats(ctx context.Context, data string, ttl time.Duration) error
 	DeleteDashboardStats(ctx context.Context) error
+}
+
+// DashboardQueryCache is an optional extension implemented by Redis-backed
+// DashboardStatsCache implementations for caching parameterized analytics queries.
+type DashboardQueryCache interface {
+	GetJSON(ctx context.Context, key string) (string, error)
+	SetJSON(ctx context.Context, key, data string, ttl time.Duration) error
 }
 
 type dashboardStatsRangeFetcher interface {
@@ -43,6 +54,7 @@ type DashboardService struct {
 	usageRepo      UsageLogRepository
 	aggRepo        DashboardAggregationRepository
 	cache          DashboardStatsCache
+	querySF        singleflight.Group
 	cacheFreshTTL  time.Duration
 	cacheTTL       time.Duration
 	refreshTimeout time.Duration
@@ -124,12 +136,79 @@ func (s *DashboardService) GetDashboardStats(ctx context.Context) (*usagestats.D
 	return stats, nil
 }
 
-func (s *DashboardService) GetUsageTrendWithFilters(ctx context.Context, startTime, endTime time.Time, granularity string, userID, apiKeyID, accountID, groupID int64, model string, requestType *int16, stream *bool, billingType *int8) ([]usagestats.TrendDataPoint, error) {
-	trend, err := s.usageRepo.GetUsageTrendWithFilters(ctx, startTime, endTime, granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, billingType)
-	if err != nil {
-		return nil, fmt.Errorf("get usage trend with filters: %w", err)
+func dashboardQueryCacheKey(namespace string, payload any) string {
+	raw, _ := json.Marshal(payload)
+	sum := sha256.Sum256(raw)
+	return "dashboard:q:v1:" + namespace + ":" + hex.EncodeToString(sum[:12])
+}
+
+func getOrLoadDashboardQuery[T any](s *DashboardService, ctx context.Context, namespace string, keyPayload any, loader func(context.Context) (T, error)) (T, error) {
+	qCache, ok := s.cache.(DashboardQueryCache)
+	if !ok || qCache == nil {
+		return loader(ctx)
 	}
-	return trend, nil
+	if err := ctx.Err(); err != nil {
+		var zero T
+		return zero, err
+	}
+	key := dashboardQueryCacheKey(namespace, keyPayload)
+	if raw, err := qCache.GetJSON(ctx, key); err == nil {
+		var cached T
+		if json.Unmarshal([]byte(raw), &cached) == nil {
+			return cached, nil
+		}
+	}
+	v, err, _ := s.querySF.Do(key, func() (any, error) {
+		if raw, gErr := qCache.GetJSON(ctx, key); gErr == nil {
+			var cached T
+			if json.Unmarshal([]byte(raw), &cached) == nil {
+				return cached, nil
+			}
+		}
+		timeout := s.refreshTimeout
+		if timeout <= 0 {
+			timeout = defaultDashboardStatsRefreshTimeout
+		}
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+		val, lErr := loader(loadCtx)
+		if lErr != nil {
+			return nil, lErr
+		}
+		if raw, mErr := json.Marshal(val); mErr == nil {
+			cacheCtx, cacheCancel := s.cacheOperationContext()
+			defer cacheCancel()
+			_ = qCache.SetJSON(cacheCtx, key, string(raw), defaultDashboardQueryCacheTTL)
+		}
+		return val, nil
+	})
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return v.(T), nil
+}
+
+func (s *DashboardService) GetUsageTrendWithFilters(ctx context.Context, startTime, endTime time.Time, granularity string, userID, apiKeyID, accountID, groupID int64, model string, requestType *int16, stream *bool, billingType *int8) ([]usagestats.TrendDataPoint, error) {
+	key := struct {
+		Start, End  string
+		Granularity string
+		UserID      int64
+		APIKeyID    int64
+		AccountID   int64
+		GroupID     int64
+		Model       string
+		RequestType *int16
+		Stream      *bool
+		BillingType *int8
+	}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, billingType}
+	return getOrLoadDashboardQuery(s, ctx, "trend", key, func(loadCtx context.Context) ([]usagestats.TrendDataPoint, error) {
+		trend, err := s.usageRepo.GetUsageTrendWithFilters(loadCtx, startTime, endTime, granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, billingType)
+		if err != nil {
+			return nil, fmt.Errorf("get usage trend with filters: %w", err)
+		}
+		return trend, nil
+	})
 }
 
 func (s *DashboardService) GetUsageTrendWithUsageFilters(ctx context.Context, startTime, endTime time.Time, granularity string, filters usagestats.UsageLogFilters) ([]usagestats.TrendDataPoint, error) {
@@ -137,21 +216,40 @@ func (s *DashboardService) GetUsageTrendWithUsageFilters(ctx context.Context, st
 		GetUsageTrendWithUsageFilters(context.Context, time.Time, time.Time, string, usagestats.UsageLogFilters) ([]usagestats.TrendDataPoint, error)
 	}
 	if repo, ok := s.usageRepo.(usageTrendWithFiltersRepo); ok {
-		trend, err := repo.GetUsageTrendWithUsageFilters(ctx, startTime, endTime, granularity, filters)
-		if err != nil {
-			return nil, fmt.Errorf("get usage trend with usage filters: %w", err)
-		}
-		return trend, nil
+		key := struct {
+			Start, End  string
+			Granularity string
+			Filters     usagestats.UsageLogFilters
+		}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), granularity, filters}
+		return getOrLoadDashboardQuery(s, ctx, "trend_filters", key, func(loadCtx context.Context) ([]usagestats.TrendDataPoint, error) {
+			trend, err := repo.GetUsageTrendWithUsageFilters(loadCtx, startTime, endTime, granularity, filters)
+			if err != nil {
+				return nil, fmt.Errorf("get usage trend with usage filters: %w", err)
+			}
+			return trend, nil
+		})
 	}
 	return s.GetUsageTrendWithFilters(ctx, startTime, endTime, granularity, filters.UserID, filters.APIKeyID, filters.AccountID, filters.GroupID, filters.Model, filters.RequestType, filters.Stream, filters.BillingType)
 }
 
 func (s *DashboardService) GetModelStatsWithFilters(ctx context.Context, startTime, endTime time.Time, userID, apiKeyID, accountID, groupID int64, requestType *int16, stream *bool, billingType *int8) ([]usagestats.ModelStat, error) {
-	stats, err := s.usageRepo.GetModelStatsWithFilters(ctx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType)
-	if err != nil {
-		return nil, fmt.Errorf("get model stats with filters: %w", err)
-	}
-	return stats, nil
+	key := struct {
+		Start, End  string
+		UserID      int64
+		APIKeyID    int64
+		AccountID   int64
+		GroupID     int64
+		RequestType *int16
+		Stream      *bool
+		BillingType *int8
+	}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), userID, apiKeyID, accountID, groupID, requestType, stream, billingType}
+	return getOrLoadDashboardQuery(s, ctx, "model_stats", key, func(loadCtx context.Context) ([]usagestats.ModelStat, error) {
+		stats, err := s.usageRepo.GetModelStatsWithFilters(loadCtx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType)
+		if err != nil {
+			return nil, fmt.Errorf("get model stats with filters: %w", err)
+		}
+		return stats, nil
+	})
 }
 
 func (s *DashboardService) GetModelStatsWithFiltersBySource(ctx context.Context, startTime, endTime time.Time, userID, apiKeyID, accountID, groupID int64, requestType *int16, stream *bool, billingType *int8, modelSource string) ([]usagestats.ModelStat, error) {
@@ -165,11 +263,24 @@ func (s *DashboardService) GetModelStatsWithFiltersBySource(ctx context.Context,
 	}
 
 	if sourceRepo, ok := s.usageRepo.(modelStatsBySourceRepo); ok {
-		stats, err := sourceRepo.GetModelStatsWithFiltersBySource(ctx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType, normalizedSource)
-		if err != nil {
-			return nil, fmt.Errorf("get model stats with filters by source: %w", err)
-		}
-		return stats, nil
+		key := struct {
+			Start, End  string
+			UserID      int64
+			APIKeyID    int64
+			AccountID   int64
+			GroupID     int64
+			RequestType *int16
+			Stream      *bool
+			BillingType *int8
+			Source      string
+		}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), userID, apiKeyID, accountID, groupID, requestType, stream, billingType, normalizedSource}
+		return getOrLoadDashboardQuery(s, ctx, "model_stats_source", key, func(loadCtx context.Context) ([]usagestats.ModelStat, error) {
+			stats, err := sourceRepo.GetModelStatsWithFiltersBySource(loadCtx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType, normalizedSource)
+			if err != nil {
+				return nil, fmt.Errorf("get model stats with filters by source: %w", err)
+			}
+			return stats, nil
+		})
 	}
 
 	return s.GetModelStatsWithFilters(ctx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType)
@@ -181,21 +292,40 @@ func (s *DashboardService) GetModelStatsWithUsageFiltersBySource(ctx context.Con
 		GetModelStatsWithUsageFiltersBySource(context.Context, time.Time, time.Time, usagestats.UsageLogFilters, string) ([]usagestats.ModelStat, error)
 	}
 	if repo, ok := s.usageRepo.(modelStatsWithFiltersRepo); ok {
-		stats, err := repo.GetModelStatsWithUsageFiltersBySource(ctx, startTime, endTime, filters, normalizedSource)
-		if err != nil {
-			return nil, fmt.Errorf("get model stats with usage filters by source: %w", err)
-		}
-		return stats, nil
+		key := struct {
+			Start, End string
+			Filters    usagestats.UsageLogFilters
+			Source     string
+		}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), filters, normalizedSource}
+		return getOrLoadDashboardQuery(s, ctx, "model_stats_filters", key, func(loadCtx context.Context) ([]usagestats.ModelStat, error) {
+			stats, err := repo.GetModelStatsWithUsageFiltersBySource(loadCtx, startTime, endTime, filters, normalizedSource)
+			if err != nil {
+				return nil, fmt.Errorf("get model stats with usage filters by source: %w", err)
+			}
+			return stats, nil
+		})
 	}
 	return s.GetModelStatsWithFiltersBySource(ctx, startTime, endTime, filters.UserID, filters.APIKeyID, filters.AccountID, filters.GroupID, filters.RequestType, filters.Stream, filters.BillingType, normalizedSource)
 }
 
 func (s *DashboardService) GetGroupStatsWithFilters(ctx context.Context, startTime, endTime time.Time, userID, apiKeyID, accountID, groupID int64, requestType *int16, stream *bool, billingType *int8) ([]usagestats.GroupStat, error) {
-	stats, err := s.usageRepo.GetGroupStatsWithFilters(ctx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType)
-	if err != nil {
-		return nil, fmt.Errorf("get group stats with filters: %w", err)
-	}
-	return stats, nil
+	key := struct {
+		Start, End  string
+		UserID      int64
+		APIKeyID    int64
+		AccountID   int64
+		GroupID     int64
+		RequestType *int16
+		Stream      *bool
+		BillingType *int8
+	}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), userID, apiKeyID, accountID, groupID, requestType, stream, billingType}
+	return getOrLoadDashboardQuery(s, ctx, "group_stats", key, func(loadCtx context.Context) ([]usagestats.GroupStat, error) {
+		stats, err := s.usageRepo.GetGroupStatsWithFilters(loadCtx, startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, billingType)
+		if err != nil {
+			return nil, fmt.Errorf("get group stats with filters: %w", err)
+		}
+		return stats, nil
+	})
 }
 
 func (s *DashboardService) GetGroupStatsWithUsageFilters(ctx context.Context, startTime, endTime time.Time, filters usagestats.UsageLogFilters) ([]usagestats.GroupStat, error) {
@@ -203,11 +333,17 @@ func (s *DashboardService) GetGroupStatsWithUsageFilters(ctx context.Context, st
 		GetGroupStatsWithUsageFilters(context.Context, time.Time, time.Time, usagestats.UsageLogFilters) ([]usagestats.GroupStat, error)
 	}
 	if repo, ok := s.usageRepo.(groupStatsWithFiltersRepo); ok {
-		stats, err := repo.GetGroupStatsWithUsageFilters(ctx, startTime, endTime, filters)
-		if err != nil {
-			return nil, fmt.Errorf("get group stats with usage filters: %w", err)
-		}
-		return stats, nil
+		key := struct {
+			Start, End string
+			Filters    usagestats.UsageLogFilters
+		}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), filters}
+		return getOrLoadDashboardQuery(s, ctx, "group_stats_filters", key, func(loadCtx context.Context) ([]usagestats.GroupStat, error) {
+			stats, err := repo.GetGroupStatsWithUsageFilters(loadCtx, startTime, endTime, filters)
+			if err != nil {
+				return nil, fmt.Errorf("get group stats with usage filters: %w", err)
+			}
+			return stats, nil
+		})
 	}
 	return s.GetGroupStatsWithFilters(ctx, startTime, endTime, filters.UserID, filters.APIKeyID, filters.AccountID, filters.GroupID, filters.RequestType, filters.Stream, filters.BillingType)
 }
@@ -385,27 +521,48 @@ func parseStatsUpdatedAt(raw string) time.Time {
 }
 
 func (s *DashboardService) GetAPIKeyUsageTrend(ctx context.Context, startTime, endTime time.Time, granularity string, limit int) ([]usagestats.APIKeyUsageTrendPoint, error) {
-	trend, err := s.usageRepo.GetAPIKeyUsageTrend(ctx, startTime, endTime, granularity, limit)
-	if err != nil {
-		return nil, fmt.Errorf("get api key usage trend: %w", err)
-	}
-	return trend, nil
+	key := struct {
+		Start, End  string
+		Granularity string
+		Limit       int
+	}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), granularity, limit}
+	return getOrLoadDashboardQuery(s, ctx, "apikey_trend", key, func(loadCtx context.Context) ([]usagestats.APIKeyUsageTrendPoint, error) {
+		trend, err := s.usageRepo.GetAPIKeyUsageTrend(loadCtx, startTime, endTime, granularity, limit)
+		if err != nil {
+			return nil, fmt.Errorf("get api key usage trend: %w", err)
+		}
+		return trend, nil
+	})
 }
 
 func (s *DashboardService) GetUserUsageTrend(ctx context.Context, startTime, endTime time.Time, granularity string, limit int, metric string) ([]usagestats.UserUsageTrendPoint, error) {
-	trend, err := s.usageRepo.GetUserUsageTrend(ctx, startTime, endTime, granularity, limit, metric)
-	if err != nil {
-		return nil, fmt.Errorf("get user usage trend: %w", err)
-	}
-	return trend, nil
+	key := struct {
+		Start, End  string
+		Granularity string
+		Limit       int
+		Metric      string
+	}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), granularity, limit, metric}
+	return getOrLoadDashboardQuery(s, ctx, "user_trend", key, func(loadCtx context.Context) ([]usagestats.UserUsageTrendPoint, error) {
+		trend, err := s.usageRepo.GetUserUsageTrend(loadCtx, startTime, endTime, granularity, limit, metric)
+		if err != nil {
+			return nil, fmt.Errorf("get user usage trend: %w", err)
+		}
+		return trend, nil
+	})
 }
 
 func (s *DashboardService) GetUserSpendingRanking(ctx context.Context, startTime, endTime time.Time, limit int) (*usagestats.UserSpendingRankingResponse, error) {
-	ranking, err := s.usageRepo.GetUserSpendingRanking(ctx, startTime, endTime, limit)
-	if err != nil {
-		return nil, fmt.Errorf("get user spending ranking: %w", err)
-	}
-	return ranking, nil
+	key := struct {
+		Start, End string
+		Limit      int
+	}{startTime.UTC().Format(time.RFC3339Nano), endTime.UTC().Format(time.RFC3339Nano), limit}
+	return getOrLoadDashboardQuery(s, ctx, "user_spending_ranking", key, func(loadCtx context.Context) (*usagestats.UserSpendingRankingResponse, error) {
+		ranking, err := s.usageRepo.GetUserSpendingRanking(loadCtx, startTime, endTime, limit)
+		if err != nil {
+			return nil, fmt.Errorf("get user spending ranking: %w", err)
+		}
+		return ranking, nil
+	})
 }
 
 func (s *DashboardService) GetUserBreakdownStats(ctx context.Context, startTime, endTime time.Time, dim usagestats.UserBreakdownDimension, limit int) ([]usagestats.UserBreakdownItem, error) {

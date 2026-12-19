@@ -14,8 +14,8 @@ const authFixture = vi.hoisted(() => ({ store: null as any }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => authFixture.store }))
 
 const smartOpsPaths = ['/admin/lottery', '/admin/auto-config', '/admin/priority-scheduling',
-  '/admin/qqbot/overview', '/admin/channel-config', '/admin/account-quality', '/admin/controlled-experiments', '/admin/token-guard-v2', '/admin/pelican-tests', '/admin/group-cache-tests']
-const adminTabs = ['/admin/ai-ops', '/admin/usage-discount', '/admin/load-balancer', '/admin/collaboration', '/admin/oauth-apps']
+  '/admin/qqbot/overview', '/admin/channel-config', '/admin/account-quality', '/admin/token-guard-v2', '/admin/pelican-tests']
+const adminTabs = ['/admin/ai-ops', '/admin/usage-discount', '/admin/load-balancer', '/admin/oauth-apps']
 
 async function mountAt(path: string) {
   const router = createRouter({
@@ -85,7 +85,6 @@ describe('SmartOpsNav', () => {
 
   it.each([
     ['/admin/load-balancer', 'loadBalancer.title'],
-    ['/admin/collaboration', 'companySites.adminTitle'],
     ['/admin/usage-discount', 'usageDiscount.title'],
   ])('marks the current tab at %s', async (path, label) => {
     const wrapper = await mountAt(path)

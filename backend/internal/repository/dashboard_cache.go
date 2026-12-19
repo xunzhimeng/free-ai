@@ -56,3 +56,18 @@ func (c *dashboardCache) buildKey() string {
 func (c *dashboardCache) DeleteDashboardStats(ctx context.Context) error {
 	return c.rdb.Del(ctx, c.buildKey()).Err()
 }
+
+func (c *dashboardCache) GetJSON(ctx context.Context, key string) (string, error) {
+	val, err := c.rdb.Get(ctx, c.keyPrefix+key).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return "", service.ErrDashboardStatsCacheMiss
+		}
+		return "", err
+	}
+	return val, nil
+}
+
+func (c *dashboardCache) SetJSON(ctx context.Context, key, data string, ttl time.Duration) error {
+	return c.rdb.Set(ctx, c.keyPrefix+key, data, ttl).Err()
+}

@@ -2,15 +2,29 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"sync"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
+	"golang.org/x/sync/singleflight"
 )
+
+const (
+	usageStatsCacheTTL        = 15 * time.Second
+	usageStatsLocalMaxEntries = 4096
+)
+
+type cachedUserDashboardStats struct {
+	stats     *usagestats.UserDashboardStats
+	expiresAt int64
+}
 
 var (
 	ErrUsageLogNotFound = infraerrors.NotFound("USAGE_LOG_NOT_FOUND", "usage log not found")
@@ -61,6 +75,118 @@ type UsageService struct {
 	userRepo             UserRepository
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
+	statsCache           DashboardQueryCache
+	statsCacheMu         sync.RWMutex
+	statsLocalCache      map[string]cachedUserDashboardStats
+	statsSF              singleflight.Group
+}
+
+// SetStatsCache optionally enables Redis-backed caching for per-user and per-key dashboard stats.
+func (s *UsageService) SetStatsCache(cache DashboardQueryCache) {
+	if s == nil {
+		return
+	}
+	s.statsCache = cache
+}
+
+func cloneUserDashboardStats(src *usagestats.UserDashboardStats) *usagestats.UserDashboardStats {
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	if src.ByPlatform != nil {
+		cp.ByPlatform = make([]usagestats.PlatformDashboardStats, len(src.ByPlatform))
+		copy(cp.ByPlatform, src.ByPlatform)
+	}
+	return &cp
+}
+
+func (s *UsageService) loadLocalDashboardStats(key string) (*usagestats.UserDashboardStats, bool) {
+	nowNano := time.Now().UnixNano()
+	s.statsCacheMu.RLock()
+	entry, hit := s.statsLocalCache[key]
+	s.statsCacheMu.RUnlock()
+	if hit && nowNano < entry.expiresAt {
+		return cloneUserDashboardStats(entry.stats), true
+	}
+	return nil, false
+}
+
+func (s *UsageService) storeLocalDashboardStats(key string, stats *usagestats.UserDashboardStats) {
+	nowNano := time.Now().UnixNano()
+	s.statsCacheMu.Lock()
+	if s.statsLocalCache == nil {
+		s.statsLocalCache = make(map[string]cachedUserDashboardStats)
+	}
+	if len(s.statsLocalCache) >= usageStatsLocalMaxEntries {
+		for k, v := range s.statsLocalCache {
+			if nowNano >= v.expiresAt {
+				delete(s.statsLocalCache, k)
+			}
+		}
+		if len(s.statsLocalCache) >= usageStatsLocalMaxEntries {
+			clear(s.statsLocalCache)
+		}
+	}
+	s.statsLocalCache[key] = cachedUserDashboardStats{
+		stats:     cloneUserDashboardStats(stats),
+		expiresAt: time.Now().Add(usageStatsCacheTTL).UnixNano(),
+	}
+	s.statsCacheMu.Unlock()
+}
+
+func (s *UsageService) getOrLoadDashboardStats(ctx context.Context, key string, loader func(context.Context) (*usagestats.UserDashboardStats, error)) (*usagestats.UserDashboardStats, error) {
+	// Check fast in-process cache before Redis to avoid unnecessary network round-trips.
+	if cached, ok := s.loadLocalDashboardStats(key); ok {
+		return cached, nil
+	}
+	if s.statsCache != nil {
+		if raw, err := s.statsCache.GetJSON(ctx, key); err == nil {
+			var cached usagestats.UserDashboardStats
+			if json.Unmarshal([]byte(raw), &cached) == nil {
+				s.storeLocalDashboardStats(key, &cached)
+				return cloneUserDashboardStats(&cached), nil
+			}
+		}
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	v, err, _ := s.statsSF.Do(key, func() (any, error) {
+		if inner, ok := s.loadLocalDashboardStats(key); ok {
+			return inner, nil
+		}
+		if s.statsCache != nil {
+			if raw, gErr := s.statsCache.GetJSON(ctx, key); gErr == nil {
+				var cached usagestats.UserDashboardStats
+				if json.Unmarshal([]byte(raw), &cached) == nil {
+					s.storeLocalDashboardStats(key, &cached)
+					return cloneUserDashboardStats(&cached), nil
+				}
+			}
+		}
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
+		stats, lErr := loader(loadCtx)
+		if lErr != nil {
+			return nil, lErr
+		}
+		stored := cloneUserDashboardStats(stats)
+		if s.statsCache != nil {
+			if raw, mErr := json.Marshal(stored); mErr == nil {
+				cacheCtx, cacheCancel := context.WithTimeout(context.Background(), 2*time.Second)
+				_ = s.statsCache.SetJSON(cacheCtx, key, string(raw), usageStatsCacheTTL)
+				cacheCancel()
+			}
+		}
+		s.storeLocalDashboardStats(key, stored)
+		return cloneUserDashboardStats(stored), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return cloneUserDashboardStats(v.(*usagestats.UserDashboardStats)), nil
 }
 
 // NewUsageService 创建使用统计服务实例
@@ -292,7 +418,10 @@ func (s *UsageService) Delete(ctx context.Context, id int64) error {
 
 // GetUserDashboardStats returns per-user dashboard summary stats.
 func (s *UsageService) GetUserDashboardStats(ctx context.Context, userID int64) (*usagestats.UserDashboardStats, error) {
-	stats, err := s.usageRepo.GetUserDashboardStats(ctx, userID)
+	key := "usage:dashboard:user:" + strconv.FormatInt(userID, 10)
+	stats, err := s.getOrLoadDashboardStats(ctx, key, func(loadCtx context.Context) (*usagestats.UserDashboardStats, error) {
+		return s.usageRepo.GetUserDashboardStats(loadCtx, userID)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("get user dashboard stats: %w", err)
 	}
@@ -301,7 +430,10 @@ func (s *UsageService) GetUserDashboardStats(ctx context.Context, userID int64) 
 
 // GetAPIKeyDashboardStats returns dashboard summary stats filtered by API Key.
 func (s *UsageService) GetAPIKeyDashboardStats(ctx context.Context, apiKeyID int64) (*usagestats.UserDashboardStats, error) {
-	stats, err := s.usageRepo.GetAPIKeyDashboardStats(ctx, apiKeyID)
+	key := "usage:dashboard:apikey:" + strconv.FormatInt(apiKeyID, 10)
+	stats, err := s.getOrLoadDashboardStats(ctx, key, func(loadCtx context.Context) (*usagestats.UserDashboardStats, error) {
+		return s.usageRepo.GetAPIKeyDashboardStats(loadCtx, apiKeyID)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("get api key dashboard stats: %w", err)
 	}

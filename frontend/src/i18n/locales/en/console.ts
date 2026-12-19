@@ -1,6 +1,3 @@
-import subsiteAdmin from './subsiteAdmin'
-import companySites from './companySites'
-import teams from './teams'
 import loadBalancer from './loadBalancer'
 import videoTasks from './videoTasks'
 import connectHub from './connectHub'
@@ -28,7 +25,6 @@ import securityRecords from './securityRecords'
 import siwc from './siwc'
 import priorityScheduling from './priorityScheduling'
 import qualityOps from './qualityOps'
-import controlledExperiments from './controlledExperiments'
 import accountOps from './accountOps'
 import aiOps from './aiOps'
 import aiOpsFoundation from './aiOpsFoundation'
@@ -42,7 +38,6 @@ import mcp from './mcp'
 import landing from './landing'
 import common from './common'
 import dashboard from './dashboard'
-import channelMonitorV2 from './channelMonitorV2'
 import channelMonitorV3 from './channelMonitorV3'
 import supportTickets from './supportTickets'
 import batchImage from './batchImage'
@@ -60,8 +55,6 @@ import autoConfig from './autoConfig'
 import errorInsights from './errorInsights'
 
 export default {
- subsiteAdmin,companySites,
- teams,
   loadBalancer,
   videoTasks,
   connectHub,
@@ -91,7 +84,6 @@ export default {
   channelConfig,
   mediaGeneration,
   profitOps,
-  controlledExperiments,
   usageDiscount: {
     enable: "Enable discounts",
     stop: "Disable discounts",
@@ -261,7 +253,6 @@ export default {
   ...landing,
   ...common,
   ...dashboard,
-  ...channelMonitorV2,
   ...channelMonitorV3,
   ...supportTickets,
   ...batchImage,

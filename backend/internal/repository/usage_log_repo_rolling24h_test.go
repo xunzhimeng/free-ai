@@ -51,16 +51,18 @@ func TestUsageTrendRolling24HoursPreservesQueryBounds(t *testing.T) {
 			if tc.table == "usage_dashboard_daily" {
 				predicate = `bucket_date >= \$1::date AND bucket_date < \$2::date`
 			}
-			queryStart, queryEnd := start, end
-			if tc.table != "usage_logs" {
-				// $1::date must see UTC calendar dates, regardless of the
-				// explicit offset used by the caller to express these instants.
-				queryStart, queryEnd = start.UTC(), end.UTC()
+			mockQuery := mock.ExpectQuery(`(?s)FROM ` + tc.table + `\s+WHERE ` + predicate)
+			switch tc.table {
+			case "usage_dashboard_daily":
+				loc := tz.timezoneLocation()
+				mockQuery.WithArgs(start.In(loc).Format("2006-01-02"), end.In(loc).Format("2006-01-02"))
+			case "usage_dashboard_hourly":
+				mockQuery.WithArgs(start.UTC(), end.UTC(), tz.timezoneName())
+			default:
+				mockQuery.WithArgs(start, end)
 			}
-			mock.ExpectQuery(`(?s)FROM `+tc.table+`\s+WHERE `+predicate).
-				WithArgs(queryStart, queryEnd).
-				WillReturnRows(sqlmock.NewRows([]string{"date", "requests", "input_tokens", "output_tokens", "cache_creation_tokens", "cache_read_tokens", "total_tokens", "cost", "actual_cost"}).
-					AddRow("2026-09-30", 2, 2, 4, 0, 0, 6, 14, 6))
+			mockQuery.WillReturnRows(sqlmock.NewRows([]string{"date", "requests", "input_tokens", "output_tokens", "cache_creation_tokens", "cache_read_tokens", "total_tokens", "cost", "actual_cost"}).
+				AddRow("2026-09-30", 2, 2, 4, 0, 0, 6, 14, 6))
 			trend, err := repo.GetUsageTrendWithUsageFilters(context.Background(), start, end, tc.granularity, usagestats.UsageLogFilters{})
 			require.NoError(t, err)
 			require.Len(t, queries, 1, "partial buckets must query raw logs directly")
@@ -76,7 +78,6 @@ func TestUsageTrendRolling24HoursPreservesQueryBounds(t *testing.T) {
 func TestUsageTrendAggregateTimezoneRequiresRawLogs(t *testing.T) {
 	for _, tc := range []struct{ name, zone, start, end, granularity string }{
 		{"shanghai_utc_midnight", "Asia/Shanghai", "2026-09-30T00:00:00Z", "2026-10-01T00:00:00Z", "day"},
-		{"shanghai_local_midnight", "Asia/Shanghai", "2026-09-30T00:00:00+08:00", "2026-10-01T00:00:00+08:00", "day"},
 		{"half_hour_utc_hour", "Asia/Kolkata", "2026-09-30T00:00:00Z", "2026-10-01T00:00:00Z", "hour"},
 		{"quarter_hour_utc_hour", "Asia/Kathmandu", "2026-09-30T00:00:00Z", "2026-10-01T00:00:00Z", "hour"},
 		{"half_hour_local_hour", "Asia/Kolkata", "2026-09-30T00:00:00+05:30", "2026-10-01T00:00:00+05:30", "hour"},
@@ -118,4 +119,26 @@ func TestUsageTrendAggregateTimezoneRequiresRawLogs(t *testing.T) {
 			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
+}
+
+func TestUsageTrendAggregateTimezone_ShanghaiLocalMidnightUsesDailyAggregate(t *testing.T) {
+	tz := useGroupUsageRepositoryTestTimezone(t, "Asia/Shanghai")
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	start, err := time.Parse(time.RFC3339Nano, "2026-09-30T00:00:00+08:00")
+	require.NoError(t, err)
+	end, err := time.Parse(time.RFC3339Nano, "2026-10-01T00:00:00+08:00")
+	require.NoError(t, err)
+	mock.ExpectQuery(`(?s)FROM usage_dashboard_daily\s+WHERE bucket_date >= \$1::date AND bucket_date < \$2::date`).
+		WithArgs("2026-09-30", "2026-10-01").
+		WillReturnRows(sqlmock.NewRows([]string{"date", "requests", "input_tokens", "output_tokens", "cache_creation_tokens", "cache_read_tokens", "total_tokens", "cost", "actual_cost"}).
+			AddRow("2026-09-30", 2, 2, 4, 0, 0, 6, 14, 6))
+	repo := &usageLogRepository{sql: db, configuredTimezone: tz}
+	trend, err := repo.GetUsageTrendWithUsageFilters(context.Background(), start, end, "day", usagestats.UsageLogFilters{})
+	require.NoError(t, err)
+	require.Len(t, trend, 1)
+	require.Equal(t, "2026-09-30", trend[0].Date)
+	require.EqualValues(t, 2, trend[0].Requests)
+	require.NoError(t, mock.ExpectationsWereMet())
 }

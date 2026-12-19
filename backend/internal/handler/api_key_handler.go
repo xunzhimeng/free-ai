@@ -492,3 +492,22 @@ func (h *APIKeyHandler) GetUserGroupRates(c *gin.Context) {
 
 	response.Success(c, rates)
 }
+
+// GetBatchImageAccess reports whether the current user has any active API key
+// bound to a Gemini group with batch image generation enabled.
+// GET /api/v1/keys/batch-image-access
+func (h *APIKeyHandler) GetBatchImageAccess(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+
+	hasAccess, err := h.apiKeyService.HasBatchImageAccess(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+
+	response.Success(c, gin.H{"has_access": hasAccess})
+}

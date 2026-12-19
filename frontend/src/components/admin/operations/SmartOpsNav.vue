@@ -47,18 +47,13 @@ const items = computed((): SmartOpsNavItem[] => [
   ...(authStore.isAdmin ? [{ path: '/admin/qqbot/overview', label: 'qqbot.title', noticeId: NEW_FEATURE_NOTICES.qqCommunity }] : []),
   { path: '/admin/channel-config', label: 'channelConfig.title', noticeId: NEW_FEATURE_NOTICES.channelConfig },
   { path: '/admin/account-quality', label: 'qualityOps.title', noticeId: NEW_FEATURE_NOTICES.qualityRetestRest },
-  { path: '/admin/controlled-experiments', label: 'controlledExperiments.title' },
   { path: '/admin/token-guard-v2', label: 'tokenGuardV2.title' },
   { path: '/admin/pelican-tests', label: 'pelicanTests.title' },
-  { path: '/admin/group-cache-tests', label: 'admin.groupCacheTest.title' },
   ...(adminSettingsStore.requestCaptureEnabled ? [{ path: '/admin/request-captures', label: 'admin.requestCapture.title' }] : []),
   ...(authStore.isAdmin ? [
     { path: '/admin/ai-ops', label: 'aiOps.title', noticeId: NEW_FEATURE_NOTICES.aiOpsCodex },
     ...(!authStore.isSimpleMode ? [{ path: '/admin/usage-discount', label: 'usageDiscount.title', noticeId: NEW_FEATURE_NOTICES.usageDiscountPreview }] : []),
     { path: '/admin/load-balancer', label: 'loadBalancer.title', noticeId: NEW_FEATURE_NOTICES.loadBalancer },
-  ] : []),
-  ...(authStore.isAdmin && !authStore.isSimpleMode ? [
-    { path: '/admin/collaboration', label: 'companySites.adminTitle', noticeId: NEW_FEATURE_NOTICES.companyCollaboration },
   ] : []),
   ...(authStore.isAdmin ? [{ path: '/admin/oauth-apps', label: 'apps.title' }] : []),
 ])

@@ -236,6 +236,8 @@ export default {
       windowsRun: 'Download the .cmd file and double-click it. No extra packages are needed. Check the system dialog or terminal result, then press any key to close the window. Fully quit and restart Codex after success.'
     },
     useKeyModal: {
+      oneTimeConfig: 'This configuration contains your secret key. Save it securely before closing. It cannot be displayed again.',
+      configTemplateHint: 'Replace YOUR_TEAM_API_KEY with your saved API key.',
       title: 'Use API Key',
       description:
         'Add the following environment variables to your terminal profile or run directly in terminal to configure API access.',

@@ -5,7 +5,6 @@ import { reactive, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import OAuthInitialModelSelection from '../OAuthInitialModelSelection.vue'
 import SmartOpsNav from '../SmartOpsNav.vue'
-import AppSidebar from '@/components/layout/AppSidebar.vue'
 import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNewFeatureNoticeStore } from '@/stores/newFeatureNotices'
@@ -36,11 +35,10 @@ async function entries(pinia: Pinia) {
  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/admin/auto-config', component: { template: '<div />' } }] })
  await router.push('/admin/auto-config'); await router.isReady()
  const global = { plugins: [pinia, router], stubs: { VersionBadge: true, FeatureSearch: true, Icon: true } }
- const sidebar = mount(AppSidebar, { global })
  const nav = mount(SmartOpsNav, { global })
  const selection = mount(OAuthInitialModelSelection, { props: { modelValue: null, platform: 'openai', userId: admin.id, mappings: [] }, global })
  await flushPromises()
- return { sidebar, nav, selection }
+ return { nav, selection }
 }
 enableAutoUnmount(afterEach)
 beforeEach(() => {
@@ -52,7 +50,7 @@ beforeEach(() => {
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.clearAllMocks() })
 
 describe('OAuth initial selection notice on real entries', () => {
- it.each(['sidebar', 'nav', 'selection'] as const)('preserves A, dismisses all B from %s, reloads and reauthenticates without reviving A/B, then shows C', async entry => {
+ it.each(['nav', 'selection'] as const)('preserves A, dismisses all B from %s, reloads and reauthenticates without reviving A/B, then shows C', async entry => {
   const pinia = createPinia(); setActivePinia(pinia)
   await useAuthStore(pinia).login({ email: admin.email, password: 'fixture-password' })
   useNewFeatureNoticeStore(pinia).dismiss(admin.id, old)

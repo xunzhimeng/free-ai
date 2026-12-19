@@ -59,17 +59,54 @@ func GrokBaseURLForMode(mode string) string {
 	}
 }
 
+const grokSettingCacheTTL = 5 * time.Second
+
+type cachedGrokDefaultBaseURLMode struct {
+	value     string
+	expiresAt int64
+}
+
+type cachedGrokVideoSourceURLEnabled struct {
+	value     bool
+	expiresAt int64
+}
+
 func (s *SettingService) GetGrokDefaultBaseURLMode(ctx context.Context) string {
 	if s == nil || s.settingRepo == nil {
 		return GrokDefaultBaseURLModeCLI
 	}
-	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayForwardingDBTimeout)
-	defer cancel()
-	raw, err := s.settingRepo.GetValue(dbCtx, SettingKeyGrokDefaultBaseURLMode)
+	if cached, ok := s.grokDefaultBaseURLModeCache.Load().(*cachedGrokDefaultBaseURLMode); ok && cached != nil {
+		if time.Now().UnixNano() < cached.expiresAt {
+			return cached.value
+		}
+	}
+	v, err, _ := s.grokDefaultBaseURLModeSF.Do(SettingKeyGrokDefaultBaseURLMode, func() (any, error) {
+		snapshot := s.grokDefaultBaseURLModeCache.Load()
+		if cached, ok := snapshot.(*cachedGrokDefaultBaseURLMode); ok && cached != nil {
+			if time.Now().UnixNano() < cached.expiresAt {
+				return cached.value, nil
+			}
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayForwardingDBTimeout)
+		defer cancel()
+		raw, err := s.settingRepo.GetValue(dbCtx, SettingKeyGrokDefaultBaseURLMode)
+		if err != nil && !errors.Is(err, ErrSettingNotFound) {
+			return nil, err
+		}
+		mode := normalizeGrokDefaultBaseURLMode(raw)
+		s.grokDefaultBaseURLModeCache.CompareAndSwap(snapshot, &cachedGrokDefaultBaseURLMode{
+			value:     mode,
+			expiresAt: time.Now().Add(grokSettingCacheTTL).UnixNano(),
+		})
+		return mode, nil
+	})
 	if err != nil {
 		return GrokDefaultBaseURLModeCLI
 	}
-	return normalizeGrokDefaultBaseURLMode(raw)
+	if mode, ok := v.(string); ok {
+		return mode
+	}
+	return GrokDefaultBaseURLModeCLI
 }
 
 // IsGrokVideoSourceURLEnabled fails closed: lookup errors keep the xAI media
@@ -78,10 +115,36 @@ func (s *SettingService) IsGrokVideoSourceURLEnabled(ctx context.Context) bool {
 	if s == nil || s.settingRepo == nil {
 		return false
 	}
-	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayForwardingDBTimeout)
-	defer cancel()
-	raw, err := s.settingRepo.GetValue(dbCtx, SettingKeyGrokVideoSourceURLEnabled)
-	return err == nil && strings.TrimSpace(raw) == "true"
+	if cached, ok := s.grokVideoSourceURLEnabledCache.Load().(*cachedGrokVideoSourceURLEnabled); ok && cached != nil {
+		if time.Now().UnixNano() < cached.expiresAt {
+			return cached.value
+		}
+	}
+	v, err, _ := s.grokVideoSourceURLEnabledSF.Do(SettingKeyGrokVideoSourceURLEnabled, func() (any, error) {
+		snapshot := s.grokVideoSourceURLEnabledCache.Load()
+		if cached, ok := snapshot.(*cachedGrokVideoSourceURLEnabled); ok && cached != nil {
+			if time.Now().UnixNano() < cached.expiresAt {
+				return cached.value, nil
+			}
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayForwardingDBTimeout)
+		defer cancel()
+		raw, err := s.settingRepo.GetValue(dbCtx, SettingKeyGrokVideoSourceURLEnabled)
+		if err != nil && !errors.Is(err, ErrSettingNotFound) {
+			return false, err
+		}
+		enabled := err == nil && strings.TrimSpace(raw) == "true"
+		s.grokVideoSourceURLEnabledCache.CompareAndSwap(snapshot, &cachedGrokVideoSourceURLEnabled{
+			value:     enabled,
+			expiresAt: time.Now().Add(grokSettingCacheTTL).UnixNano(),
+		})
+		return enabled, nil
+	})
+	if err != nil {
+		return false
+	}
+	enabled, ok := v.(bool)
+	return ok && enabled
 }
 
 func (s *SettingService) GetGrokDefaultBaseURL(ctx context.Context) string {
@@ -174,6 +237,10 @@ type SettingService struct {
 	codexRestrictionPolicySF           singleflight.Group
 	claudeCodeVersionCache             atomic.Value // *cachedClaudeCodeClientVersion
 	claudeCodeVersionSF                singleflight.Group
+	grokDefaultBaseURLModeCache        atomic.Value // *cachedGrokDefaultBaseURLMode
+	grokDefaultBaseURLModeSF           singleflight.Group
+	grokVideoSourceURLEnabledCache     atomic.Value // *cachedGrokVideoSourceURLEnabled
+	grokVideoSourceURLEnabledSF        singleflight.Group
 
 	cyberSessionBlockRuntimeMu    sync.Mutex
 	cyberSessionBlockRuntimeCache atomic.Value // *cachedCyberSessionBlockRuntime

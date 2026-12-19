@@ -10,10 +10,17 @@ func TestParseSmartOpsHiddenMenuItems(t *testing.T) {
 	defaults := []string{
 		"/admin/lottery",
 		"/admin/qqbot/overview",
-		"/admin/controlled-experiments",
-		"/admin/group-cache-tests",
 		"/admin/request-captures",
 		"/admin/oauth-apps",
+		"/admin/ai-ops",
+		"/admin/usage-discount",
+		"/admin/load-balancer",
+		"/admin/token-guard-v2",
+		"/admin/auto-config",
+		"/admin/media-generation",
+		"/admin/announcements",
+		"/admin/redeem",
+		"/admin/promo-codes",
 	}
 	for _, tc := range []struct {
 		name string

@@ -92,6 +92,9 @@ export default {
       wrong_answer: '探测题答错了',
       other: '其他错误',
     },
+    errorCategories: {
+      content_policy: '内容策略', authentication: '认证失败', context_limit: '上下文超限', invalid_request: '请求格式', model_unsupported: '模型不支持', group_access: '分组权限', quota_or_balance: '额度或余额', account_pool_unavailable: '账号池不可用', rate_or_capacity: '限流或容量', timeout: '超时', transport_or_stream: '传输或流', upstream_forbidden: '上游拒绝', not_found: '资源不存在', client_cancelled: '客户端取消', upstream_5xx: '上游 5xx', internal: '内部错误', other: '其他'
+    },
     incidents: {
       title: '事件记录',
       hint: '「服务异常」持续 10 分钟及以上记为一条事件，出现正常时段后结束（中间偶尔没请求的时段不算中断）；更短的波动只在状态条上显示为红色，不计入这里。统计范围：{since} 至今。',

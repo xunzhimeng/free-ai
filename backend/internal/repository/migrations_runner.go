@@ -68,6 +68,18 @@ const usageLogsAPIKeyCostIndexMigration = "249_add_usage_logs_api_key_cost_index
 const usageLogsAPIKeyCostIndex = "idx_usage_logs_api_key_created_cost"
 const usageLogsPlatformIndexMigration = "344_usage_log_platform_index_notx.sql"
 const usageLogsPlatformIndex = "idx_usage_logs_platform_created"
+const perfHotReadIndexesMigration = "433_perf_hot_read_indexes_notx.sql"
+
+var perfHotReadIndexes = []string{
+	"idx_usage_logs_user_id_desc",
+	"idx_usage_logs_api_key_id_desc",
+	"idx_usage_logs_account_id_desc",
+	"idx_usage_logs_user_group",
+	"idx_usage_logs_user_account",
+	"idx_ops_error_logs_user_group",
+	"idx_ops_error_logs_user_account",
+	"idx_api_keys_user_status_active",
+}
 
 type migrationChecksumCompatibilityRule struct {
 	fileChecksum       string
@@ -489,6 +501,13 @@ func prepareNonTransactionalMigration(ctx context.Context, db migrationConnectio
 		return dropInvalidIndexIfPresent(ctx, db, usageLogsPlatformIndex)
 	case usageLogsAPIKeyCostIndexMigration:
 		return dropInvalidIndexIfPresent(ctx, db, usageLogsAPIKeyCostIndex)
+	case perfHotReadIndexesMigration:
+		for _, indexName := range perfHotReadIndexes {
+			if err := dropInvalidIndexIfPresent(ctx, db, indexName); err != nil {
+				return err
+			}
+		}
+		return nil
 	default:
 		return nil
 	}

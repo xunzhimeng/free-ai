@@ -92,6 +92,9 @@ export default {
       wrong_answer: 'The probe question was answered wrongly',
       other: 'Other error',
     },
+    errorCategories: {
+      content_policy: 'Content policy', authentication: 'Authentication', context_limit: 'Context limit', invalid_request: 'Invalid request', model_unsupported: 'Unsupported model', group_access: 'Group access', quota_or_balance: 'Quota or balance', account_pool_unavailable: 'Account pool unavailable', rate_or_capacity: 'Rate or capacity', timeout: 'Timeout', transport_or_stream: 'Transport or stream', upstream_forbidden: 'Upstream forbidden', not_found: 'Not found', client_cancelled: 'Client cancelled', upstream_5xx: 'Upstream 5xx', internal: 'Internal', other: 'Other'
+    },
     incidents: {
       title: 'Incident history',
       hint: 'An outage lasting 10 minutes or more is one incident, which ends with the next healthy slot (brief gaps without traffic do not split it). Shorter blips stay red on the bars but are not listed. Covers {since} until now.',

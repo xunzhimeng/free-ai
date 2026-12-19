@@ -85,6 +85,7 @@ describe('ProfileView', () => {
           ProfileBalanceNotifyCard: { template: '<div data-testid="profile-balance-notify-card" />' },
           ProfilePasswordForm: { template: '<div data-testid="profile-password-form" />' },
           ProfileTotpCard: { template: '<div data-testid="profile-totp-card" />' },
+          RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
           Icon: true
         }
       }
@@ -98,5 +99,7 @@ describe('ProfileView', () => {
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-info-card')
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-password-form')
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-totp-card')
+    expect(wrapper.find('[data-testid="profile-quick-links"] a[href="/settings/app-grants"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="profile-quick-links"] a[href="/security-records"]').exists()).toBe(true)
   })
 })

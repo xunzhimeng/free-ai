@@ -6,7 +6,6 @@ import { reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AppSidebar from '../AppSidebar.vue'
 import zh from '@/i18n/locales/zh'
-import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 
 const fixture = vi.hoisted(() => ({ auth: {} as any, app: {} as any, admin: {} as any }))
 vi.mock('@/stores', () => ({
@@ -42,24 +41,28 @@ const paths = () => wrapper!.findAll('nav a').map(link => link.attributes('href'
 
 describe('customer navigation rendered behavior', () => {
   it('keeps billing, purchase and usage in navigation without a duplicate account card', async () => {
-    fixture.app.cachedPublicSettings.teams_enabled = true
     const router = await setup(true)
-    for (const route of ['/dashboard', '/teams/7']) {
+    for (const route of ['/dashboard', '/billing']) {
       await router.push(route)
       await flushPromises()
       expect(wrapper!.find('[data-testid="customer-sidebar-summary"]').exists()).toBe(false)
       expect(wrapper!.text()).not.toContain('今日已用')
-      for (const path of ['/usage', '/billing', '/purchase', '/teams']) {
+      for (const path of ['/usage', '/billing', '/purchase']) {
         const links = wrapper!.findAll(`a[href="${path}"]`)
         expect(links).toHaveLength(1)
         expect(links[0].element.closest('nav')).not.toBeNull()
       }
     }
   })
-  it('exposes video history in the user tools section and mobile search only', async () => {
-    await setup(false, true)
+  it('exposes video history in the default-collapsed user tools section and auto-expands on visit', async () => {
+    const router = await setup(false, true)
+    const toolsToggle = wrapper!.get('[data-customer-section="connect"] button')
+    expect(toolsToggle.attributes('aria-expanded')).toBe('false')
     expect(paths()).toContain('/video-tasks')
     expect(wrapper!.get('a[href="/video-tasks"]').text()).toContain('视频任务')
+    await router.push('/video-tasks')
+    await flushPromises()
+    expect(toolsToggle.attributes('aria-expanded')).toBe('true')
     fixture.auth.isAdmin = true
     await flushPromises()
     expect(paths()).not.toContain('/video-tasks')
@@ -80,9 +83,18 @@ describe('customer navigation rendered behavior', () => {
     expect(paths()).not.toContain('/billing')
     expect(wrapper!.get('[data-customer-section="support"]').text()).toContain('99+')
   })
-  it('shows authorized apps in tools when its route exists without the connect hub', async () => {
+  it('keeps custom user menus always visible in workspace even while tools are collapsed', async () => {
+    fixture.app.cachedPublicSettings.custom_menu_items = [
+      { id: 'video-models', label: '视频模型', visibility: 'user', sort_order: 1, icon_svg: '' },
+    ]
+    await setup(true, true)
+    expect(wrapper!.get('[data-customer-section="workspace"] a[href="/custom/video-models"]').text()).toContain('视频模型')
+    expect(wrapper!.get('[data-customer-section="connect"] button').attributes('aria-expanded')).toBe('false')
+  })
+  it('folds authorized apps and security records out of the customer sidebar and keeps admin simple-mode access', async () => {
     await setup(false, false, true)
-    expect(wrapper!.get('[data-customer-section="connect"] a[href="/settings/app-grants"]').text()).toContain('已授权应用')
+    expect(paths()).not.toContain('/settings/app-grants')
+    expect(paths()).not.toContain('/security-records')
     expect(paths()).not.toContain('/connect')
     Object.assign(fixture.auth, { isAdmin: true, isSimpleMode: true })
     await flushPromises()
@@ -154,20 +166,17 @@ describe('customer navigation rendered behavior', () => {
     await flushPromises()
     expect(wrapper!.get('nav a.sidebar-link-active').attributes('href')).toBe('/admin/lottery')
   })
-  it('groups load balancing and collaboration under smart ops and preserves simple mode', async () => {
+  it('groups load balancing under smart ops and preserves simple mode', async () => {
     fixture.auth.isAdmin = true
     const router = await setup()
     expect(paths()).not.toContain('/admin/load-balancer')
-    expect(paths()).not.toContain('/admin/collaboration')
 
     await router.push('/admin/load-balancer')
     await flushPromises()
     expect(wrapper!.get('nav a.sidebar-link-active').text()).toBe('负载均衡')
-    expect(wrapper!.get('nav a[href="/admin/collaboration"]').text()).toBe('团队分站')
     fixture.auth.isSimpleMode = true
     await flushPromises()
     expect(paths()).toContain('/admin/load-balancer')
-    expect(paths()).not.toContain('/admin/collaboration')
   })
   it('hides the usage discount entry in the admin sidebar in simple mode', async () => {
     Object.assign(fixture.auth, { isAdmin: true, isSimpleMode: true })
@@ -229,23 +238,35 @@ describe('customer navigation rendered behavior', () => {
     expect(paths()).toEqual(['/admin/accounts', '/usage'])
     expect(wrapper!.find('[aria-haspopup="dialog"]').exists()).toBe(false)
   })
-  it('shows and persists independent admin notices without reviving older dismissed features', async () => {
+  it('keeps admin personal section collapsed by default without stale badges and auto-expands on personal route visit', async () => {
     fixture.auth.isAdmin = true
-    fixture.app.cachedPublicSettings.teams_enabled = true
-    const key = 'sub2api:new-feature-notices:v1:1177'
-    localStorage.setItem(key, JSON.stringify([NEW_FEATURE_NOTICES.protocolFeatureSwitches, NEW_FEATURE_NOTICES.companyCollaboration]))
+    const router = await setup(true)
+    const personalToggle = wrapper!.get('[data-admin-section="personal"] button')
+    expect(personalToggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper!.find('a[href="/connect"] [data-testid="new-feature-badge"]').exists()).toBe(false)
+    expect(wrapper!.find('a[href="/billing"] [data-testid="new-feature-badge"]').exists()).toBe(false)
+    await router.push('/billing')
+    await flushPromises()
+    expect(personalToggle.attributes('aria-expanded')).toBe('true')
+  })
+  it('hides security audit completely when risk control is disabled and flattens channels when monitor is disabled', async () => {
+    fixture.auth.isAdmin = true
+    Object.assign(fixture.app.cachedPublicSettings, { risk_control_enabled: false, channel_monitor_enabled: false })
     await setup(true)
-    const teamNotice = 'a[href="/teams"] [data-testid="new-feature-badge"]'
-    await wrapper!.get(teamNotice).trigger('click')
-    expect(wrapper!.find(teamNotice).exists()).toBe(false)
-    expect(JSON.parse(localStorage.getItem(key)!)).toContain(NEW_FEATURE_NOTICES.teamWorkspace)
-    const connect = wrapper!.get('a[href="/connect"]')
-    await connect.get('[data-testid="new-feature-badge"]').trigger('click')
-    expect(wrapper!.get('a[href="/billing"]').find('[data-testid="new-feature-badge"]').exists()).toBe(true)
-    expect(JSON.parse(localStorage.getItem(key)!)).toContain(NEW_FEATURE_NOTICES.protocolFeatureSwitches)
-    wrapper!.unmount()
-    await setup(true)
-    expect(wrapper!.find(teamNotice).exists()).toBe(false)
-    expect(wrapper!.get('a[href="/connect"]').find('[data-testid="new-feature-badge"]').exists()).toBe(false)
+    expect(paths()).not.toContain('/admin/ip-audit')
+    expect(paths()).not.toContain('/admin/risk-control')
+    expect(paths()).toContain('/admin/channels/pricing')
+    expect(paths()).not.toContain('/admin/channels/monitor')
+  })
+  it('hides admin redeem and promo codes in simple mode even under smart ops', async () => {
+    Object.assign(fixture.auth, { isAdmin: true, isSimpleMode: true })
+    await setup()
+    const smartOps = wrapper!.findAll('button.sidebar-link').find(button => button.text().includes('智能运维'))
+    expect(smartOps).toBeDefined()
+    await smartOps!.trigger('click')
+    await flushPromises()
+    expect(paths()).not.toContain('/admin/redeem')
+    expect(paths()).not.toContain('/admin/promo-codes')
+    expect(paths()).not.toContain('/admin/lottery')
   })
 })

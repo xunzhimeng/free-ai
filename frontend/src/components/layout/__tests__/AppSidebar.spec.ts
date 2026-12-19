@@ -101,7 +101,35 @@ describe('AppSidebar smart operations group', () => {
 
   it('keeps the group in the same order as the 智能运维 tab bar', () => {
     const navSource = readFileSync(resolve(dirname(componentPath), '../admin/operations/SmartOpsNav.vue'), 'utf8')
-    expect(pathsIn(smartOpsBlock).slice(1)).toEqual(pathsIn(navSource))
+    const smartOpsPaths = pathsIn(smartOpsBlock).slice(1)
+    const tabPaths = pathsIn(navSource)
+    expect(smartOpsPaths.slice(0, tabPaths.length)).toEqual(tabPaths)
+    expect(smartOpsPaths.slice(tabPaths.length)).toEqual([
+      '/admin/media-generation',
+      '/admin/announcements',
+      '/admin/redeem',
+      '/admin/promo-codes',
+    ])
+  })
+})
+
+describe('AppSidebar menu simplification', () => {
+  it('gates security audit and ip-audit under flagRiskControl and drops empty expandOnly groups', () => {
+    expect(componentSource).toMatch(/path: '\/admin\/security-audit'[\s\S]*?featureFlag: flagRiskControl/)
+    expect(componentSource).toMatch(/path: '\/admin\/ip-audit'[^\n]*featureFlag: flagRiskControl/)
+    expect(componentSource).toContain('if (item.expandOnly && item.children.length > 0 && children.length === 0) continue')
+  })
+
+  it('renders channels as a flat link when channel monitor is disabled', () => {
+    expect(componentSource).toContain("flagChannelMonitor()")
+    expect(componentSource).toMatch(/: \{ path: '\/admin\/channels\/pricing', label: t\('nav\.channelPricing'\)/)
+  })
+
+  it('keeps connect section and admin personal section collapsed by default while keeping custom menus in workspace', () => {
+    expect(componentSource).toContain("const closedCustomerSections = ref(new Set<string>(['connect']))")
+    expect(componentSource).toContain('const adminPersonalExpanded = ref(false)')
+    const workspaceBlock = componentSource.slice(componentSource.indexOf("id: 'workspace'"), componentSource.indexOf("id: 'connect'"))
+    expect(workspaceBlock).toContain('customMenuItemsForUser.value.map')
   })
 })
 
@@ -121,11 +149,12 @@ describe('AppSidebar support tickets', () => {
 })
 
 describe('AppSidebar new feature notices', () => {
-  it('shows the shared dismissible notice beside the admin settings entry', () => {
+  it('shows only the single settings notice and removes stale sidebar badges', () => {
     expect(componentSource).toContain("import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'")
     expect(componentSource).toContain("NEW_FEATURE_NOTICES.protocolFeatureSwitches")
     expect(componentSource).toContain("item.path === '/admin/settings'")
-    expect(componentSource).toContain('<NewFeatureBadge')
+    expect(componentSource.match(/<NewFeatureBadge/g)).toHaveLength(2)
+    expect(componentSource).not.toContain('child.noticeId')
   })
 })
 

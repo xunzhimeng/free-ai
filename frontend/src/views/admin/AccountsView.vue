@@ -1437,7 +1437,7 @@ let performanceAbort: AbortController | null = null
 let performanceRequest = 0
 const refreshPerformance = async () => {
   const ids = accounts.value.map(account => account.id)
-  if (!isColumnVisible('performance') || !ids.length) return
+  if (document.hidden || !isColumnVisible('performance') || !ids.length) return
   performanceAbort?.abort()
   const request = ++performanceRequest
   const controller = new AbortController()
@@ -1989,7 +1989,10 @@ const refreshCurrentPageUpstreamModels = async () => {
 
 const handleModelSyncVisibilityChange = () => {
   if (document.hidden) upstreamModelAutoSync.cancel()
-  else refreshVisibleStats()
+  else {
+    refreshVisibleStats()
+    void refreshPerformance()
+  }
 }
 
 const { pause: pauseAutoRefresh, resume: resumeAutoRefresh } = useIntervalFn(

@@ -1671,8 +1671,8 @@ const loadUsers = async () => {
         group_name: filters.group || undefined,
         api_key_group_id: filters.apiKeyGroup ?? undefined,
         attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,
-        // 始终请求 subscriptions：列隐藏时仍需用于 UserPlatformQuotaModal 的 active-subscription 警示 banner
-        include_subscriptions: true,
+        // 始终请求 subscriptions（除非站点已显式关闭订阅功能）：列隐藏时仍需用于 UserPlatformQuotaModal 的 active-subscription 警示 banner
+        ...(appStore.cachedPublicSettings?.subscription_enabled !== false ? { include_subscriptions: true } : {}),
         sort_by: usageSort.value ? `${usageSort.value.key}_${usageSort.value.metric}` : sortState.sort_by,
         sort_order: usageSort.value?.order ?? sortState.sort_order
       },
@@ -1968,7 +1968,7 @@ onMounted(() => {
   void loadAttributeDefinitions()
   liveUsageTimer = setInterval(() => {
     void refreshLiveUsage()
-  }, 5_000)
+  }, 15_000)
   if (hasVisibleGroupsColumn.value || visibleFilters.has('group')) {
     loadAllGroups()
   }

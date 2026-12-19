@@ -121,64 +121,6 @@ func TestChannelMonitorAdminFeatureGuard(t *testing.T) {
 	}
 }
 
-func TestChannelMonitorModeV2Guard(t *testing.T) {
-	tests := []struct {
-		name       string
-		svc        *service.SettingService
-		wantStatus int
-		wantCode   string
-	}{
-		{
-			name:       "nil blocks as disabled",
-			svc:        nil,
-			wantStatus: http.StatusForbidden,
-			wantCode:   "CHANNEL_MONITOR_DISABLED",
-		},
-		{
-			name:       "feature off blocks",
-			svc:        newChannelMonitorModeSettings(false, service.ChannelMonitorModeV2),
-			wantStatus: http.StatusForbidden,
-			wantCode:   "CHANNEL_MONITOR_DISABLED",
-		},
-		{
-			name:       "mode v1 blocks with mode mismatch",
-			svc:        newChannelMonitorModeSettings(true, service.ChannelMonitorModeV1),
-			wantStatus: http.StatusForbidden,
-			wantCode:   "CHANNEL_MONITOR_MODE_MISMATCH",
-		},
-		{
-			name:       "mode v2 allows",
-			svc:        newChannelMonitorModeSettings(true, service.ChannelMonitorModeV2),
-			wantStatus: http.StatusOK,
-		},
-		{
-			// V3 reuses the passive facts but not the V2 views.
-			name:       "mode v3 blocks with mode mismatch",
-			svc:        newChannelMonitorModeSettings(true, service.ChannelMonitorModeV3),
-			wantStatus: http.StatusForbidden,
-			wantCode:   "CHANNEL_MONITOR_MODE_MISMATCH",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			gin.SetMode(gin.TestMode)
-			router := gin.New()
-			router.Use(channelMonitorModeV2Guard(tt.svc))
-			router.GET("/test", func(c *gin.Context) {
-				c.JSON(http.StatusOK, gin.H{"ok": true})
-			})
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/test", nil)
-			router.ServeHTTP(rec, req)
-			require.Equal(t, tt.wantStatus, rec.Code)
-			if tt.wantCode != "" {
-				require.Contains(t, rec.Body.String(), tt.wantCode)
-			}
-		})
-	}
-}
-
 func TestChannelMonitorModeV3Guard(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
@@ -187,7 +129,8 @@ func TestChannelMonitorModeV3Guard(t *testing.T) {
 		wantCode   string
 	}{
 		{name: "feature off blocks", svc: newChannelMonitorModeSettings(false, service.ChannelMonitorModeV3), wantStatus: http.StatusForbidden, wantCode: "CHANNEL_MONITOR_DISABLED"},
-		{name: "mode v2 blocks", svc: newChannelMonitorModeSettings(true, service.ChannelMonitorModeV2), wantStatus: http.StatusForbidden, wantCode: "CHANNEL_MONITOR_MODE_MISMATCH"},
+		{name: "legacy mode v1 normalizes to v3", svc: newChannelMonitorModeSettings(true, service.ChannelMonitorModeV1), wantStatus: http.StatusOK},
+		{name: "legacy mode v2 normalizes to v3", svc: newChannelMonitorModeSettings(true, service.ChannelMonitorModeV2), wantStatus: http.StatusOK},
 		{name: "mode v3 allows", svc: newChannelMonitorModeSettings(true, service.ChannelMonitorModeV3), wantStatus: http.StatusOK},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

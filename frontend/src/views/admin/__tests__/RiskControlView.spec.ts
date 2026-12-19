@@ -977,4 +977,22 @@ describe('RiskControlView upstream scope parent integration', () => {
     wrapper.unmount()
   })
 
+  it('skips 15s status polling ticks while the document is hidden', async () => {
+    vi.useFakeTimers()
+    const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    expect(getStatus).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(45_000)
+    await flushPromises()
+    expect(getStatus).toHaveBeenCalledTimes(1)
+    hiddenSpy.mockReturnValue(false)
+    await vi.advanceTimersByTimeAsync(15_000)
+    await flushPromises()
+    expect(getStatus).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+    hiddenSpy.mockRestore()
+    vi.useRealTimers()
+  })
+
 })

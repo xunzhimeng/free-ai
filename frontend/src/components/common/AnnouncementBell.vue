@@ -356,10 +356,13 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
 const lottery = useLotteryStore()
+const lotteryEnabled = computed(() => appStore.cachedPublicSettings?.lottery_enabled === true)
 const bellLabel = computed(() => lottery.available > 0
   ? t('lottery.notificationsWithDraws', { count: lottery.available })
   : t('lottery.notifications'))
 let lotteryTimer: ReturnType<typeof setInterval> | undefined
+let lotteryListenersBound = false
+let isMounted = false
 
 // Configure marked
 marked.setOptions({
@@ -389,8 +392,33 @@ function openModal() {
 }
 
 function refreshLottery() {
-  if (document.visibilityState === 'hidden') return
-  void appStore.fetchPublicSettings(true).then(() => lottery.refresh(true)).catch(() => {})
+  if (document.visibilityState === 'hidden' || !lotteryEnabled.value) return
+  void appStore.fetchPublicSettings(false).then(() => {
+    if (lotteryEnabled.value) return lottery.refresh(false)
+  }).catch(() => {})
+}
+
+function startLotteryPolling() {
+  if (props.sidebar || lotteryListenersBound || !lotteryEnabled.value) return
+  lotteryListenersBound = true
+  window.addEventListener('focus', refreshLottery)
+  document.addEventListener('visibilitychange', refreshLottery)
+  lotteryTimer = setInterval(refreshLottery, 60_000)
+}
+
+function stopLotteryPolling() {
+  if (!lotteryListenersBound) return
+  lotteryListenersBound = false
+  window.removeEventListener('focus', refreshLottery)
+  document.removeEventListener('visibilitychange', refreshLottery)
+  clearInterval(lotteryTimer)
+  lotteryTimer = undefined
+}
+
+function syncLotteryPolling() {
+  if (!isMounted || props.sidebar) return
+  if (lotteryEnabled.value) startLotteryPolling()
+  else stopLotteryPolling()
 }
 
 function closeModal() {
@@ -447,21 +475,21 @@ function handleEscape(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  isMounted = true
   document.addEventListener('keydown', handleEscape)
   // The header already owns background refresh; the sidebar is another entry only.
   if (props.sidebar) return
-  window.addEventListener('focus', refreshLottery)
-  document.addEventListener('visibilitychange', refreshLottery)
-  lotteryTimer = setInterval(refreshLottery, 60_000)
+  syncLotteryPolling()
 })
 
 onBeforeUnmount(() => {
+  isMounted = false
   document.removeEventListener('keydown', handleEscape)
-  window.removeEventListener('focus', refreshLottery)
-  document.removeEventListener('visibilitychange', refreshLottery)
-  clearInterval(lotteryTimer)
+  stopLotteryPolling()
   document.body.style.overflow = ''
 })
+
+watch(lotteryEnabled, syncLotteryPolling)
 
 watch(
   [isModalOpen, detailModalOpen, () => announcementStore.currentPopup],

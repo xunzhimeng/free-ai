@@ -1421,8 +1421,11 @@ func ProvideGeminiMessagesCompatService(accountRepo AccountRepository, groupRepo
 
 // ProvideUsageService uses the existing timing wheel so daily publication also
 // runs after a restart. Publication is serialized by the database across nodes.
-func ProvideUsageService(repo UsageLogRepository, users UserRepository, client *dbent.Client, invalidator APIKeyAuthCacheInvalidator, cfg *config.Config, wheel *TimingWheelService) *UsageService {
+func ProvideUsageService(repo UsageLogRepository, users UserRepository, client *dbent.Client, invalidator APIKeyAuthCacheInvalidator, cfg *config.Config, wheel *TimingWheelService, cache DashboardStatsCache) *UsageService {
 	s := NewUsageService(repo, users, client, invalidator)
+	if qc, ok := cache.(DashboardQueryCache); ok {
+		s.SetStatsCache(qc)
+	}
 	s.discountDisabled = cfg != nil && cfg.RunMode == config.RunModeSimple
 	if pub, ok := repo.(discountPublisher); ok && !s.discountDisabled && wheel != nil {
 		refresh := func() {

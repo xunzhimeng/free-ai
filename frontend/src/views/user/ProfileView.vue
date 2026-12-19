@@ -47,6 +47,29 @@
 
       <ProfileTotpCard />
       <ProfilePasskeyCard :enabled="passkeyEnabled" />
+
+      <div class="card divide-y divide-gray-100 dark:divide-dark-700" data-testid="profile-quick-links">
+        <router-link
+          to="/settings/app-grants"
+          class="flex items-center justify-between gap-3 px-6 py-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800/60"
+        >
+          <span class="flex items-center gap-3">
+            <Icon name="key" size="sm" class="text-gray-400" />
+            {{ t('apps.grants') }}
+          </span>
+          <Icon name="chevronRight" size="sm" class="text-gray-400" />
+        </router-link>
+        <router-link
+          to="/security-records"
+          class="flex items-center justify-between gap-3 px-6 py-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800/60"
+        >
+          <span class="flex items-center gap-3">
+            <Icon name="shield" size="sm" class="text-gray-400" />
+            {{ t('securityRecords.title') }}
+          </span>
+          <Icon name="chevronRight" size="sm" class="text-gray-400" />
+        </router-link>
+      </div>
     </div>
   </AppLayout>
 </template>

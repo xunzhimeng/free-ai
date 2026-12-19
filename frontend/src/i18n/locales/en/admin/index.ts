@@ -1,5 +1,4 @@
 import moderationUsers from './moderationUsers'
-import groupCacheTest from './groupCacheTest'
 import requestCapture from './requestCapture'
 import overview from './overview'
 import channels from './channels'
@@ -14,7 +13,6 @@ import plugins from './plugins'
 
 const messages = {
   ...moderationUsers,
-  ...groupCacheTest,
   ...requestCapture,
   ...overview,
   ...channels,

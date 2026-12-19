@@ -173,4 +173,49 @@ describe('AccountActionMenu — spark shadow 按钮可见性', () => {
 
     wrapper.unmount()
   })
+
+  it('复制配置 JSON 时严格脱敏，不包含 credentials / token / api_key 等秘密字段', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    const account = makeAccount({
+      id: 77,
+      name: 'prod-key',
+      platform: 'anthropic',
+      type: 'apikey',
+      credentials: { api_key: 'sk-secret-value', access_token: 'tok-secret', base_url: 'https://api.example.com' },
+      extra: { email: 'ops@example.com', refresh_token: 'rt-secret' },
+      notes: 'safe note',
+    })
+    const wrapper = mount(AccountActionMenu, {
+      props: { show: true, account, anchorRect },
+      attachTo: document.body,
+    })
+
+    const copyJsonBtn = getBodyButtons().find(b => b.textContent?.includes('admin.accounts.copyActions.summaryJson'))
+    expect(copyJsonBtn).toBeDefined()
+    copyJsonBtn!.click()
+    await wrapper.vm.$nextTick()
+    await Promise.resolve()
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const raw = writeText.mock.calls[0][0]
+    expect(raw).not.toContain('sk-secret-value')
+    expect(raw).not.toContain('tok-secret')
+    expect(raw).not.toContain('rt-secret')
+    const parsed = JSON.parse(raw)
+    expect(parsed).toMatchObject({
+      id: 77,
+      name: 'prod-key',
+      email: 'ops@example.com',
+      base_url: 'https://api.example.com',
+      notes: 'safe note',
+    })
+    expect(parsed.credentials).toBeUndefined()
+    expect(parsed.extra).toBeUndefined()
+    expect(wrapper.emitted('copied')?.[0]).toEqual(['admin.accounts.copyActions.summaryJson'])
+    wrapper.unmount()
+  })
 })

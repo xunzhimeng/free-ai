@@ -229,7 +229,18 @@ export default {
       crsBack: '返回',
       editAccount: '编辑账号',
       deleteAccount: '删除账号',
-      searchAccounts: '搜索账号...',
+      searchAccounts: '搜索 ID / 名称 / 邮箱 / 地址 / 备注 / 代理 / 分组 / 错误...',
+      resetFilters: '重置',
+      copyActions: {
+        section: '快捷复制',
+        id: '复制 ID',
+        name: '复制名称',
+        email: '复制邮箱',
+        baseUrl: '复制接口地址',
+        summaryJson: '复制配置 JSON',
+        copied: '已复制',
+        copyFailed: '复制失败'
+      },
       notes: '备注',
       notesPlaceholder: '请输入备注',
       notesHint: '备注可选',
@@ -480,7 +491,7 @@ export default {
           lastError: '最近一次余额查询失败：{value}'
         }
       },
-      allPrivacyModes: '全部Privacy状态',
+      allPrivacyModes: '全部隐私状态',
       privacyUnset: '未设置',
       privacyTrainingOff: '已关闭训练数据共享',
       privacyCfBlocked: '被 Cloudflare 拦截，训练可能仍开启',

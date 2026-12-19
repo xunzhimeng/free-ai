@@ -247,7 +247,7 @@
           default-sort-key="name"
           default-sort-order="asc"
           :sort-storage-key="ACCOUNT_SORT_STORAGE_KEY"
-          :estimate-row-height="156"
+          :estimate-row-height="72"
           :overscan="5"
           :virtualize-threshold="50"
         >
@@ -269,30 +269,42 @@
           <template #cell-name="{ row, value }">
             <UpstreamCostGuardStatus :extra="row.extra" :user-id="authStore.user?.id" />
             <a v-if="row.upstream_channel_binding" href="/admin/upstream-channels" class="block text-xs text-primary-600" data-testid="account-current-upstream">{{ row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound') }}</a>
-            <div class="flex flex-col">
-              <div class="flex items-center gap-1">
+            <div class="flex max-w-[220px] flex-col leading-tight">
+              <div class="group/name flex min-w-0 items-center gap-1">
                 <HelpTooltip
                   v-if="accountHomepageUrl(row)"
                   :content="accountHomepageUrl(row)"
                   width-class="w-max max-w-sm break-all"
-                  class="-ml-1 self-start"
+                  class="-ml-1 min-w-0 self-start"
                 >
                   <template #trigger>
                     <a
                       :href="accountHomepageUrl(row)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
+                      class="block max-w-[164px] truncate border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
+                      :title="String(value ?? '')"
                     >
                       {{ value }}
                     </a>
                   </template>
                 </HelpTooltip>
-                <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+                <span v-else class="min-w-0 truncate font-medium text-gray-900 dark:text-white" :title="String(value ?? '')">{{ value }}</span>
+                <button
+                  type="button"
+                  data-testid="account-copy-id"
+                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded transition-opacity hover:bg-gray-100 focus-visible:opacity-100 dark:hover:bg-dark-700"
+                  :class="copiedAccountId === row.id ? 'text-emerald-600 opacity-100 dark:text-emerald-400' : 'text-gray-400 opacity-0 group-hover/name:opacity-100 hover:text-gray-700 dark:hover:text-gray-200'"
+                  :title="`${t('admin.accounts.copyActions.id')} #${row.id}`"
+                  :aria-label="`${t('admin.accounts.copyActions.id')} #${row.id}`"
+                  @click.stop="copyAccountId(row.id)"
+                >
+                  <Icon :name="copiedAccountId === row.id ? 'check' : 'copy'" size="xs" />
+                </button>
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
-                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
                   :title="t('admin.accounts.upstreamBilling.saveGroup')"
                   :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
                   :disabled="syncingUpstreamGroup.has(row.id)"
@@ -300,11 +312,10 @@
                 >
                   <Icon name="refresh" size="xs" :class="{ 'animate-spin': syncingUpstreamGroup.has(row.id) }" />
                 </button>
-                <NewFeatureBadge v-if="authStore.user?.id != null && (row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream'))" :notice-id="NEW_FEATURE_NOTICES.upstreamBillingGroupSync" :user-id="authStore.user.id" compact />
               </div>
               <span
                 v-if="accountDisplayEmail(row)"
-                class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
+                class="block max-w-[210px] truncate text-[11px] leading-tight text-gray-500 dark:text-gray-400"
                 :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
               >
                 {{ accountDisplayEmail(row) }}
@@ -359,7 +370,7 @@
             </div>
           </template>
           <template #cell-schedulable="{ row }">
-            <div class="flex flex-col items-start gap-1">
+            <div class="inline-flex items-center gap-1.5">
               <SchedulableTimerControl v-if="authStore.isAdmin" :account-id="row.id" :account-name="row.name" :schedulable="row.schedulable" :switching="togglingSchedulableIds.has(row.id)" :can-manage-timers="authStore.isAdmin" :notice-user-id="authStore.user?.id" :refresh-key="timerRefreshKey" @executed="handleTimerExecuted" @toggle="handleToggleSchedulable(row)" />
               <button type="button" role="switch" :aria-checked="row.schedulable" :aria-label="t('admin.accounts.schedulable')" @click="handleToggleSchedulable(row)" :disabled="togglingSchedulableIds.has(row.id)" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
                 <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" :class="[row.schedulable ? 'translate-x-4' : 'translate-x-0']" />
@@ -367,7 +378,7 @@
             </div>
           </template>
           <template #cell-performance="{ row }">
-            <AccountPerformanceCell :metrics="performanceMetrics[row.id]" :unavailable="performanceUnavailable" :can-configure="authStore.isAdmin" :notice-user-id="authStore.isAdmin ? authStore.user?.id : null" :upstream-error-threshold="performanceErrorThreshold" @configure="performanceAccount = row" />
+            <AccountPerformanceCell :metrics="performanceMetrics[row.id]" :unavailable="performanceUnavailable" :can-configure="authStore.isAdmin" :notice-user-id="authStore.isAdmin ? authStore.user?.id : null" :show-badges="false" :upstream-error-threshold="performanceErrorThreshold" @configure="performanceAccount = row" />
           </template>
           <template #cell-today_stats="{ row }">
             <AccountTodayStatsCell
@@ -378,7 +389,7 @@
             />
           </template>
           <template #cell-groups="{ row }">
-            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="4" />
+            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="2" />
           </template>
           <template #header-usage="{ column }">
             <div class="flex items-center">
@@ -404,7 +415,7 @@
             />
           </template>
           <template #cell-proxy="{ row }">
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-0.5 leading-tight">
               <div v-if="row.proxy" class="flex items-center gap-2">
                 <span class="text-sm text-gray-700 dark:text-gray-300">{{ row.proxy.name }}</span>
                 <span v-if="row.proxy.country_code" class="text-xs text-gray-500 dark:text-gray-400">
@@ -495,7 +506,7 @@
             <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
           </template>
           <template #cell-expires_at="{ row, value }">
-            <div class="flex flex-col items-start gap-1">
+            <div class="flex flex-col items-start gap-0.5 leading-tight">
               <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatExpiresAt(value) }}</span>
               <div v-if="isExpired(value) || (row.auto_pause_on_expired && value)" class="flex items-center gap-1">
                 <span
@@ -514,25 +525,59 @@
             </div>
           </template>
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <div v-if="authStore.isAdmin && row.type === 'gateway'" class="flex items-center gap-1">
-                <button type="button" class="rounded-lg p-1.5 text-xs text-emerald-600 disabled:opacity-50"
-                  data-testid="gateway-sync-saved" :disabled="gatewayModelSyncIds.has(row.id)" @click="syncGatewayModels(row)">
-                  {{ t(gatewayModelSyncIds.has(row.id) ? 'admin.accounts.syncUpstreamModelsLoading' : 'admin.accounts.syncUpstreamModels') }}
-                </button>
-                <NewFeatureBadge :notice-id="NEW_FEATURE_NOTICES.gatewayModelSync" :user-id="authStore.user?.id" />
-              </div>
-              <button @click="handleEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
-                <span class="text-xs">{{ t('common.edit') }}</span>
+            <div class="inline-flex items-center gap-0.5">
+              <button
+                v-if="authStore.isAdmin && row.type === 'gateway'"
+                type="button"
+                data-testid="gateway-sync-saved"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-md text-emerald-600 transition-colors hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+                :title="t(gatewayModelSyncIds.has(row.id) ? 'admin.accounts.syncUpstreamModelsLoading' : 'admin.accounts.syncUpstreamModels')"
+                :aria-label="t(gatewayModelSyncIds.has(row.id) ? 'admin.accounts.syncUpstreamModelsLoading' : 'admin.accounts.syncUpstreamModels')"
+                :disabled="gatewayModelSyncIds.has(row.id)"
+                @click="syncGatewayModels(row)"
+              >
+                <Icon name="sync" size="xs" :class="{ 'animate-spin': gatewayModelSyncIds.has(row.id) }" />
               </button>
-              <button @click="handleDelete(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
-                <span class="text-xs">{{ t('common.delete') }}</span>
+              <button
+                v-if="canDuplicateAccount(row)"
+                type="button"
+                data-testid="account-quick-duplicate"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-900/20 dark:hover:text-sky-400"
+                :title="t('admin.accounts.duplicateAccount')"
+                :aria-label="t('admin.accounts.duplicateAccount')"
+                @click="handleDuplicateAccount(row)"
+              >
+                <Icon name="copy" size="sm" />
               </button>
-              <button @click="openMenu(row, $event)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" /></svg>
-                <span class="text-xs">{{ t('common.more') }}</span>
+              <button
+                type="button"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                :title="t('common.edit')"
+                :aria-label="t('common.edit')"
+                @click="handleEdit(row)"
+              >
+                <Icon name="edit" size="sm" />
+                <span class="sr-only">{{ t('common.edit') }}</span>
+              </button>
+              <button
+                type="button"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
+                @click="handleDelete(row)"
+              >
+                <Icon name="trash" size="sm" />
+                <span class="sr-only">{{ t('common.delete') }}</span>
+              </button>
+              <button
+                type="button"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white"
+                :title="t('common.more')"
+                :aria-label="t('common.more')"
+                @click="openMenu(row, $event)"
+              >
+                <Icon name="more" size="sm" />
+                <span class="sr-only">{{ t('common.more') }}</span>
               </button>
             </div>
           </template>
@@ -549,7 +594,7 @@
     <AccountStatsModal :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <IQTestModal :show="showIQTest" :account="iqTestingAcc" :accounts="accounts" @close="closeIQTestModal" />
     <ScheduledTestsPanel :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
-    <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @iq-test="handleIQTest" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @iq-test="handleIQTest" @duplicate="handleDuplicateAccount" @copied="handleAccountCopied" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal v-if="authStore.isAdmin" :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
     <BulkEditAccountModal
@@ -2901,6 +2946,32 @@ const handleSchedule = async (a: Account) => {
 }
 const closeSchedulePanel = () => { showSchedulePanel.value = false; scheduleAcc.value = null; scheduleModelOptions.value = [] }
 const handleReAuth = (a: Account) => { reAuthAcc.value = a; showReAuth.value = true }
+const canDuplicateAccount = (account: Pick<Account, 'type' | 'parent_account_id'>) =>
+  account.parent_account_id == null && ['apikey', 'upstream', 'bedrock', 'service_account'].includes(account.type)
+const copiedAccountId = ref<number | null>(null)
+let copyIdTimer: ReturnType<typeof setTimeout> | null = null
+const copyAccountId = async (id: number) => {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable')
+    await navigator.clipboard.writeText(String(id))
+    copiedAccountId.value = id
+    if (copyIdTimer !== null) clearTimeout(copyIdTimer)
+    copyIdTimer = setTimeout(() => {
+      if (copiedAccountId.value === id) copiedAccountId.value = null
+      copyIdTimer = null
+    }, 1500)
+    appStore.showSuccess(`${t('admin.accounts.copyActions.copied')}: #${id}`)
+  } catch {
+    appStore.showError(t('admin.accounts.copyActions.copyFailed'))
+  }
+}
+const handleAccountCopied = (label: string) => {
+  if (label) {
+    appStore.showSuccess(`${t('admin.accounts.copyActions.copied')}: ${label}`)
+  } else {
+    appStore.showError(t('admin.accounts.copyActions.copyFailed'))
+  }
+}
 const duplicatingAccountIDs = new Set<number>()
 const handleDuplicateAccount = async (a: Account) => {
   if (duplicatingAccountIDs.has(a.id)) return
@@ -3148,6 +3219,10 @@ onUnmounted(() => {
   performanceRequest++
   performanceAbort?.abort()
   clearTimeout(timerListRefresh)
+  if (copyIdTimer !== null) {
+    clearTimeout(copyIdTimer)
+    copyIdTimer = null
+  }
   concurrencyUpgradeRequest++
   upstreamBillingRateAbortController?.abort()
   if (usageBatchFlushTimer !== null) {

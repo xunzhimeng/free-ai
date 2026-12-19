@@ -31,6 +31,30 @@
               <Icon name="copy" size="sm" class="text-sky-500" />
               {{ t('admin.accounts.duplicateAccount') }}
             </button>
+            <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
+            <div class="px-4 py-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
+              {{ t('admin.accounts.copyActions.section') }}
+            </div>
+            <button type="button" @click="copyField(String(account.id), t('admin.accounts.copyActions.id'))" class="flex w-full items-center gap-2 px-4 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
+              <Icon name="copy" size="xs" class="text-gray-400" />
+              {{ t('admin.accounts.copyActions.id') }}
+            </button>
+            <button type="button" @click="copyField(account.name, t('admin.accounts.copyActions.name'))" class="flex w-full items-center gap-2 px-4 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
+              <Icon name="copy" size="xs" class="text-gray-400" />
+              {{ t('admin.accounts.copyActions.name') }}
+            </button>
+            <button v-if="accountEmail" type="button" @click="copyField(accountEmail, t('admin.accounts.copyActions.email'))" class="flex w-full items-center gap-2 px-4 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
+              <Icon name="copy" size="xs" class="text-gray-400" />
+              {{ t('admin.accounts.copyActions.email') }}
+            </button>
+            <button v-if="accountBaseUrl" type="button" @click="copyField(accountBaseUrl, t('admin.accounts.copyActions.baseUrl'))" class="flex w-full items-center gap-2 px-4 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
+              <Icon name="copy" size="xs" class="text-gray-400" />
+              {{ t('admin.accounts.copyActions.baseUrl') }}
+            </button>
+            <button type="button" @click="copyRedactedSummary" class="flex w-full items-center gap-2 px-4 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
+              <Icon name="clipboard" size="xs" class="text-gray-400" />
+              {{ t('admin.accounts.copyActions.summaryJson') }}
+            </button>
             <!-- 影子账号不持凭据:重授权/刷新 token 对其无效(后端拒绝),故隐藏(外审 G4)。 -->
             <template v-if="(account.type === 'oauth' || account.type === 'setup-token') && !isShadow">
               <button @click="$emit('reauth', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-blue-600 hover:bg-gray-100 dark:hover:bg-dark-700">
@@ -75,7 +99,7 @@ import type { Account } from '@/types'
 import { supportsAccountQuota } from '@/utils/accountQuota'
 
 const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null }>()
-const emit = defineEmits(['close', 'test', 'stats', 'schedule', 'iq-test', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
+const emit = defineEmits(['close', 'test', 'stats', 'schedule', 'iq-test', 'duplicate', 'copied', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
 const { t } = useI18n()
 const menuRef = ref<HTMLElement | null>(null)
 const { width: viewportWidth, height: viewportHeight } = useWindowSize()
@@ -114,6 +138,52 @@ const canDuplicate = computed(() => {
   if (!props.account || props.account.parent_account_id != null) return false
   return ['apikey', 'upstream', 'bedrock', 'service_account'].includes(props.account.type)
 })
+
+const accountEmail = computed(() => {
+  const acc = props.account as (Account & { parent_email?: string | null }) | null
+  if (!acc) return ''
+  const extra = acc.extra as Record<string, unknown> | undefined
+  const creds = acc.credentials as Record<string, unknown> | undefined
+  const raw = extra?.email_address || extra?.email || creds?.email || acc.parent_email || ''
+  return typeof raw === 'string' ? raw.trim() : ''
+})
+
+const accountBaseUrl = computed(() => {
+  const creds = props.account?.credentials as Record<string, unknown> | undefined
+  return typeof creds?.base_url === 'string' ? creds.base_url.trim() : ''
+})
+
+async function copyField(value: string, label: string) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable')
+    await navigator.clipboard.writeText(value)
+    emit('copied', label)
+  } catch {
+    emit('copied', '')
+  }
+  emit('close')
+}
+
+async function copyRedactedSummary() {
+  const acc = props.account
+  if (!acc) return
+  const summary = {
+    id: acc.id,
+    name: acc.name,
+    platform: acc.platform,
+    type: acc.type,
+    status: acc.status,
+    schedulable: acc.schedulable,
+    priority: acc.priority,
+    concurrency: acc.concurrency,
+    proxy_id: acc.proxy_id,
+    group_ids: acc.group_ids ?? [],
+    email: accountEmail.value || null,
+    base_url: accountBaseUrl.value || null,
+    notes: acc.notes ?? null
+  }
+  await copyField(JSON.stringify(summary, null, 2), t('admin.accounts.copyActions.summaryJson'))
+}
 const isRateLimited = computed(() => {
   if (props.account?.rate_limit_reset_at && new Date(props.account.rate_limit_reset_at) > new Date()) {
     return true

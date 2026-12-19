@@ -29,8 +29,8 @@
     --density-stat-p: 1.25rem;
     --density-main-p: 1.5rem;
     --density-link-py: 0.625rem;
-    --density-table-px: 1rem;
-    --density-table-py: 0.75rem;
+    --density-table-px: 0.75rem;
+    --density-table-py: 0.5rem;
   }
 
   .dark {
@@ -152,8 +152,8 @@
     --density-stat-p: 0.875rem;
     --density-main-p: 1rem;
     --density-link-py: 0.4375rem;
-    --density-table-px: 0.75rem;
-    --density-table-py: 0.5rem;
+    --density-table-px: 0.625rem;
+    --density-table-py: 0.3125rem;
   }
 
   body {

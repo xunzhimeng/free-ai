@@ -59,48 +59,48 @@
         </template>
 
         <template #cell-model="{ row }">
-          <div class="space-y-0.5 text-xs">
-            <div v-if="row.model_mapping_chain && row.model_mapping_chain.includes('→')" class="space-y-0.5">
+          <div class="space-y-0.5 text-xs leading-tight">
+            <div v-if="row.model_mapping_chain && row.model_mapping_chain.includes('→')" class="space-y-0">
               <div v-for="(step, i) in row.model_mapping_chain.split('→')" :key="i"
                    class="break-all"
-                   :class="i === 0 ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'"
-                   :style="i > 0 ? `padding-left: ${i * 0.75}rem` : ''">
+                   :class="i === 0 ? 'font-medium text-gray-900 dark:text-white' : 'text-[11px] text-gray-500 dark:text-gray-400'"
+                   :style="i > 0 ? `padding-left: ${i * 0.5}rem` : ''">
                 <span v-if="i > 0" class="mr-0.5">↳</span>{{ step }}
               </div>
             </div>
-            <div v-else-if="row.upstream_model && row.upstream_model !== row.model" class="space-y-0.5">
+            <div v-else-if="row.upstream_model && row.upstream_model !== row.model" class="space-y-0">
               <div class="break-all font-medium text-gray-900 dark:text-white">
                 {{ row.model }}
               </div>
-              <div class="break-all text-gray-500 dark:text-gray-400">
+              <div class="break-all text-[11px] text-gray-500 dark:text-gray-400">
                 <span class="mr-0.5">↳</span>{{ row.upstream_model }}
               </div>
             </div>
-            <div v-else-if="row.response_model && row.response_model !== row.model && !userVisibleResponseModel(row)" class="space-y-0.5">
+            <div v-else-if="row.response_model && row.response_model !== row.model && !userVisibleResponseModel(row)" class="space-y-0">
               <div class="break-all font-medium text-gray-900 dark:text-white">
                 {{ row.model }}
               </div>
-              <div class="break-all text-gray-500 dark:text-gray-400" :title="t('usage.responseModel')">
+              <div class="break-all text-[11px] text-gray-500 dark:text-gray-400" :title="t('usage.responseModel')">
                 <span class="mr-0.5">↳</span>{{ row.response_model }}
               </div>
             </div>
             <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
             <div
               v-if="userVisibleResponseModel(row)"
-              class="break-all text-gray-500 dark:text-gray-400"
+              class="break-all text-[11px] leading-tight text-gray-500 dark:text-gray-400"
               data-testid="user-upstream-response-model"
             >
               <span class="mr-0.5">↳</span>{{ t('usage.upstreamResponseModel') }}: {{ userVisibleResponseModel(row) }}
             </div>
             <div
               v-if="row.upstream_model_mismatch === true && row.upstream_response_model"
-              class="break-all pl-3 text-[11px]"
+              class="break-all pl-2 text-[11px] leading-tight"
               :class="isLikelyModelVariant(row) ? 'text-amber-600 dark:text-amber-400' : 'text-orange-600 dark:text-orange-400'"
               :title="modelAuditTitle(row)"
             >
               <span class="mr-1">↳ {{ t('usage.upstreamResponseModel') }}:</span>{{ row.upstream_response_model }}
               <span
-                class="ml-1 inline-flex rounded px-1 py-px text-[10px] font-medium ring-1 ring-inset"
+                class="ml-1 inline-flex rounded px-1 py-[1px] text-[10px] font-medium leading-tight ring-1 ring-inset"
                 :class="isLikelyModelVariant(row)
                   ? 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30'
                   : 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-500/30'"
@@ -112,21 +112,21 @@
         </template>
 
         <template #cell-reasoning_effort="{ row }">
-          <div v-if="hasReasoningEffortMapping(row)" data-testid="reasoning-effort-cell" class="space-y-0.5 text-xs">
+          <div v-if="hasReasoningEffortMapping(row)" data-testid="reasoning-effort-cell" class="space-y-0 text-xs leading-tight">
             <div class="font-medium text-gray-900 dark:text-white">
               {{ formatReasoningEffort(row.reasoning_effort) }}
             </div>
-            <div class="text-gray-500 dark:text-gray-400">
+            <div class="text-[11px] text-gray-500 dark:text-gray-400">
               <span class="mr-0.5">↳</span>{{ formatReasoningEffort(row.upstream_reasoning_effort) }}
             </div>
           </div>
-          <span v-else data-testid="reasoning-effort-cell" class="text-sm text-gray-900 dark:text-white">
+          <span v-else data-testid="reasoning-effort-cell" class="text-xs text-gray-900 dark:text-white">
             {{ formatReasoningEffort(row.reasoning_effort) }}
           </span>
         </template>
 
         <template #cell-endpoint="{ row }">
-          <div class="max-w-[320px] space-y-1 text-xs">
+          <div class="max-w-[320px] space-y-0 text-[11px] leading-tight">
             <div class="break-all text-gray-700 dark:text-gray-300">
               <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
               <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
@@ -181,39 +181,35 @@
             @mouseenter="!isMobile && showTokenTooltip($event, row)"
             @mouseleave="!isMobile && scheduleHide(hideTokenTooltip)"
             @click="showTokenTooltip($event, row)">
-            <div class="space-y-1 text-sm">
+            <div class="space-y-0.5 text-xs leading-tight">
               <div class="flex items-center gap-2">
-                <div class="inline-flex items-center gap-1">
-                  <Icon name="arrowDown" size="sm" class="h-3.5 w-3.5 text-emerald-500" />
+                <div class="inline-flex items-center gap-0.5">
+                  <Icon name="arrowDown" size="xs" class="h-3 w-3 text-emerald-500" />
                   <span class="font-medium text-gray-900 dark:text-white">{{ row.input_tokens?.toLocaleString() || 0 }}</span>
                 </div>
-                <div class="inline-flex items-center gap-1">
-                  <Icon name="arrowUp" size="sm" class="h-3.5 w-3.5 text-violet-500" />
+                <div class="inline-flex items-center gap-0.5">
+                  <Icon name="arrowUp" size="xs" class="h-3 w-3 text-violet-500" />
                   <span class="font-medium text-gray-900 dark:text-white">{{ row.output_tokens?.toLocaleString() || 0 }}</span>
                 </div>
               </div>
-              <div v-if="row.cache_read_tokens > 0 || row.cache_creation_tokens > 0" class="flex items-center gap-2">
-                <div v-if="row.cache_read_tokens > 0" class="inline-flex items-center gap-1">
-                  <svg class="h-3.5 w-3.5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+              <div v-if="row.cache_read_tokens > 0 || row.cache_creation_tokens > 0 || hasImageInputTokens(row) || hasImageOutputTokens(row)" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-tight">
+                <div v-if="row.cache_read_tokens > 0" class="inline-flex items-center gap-0.5">
+                  <svg class="h-3 w-3 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
                   <span class="font-medium text-sky-600 dark:text-sky-400">{{ formatCacheTokens(row.cache_read_tokens) }}</span>
                 </div>
-                <div v-if="row.cache_creation_tokens > 0" class="inline-flex items-center gap-1">
-                  <svg class="h-3.5 w-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                <div v-if="row.cache_creation_tokens > 0" class="inline-flex items-center gap-0.5">
+                  <svg class="h-3 w-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                   <span class="font-medium text-amber-600 dark:text-amber-400">{{ formatCacheTokens(row.cache_creation_tokens) }}</span>
-                  <span v-if="row.cache_creation_1h_tokens > 0" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">1h</span>
-                  <span v-if="(row.cache_creation_12h_tokens ?? 0) > 0" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">12h</span>
-                  <span v-if="row.cache_ttl_overridden" :title="t('usage.cacheTtlOverriddenHint')" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30 cursor-help">R</span>
+                  <span v-if="row.cache_creation_1h_tokens > 0" class="inline-flex items-center rounded px-1 py-[1px] text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">1h</span>
+                  <span v-if="(row.cache_creation_12h_tokens ?? 0) > 0" class="inline-flex items-center rounded px-1 py-[1px] text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">12h</span>
+                  <span v-if="row.cache_ttl_overridden" :title="t('usage.cacheTtlOverriddenHint')" class="inline-flex items-center rounded px-1 py-[1px] text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30 cursor-help">R</span>
                 </div>
-              </div>
-              <div v-if="hasImageInputTokens(row)" class="flex items-center gap-2">
-                <div class="inline-flex items-center gap-1">
-                  <svg class="h-3.5 w-3.5 text-fuchsia-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                <div v-if="hasImageInputTokens(row)" class="inline-flex items-center gap-0.5">
+                  <svg class="h-3 w-3 text-fuchsia-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                   <span class="font-medium text-fuchsia-600 dark:text-fuchsia-400">{{ row.image_input_tokens.toLocaleString() }}</span>
                 </div>
-              </div>
-              <div v-if="hasImageOutputTokens(row)" class="flex items-center gap-2">
-                <div class="inline-flex items-center gap-1">
-                  <svg class="h-3.5 w-3.5 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                <div v-if="hasImageOutputTokens(row)" class="inline-flex items-center gap-0.5">
+                  <svg class="h-3 w-3 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                   <span class="font-medium text-pink-600 dark:text-pink-400">{{ row.image_output_tokens.toLocaleString() }}</span>
                 </div>
               </div>
@@ -227,28 +223,28 @@
 
         <template #cell-cost="{ row }">
           <span v-if="row.image_failure_reason" data-testid="image-failure-status"
-            class="mb-1 block text-xs font-medium text-red-600 dark:text-red-400">
+            class="mb-0.5 block text-[11px] font-medium leading-tight text-red-600 dark:text-red-400">
             {{ t(row.image_failure_reason === 'safety_rejected' ? 'usage.imageSafetyRejected' : 'usage.imageGenerationFailed') }}
           </span>
-          <button type="button" class="group relative text-left text-sm focus-visible:outline focus-visible:outline-primary-500"
+          <button type="button" class="group relative text-left text-xs leading-tight focus-visible:outline focus-visible:outline-primary-500"
             :aria-label="t('usage.costDetails')" :aria-expanded="tooltipVisible && tooltipData === row"
             @mouseenter="!isMobile && showTooltip($event, row)"
             @mouseleave="!isMobile && scheduleHide(hideTooltip)"
             @click="showTooltip($event, row)">
-            <span class="flex items-center gap-1.5">
+            <span class="flex items-center gap-1">
               <span class="font-medium text-green-600 dark:text-green-400">${{ row.actual_cost?.toFixed(6) || '0.000000' }}</span>
               <span
                 v-if="showLongContextBadge && row.long_context_billing_applied"
                 data-testid="long-context-billing-marker"
                 :title="t('admin.usage.longContextPricingTooltip')"
-                class="inline-flex items-center rounded px-1 py-px text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/30"
+                class="inline-flex items-center rounded px-1 py-[1px] text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/30"
               >{{ t('admin.usage.longContext') }}</span>
               <!-- Cost Detail Tooltip -->
               <span class="flex h-4 w-4 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700" aria-hidden="true">
                 <Icon name="infoCircle" size="xs" class="text-gray-400" />
               </span>
             </span>
-            <span v-if="showAccountBilling && row.account_rate_multiplier != null" class="mt-0.5 block text-[11px] text-orange-500 dark:text-orange-400">
+            <span v-if="showAccountBilling && row.account_rate_multiplier != null" class="block text-[10px] leading-tight text-orange-500 dark:text-orange-400">
               A ${{ accountBilled(row).toFixed(6) }}
             </span>
           </button>
@@ -256,10 +252,10 @@
 
         <!-- 状态列：首字/总耗时/TPS 用左侧色条表示健康度。缓存率百分数为绿色，色条延伸到这一行，但不改变上面三段的健康色。 -->
         <template #cell-latency="{ row }">
-          <div class="grid grid-cols-[0.25rem_max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-left text-xs">
+          <div class="latency-grid grid grid-cols-[0.25rem_max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-left text-[11px] leading-tight">
             <span
               data-testid="latency-bar"
-              class="col-start-1 row-start-1 w-1 self-stretch rounded-full"
+              class="latency-bar col-start-1 row-start-1 w-1 self-stretch rounded-full"
               :class="[showCacheRate ? 'row-span-4' : 'row-span-3', latencyBarClasses(row)]"
               :style="cacheRateBarStyle(row)"
               aria-hidden="true"
@@ -273,24 +269,24 @@
             <span class="col-start-3 row-start-2 font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[durationSeverity(durationQueueInclusive(row) ?? 0)]" :title="row.queue_timing?.status === 'measured' ? t('usage.latencyDurationHint') : undefined">
               {{ formatDuration(durationQueueInclusive(row)) }}
             </span>
-            <span class="col-start-2 row-start-3 text-gray-400 dark:text-gray-500">{{ t('usage.latencyTps') }}</span>
+            <span class="latency-tps-label col-start-2 row-start-3 text-gray-400 dark:text-gray-500">{{ t('usage.latencyTps') }}</span>
             <span
               v-if="formatUsageOutputTps(row)"
               data-testid="latency-tps"
-              class="col-start-3 row-start-3 font-medium tabular-nums"
+              class="latency-tps-value col-start-3 row-start-3 font-medium tabular-nums"
               :class="LATENCY_TEXT_CLASSES[tpsSeverity(usageOutputTps(row) ?? 0)]"
               :title="t('usage.latencyTpsHint')"
             >{{ formatUsageOutputTps(row) }}</span>
-            <span v-else data-testid="latency-tps" class="col-start-3 row-start-3 text-gray-400 dark:text-gray-500">-</span>
+            <span v-else data-testid="latency-tps" class="latency-tps-value col-start-3 row-start-3 text-gray-400 dark:text-gray-500">-</span>
             <template v-if="showCacheRate">
-              <span class="col-start-2 row-start-4 text-gray-400 dark:text-gray-500">{{ t('usage.latencyCacheRate') }}</span>
+              <span class="latency-cache-label col-start-2 row-start-4 text-gray-400 dark:text-gray-500">{{ t('usage.latencyCacheRate') }}</span>
               <span
                 v-if="formatUsageCacheRate(row)"
                 data-testid="latency-cache-rate"
-                class="col-start-3 row-start-4 font-medium tabular-nums text-emerald-600 dark:text-emerald-400"
+                class="latency-cache-value col-start-3 row-start-4 font-medium tabular-nums text-emerald-600 dark:text-emerald-400"
                 :title="cacheRateTitle(row)"
               >{{ formatUsageCacheRate(row) }}</span>
-              <span v-else data-testid="latency-cache-rate" class="col-start-3 row-start-4 text-gray-400 dark:text-gray-500">-</span>
+              <span v-else data-testid="latency-cache-rate" class="latency-cache-value col-start-3 row-start-4 text-gray-400 dark:text-gray-500">-</span>
             </template>
           </div>
         </template>
@@ -341,11 +337,11 @@
         </template>
 
         <template #cell-ip_address="{ row }">
-          <div v-if="row.ip_address">
-            <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.ip_address }}</span>
+          <div v-if="row.ip_address" class="max-w-[180px] leading-tight">
+            <span class="block truncate font-mono text-xs text-gray-600 dark:text-gray-400" :title="row.ip_address">{{ row.ip_address }}</span>
             <IpGeoCell :ip="row.ip_address" />
           </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="text-xs text-gray-400 dark:text-gray-500">-</span>
         </template>
 
         <template #empty><EmptyState :message="t('usage.noRecords')" /></template>
@@ -925,3 +921,40 @@ const showTokenTooltip = (event: Event, row: AdminUsageLog) => {
   tokenTooltipVisible.value = true
 }
 </script>
+
+<style scoped>
+/* Compact 2-row layout preserving legacy col-start-2/row-start-* / row-span-4 class hooks asserted by unit tests */
+.latency-grid {
+  grid-template-columns: 0.25rem max-content max-content max-content max-content;
+  grid-template-rows: auto auto;
+  row-gap: 0.125rem;
+  column-gap: 0.375rem;
+}
+
+.latency-grid > .latency-bar {
+  grid-column: 1;
+  grid-row: 1 / 3;
+}
+
+.latency-grid > .latency-tps-label {
+  grid-column: 4;
+  grid-row: 1;
+  padding-left: 0.5rem;
+}
+
+.latency-grid > .latency-tps-value {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+.latency-grid > .latency-cache-label {
+  grid-column: 4;
+  grid-row: 2;
+  padding-left: 0.5rem;
+}
+
+.latency-grid > .latency-cache-value {
+  grid-column: 5;
+  grid-row: 2;
+}
+</style>

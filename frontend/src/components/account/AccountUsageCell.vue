@@ -10,7 +10,7 @@
       "
     >
       <!-- Loading state -->
-      <div v-if="loading && !usageInfo" class="space-y-1.5">
+      <div v-if="loading && !usageInfo" class="space-y-0.5">
         <!-- OAuth: 3 rows, Setup Token: 1 row -->
         <div class="flex items-center gap-1">
           <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
@@ -37,7 +37,7 @@
       </div>
 
       <!-- Usage data -->
-      <div v-else-if="usageInfo" class="space-y-1">
+      <div v-else-if="usageInfo" class="space-y-0.5">
         <!-- API error (degraded response) -->
         <div v-if="usageInfo.error" class="text-xs text-amber-600 dark:text-amber-400 truncate max-w-[200px]" :title="usageInfo.error">
           {{ usageInfo.error }}
@@ -117,7 +117,7 @@
       </div>
 
       <!-- No data yet -->
-      <div v-else class="space-y-1">
+      <div v-else class="space-y-0.5">
         <div class="text-xs text-gray-400">-</div>
       </div>
     </template>
@@ -146,7 +146,7 @@
           ? 'admin.accounts.usageWindow.quotaRefreshFailedCached'
           : 'admin.accounts.usageWindow.quotaRefreshFailedUnknown') }}
       </div>
-      <div v-if="hasOpenAIUsageFallback" class="space-y-1">
+      <div v-if="hasOpenAIUsageFallback" class="space-y-0.5">
         <UsageProgressBar
           v-if="usageInfo?.five_hour"
           label="5h"
@@ -207,7 +207,7 @@
           </template>
         </OpenAIQuotaResetCell>
       </div>
-      <div v-else-if="loading" class="space-y-1.5">
+      <div v-else-if="loading" class="space-y-0.5">
         <div class="flex items-center gap-1">
           <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
           <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
@@ -268,7 +268,7 @@
       </div>
 
       <!-- Forbidden state (403) -->
-      <div v-if="isForbidden" class="space-y-1">
+      <div v-if="isForbidden" class="space-y-0.5">
         <span
           :class="[
             'inline-block rounded px-1.5 py-0.5 text-[10px] font-medium',
@@ -299,21 +299,21 @@
       </div>
 
       <!-- Confirmed reauthorization requirement -->
-      <div v-else-if="needsReauth" class="space-y-1">
+      <div v-else-if="needsReauth" class="space-y-0.5">
         <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
           {{ t('admin.accounts.needsReauth') }}
         </span>
       </div>
 
       <!-- Quota fetch status -->
-      <div v-else-if="usageInfo?.error" class="space-y-1">
+      <div v-else-if="usageInfo?.error" class="space-y-0.5">
         <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
           {{ usageErrorLabel }}
         </span>
       </div>
 
       <!-- Loading state -->
-      <div v-else-if="loading" class="space-y-1.5">
+      <div v-else-if="loading" class="space-y-0.5">
         <div class="flex items-center gap-1">
           <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
           <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
@@ -327,7 +327,7 @@
       </div>
 
       <!-- Real 5-hour and weekly windows per quota group (retrieveUserQuotaSummary) -->
-      <div v-else-if="antigravityQuotaGroupBars.length > 0" class="space-y-1">
+      <div v-else-if="antigravityQuotaGroupBars.length > 0" class="space-y-0.5">
         <UsageProgressBar
           v-for="bar in antigravityQuotaGroupBars"
           :key="bar.key"
@@ -344,7 +344,7 @@
       </div>
 
       <!-- Usage data from API -->
-      <div v-else-if="hasAntigravityQuotaFromAPI" class="space-y-1">
+      <div v-else-if="hasAntigravityQuotaFromAPI" class="space-y-0.5">
         <!-- Gemini 3 Pro -->
         <UsageProgressBar
           v-if="antigravity3ProUsageFromAPI !== null"
@@ -429,7 +429,7 @@
 
     <!-- Grok OAuth accounts: passive xAI quota headers + local Sub2API usage -->
     <template v-else-if="account.platform === 'grok' && account.type === 'oauth'">
-      <div v-if="loading" class="space-y-1.5">
+      <div v-if="loading" class="space-y-0.5">
         <div class="flex items-center gap-1">
           <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
           <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
@@ -439,17 +439,17 @@
       <div v-else-if="error" class="text-xs text-red-500">
         {{ error }}
       </div>
-      <div v-else-if="needsReauth" class="space-y-1">
+      <div v-else-if="needsReauth" class="space-y-0.5">
         <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
           {{ t('admin.accounts.needsReauth') }}
         </span>
       </div>
-      <div v-else-if="isForbidden" class="space-y-1">
+      <div v-else-if="isForbidden" class="space-y-0.5">
         <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
           {{ usageInfo?.grok_entitlement_status || t('admin.accounts.forbidden') }}
         </span>
       </div>
-      <div v-else-if="usageInfo" class="space-y-1">
+      <div v-else-if="usageInfo" class="space-y-0.5">
         <!-- Free: only rolling 24h soft-gate bar. Paid: 7d + 30d + prepaid money. -->
         <template v-if="grokIsFree">
           <UsageProgressBar
@@ -515,7 +515,7 @@
         </div>
         <GrokQuotaProbeCell :account="account" compact @probed="handleGrokProbed" />
       </div>
-      <div v-else class="space-y-1">
+      <div v-else class="space-y-0.5">
         <div class="text-xs text-gray-400">-</div>
         <GrokQuotaProbeCell :account="account" compact @probed="handleGrokProbed" />
       </div>
@@ -547,7 +547,7 @@
         :account="account"
         @updated="handleOpenCodeGoUsageUpdated"
       />
-      <div v-else class="space-y-1">
+      <div v-else class="space-y-0.5">
         <NewFeatureBadge
           v-if="account.platform === 'mistral' && (cnQuotaCellVisible || cnBalanceCellVisible) && noticeUserId != null"
           :notice-id="NEW_FEATURE_NOTICES.mistralBudgetUsage"
@@ -607,7 +607,7 @@
       </div>
 
       <!-- Usage data or unlimited flow -->
-      <div class="space-y-1">
+      <div class="space-y-0.5">
         <div
           v-if="showGeminiTodayStats && todayStats"
           class="mb-0.5 flex items-center"
@@ -662,7 +662,7 @@
             color="purple"
           />
         </template>
-        <div v-if="loading && !usageInfo" class="space-y-1">
+        <div v-if="loading && !usageInfo" class="space-y-0.5">
           <div class="flex items-center gap-1">
             <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
             <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
@@ -673,7 +673,7 @@
           {{ error }}
         </div>
         <!-- Gemini: show daily usage bars when available -->
-        <div v-else-if="geminiUsageAvailable" class="space-y-1">
+        <div v-else-if="geminiUsageAvailable" class="space-y-0.5">
           <UsageProgressBar
             v-for="bar in geminiUsageBars"
             :key="bar.key"
@@ -705,7 +705,7 @@
     <!-- Gemini API Key accounts: show quota info -->
     <AccountQuotaInfo v-if="account.platform === 'gemini' && !isGeminiThirdPartyApiKey" :account="account" />
     <!-- Key/Bedrock accounts: show today stats + optional quota bars -->
-    <div v-else class="space-y-1">
+    <div v-else class="space-y-0.5">
       <!-- 按 state 存在与否挂载（不再要求 eligible）：ollama_cloud 本体平台
            不合格时后端也下发 state（带 eligible_reason），cell 负责展示可解释
            提示；legacy 宿主平台仍是仅 eligible 下发，行为不变。 -->

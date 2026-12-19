@@ -133,7 +133,7 @@
           <th
             v-if="selectable"
             scope="col"
-            class="sticky-header-cell w-11 min-w-11 px-3 py-3 text-center"
+            class="sticky-header-cell density-cell-y w-11 min-w-11 px-3 text-center"
           >
             <input
               type="checkbox"
@@ -151,7 +151,7 @@
             scope="col"
             :aria-sort="column.sortable ? getColumnAriaSort(column.key) : undefined"
             :class="[
-              'sticky-header-cell py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400',
+              'sticky-header-cell density-cell-y text-left text-xs font-medium uppercase leading-tight tracking-wider text-gray-500 dark:text-dark-400',
               getAdaptivePaddingClass(),
               { 'cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-700': column.sortable },
               getStickyColumnClass(column, index),
@@ -170,7 +170,7 @@
               </slot>
               <span
                 v-if="column.sortable"
-                class="inline-flex h-5 w-4 flex-col items-center justify-center"
+                class="inline-flex h-4 w-3.5 flex-col items-center justify-center"
                 aria-hidden="true"
               >
                 <svg
@@ -194,13 +194,13 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
+      <tbody class="table-body divide-y divide-gray-200/70 bg-transparent dark:divide-dark-700/70">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
-          <td v-if="selectable" class="w-11 min-w-11 px-3 py-4">
+          <td v-if="selectable" class="density-cell-y w-11 min-w-11 px-3">
             <div class="mx-auto h-4 w-4 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
           </td>
-          <td v-for="column in columns" :key="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
+          <td v-for="column in columns" :key="column.key" :class="['density-cell-y whitespace-nowrap', getAdaptivePaddingClass()]">
             <div class="animate-pulse">
               <div class="h-4 w-3/4 rounded bg-gray-200 dark:bg-dark-700"></div>
             </div>
@@ -211,7 +211,7 @@
         <tr v-else-if="!data || data.length === 0">
           <td
             :colspan="tableColumnCount"
-            :class="['py-12 text-center text-gray-500 dark:text-dark-400', getAdaptivePaddingClass()]"
+            :class="['table-empty-cell py-12 text-center text-gray-500 dark:text-dark-400', getAdaptivePaddingClass()]"
           >
             <slot name="empty">
               <div class="flex flex-col items-center">
@@ -241,14 +241,14 @@
             :data-row-id="resolveRowKey(item.row, item.index)"
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
-            class="hover:bg-gray-50 dark:hover:bg-dark-800"
+            class="hover:bg-gray-900/[0.03] dark:hover:bg-white/[0.04]"
             :class="{
               'cursor-pointer': clickableRows,
               'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
             }"
             @click="clickableRows && emit('rowClick', item.row)"
           >
-            <td v-if="selectable" class="w-11 min-w-11 px-3 py-4 text-center">
+            <td v-if="selectable" class="density-cell-y w-11 min-w-11 px-3 text-center">
               <input
                 type="checkbox"
                 class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
@@ -263,7 +263,7 @@
               v-for="(column, colIndex) in columns"
               :key="column.key"
               :class="[
-                'whitespace-nowrap py-4 text-sm text-gray-900 dark:text-gray-100',
+                'density-cell-y whitespace-nowrap text-sm text-gray-900 dark:text-gray-100',
                 getAdaptivePaddingClass(),
                 getStickyColumnClass(column, colIndex),
                 column.class
@@ -806,7 +806,7 @@ const rowVirtualizer = useVirtualizer(computed(() => ({
     const row = sortedData.value?.[index]
     return row != null ? resolveRowKey(row, index) : index
   },
-  estimateSize: () => props.estimateRowHeight ?? 56,
+  estimateSize: () => props.estimateRowHeight ?? 44,
   overscan: props.overscan ?? 5,
   // 兜底高度:首个有效高度读数到来前,先按一屏渲染,避免空白帧
   initialRect: { width: 0, height: estimatedViewportHeight() },
@@ -924,16 +924,11 @@ const getStickyColumnClass = (column: Column, index: number) => {
 const getAdaptivePaddingClass = () => {
   const columnCount = props.columns.length
 
-  // 列数越多，内边距越小
+  // 超宽表保持更紧的横向间距；其余表统一跟随主题密度 token
   if (columnCount >= 10) {
     return 'px-2' // 8px
-  } else if (columnCount >= 7) {
-    return 'px-3' // 12px
-  } else if (columnCount >= 5) {
-    return 'px-4' // 16px
-  } else {
-    return 'px-6' // 24px (原始值)
   }
+  return 'density-cell-x'
 }
 
 // Init + keep persisted sort state consistent with current columns
@@ -991,6 +986,17 @@ defineExpose({
 </script>
 
 <style scoped>
+/* 表格密度 Token */
+.density-cell-y {
+  padding-top: var(--density-table-py, 0.5rem);
+  padding-bottom: var(--density-table-py, 0.5rem);
+}
+
+.density-cell-x {
+  padding-left: var(--density-table-px, 0.75rem);
+  padding-right: var(--density-table-px, 0.75rem);
+}
+
 /* 表格横向滚动 */
 .table-wrapper {
   --select-col-width: 52px; /* 勾选列宽度：px-6 (24px*2) + checkbox (16px) */
@@ -1063,22 +1069,41 @@ defineExpose({
   z-index: 220; /* 高于普通表头单元格和表体固定列 */
 }
 
-/* 表体 sticky 列背景 */
+/* 表体 sticky 列背景（保持不透明，防止横向滚动透底） */
 tbody .sticky-col {
   background-color: white;
 }
 
 .dark tbody .sticky-col {
-  background-color: rgb(17 24 39);
+  background-color: rgb(15 23 42);
 }
 
 /* hover 状态保持 */
 tbody tr:hover .sticky-col {
-  background-color: rgb(249 250 251);
+  background-color: rgb(248 250 252);
 }
 
 .dark tbody tr:hover .sticky-col {
-  background-color: rgb(31 41 55);
+  background-color: rgb(24 33 52);
+}
+
+/* 柔和的 sticky 列分隔线，仅在可滚动时强化阴影 */
+.is-scrollable .sticky-col-left,
+.is-scrollable .sticky-col-left-second {
+  border-right: 1px solid rgb(226 232 240 / 0.6);
+}
+
+.dark .is-scrollable .sticky-col-left,
+.dark .is-scrollable .sticky-col-left-second {
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.is-scrollable .sticky-col-right {
+  border-left: 1px solid rgb(226 232 240 / 0.6);
+}
+
+.dark .is-scrollable .sticky-col-right {
+  border-left: 1px solid rgb(255 255 255 / 0.06);
 }
 
 /* 阴影只在可滚动时显示 */
@@ -1091,7 +1116,7 @@ tbody tr:hover .sticky-col {
   bottom: 0;
   width: 10px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.06), transparent);
   pointer-events: none;
 }
 
@@ -1104,7 +1129,7 @@ tbody tr:hover .sticky-col {
   bottom: 0;
   width: 10px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.06), transparent);
   pointer-events: none;
 }
 
@@ -1117,18 +1142,18 @@ tbody tr:hover .sticky-col {
   bottom: 0;
   width: 10px;
   transform: translateX(-100%);
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.08), transparent);
+  background: linear-gradient(to left, rgba(15, 23, 42, 0.06), transparent);
   pointer-events: none;
 }
 
 /* 暗色模式阴影 */
 .dark .is-scrollable .sticky-col-left::after,
 .dark .is-scrollable .sticky-col-left-second::after {
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.2), transparent);
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.28), transparent);
 }
 
 .dark .is-scrollable .sticky-col-right::before {
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.2), transparent);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.28), transparent);
 }
 </style>
 
@@ -1148,6 +1173,10 @@ tbody tr:hover .sticky-col {
   height: 12px !important;
   width: 12px !important;
   display: block !important;
+  background-color: transparent !important;
+}
+
+.table-wrapper::-webkit-scrollbar-corner {
   background-color: transparent !important;
 }
 

@@ -126,21 +126,23 @@
           @sort="handleSort"
         >
           <template #cell-name="{ value, row }">
-            <span class="font-medium text-gray-900 dark:text-white">{{
-              value
-            }}</span>
-            <span
-              v-if="row.codex_cli_only"
-              class="badge badge-warning ml-2"
-              data-testid="group-codex-cli-only-badge"
-              >{{ t("admin.groups.form.codexCLIOnly") }}</span
-            >
-            <span
-              v-if="row.stream_only"
-              class="badge badge-warning ml-2"
-              data-testid="group-stream-only-badge"
-              >{{ t("admin.groups.form.streamOnlyBadge") }}</span
-            >
+            <div class="flex max-w-[240px] items-center gap-1.5">
+              <span class="truncate font-medium text-gray-900 dark:text-white" :title="value">{{
+                value
+              }}</span>
+              <span
+                v-if="row.codex_cli_only"
+                class="badge badge-warning shrink-0"
+                data-testid="group-codex-cli-only-badge"
+                >{{ t("admin.groups.form.codexCLIOnly") }}</span
+              >
+              <span
+                v-if="row.stream_only"
+                class="badge badge-warning shrink-0"
+                data-testid="group-stream-only-badge"
+                >{{ t("admin.groups.form.streamOnlyBadge") }}</span
+              >
+            </div>
           </template>
 
           <template #cell-id="{ value }">
@@ -182,11 +184,11 @@
           </template>
 
           <template #cell-billing_type="{ row }">
-            <div class="space-y-1">
+            <div class="space-y-0.5 leading-tight">
               <!-- Type Badge -->
               <span
                 :class="[
-                  'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
+                  'inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight',
                   row.subscription_type === 'subscription'
                     ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400'
                     : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
@@ -198,18 +200,17 @@
                     : t("admin.groups.subscription.standard")
                 }}
               </span>
-              <!-- Subscription Limits - compact single line -->
+              <!-- Subscription Limits - compact inline row -->
               <div
                 v-if="row.subscription_type === 'subscription'"
-                class="space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
+                class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] leading-tight text-gray-500 dark:text-gray-400"
               >
-                <div
+                <template
                   v-if="
                     row.daily_limit_usd ||
                     row.weekly_limit_usd ||
                     row.monthly_limit_usd
                   "
-                  class="flex flex-wrap items-center gap-x-1 gap-y-0.5"
                 >
                   <span v-if="row.daily_limit_usd" class="whitespace-nowrap">
                     <span
@@ -230,7 +231,7 @@
                       }}</span
                     >
                     <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.daily_limit_usd) }}/{{
+                      /{{ formatUsd(row.daily_limit_usd) }}/{{
                         t("admin.groups.limitDay")
                       }}</span
                     >
@@ -240,7 +241,7 @@
                       row.daily_limit_usd &&
                       (row.weekly_limit_usd || row.monthly_limit_usd)
                     "
-                    class="mx-1 text-gray-300 dark:text-gray-600"
+                    class="text-gray-300 dark:text-gray-600"
                     >·</span
                   >
                   <span v-if="row.weekly_limit_usd" class="whitespace-nowrap"
@@ -250,7 +251,7 @@
                   >
                   <span
                     v-if="row.weekly_limit_usd && row.monthly_limit_usd"
-                    class="mx-1 text-gray-300 dark:text-gray-600"
+                    class="text-gray-300 dark:text-gray-600"
                     >·</span
                   >
                   <span v-if="row.monthly_limit_usd" class="whitespace-nowrap"
@@ -258,20 +259,19 @@
                       t("admin.groups.limitMonth")
                     }}</span
                   >
-                </div>
+                </template>
                 <span v-else class="text-gray-400 dark:text-gray-500">{{
                   t("admin.groups.subscription.noLimit")
                 }}</span>
-                <div class="text-gray-400 dark:text-gray-500">
+                <span class="text-gray-300 dark:text-gray-600">·</span>
+                <span class="whitespace-nowrap text-gray-400 dark:text-gray-500">
                   {{ t("admin.groups.usageTotal") }}
-                  <span class="ml-1 font-medium text-gray-600 dark:text-gray-300"
-                    >{{
-                      usageLoading
-                        ? "—"
-                        : formatUsd(usageMap.get(row.id)?.total_cost ?? 0)
-                    }}</span
-                  >
-                </div>
+                  <span class="font-medium text-gray-600 dark:text-gray-300">{{
+                    usageLoading
+                      ? "—"
+                      : formatUsd(usageMap.get(row.id)?.total_cost ?? 0)
+                  }}</span>
+                </span>
               </div>
             </div>
           </template>
@@ -291,46 +291,23 @@
           </template>
 
           <template #cell-account_count="{ row }">
-            <div class="space-y-0.5 text-xs">
-              <div>
-                <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.accountsAvailable")
+            <div
+              class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-gray-200/80 bg-gray-50/80 px-2 py-0.5 text-xs tabular-nums dark:border-white/10 dark:bg-white/[0.04]"
+              :title="`${t('admin.groups.accountsAvailable')}: ${row.active_account_count || 0}${row.rate_limited_account_count ? ` · ${t('admin.groups.accountsRateLimited')}: ${row.rate_limited_account_count}` : ''} · ${t('admin.groups.accountsTotal')}: ${row.account_count || 0} ${t('admin.groups.accountsUnit')}`"
+            >
+              <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{
+                row.active_account_count || 0
+              }}</span>
+              <template v-if="row.rate_limited_account_count">
+                <span class="text-gray-300 dark:text-dark-500">/</span>
+                <span class="inline-flex items-center rounded bg-amber-500/15 px-1 text-[10px] font-semibold leading-tight text-amber-700 dark:text-amber-300">{{
+                  row.rate_limited_account_count
                 }}</span>
-                <span
-                  class="ml-1 font-medium text-emerald-600 dark:text-emerald-400"
-                  >{{ row.active_account_count || 0 }}</span
-                >
-                <span
-                  class="ml-1 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
-                  >{{ t("admin.groups.accountsUnit") }}</span
-                >
-              </div>
-              <div v-if="row.rate_limited_account_count">
-                <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.accountsRateLimited")
-                }}</span>
-                <span
-                  class="ml-1 font-medium text-amber-600 dark:text-amber-400"
-                  >{{ row.rate_limited_account_count }}</span
-                >
-                <span
-                  class="ml-1 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
-                  >{{ t("admin.groups.accountsUnit") }}</span
-                >
-              </div>
-              <div>
-                <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.accountsTotal")
-                }}</span>
-                <span
-                  class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >{{ row.account_count || 0 }}</span
-                >
-                <span
-                  class="ml-1 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
-                  >{{ t("admin.groups.accountsUnit") }}</span
-                >
-              </div>
+              </template>
+              <span class="text-gray-300 dark:text-dark-500">/</span>
+              <span class="font-medium text-gray-700 dark:text-gray-300">{{
+                row.account_count || 0
+              }}</span>
             </div>
           </template>
 
@@ -349,37 +326,39 @@
 
           <template #cell-usage="{ row }">
             <div v-if="usageLoading" class="text-xs text-gray-400">—</div>
-            <div v-else class="space-y-0.5 text-xs">
-              <div class="text-gray-500 dark:text-gray-400">
+            <div v-else class="flex items-center gap-1.5 whitespace-nowrap text-xs leading-tight tabular-nums">
+              <span :title="t('admin.groups.usageToday')">
                 <span class="text-gray-400 dark:text-gray-500">{{
                   t("admin.groups.usageToday")
                 }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
+                <span class="ml-0.5 font-medium text-gray-800 dark:text-gray-200"
                   >${{
                     formatCost(usageMap.get(row.id)?.today_cost ?? 0)
                   }}</span
                 >
-              </div>
-              <div class="text-gray-500 dark:text-gray-400">
+              </span>
+              <span class="text-gray-300 dark:text-dark-600">·</span>
+              <span :title="t('admin.groups.usageYesterday')">
                 <span class="text-gray-400 dark:text-gray-500">{{
                   t("admin.groups.usageYesterday")
                 }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
+                <span class="ml-0.5 font-medium text-gray-600 dark:text-gray-300"
                   >${{
                     formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)
                   }}</span
                 >
-              </div>
-              <div class="text-gray-500 dark:text-gray-400">
+              </span>
+              <span class="text-gray-300 dark:text-dark-600">·</span>
+              <span :title="t('admin.groups.usageTotal')">
                 <span class="text-gray-400 dark:text-gray-500">{{
                   t("admin.groups.usageTotal")
                 }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
+                <span class="ml-0.5 font-medium text-gray-600 dark:text-gray-300"
                   >${{
                     formatCost(usageMap.get(row.id)?.total_cost ?? 0)
                   }}</span
                 >
-              </div>
+              </span>
             </div>
           </template>
 
@@ -395,28 +374,37 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+            <div class="flex items-center gap-0.5">
               <button
+                type="button"
+                :title="t('common.edit')"
+                :aria-label="t('common.edit')"
                 @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
                 <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t("common.edit") }}</span>
+                <span class="sr-only">{{ t("common.edit") }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
+                type="button"
                 data-testid="group-duplicate"
                 :title="
                   duplicatingGroupIds.has(row.id)
                     ? t('admin.groups.duplicating')
                     : t('admin.groups.duplicate')
                 "
+                :aria-label="
+                  duplicatingGroupIds.has(row.id)
+                    ? t('admin.groups.duplicating')
+                    : t('admin.groups.duplicate')
+                "
                 :disabled="duplicatingGroupIds.has(row.id)"
                 @click="handleDuplicate(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
                 <Icon name="copy" size="sm" />
-                <span class="text-xs">
+                <span class="sr-only">
                   {{
                     duplicatingGroupIds.has(row.id)
                       ? t("admin.groups.duplicating")
@@ -426,54 +414,69 @@
               </button>
               <button
                 v-if="!authStore.isSimpleMode && row.platform === 'composite'"
+                type="button"
                 data-testid="group-composite-routes"
+                :title="t('admin.groups.compositeRoutes.action')"
+                :aria-label="t('admin.groups.compositeRoutes.action')"
                 @click="handleCompositeRoutes(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
               >
                 <Icon name="swap" size="sm" />
-                <span class="text-xs">{{
+                <span class="sr-only">{{
                   t("admin.groups.compositeRoutes.action")
                 }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
+                type="button"
                 data-testid="group-rate-multipliers"
+                :title="t('admin.groups.rateMultipliers')"
+                :aria-label="t('admin.groups.rateMultipliers')"
                 @click="handleRateMultipliers(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
               >
                 <Icon name="dollar" size="sm" />
-                <span class="text-xs">{{
+                <span class="sr-only">{{
                   t("admin.groups.rateMultipliers")
                 }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
+                type="button"
                 data-testid="group-rpm-overrides"
+                :title="t('admin.groups.rpmOverrides')"
+                :aria-label="t('admin.groups.rpmOverrides')"
                 @click="handleRPMOverrides(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
               >
                 <Icon name="bolt" size="sm" />
-                <span class="text-xs">{{
+                <span class="sr-only">{{
                   t("admin.groups.rpmOverrides")
                 }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
+                type="button"
                 data-testid="group-user-denied-models"
+                :title="t('admin.groups.userDeniedModels')"
+                :aria-label="t('admin.groups.userDeniedModels')"
                 @click="handleUserDeniedModels(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
               >
                 <Icon name="ban" size="sm" />
-                <span class="text-xs">{{
+                <span class="sr-only">{{
                   t("admin.groups.userDeniedModels")
                 }}</span>
               </button>
               <button
+                type="button"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
                 @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
                 <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t("common.delete") }}</span>
+                <span class="sr-only">{{ t("common.delete") }}</span>
               </button>
             </div>
           </template>

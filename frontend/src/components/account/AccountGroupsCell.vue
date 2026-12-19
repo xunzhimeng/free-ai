@@ -1,7 +1,7 @@
 <template>
-  <div v-if="groups && groups.length > 0" class="relative max-w-56">
-    <!-- 限制列宽但不裁切行高，完整显示分组名称和 +N 按钮 -->
-    <div class="flex flex-wrap gap-1">
+  <div v-if="groups && groups.length > 0" class="relative max-w-52">
+    <!-- 限制单行紧凑显示，完整列表通过 +N popover 查看 -->
+    <div class="flex flex-nowrap items-center gap-1">
       <GroupBadge
         v-for="group in displayGroups"
         :key="group.id"
@@ -10,14 +10,15 @@
         :subscription-type="group.subscription_type"
         :rate-multiplier="group.rate_multiplier"
         :show-rate="false"
-        :truncate="false"
-        class="min-w-0 max-w-full"
+        :truncate="true"
+        class="min-w-0 max-w-[7rem]"
       />
       <!-- 更多数量徽章 -->
       <button
         v-if="hiddenCount > 0"
         ref="moreButtonRef"
         @click.stop="showPopover = !showPopover"
+        :title="hiddenGroupNames"
         class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500 transition-colors cursor-pointer whitespace-nowrap"
       >
         <span>+{{ hiddenCount }}</span>
@@ -92,7 +93,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  maxDisplay: 4
+  maxDisplay: 2
 })
 
 const { t } = useI18n()
@@ -116,6 +117,11 @@ const hiddenCount = computed(() => {
   if (!props.groups) return 0
   if (props.groups.length <= props.maxDisplay) return 0
   return props.groups.length - (props.maxDisplay - 1)
+})
+
+const hiddenGroupNames = computed(() => {
+  if (!props.groups || hiddenCount.value <= 0) return ''
+  return props.groups.slice(props.maxDisplay - 1).map(group => group.name).join(', ')
 })
 
 // Popover 位置样式

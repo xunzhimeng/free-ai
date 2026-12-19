@@ -128,5 +128,15 @@ describe('videoImport utilities', () => {
     expect(titles.get('hw-multi')).toBe('Series · 按条 · 480p–1080p')
     expect(titles.get('hw-dup-a')).toBe('Dup · 按秒 · 720p · #1111')
     expect(titles.get('hw-dup-b')).toBe('Dup · 按秒 · 720p · #2222')
+
+    const clipTitles = buildVideoDisplayTitleMap([
+      { ...sampleModel, id: 'happywan-720p-clip', name: 'HappyWan · 按条', resolutions: ['720p'] },
+      { ...sampleModel, id: 'ms-happywan-720p-clip', name: 'HappyWan · 按条', resolutions: ['720p'] }
+    ])
+    const a = clipTitles.get('happywan-720p-clip')!
+    const b = clipTitles.get('ms-happywan-720p-clip')!
+    expect(a).not.toBe(b)
+    expect(a).not.toContain('#CLIP')
+    expect(b).not.toContain('#CLIP')
   })
 })

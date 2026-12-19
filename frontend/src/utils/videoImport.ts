@@ -179,11 +179,62 @@ function shortVideoTag(model: Pick<VideoPlazaModel, 'id' | 'name'>): string {
   return alnum ? `#${alnum.toUpperCase()}` : ''
 }
 
+function hashIdHex(id: string): string {
+  let hash = 0x811c9dc5
+  for (const byte of new TextEncoder().encode(id)) {
+    hash ^= byte
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0').toUpperCase()
+}
+
+function resolveUniqueTags(bucket: VideoPlazaModel[]): Map<string, string> {
+  const rawById = new Map<string, string>()
+  const counts = new Map<string, number>()
+  for (const m of bucket) {
+    const tag = shortVideoTag(m)
+    rawById.set(m.id, tag)
+    counts.set(tag, (counts.get(tag) ?? 0) + 1)
+  }
+
+  const resolved = new Map<string, string>()
+  const colliding = bucket.filter((m) => (counts.get(rawById.get(m.id)!) ?? 0) > 1)
+  for (const m of bucket) {
+    const tag = rawById.get(m.id)!
+    if ((counts.get(tag) ?? 0) <= 1) resolved.set(m.id, tag)
+  }
+  if (colliding.length > 0) {
+    // Disambiguate colliding suffixes (e.g. happywan-720p-clip vs ms-happywan-720p-clip)
+    // using shortest collision-free FNV-1a hex hash prefix of the full model ID.
+    let width = 4
+    while (width <= 8) {
+      const seen = new Set<string>()
+      let unique = true
+      for (const m of colliding) {
+        const candidate = `#${hashIdHex(m.id).slice(0, width)}`
+        if (seen.has(candidate)) {
+          unique = false
+          break
+        }
+        seen.add(candidate)
+      }
+      if (unique || width === 8) {
+        for (const m of colliding) {
+          resolved.set(m.id, `#${hashIdHex(m.id).slice(0, width)}`)
+        }
+        break
+      }
+      width += 2
+    }
+  }
+  return resolved
+}
+
 /**
  * Collision-aware display title builder for live video catalogs.
  * - Unique stripped title -> stays clean verbatim.
  * - Colliding stripped titles -> disambiguated by resolution summary (e.g. 720p, 480p–1080p).
- * - Still colliding -> adds compact 4-char tag (#5C2A) derived from hash/model ID.
+ * - Still colliding -> adds compact 4-char tag (#5C2A), escalating to FNV-1a ID hash on suffix collisions.
  */
 export function buildVideoDisplayTitleMap(models: VideoPlazaModel[]): Map<string, string> {
   const byStripped = new Map<string, VideoPlazaModel[]>()
@@ -212,8 +263,9 @@ export function buildVideoDisplayTitleMap(models: VideoPlazaModel[]): Map<string
       if (resBucket.length === 1) {
         result.set(resBucket[0].id, candidate)
       } else {
+        const uniqueTags = resolveUniqueTags(resBucket)
         for (const m of resBucket) {
-          const tag = shortVideoTag(m)
+          const tag = uniqueTags.get(m.id) || ''
           result.set(m.id, tag ? `${candidate} · ${tag}` : candidate)
         }
       }

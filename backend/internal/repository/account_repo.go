@@ -1588,6 +1588,78 @@ func accountStatusPredicate(status string) dbpredicate.Account {
 	return dbaccount.StatusEQ(status)
 }
 
+func parseAccountSearchID(trimmed string) (int64, bool) {
+	id, err := strconv.ParseInt(strings.TrimPrefix(trimmed, "#"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+func accountFieldILIKE(s *entsql.Selector, field, pattern string) *entsql.Predicate {
+	return entsql.P(func(b *entsql.Builder) {
+		b.Ident(s.C(field)).WriteString(" ILIKE ").Arg(pattern).WriteString(` ESCAPE '\'`)
+	})
+}
+
+func accountJSONFieldILIKE(s *entsql.Selector, jsonField, key, pattern string) *entsql.Predicate {
+	return entsql.P(func(b *entsql.Builder) {
+		b.WriteString("COALESCE(").Ident(s.C(jsonField)).WriteString("->>'").WriteString(key).WriteString("', '') ILIKE ").Arg(pattern).WriteString(` ESCAPE '\'`)
+	})
+}
+
+// accountSearchPredicate expands admin account search across id, name, notes,
+// error_message, redacted identity/endpoint JSONB fields, proxy name/host, and
+// active group name while escaping LIKE wildcards uniformly.
+func accountSearchPredicate(search string) dbpredicate.Account {
+	trimmed := strings.TrimSpace(search)
+	pattern := "%" + escapeLikeWildcards(trimmed) + "%"
+	orPreds := []dbpredicate.Account{
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountFieldILIKE(s, dbaccount.FieldName, pattern))
+		}),
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountFieldILIKE(s, dbaccount.FieldNotes, pattern))
+		}),
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountFieldILIKE(s, dbaccount.FieldErrorMessage, pattern))
+		}),
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountJSONFieldILIKE(s, dbaccount.FieldCredentials, "email", pattern))
+		}),
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountJSONFieldILIKE(s, dbaccount.FieldCredentials, "base_url", pattern))
+		}),
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountJSONFieldILIKE(s, dbaccount.FieldExtra, "email", pattern))
+		}),
+		dbpredicate.Account(func(s *entsql.Selector) {
+			s.Where(accountJSONFieldILIKE(s, dbaccount.FieldExtra, "crs_account_id", pattern))
+		}),
+		dbaccount.HasProxyWith(
+			dbproxy.DeletedAtIsNil(),
+			dbpredicate.Proxy(func(s *entsql.Selector) {
+				s.Where(entsql.Or(
+					accountFieldILIKE(s, dbproxy.FieldName, pattern),
+					accountFieldILIKE(s, dbproxy.FieldHost, pattern),
+				))
+			}),
+		),
+		dbaccount.HasAccountGroupsWith(
+			dbaccountgroup.HasGroupWith(
+				dbgroup.DeletedAtIsNil(),
+				dbpredicate.Group(func(s *entsql.Selector) {
+					s.Where(accountFieldILIKE(s, dbgroup.FieldName, pattern))
+				}),
+			),
+		),
+	}
+	if id, ok := parseAccountSearchID(trimmed); ok {
+		orPreds = append([]dbpredicate.Account{dbaccount.IDEQ(id)}, orPreds...)
+	}
+	return dbaccount.Or(orPreds...)
+}
+
 func (r *accountRepository) accountListFilteredQuery(platform, accountType, status, search string, groupID int64, privacyMode string) *dbent.AccountQuery {
 	q := r.client.Account.Query()
 
@@ -1600,12 +1672,8 @@ func (r *accountRepository) accountListFilteredQuery(platform, accountType, stat
 	if predicate := accountStatusFilterPredicate(status); predicate != nil {
 		q = q.Where(predicate)
 	}
-	if search != "" {
-		if id, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(search), "#"), 10, 64); err == nil && id > 0 {
-			q = q.Where(dbaccount.Or(dbaccount.IDEQ(id), dbaccount.NameContainsFold(search)))
-		} else {
-			q = q.Where(dbaccount.NameContainsFold(search))
-		}
+	if trimmed := strings.TrimSpace(search); trimmed != "" {
+		q = q.Where(accountSearchPredicate(trimmed))
 	}
 	if groupID == service.AccountListGroupUngrouped {
 		q = q.Where(dbaccount.Not(dbaccount.HasAccountGroups()))

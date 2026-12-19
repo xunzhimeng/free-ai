@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-0.5">
+  <div class="flex max-w-[14rem] flex-wrap items-center gap-1">
     <!-- 并发槽位 -->
     <CapacityBadge data-testid="account-concurrency" :color-class="concurrencyClass" :current="currentConcurrency ?? '—'" :max="account.concurrency" :tooltip="currentConcurrency === null ? t('admin.accounts.capacity.concurrencyUnavailable') : undefined">
       <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

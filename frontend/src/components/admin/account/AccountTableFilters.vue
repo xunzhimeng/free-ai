@@ -12,11 +12,39 @@
     <Select :model-value="filters.type" :aria-label="t('admin.accounts.allTypes')" class="min-w-0 w-full sm:w-36" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
     <Select :model-value="filters.privacy_mode" :aria-label="t('admin.accounts.allPrivacyModes')" class="min-w-0 w-full sm:w-36" :options="privacyOpts" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
     <Select :model-value="filters.group" :aria-label="t('admin.accounts.allGroups')" class="min-w-0 w-full sm:w-36" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
+    <div class="col-span-2 flex w-full flex-wrap items-center gap-1.5 sm:basis-full">
+      <button
+        v-for="chip in quickStatusChips"
+        :key="chip.value || 'all'"
+        type="button"
+        :data-testid="`account-status-chip-${chip.value || 'all'}`"
+        :aria-pressed="String(filters.status || '') === chip.value"
+        class="rounded-full px-2.5 py-0.5 text-[11px] font-medium transition"
+        :class="
+          String(filters.status || '') === chip.value
+            ? 'bg-primary-600 text-white shadow-sm'
+            : 'border border-gray-200/80 bg-white/80 text-gray-600 hover:border-primary-300 hover:text-primary-700 dark:border-white/10 dark:bg-dark-800/70 dark:text-dark-300 dark:hover:text-white'
+        "
+        @click="pickQuickStatus(chip.value)"
+      >
+        {{ chip.label }}
+      </button>
+      <button
+        v-if="hasActiveFilters"
+        type="button"
+        data-testid="accounts-filter-reset"
+        class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-gray-500 transition hover:bg-gray-900/[0.06] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/10 dark:hover:text-white"
+        @click="resetAllFilters"
+      >
+        <Icon name="x" size="xs" />
+        {{ t('admin.accounts.resetFilters') }}
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'; import { useI18n } from 'vue-i18n'; import Select from '@/components/common/Select.vue'; import SearchInput from '@/components/common/SearchInput.vue'
+import { computed } from 'vue'; import { useI18n } from 'vue-i18n'; import Select from '@/components/common/Select.vue'; import SearchInput from '@/components/common/SearchInput.vue'; import Icon from '@/components/icons/Icon.vue'
 import type { AdminGroup } from '@/types'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 const props = defineProps<{ searchQuery: string; filters: Record<string, any>; groups?: AdminGroup[] }>()
@@ -33,6 +61,40 @@ const updateType = (value: string | number | boolean | null) => { emit('update:f
 const updateStatus = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, status: value }) }
 const updatePrivacyMode = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, privacy_mode: value }) }
 const updateGroup = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, group: value }) }
+const quickStatusChips = computed(() => [
+  { value: '', label: t('admin.accounts.allStatus') },
+  { value: 'active', label: t('admin.accounts.status.active') },
+  { value: 'error', label: t('admin.accounts.status.error') },
+  { value: 'rate_limited', label: t('admin.accounts.status.rateLimited') },
+  { value: 'unschedulable', label: t('admin.accounts.status.unschedulable') }
+])
+const hasActiveFilters = computed(() =>
+  Boolean(
+    props.searchQuery.trim() ||
+    props.filters.platform ||
+    props.filters.status ||
+    props.filters.type ||
+    props.filters.privacy_mode ||
+    props.filters.group
+  )
+)
+const pickQuickStatus = (value: string) => {
+  emit('update:filters', { ...props.filters, status: value })
+  emit('change')
+}
+const resetAllFilters = () => {
+  emit('update:filters', {
+    ...props.filters,
+    platform: '',
+    status: '',
+    type: '',
+    privacy_mode: '',
+    group: '',
+    ...('search' in props.filters ? { search: '' } : {})
+  })
+  emit('update:searchQuery', '')
+  emit('change')
+}
 const pOpts = computed(() => [{ value: '', label: t('admin.accounts.allPlatforms') }, ...CONCRETE_PLATFORM_OPTIONS, { value: 'gateway', label: 'Sub2API / New API' }])
 const tOpts = computed(() => [{ value: '', label: t('admin.accounts.allTypes') }, { value: 'oauth', label: t('admin.accounts.oauthType') }, { value: 'setup-token', label: t('admin.accounts.setupToken') }, { value: 'apikey', label: t('admin.accounts.apiKey') }, { value: 'bedrock', label: 'AWS Bedrock' }, { value: 'gateway', label: 'Sub2API / New API' }])
 const sOpts = computed(() => [{ value: '', label: t('admin.accounts.allStatus') }, { value: 'active', label: t('admin.accounts.status.active') }, { value: 'inactive', label: t('admin.accounts.status.inactive') }, { value: 'error', label: t('admin.accounts.status.error') }, { value: 'rate_limited', label: t('admin.accounts.status.rateLimited') }, { value: 'temp_unschedulable', label: t('admin.accounts.status.tempUnschedulable') }, { value: 'unschedulable', label: t('admin.accounts.status.unschedulable') }])

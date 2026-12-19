@@ -96,7 +96,7 @@ describe('average request cache rate', () => {
   const B = NEW_FEATURE_NOTICES.accountAverageCache
   const pinia = createPinia()
   useNewFeatureNoticeStore(pinia).dismiss(41, A)
-  const open = (store = pinia) => mount(Cell, { props: { noticeUserId: 41 }, global: { plugins: [store, createI18n({legacy:false,locale:'en',messages:{en}})] } })
+  const open = (store = pinia) => mount(Cell, { props: { noticeUserId: 41, showBadges: true }, global: { plugins: [store, createI18n({legacy:false,locale:'en',messages:{en}})] } })
   const first = open(), second = open()
   const badge = '[data-metric="cache"] [data-testid="new-feature-badge"]'
   expect(first.find('[data-metric="upstream"] [data-testid="new-feature-badge"]').exists()).toBe(false)

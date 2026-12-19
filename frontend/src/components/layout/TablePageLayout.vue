@@ -84,11 +84,16 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(th) {
-  @apply px-5 py-4 text-left text-sm font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
+  padding: var(--density-table-py, 0.5rem) var(--density-table-px, 0.75rem);
+  @apply text-left text-xs font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
 }
 
 .table-scroll-container :deep(td) {
-  @apply px-5 py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+  @apply text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+}
+
+.table-scroll-container :deep(td:not(.table-empty-cell)) {
+  padding: var(--density-table-py, 0.5rem) var(--density-table-px, 0.75rem);
 }
 
 /* 移动端：恢复正常滚动 */

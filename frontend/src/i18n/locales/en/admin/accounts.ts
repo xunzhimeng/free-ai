@@ -230,7 +230,18 @@ export default {
       crsBack: 'Back',
       editAccount: 'Edit Account',
       deleteAccount: 'Delete Account',
-      searchAccounts: 'Search accounts...',
+      searchAccounts: 'Search ID, name, email, URL, notes, proxy, group, error...',
+      resetFilters: 'Reset',
+      copyActions: {
+        section: 'Quick Copy',
+        id: 'Copy ID',
+        name: 'Copy Name',
+        email: 'Copy Email',
+        baseUrl: 'Copy Base URL',
+        summaryJson: 'Copy Config JSON',
+        copied: 'Copied',
+        copyFailed: 'Copy failed'
+      },
       notes: 'Notes',
       notesPlaceholder: 'Enter notes',
       notesHint: 'Notes are optional',
@@ -647,7 +658,7 @@ export default {
           lastError: 'Last balance query failed: {value}'
         }
       },
-      allPrivacyModes: 'All Privacy States',
+      allPrivacyModes: 'All Privacy',
       privacyUnset: 'Unset',
       privacyTrainingOff: 'Training data sharing disabled',
       privacyCfBlocked: 'Blocked by Cloudflare, training may still be on',

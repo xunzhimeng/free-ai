@@ -660,7 +660,7 @@ func runUpstreamToClient(
 		}
 		if len(bufferInitialRateLimits) > 0 && bufferInitialRateLimits[0] && msgType == coderws.MessageText &&
 			turnWroteDownstream != nil && !turnWroteDownstream.Load() &&
-			gjson.GetBytes(payload, "type").String() == "codex.rate_limits" &&
+			isBufferedInitialControlEvent(gjson.GetBytes(payload, "type").String()) &&
 			len(pendingRateLimits) < 16 && len(payload) <= 64*1024-pendingRateLimitBytes {
 			pendingRateLimits = append(pendingRateLimits, append([]byte(nil), payload...))
 			pendingRateLimitBytes += len(payload)
@@ -793,6 +793,10 @@ func runIdleWatchdog(
 			return
 		}
 	}
+}
+
+func isBufferedInitialControlEvent(eventType string) bool {
+	return eventType == "codex.rate_limits" || eventType == "response.metadata" || eventType == "codex.response.metadata"
 }
 
 func emitRelayTrace(onTrace func(event RelayTraceEvent), event RelayTraceEvent) {

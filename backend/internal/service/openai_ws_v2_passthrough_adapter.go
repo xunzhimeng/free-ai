@@ -1568,7 +1568,8 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		UpstreamConn:       relayUpstreamFrameConn,
 		FirstClientMessage: firstClientMessage,
 		Options: openaiwsv2.RelayOptions{
-			// Buffer leading codex.rate_limits control frames so an immediate
+			// Buffer leading control metadata frames (codex.rate_limits,
+			// response.metadata, codex.response.metadata) so an immediate
 			// pre-output error still qualifies for account failover.
 			BufferInitialRateLimits: true,
 			WriteTimeout:            s.openAIWSWriteTimeout(),

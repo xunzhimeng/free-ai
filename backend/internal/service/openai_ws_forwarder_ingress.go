@@ -2379,11 +2379,11 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			// Captured before this frame is written. The terminal handler below runs
 			// after the write, and the failure frame itself must not count as output.
 			turnOutputStarted := wroteDownstream
-			// Buffer leading codex.rate_limits metadata until the first non-control
-			// event (or error) arrives so an immediate quota/rate-limit error on a
-			// fresh turn does not falsely mark wroteDownstream=true and suppress
-			// account failover.
-			if !wroteDownstream && eventType == "codex.rate_limits" &&
+			// Buffer leading control metadata (codex.rate_limits, response.metadata,
+			// codex.response.metadata) until the first non-control event (or error)
+			// arrives so an immediate quota/rate-limit error on a fresh turn does not
+			// falsely mark wroteDownstream=true and suppress account failover.
+			if !wroteDownstream && isOpenAIWSSSEControlMetadata(eventType) &&
 				len(bufferedControlEvents) < openAIWSSSEMetadataMaxEvents && len(upstreamMessage) <= openAIWSSSEMetadataMaxBytes-bufferedControlBytes {
 				bufferedControlEvents = append(bufferedControlEvents, append([]byte(nil), upstreamMessage...))
 				bufferedControlBytes += len(upstreamMessage)

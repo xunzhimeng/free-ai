@@ -63,6 +63,7 @@ var headerOverrideBlockedNames = map[string]struct{}{
 	"x-claude-code-session-id": {},
 	"x-client-request-id":      {},
 	"x-grok-conv-id":           {},
+	"x-jx-client-tier":         {},
 }
 
 func isHeaderOverrideBlockedName(lowerName string) bool {
@@ -191,6 +192,9 @@ func (a *Account) ApplyHeaderOverridesWithContext(ctx context.Context, h http.He
 	if h == nil {
 		return
 	}
+	// Reserved internal coordination header: always strip every casing before
+	// checking account overrides; trusted relay builders recompute it afterward.
+	deleteOpenAIHeaderEqualFold(h, openAIClientTierHeader)
 	overrides := a.GetHeaderOverrides()
 	if len(overrides) == 0 {
 		return

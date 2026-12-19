@@ -327,6 +327,7 @@ func (s *OpenAIGatewayService) buildOpenAIAlphaSearchResponsesWebSearchRequest(c
 	enforceCodexIdentityHeadersWithUA(req.Header, s.codexIdentityOverrideUA(account))
 	applyOpenAIAPIKeyIdentityHeaders(req.Header, account, s.codexIdentityOverrideUA(account))
 	account.ApplyHeaderOverridesWithContext(req.Context(), req.Header)
+	deleteOpenAIHeaderEqualFold(req.Header, openAIClientTierHeader)
 	return req, nil
 }
 
@@ -469,6 +470,7 @@ func (s *OpenAIGatewayService) buildOpenAIAlphaSearchRequest(ctx context.Context
 
 	applyOpenAIAPIKeyIdentityHeaders(req.Header, account, s.codexIdentityOverrideUA(account))
 	account.ApplyHeaderOverridesWithContext(req.Context(), req.Header)
+	deleteOpenAIHeaderEqualFold(req.Header, openAIClientTierHeader)
 	stripOpenAIAlphaSearchResponsesHeaders(req.Header)
 	return req, nil
 }

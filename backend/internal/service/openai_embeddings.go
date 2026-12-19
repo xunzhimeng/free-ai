@@ -112,6 +112,7 @@ func (s *OpenAIGatewayService) ForwardEmbeddings(
 	// 账号级请求头覆写（仅 openai api_key 账号启用时生效）
 	applyOpenAIAPIKeyIdentityHeaders(upstreamReq.Header, account, s.codexIdentityOverrideUA(account))
 	account.ApplyHeaderOverridesWithContext(upstreamReq.Context(), upstreamReq.Header)
+	deleteOpenAIHeaderEqualFold(upstreamReq.Header, openAIClientTierHeader)
 
 	proxyURL := ""
 	if account.ProxyID != nil && account.Proxy != nil {

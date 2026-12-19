@@ -98,6 +98,7 @@ type openAIWSHandshakeCompatibilityKey struct {
 	// Fingerprint settings control generated identities, not whether an
 	// already sent identity can be silently replaced on a pooled socket.
 	apiKeySessionHeaders [6]string
+	clientTier           string
 	timezoneMode         string
 	timezoneHeaders      [3]string
 	anchorScope          string
@@ -2571,6 +2572,7 @@ func normalizeOpenAIWSHandshakeCompatibility(account *Account, headers http.Head
 		for i, name := range [...]string{"session-id", "session_id", "thread-id", "thread_id", "conversation_id", "conversation-id"} {
 			key.apiKeySessionHeaders[i] = normalizeOpenAIWSStableIdentityHeader(headers, name)
 		}
+		key.clientTier = strictestOpenAIClientTierHeaderValue(headers)
 	}
 	mode := activeCodexFingerprintMode(account)
 	if mode == codexFingerprintOff {

@@ -215,6 +215,7 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 	// 上报身份分桶（见 normalizeOpenAIWSHandshakeCompatibility）。
 	account.ApplyHeaderOverridesWithContext(withHeaderOverrideConnectionScope(ctx), headers)
 	setOpenAICodexRoutingHint(headers, account, routingModel, routingServiceTier)
+	applyOpenAIClientTierHeader(headers, c, account, s.cfg)
 	logOpenAIRoutingDiagnostics(
 		ctx,
 		account,

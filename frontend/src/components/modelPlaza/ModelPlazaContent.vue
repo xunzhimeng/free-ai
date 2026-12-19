@@ -49,7 +49,7 @@
         <!-- Row 1: Modality Tabs (left) | Currency Switcher + Rate Pill (right) -->
         <div
           v-if="hasVideoCatalog || response"
-          class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/[0.08] pb-2.5 dark:border-white/[0.18]"
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/[0.16] pb-2.5 dark:border-white/[0.18]"
         >
           <div
             v-if="hasVideoCatalog"
@@ -177,7 +177,7 @@
             v-if="showLlmSection && filteredGroups.length > 1"
             type="button"
             data-testid="plaza-toggle-all"
-            class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-900/10 bg-white/75 px-3 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] transition hover:border-indigo-500/35 hover:bg-white/95 dark:border-white/20 dark:bg-[#0D1322]/85 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:border-white/35 dark:hover:bg-[#131C31]"
+            class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-900/[0.22] bg-white/[0.88] px-3 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] [box-shadow:inset_0_1px_2px_rgba(15,23,42,0.05)] transition hover:border-primary-500/55 hover:bg-white dark:border-white/20 dark:bg-[#0D1322]/85 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:border-white/35 dark:hover:bg-[#131C31]"
             @click="toggleExpandAll"
           >
             {{ allGroupsExpanded ? t('modelPlaza.controls.collapseAll') : t('modelPlaza.controls.expandAll') }}
@@ -186,7 +186,7 @@
       </div>
 
       <!-- Clean Borderless Group Jump TOC Rail with Soft Fade Masks -->
-      <div v-if="showTocRail" class="relative flex items-center border-b border-slate-900/[0.08] pb-1.5 dark:border-white/[0.16]">
+      <div v-if="showTocRail" class="relative flex items-center border-b border-slate-900/[0.16] pb-1.5 dark:border-white/[0.16]">
         <div
           v-show="tocCanScrollLeft"
           class="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--v6-canvas,#ECEFF8)] to-transparent dark:from-[var(--v6-canvas,#161824)]"
@@ -196,7 +196,7 @@
           v-show="tocCanScrollLeft"
           type="button"
           data-testid="plaza-toc-scroll-left"
-          class="absolute left-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/10 bg-white/90 text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
+          class="absolute left-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white/90 text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
           aria-label="Scroll left"
           @click="scrollToc(-220)"
         >
@@ -216,7 +216,7 @@
             type="button"
             class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition"
             :class="activeTocKey === `group-${g.id}`
-              ? 'bg-white/90 font-semibold text-[color:var(--v6-ink,#0B1220)] shadow-[0_2px_8px_-2px_rgba(30,27,75,0.12)] dark:bg-white/[0.14] dark:text-white'
+              ? 'bg-white font-semibold text-primary-700 shadow-[0_2px_8px_-2px_rgba(37,99,235,0.24),0_0_0_1px_rgba(59,130,246,0.38)] dark:bg-primary-500/25 dark:text-white dark:shadow-[0_0_0_1px_rgba(96,165,250,0.48)]'
               : 'font-medium text-[color:var(--v6-ink-2,#263247)] hover:bg-white/70 hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:bg-white/[0.08] dark:hover:text-white'"
             @click="jumpToGroup(g.id)"
           >
@@ -244,7 +244,7 @@
           v-show="tocCanScrollRight"
           type="button"
           data-testid="plaza-toc-scroll-right"
-          class="absolute right-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/10 bg-white/90 text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
+          class="absolute right-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white/90 text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
           aria-label="Scroll right"
           @click="scrollToc(220)"
         >
@@ -266,7 +266,7 @@
         </div>
         <div
           v-else-if="!showVideoSection"
-          class="v6-pearl-panel rounded-[20px] border border-dashed border-slate-900/10 px-5 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+          class="v6-pearl-panel rounded-[20px] border border-dashed border-slate-900/[0.18] px-5 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           {{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}
         </div>
@@ -277,7 +277,7 @@
         v-if="showVideoSection && videoCatalog"
         id="plaza-video-anchor"
         class="scroll-mt-44 lg:scroll-mt-32"
-        :class="{ 'border-t border-slate-900/[0.08] pt-5 dark:border-white/[0.18]': showLlmSection && filteredGroups.length > 0 }"
+        :class="{ 'border-t border-slate-900/[0.16] pt-5 dark:border-white/[0.18]': showLlmSection && filteredGroups.length > 0 }"
       >
         <PlazaVideoSection
           :catalog="videoCatalog"
@@ -607,7 +607,7 @@ function jumpToVideo() {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.16),
     0 14px 34px -16px rgba(32, 28, 76, 0.16),
     0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
@@ -617,8 +617,8 @@ function jumpToVideo() {
   align-items: center;
   padding: 3px;
   border-radius: 13px;
-  background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.085);
+  background: rgba(15, 23, 42, 0.085);
+  border: 1px solid rgba(15, 23, 42, 0.17);
 }
 
 .v6-seg-btn {
@@ -632,21 +632,26 @@ function jumpToVideo() {
 }
 
 .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--v6-ink, #0b1220);
+  background: #ffffff;
+  color: rgb(var(--c-primary-700, 29 78 216));
   font-weight: 600;
-  box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 8px -2px rgb(var(--c-primary-600, 37 99 235) / 0.24), 0 0 0 1px rgb(var(--c-primary-500, 59 130 246) / 0.38);
 }
 
 .v6-search-ctrl {
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.88);
   font-size: 12px;
   color: var(--v6-ink, #0b1220);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.v6-search-ctrl:hover {
+  background: #ffffff;
+  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.55);
 }
 
 .v6-search-ctrl::placeholder {
@@ -654,9 +659,9 @@ function jumpToVideo() {
 }
 
 .v6-search-ctrl:focus {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(99, 102, 241, 0.55);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  background: #ffffff;
+  border-color: rgb(var(--c-primary-600, 37 99 235));
+  box-shadow: 0 0 0 3px rgb(var(--c-primary-500, 59 130 246) / 0.18);
 }
 
 .plaza-description {
@@ -702,8 +707,8 @@ function jumpToVideo() {
 }
 
 .dark .v6-plaza-content .v6-seg-track {
-  background: rgba(8, 13, 24, 0.72);
-  border-color: rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .dark .v6-plaza-content .v6-seg-btn {
@@ -711,9 +716,10 @@ function jumpToVideo() {
 }
 
 .dark .v6-plaza-content .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgb(var(--c-primary-500, 59 130 246) / 0.24);
   color: #ffffff;
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  font-weight: 600;
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.48), 0 0 0 1px rgb(var(--c-primary-400, 96 165 250) / 0.50);
 }
 
 .dark .v6-plaza-content .v6-search-ctrl {

@@ -87,7 +87,7 @@
       </div>
       <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
       <div class="card">
-        <div class="flex flex-wrap items-center rounded-t-2xl border-b border-slate-900/[0.07] bg-white/40 px-2 dark:border-white/[0.09] dark:bg-white/[0.03] sm:px-4">
+        <div class="flex flex-wrap items-center rounded-t-2xl border-b border-[color:var(--v6-line)] bg-white/40 px-2 dark:bg-white/[0.03] sm:px-4">
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
@@ -95,8 +95,8 @@
             data-testid="usage-detail-tab"
             class="-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors sm:px-4"
             :class="activeTab === tab.key
-              ? 'border-[#3730A3] text-[#0F172A] dark:border-[#C7D2FE] dark:text-white'
-              : 'border-transparent text-[#5B687E] hover:border-slate-900/[0.14] hover:text-[#0F172A] dark:text-[#A8B6CC] dark:hover:border-white/20 dark:hover:text-white'"
+              ? 'border-primary-600 bg-primary-500/[0.09] font-semibold text-primary-700 dark:border-primary-400 dark:bg-primary-400/[0.14] dark:text-white'
+              : 'border-transparent text-[color:var(--v6-ink-2)] hover:bg-slate-900/[0.04] hover:text-[color:var(--v6-ink)] dark:hover:bg-white/[0.06] dark:hover:text-white'"
             @click="switchTab(tab.key)"
           >
             <Icon :name="tab.icon" size="sm" />
@@ -104,7 +104,7 @@
           </button>
         </div>
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :notice-user-id="props.observerMode ? undefined : authStore.user?.id" class="relative z-20 border-b border-slate-900/[0.07] dark:border-white/[0.09]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
+        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :notice-user-id="props.observerMode ? undefined : authStore.user?.id" class="relative z-20 border-b border-[color:var(--v6-line)]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
             <div v-if="activeTab === 'usage' || activeTab === 'errors'" class="relative" ref="columnDropdownRef">
               <button

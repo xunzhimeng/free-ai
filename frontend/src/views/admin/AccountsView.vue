@@ -57,7 +57,7 @@
                 <div
                   v-if="showAutoRefreshDropdown"
                   data-testid="auto-refresh-menu"
-                  class="absolute left-0 top-full z-50 mt-1.5 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626] sm:left-auto sm:right-0"
+                  class="absolute left-0 top-full z-50 mt-1.5 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto rounded-xl border border-slate-900/[0.16] bg-[#FAFBFD]/[0.98] shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626] sm:left-auto sm:right-0"
                 >
                   <div class="p-2">
                     <button
@@ -127,7 +127,7 @@
                 <Teleport to="body">
                   <div
                     v-if="showAccountToolsDropdown"
-                    class="fixed z-[9999] origin-top-right overflow-hidden rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/95 shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626]"
+                    class="fixed z-[9999] origin-top-right overflow-hidden rounded-xl border border-slate-900/[0.16] bg-[#FAFBFD]/95 shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626]"
                     :style="accountToolsDropdownStyle"
                     @click.stop
                   >
@@ -559,7 +559,7 @@
                 v-if="authStore.isAdmin && row.type === 'gateway'"
                 type="button"
                 data-testid="gateway-sync-saved"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20"
                 :title="t(gatewayModelSyncIds.has(row.id) ? 'admin.accounts.syncUpstreamModelsLoading' : 'admin.accounts.syncUpstreamModels')"
                 :aria-label="t(gatewayModelSyncIds.has(row.id) ? 'admin.accounts.syncUpstreamModelsLoading' : 'admin.accounts.syncUpstreamModels')"
                 :disabled="gatewayModelSyncIds.has(row.id)"
@@ -571,7 +571,7 @@
                 v-if="canDuplicateAccount(row)"
                 type="button"
                 data-testid="account-quick-duplicate"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
                 :title="t('admin.accounts.duplicateAccount')"
                 :aria-label="t('admin.accounts.duplicateAccount')"
                 @click="handleDuplicateAccount(row)"
@@ -580,7 +580,7 @@
               </button>
               <button
                 type="button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors hover:border-indigo-500/35 hover:bg-white/95 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
                 @click="handleEdit(row)"
@@ -590,7 +590,7 @@
               </button>
               <button
                 type="button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
                 @click="handleDelete(row)"
@@ -600,7 +600,7 @@
               </button>
               <button
                 type="button"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors hover:border-indigo-500/35 hover:bg-white/95 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
                 :title="t('common.more')"
                 :aria-label="t('common.more')"
                 @click="openMenu(row, $event)"

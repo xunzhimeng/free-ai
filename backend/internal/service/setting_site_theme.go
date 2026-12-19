@@ -44,7 +44,7 @@ type SiteThemeSettings struct {
 // DefaultSiteThemeSettings matches the look the site shipped with before the
 // theme became configurable.
 func DefaultSiteThemeSettings() SiteThemeSettings {
-	return SiteThemeSettings{Primary: "teal", Neutral: "slate", Radius: 0.375, Font: "system", DefaultMode: "system"}
+	return SiteThemeSettings{Primary: "blue", Neutral: "slate", Radius: 0.5, Font: "system", DefaultMode: "light"}
 }
 
 // SiteThemePatch carries the fields of one update; nil leaves a field unchanged.

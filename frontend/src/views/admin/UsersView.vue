@@ -151,7 +151,7 @@
                 <!-- Dropdown menu -->
                 <div
                   v-if="showFilterDropdown"
-                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626] lg:left-auto lg:right-0"
+                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.16] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626] lg:left-auto lg:right-0"
                 >
                   <!-- Built-in filters -->
                   <button
@@ -207,7 +207,7 @@
                 <!-- Dropdown menu -->
                 <div
                   v-if="showColumnDropdown"
-                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626] lg:left-auto lg:right-0"
+                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.16] bg-[#FAFBFD]/[0.98] py-1 shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626] lg:left-auto lg:right-0"
                 >
                   <button
                     v-for="col in toggleableColumns"
@@ -376,7 +376,7 @@
                 <!-- 点击展开分组操作菜单 -->
                 <div
                   v-if="expandedGroupUserId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1.5 min-w-[160px] overflow-hidden rounded-lg border border-slate-900/[0.10] bg-[#FAFBFD]/95 py-1 text-xs shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626]"
+                  class="absolute left-0 top-full z-50 mt-1.5 min-w-[160px] overflow-hidden rounded-lg border border-slate-900/[0.16] bg-[#FAFBFD]/95 py-1 text-xs shadow-xl dark:border-white/[0.18] dark:bg-[#0F1626]"
                 >
                   <div class="border-b border-gray-100 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-slate-300">
                     {{ t('admin.users.clickToReplace') }}
@@ -527,7 +527,7 @@
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
                 <div
                   v-if="openUsageSortMenu === usageKey"
-                  class="absolute right-0 top-full z-50 mt-1 min-w-[120px] rounded-lg border border-slate-900/[0.10] bg-[#FAFBFD]/95 py-1 shadow-lg dark:border-white/[0.18] dark:bg-[#0F1626]"
+                  class="absolute right-0 top-full z-50 mt-1 min-w-[120px] rounded-lg border border-slate-900/[0.16] bg-[#FAFBFD]/95 py-1 shadow-lg dark:border-white/[0.18] dark:bg-[#0F1626]"
                 >
                   <button
                     v-for="metric in (['today', 'total'] as const)"
@@ -653,7 +653,7 @@
                 @click="handleEdit(row)"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors hover:border-indigo-500/35 hover:bg-white/95 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t('common.edit') }}</span>
@@ -667,7 +667,7 @@
                 :title="row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')"
                 :aria-label="row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')"
                 :class="[
-                  'inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
+                  'inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
                   row.status === 'active'
                     ? 'hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
                     : 'hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
@@ -684,8 +684,8 @@
                 @click="openActionMenu(row, $event)"
                 :title="t('common.more')"
                 :aria-label="t('common.more')"
-                class="action-menu-trigger inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.11] bg-white/75 text-slate-700 transition-colors hover:border-indigo-500/35 hover:bg-white/95 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
-                :class="{ 'border-indigo-500/35 bg-white/95 text-slate-950 dark:border-white/40 dark:bg-white/15 dark:text-white': activeMenuId === row.id }"
+                class="action-menu-trigger inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                :class="{ 'border-primary-500/50 bg-white text-slate-950 dark:border-white/40 dark:bg-white/15 dark:text-white': activeMenuId === row.id }"
               >
                 <Icon name="more" size="sm" />
                 <span class="sr-only">{{ t('common.more') }}</span>
@@ -725,7 +725,7 @@
     <Teleport to="body">
       <div
         v-if="activeMenuId !== null && menuPosition"
-        class="action-menu-content fixed z-[9999] w-48 overflow-hidden rounded-xl border border-slate-900/[0.10] bg-[#FAFBFD]/95 shadow-lg dark:border-white/[0.20] dark:bg-[#0F1626]"
+        class="action-menu-content fixed z-[9999] w-48 overflow-hidden rounded-xl border border-slate-900/[0.16] bg-[#FAFBFD]/95 shadow-lg dark:border-white/[0.20] dark:bg-[#0F1626]"
         :style="{ top: menuPosition.top + 'px', left: menuPosition.left + 'px' }"
       >
         <div class="py-1">

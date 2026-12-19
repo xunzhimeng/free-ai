@@ -178,7 +178,7 @@
         </div>
       </div>
 
-      <div ref="tabBar" class="flex scroll-mt-20 flex-wrap gap-2 border-b border-slate-200 dark:border-dark-700">
+      <div ref="tabBar" class="tabs inline-flex w-fit max-w-full scroll-mt-20 flex-wrap items-center">
         <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
           {{ t('usage.tabs.usage') }}
         </button>

@@ -54,7 +54,7 @@ func (r *siteThemeRepoStub) SetMultiple(_ context.Context, updates map[string]st
 func siteThemePtr[T any](v T) *T { return &v }
 
 func TestDefaultSiteThemeSettingsMatchShippedLook(t *testing.T) {
-	require.Equal(t, SiteThemeSettings{Primary: "teal", Neutral: "slate", Radius: 0.375, Font: "system", DefaultMode: "system"}, DefaultSiteThemeSettings())
+	require.Equal(t, SiteThemeSettings{Primary: "blue", Neutral: "slate", Radius: 0.5, Font: "system", DefaultMode: "light"}, DefaultSiteThemeSettings())
 }
 
 func TestValidateSiteThemePatchAcceptsEveryAllowlistedValue(t *testing.T) {
@@ -118,7 +118,7 @@ func TestParseSiteThemeSettingsFallsBackPerField(t *testing.T) {
 	})
 	require.Equal(t, SiteThemeSettings{Primary: "sakura", Neutral: "slate", Radius: 0, Font: "system", DefaultMode: "dark"}, got)
 	for _, raw := range []string{"", "0.3", "1", "NaN", "abc", "0.375rem"} {
-		require.Equal(t, 0.375, parseSiteThemeSettings(map[string]string{SettingKeyThemeRadius: raw}).Radius, raw)
+		require.Equal(t, 0.5, parseSiteThemeSettings(map[string]string{SettingKeyThemeRadius: raw}).Radius, raw)
 	}
 	negativeZero := parseSiteThemeSettings(map[string]string{SettingKeyThemeRadius: "-0"}).Radius
 	require.False(t, math.Signbit(negativeZero))
@@ -133,7 +133,7 @@ func TestUpdateSiteThemeWritesOnlyPatchedKeys(t *testing.T) {
 	got, err := svc.UpdateSiteTheme(context.Background(), SiteThemePatch{Neutral: siteThemePtr("zinc"), Radius: siteThemePtr(math.Copysign(0, -1))})
 	require.NoError(t, err)
 	require.Equal(t, []map[string]string{{SettingKeyThemeNeutral: "zinc", SettingKeyThemeRadius: "0"}}, repo.writes)
-	require.Equal(t, SiteThemeSettings{Primary: "green", Neutral: "zinc", Radius: 0, Font: "inter", DefaultMode: "system"}, got)
+	require.Equal(t, SiteThemeSettings{Primary: "green", Neutral: "zinc", Radius: 0, Font: "inter", DefaultMode: "light"}, got)
 	require.Equal(t, 1, updates)
 }
 
@@ -174,7 +174,7 @@ func TestPublicSettingsExposeSiteTheme(t *testing.T) {
 	svc := NewSettingService(repo, &config.Config{})
 	settings, err := svc.GetPublicSettings(context.Background())
 	require.NoError(t, err)
-	want := SiteThemeSettings{Primary: "teal", Neutral: "stone", Radius: 0.5, Font: "system", DefaultMode: "system"}
+	want := SiteThemeSettings{Primary: "teal", Neutral: "stone", Radius: 0.5, Font: "system", DefaultMode: "light"}
 	require.Equal(t, want, settings.SiteTheme)
 
 	injected, err := svc.GetPublicSettingsForInjection(context.Background())
@@ -187,5 +187,5 @@ func TestPublicSettingsExposeSiteTheme(t *testing.T) {
 	require.Equal(t, "stone", payload["theme_neutral"])
 	require.Equal(t, 0.5, payload["theme_radius"])
 	require.Equal(t, "system", payload["theme_font"])
-	require.Equal(t, "system", payload["theme_default_mode"])
+	require.Equal(t, "light", payload["theme_default_mode"])
 }

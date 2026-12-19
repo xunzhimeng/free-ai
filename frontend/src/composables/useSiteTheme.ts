@@ -38,11 +38,11 @@ export interface SiteThemeSettings {
 }
 
 export const DEFAULT_SITE_THEME: Readonly<SiteThemeSettings> = Object.freeze({
-  theme_primary: 'teal',
+  theme_primary: 'blue',
   theme_neutral: 'slate',
-  theme_radius: 0.375,
+  theme_radius: 0.5,
   theme_font: 'system',
-  theme_default_mode: 'system'
+  theme_default_mode: 'light'
 })
 
 // Same fallbacks as tailwind.config.js: keep system-ui first (useSiteTheme.spec.ts:79) followed by native SF Pro / PingFang SC / Microsoft YaHei.

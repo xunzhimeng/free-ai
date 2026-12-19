@@ -133,7 +133,7 @@
 
         <div
           v-if="!group.items.length"
-          class="v6-pearl-panel rounded-2xl border border-dashed border-slate-900/10 px-4 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
+          class="v6-pearl-panel rounded-2xl border border-dashed border-slate-900/[0.18] px-4 py-10 text-center text-sm text-[color:var(--v6-ink-3,#475569)] dark:border-white/20 dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
           {{ t('pelicanShowcase.groupEmpty') }}
         </div>
@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.16),
     0 14px 34px -16px rgba(32, 28, 76, 0.16),
     0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
@@ -435,8 +435,8 @@ onBeforeUnmount(() => {
   gap: 2px;
   padding: 3px;
   border-radius: 13px;
-  background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.085);
+  background: rgba(15, 23, 42, 0.085);
+  border: 1px solid rgba(15, 23, 42, 0.17);
 }
 
 .v6-seg-btn {
@@ -454,23 +454,23 @@ onBeforeUnmount(() => {
 }
 
 .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--v6-ink, #0b1220);
+  background: #ffffff;
+  color: rgb(var(--c-primary-700, 29 78 216));
   font-weight: 600;
-  box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 8px -2px rgb(var(--c-primary-600, 37 99 235) / 0.24), 0 0 0 1px rgb(var(--c-primary-500, 59 130 246) / 0.38);
 }
 </style>
 
 <style>
 .v6-pelican-view [data-testid='pelican-showcase-card'] {
-  border-color: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.16);
   background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%));
   backdrop-filter: blur(18px) saturate(180%);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.16),
     0 14px 34px -16px rgba(32, 28, 76, 0.16),
     0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }
@@ -502,8 +502,8 @@ onBeforeUnmount(() => {
 }
 
 .dark .v6-pelican-view .v6-seg-track {
-  background: rgba(8, 13, 24, 0.72);
-  border-color: rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .dark .v6-pelican-view .v6-seg-btn {
@@ -511,8 +511,9 @@ onBeforeUnmount(() => {
 }
 
 .dark .v6-pelican-view .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgb(var(--c-primary-500, 59 130 246) / 0.24);
   color: #ffffff;
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  font-weight: 600;
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.48), 0 0 0 1px rgb(var(--c-primary-400, 96 165 250) / 0.50);
 }
 </style>

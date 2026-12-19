@@ -1057,7 +1057,7 @@ defineExpose({
 }
 
 .table-body tr.data-row td {
-  border-bottom: 1px solid var(--v6-tbl-row-line, rgba(15, 23, 42, 0.06));
+  border-bottom: 1px solid var(--v6-tbl-row-line, rgba(15, 23, 42, 0.13));
 }
 
 /* 所有表头单元格固定在顶部（100% 不透明背景，杜绝粘性列名称/操作穿透） */
@@ -1068,7 +1068,7 @@ defineExpose({
   background-color: var(--v6-sticky-head-bg, #ECEFF9);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-bottom: 1px solid var(--v6-tbl-head-line, rgba(15, 23, 42, 0.09));
+  border-bottom: 1px solid var(--v6-tbl-head-line, rgba(15, 23, 42, 0.18));
 }
 
 .dark .sticky-header-cell {

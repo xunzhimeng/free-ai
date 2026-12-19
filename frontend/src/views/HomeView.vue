@@ -99,7 +99,7 @@
     <div class="v6-silk-bg z-0" aria-hidden="true"></div>
 
     <!-- Floating Frosted Pearl Header -->
-    <header class="sticky top-0 z-20 border-b border-slate-900/[0.08] bg-[rgba(255,255,255,0.68)] px-4 backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.18] dark:bg-[rgba(15,22,36,0.76)] sm:px-6">
+    <header class="sticky top-0 z-20 border-b border-slate-900/[0.16] bg-[rgba(255,255,255,0.68)] px-4 backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.18] dark:bg-[rgba(15,22,36,0.76)] sm:px-6">
       <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
         <!-- Brand: 光翼 SVG mark (or custom siteLogo) -->
         <div class="flex min-w-0 items-center gap-2.5">
@@ -175,7 +175,7 @@
           <div class="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <!-- Left: Editorial Headline & Glossy Obsidian / Frosted CTAs -->
             <div class="min-w-0 space-y-5 text-center lg:col-span-7 lg:text-left">
-              <div class="inline-flex items-center gap-2 rounded-full border border-slate-900/[0.09] bg-white/75 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] shadow-[inset_0_1px_0_rgba(255,255,255,0.94)] dark:border-white/20 dark:bg-[#0D1322]/80 dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
+              <div class="inline-flex items-center gap-2 rounded-full border border-slate-900/[0.16] bg-white/75 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] shadow-[inset_0_1px_0_rgba(255,255,255,0.94)] dark:border-white/20 dark:bg-[#0D1322]/80 dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
                 <span class="h-[7px] w-[7px] rounded-full bg-indigo-600 dark:bg-indigo-300" aria-hidden="true"></span>
                 <span>{{ t('home.dualBadge') }}</span>
               </div>
@@ -533,7 +533,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 border-t border-slate-900/[0.08] px-6 py-7 dark:border-white/[0.18]">
+    <footer class="relative z-10 border-t border-slate-900/[0.16] px-6 py-7 dark:border-white/[0.18]">
       <div
         class="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 text-center sm:flex-row sm:text-left"
       >
@@ -739,7 +739,7 @@ onUnmounted(() => {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.16),
     0 14px 34px -16px rgba(32, 28, 76, 0.16),
     0 2px 6px -1px rgba(15, 23, 42, 0.045);
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
@@ -762,8 +762,8 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.10);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.22);
   color: var(--v6-ink, #0b1220);
   border-radius: 12px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
@@ -771,8 +771,8 @@ onUnmounted(() => {
 }
 
 .v6-btn-soft:hover {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(67, 56, 202, 0.34);
+  background: #ffffff;
+  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.55);
 }
 
 .v6-seg-track {
@@ -780,8 +780,8 @@ onUnmounted(() => {
   align-items: center;
   padding: 3px;
   border-radius: 13px;
-  background: rgba(15, 23, 42, 0.048);
-  border: 1px solid rgba(15, 23, 42, 0.085);
+  background: rgba(15, 23, 42, 0.085);
+  border: 1px solid rgba(15, 23, 42, 0.17);
 }
 
 .v6-seg-btn {
@@ -795,10 +795,10 @@ onUnmounted(() => {
 }
 
 .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--v6-ink, #0b1220);
+  background: #ffffff;
+  color: rgb(var(--c-primary-700, 29 78 216));
   font-weight: 600;
-  box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 8px -2px rgb(var(--c-primary-600, 37 99 235) / 0.24), 0 0 0 1px rgb(var(--c-primary-500, 59 130 246) / 0.38);
 }
 
 .v6-wing-bob {
@@ -859,8 +859,8 @@ onUnmounted(() => {
 }
 
 .dark .v6-home .v6-seg-track {
-  background: rgba(8, 13, 24, 0.72);
-  border-color: rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .dark .v6-home .v6-seg-btn {
@@ -868,8 +868,9 @@ onUnmounted(() => {
 }
 
 .dark .v6-home .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgb(var(--c-primary-500, 59 130 246) / 0.24);
   color: #ffffff;
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  font-weight: 600;
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.48), 0 0 0 1px rgb(var(--c-primary-400, 96 165 250) / 0.50);
 }
 </style>

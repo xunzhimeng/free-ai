@@ -4,7 +4,7 @@
     class="v6-group-card relative scroll-mt-44 lg:scroll-mt-32 overflow-hidden rounded-[20px]"
   >
     <!-- Collapsible Group Header -->
-    <header :class="{ 'border-b border-slate-900/[0.08] dark:border-white/[0.18]': isExpanded }">
+    <header :class="{ 'border-b border-slate-900/[0.16] dark:border-white/[0.18]': isExpanded }">
       <button
         type="button"
         class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/45 dark:hover:bg-white/[0.04] sm:px-5"
@@ -194,7 +194,7 @@ const longContextNote = computed(() => {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
-    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.16),
     0 14px 34px -16px rgba(32, 28, 76, 0.16),
     0 2px 6px -1px rgba(15, 23, 42, 0.045);
 }

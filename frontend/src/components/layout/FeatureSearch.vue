@@ -1,8 +1,8 @@
 <template>
-  <div class="px-3 pb-2">
+  <div class="px-3 pb-2 pt-3">
     <button
       type="button"
-      class="flex h-10 w-full items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500 transition-colors hover:border-primary-300 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-dark-600 dark:bg-dark-800 dark:text-dark-300 dark:hover:text-primary-400"
+      class="flex h-10 w-full items-center gap-2 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-3 text-sm text-[color:var(--v6-ink-2)] [box-shadow:inset_0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:border-primary-500/60 hover:bg-[var(--v6-ctrl-hover)] hover:text-[color:var(--v6-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-white/[0.22] dark:bg-white/[0.08] dark:text-slate-200 dark:hover:text-white"
       :class="{ 'justify-center px-0': collapsed }"
       :title="`${t('common.featureSearch.title')} (${shortcut})`"
       :aria-label="t('common.featureSearch.title')"
@@ -13,7 +13,7 @@
       <Icon name="search" size="md" class="shrink-0" aria-hidden="true" />
       <template v-if="!collapsed">
         <span class="flex-1 text-left">{{ t('common.featureSearch.title') }}</span>
-        <kbd class="whitespace-nowrap rounded border border-gray-200 px-1 text-xs dark:border-dark-600">{{ shortcut }}</kbd>
+        <kbd class="whitespace-nowrap rounded border border-[color:var(--v6-ctrl-border)] bg-slate-900/[0.04] px-1 text-xs text-[color:var(--v6-ink-2)] dark:border-white/[0.20] dark:bg-white/[0.08] dark:text-slate-200">{{ shortcut }}</kbd>
       </template>
     </button>
   </div>

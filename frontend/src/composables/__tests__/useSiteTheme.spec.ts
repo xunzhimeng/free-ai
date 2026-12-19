@@ -57,8 +57,8 @@ describe('useSiteTheme', () => {
     document.getElementById(SITE_THEME_STYLE_ID)?.remove()
   })
 
-  it('defaults to teal and supplies surfaces, controls and chart colors in both modes', () => {
-    expect(DEFAULT_SITE_THEME.theme_primary).toBe('teal')
+  it('defaults to blue and supplies surfaces, controls and chart colors in both modes', () => {
+    expect(DEFAULT_SITE_THEME.theme_primary).toBe('blue')
     for (const preset of THEME_PRESETS) {
       const out = buildSiteThemeCss(presetTheme(preset.id, { ...DEFAULT_SITE_THEME }))
       const primary = preset.primary === 'black' ? preset.neutral : preset.primary
@@ -79,7 +79,7 @@ describe('useSiteTheme', () => {
     expect(css()).toContain("--font-sans:'Inter', system-ui")
     expectNoFontDownload(css())
     applySiteTheme(DEFAULT_SITE_THEME)
-    expect(css()).toContain('--ui-radius:0.375rem;')
+    expect(css()).toContain('--ui-radius:0.5rem;')
     expect(css()).not.toContain("--font-sans:'Inter'")
     expect(document.querySelectorAll(`#${SITE_THEME_STYLE_ID}`)).toHaveLength(1)
   })
@@ -119,7 +119,7 @@ describe('useSiteTheme', () => {
       theme_default_mode: 'dark;color:red'
     }
     expect(normalizeSiteTheme(hostile)).toEqual(DEFAULT_SITE_THEME)
-    expect(normalizeSiteTheme({ theme_radius: 99 }).theme_radius).toBe(0.375)
+    expect(normalizeSiteTheme({ theme_radius: 99 }).theme_radius).toBe(0.5)
     expect(normalizeSiteTheme(null)).toEqual(DEFAULT_SITE_THEME)
     expect(normalizeSiteTheme('green')).toEqual(DEFAULT_SITE_THEME)
     applySiteTheme(hostile)
@@ -212,13 +212,13 @@ describe('useSiteTheme', () => {
 
     setGlassPreference('subtle')
     setDensityPreference('compact')
-    setRadiusPreference(0.5)
+    setRadiusPreference(0.25)
     expect(document.documentElement.dataset.glass).toBe('subtle')
     expect(document.documentElement.dataset.density).toBe('compact')
-    expect(css()).toContain('--ui-radius:0.5rem;')
+    expect(css()).toContain('--ui-radius:0.25rem;')
     expect(state.glassIntensity.value).toBe('subtle')
     expect(state.density.value).toBe('compact')
-    expect(state.radius.value).toBe(0.5)
+    expect(state.radius.value).toBe(0.25)
 
     localStorage.setItem('site-theme-glass', 'off')
     window.dispatchEvent(new StorageEvent('storage', { key: 'site-theme-glass' }))
@@ -238,6 +238,6 @@ describe('useSiteTheme', () => {
     expect(localStorage.getItem('site-theme-glass')).toBeNull()
     expect(localStorage.getItem('site-theme-density')).toBeNull()
     expect(localStorage.getItem('site-theme-radius')).toBeNull()
-    expect(css()).toContain('--ui-radius:0.375rem;')
+    expect(css()).toContain('--ui-radius:0.5rem;')
   })
 })

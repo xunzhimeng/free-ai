@@ -423,25 +423,25 @@ onUnmounted(() => {
 .date-picker-trigger {
   @apply flex items-center gap-2;
   @apply rounded-xl px-3 py-2 text-sm;
-  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.72));
-  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.11));
+  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.88));
+  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.22));
   color: var(--v6-ink, #0B1220);
-  box-shadow: inset 0 1px 0 var(--v6-ctrl-spec, rgba(255, 255, 255, 0.88));
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.72);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
   @apply focus:outline-none;
   @apply cursor-pointer;
 }
 
 .date-picker-trigger:hover {
-  background: var(--v6-ctrl-hover, rgba(255, 255, 255, 0.92));
-  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.40);
+  background: var(--v6-ctrl-hover, #FFFFFF);
+  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.55);
 }
 
 .date-picker-trigger:focus,
 .date-picker-trigger-open {
-  background: var(--v6-ctrl-hover, rgba(255, 255, 255, 0.92));
-  border-color: rgba(var(--v6-m1, 99, 102, 241), 0.65);
-  box-shadow: 0 0 0 3px rgba(var(--v6-m1, 99, 102, 241), 0.18);
+  background: var(--v6-ctrl-hover, #FFFFFF);
+  border-color: rgb(var(--c-primary-600, 37 99 235));
+  box-shadow: 0 0 0 3px rgb(var(--c-primary-500, 59 130 246) / 0.18);
 }
 
 .date-picker-icon,
@@ -460,7 +460,7 @@ onUnmounted(() => {
   border-radius: 16px;
   overflow: hidden;
   background: #FAFBFD;
-  border: 1px solid rgba(15, 23, 42, 0.10);
+  border: 1px solid rgba(15, 23, 42, 0.16);
   color: var(--v6-ink, #0B1220);
   box-shadow: 0 18px 44px -12px rgba(32, 28, 76, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   pointer-events: auto;
@@ -506,7 +506,7 @@ onUnmounted(() => {
 }
 
 .date-picker-dropdown-portal .date-picker-divider {
-  border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.085));
+  border-top: 1px solid var(--v6-line, rgba(15, 23, 42, 0.17));
 }
 
 .date-picker-dropdown-portal .date-picker-custom {
@@ -524,8 +524,8 @@ onUnmounted(() => {
 
 .date-picker-dropdown-portal .date-picker-input {
   @apply w-full rounded-lg px-2 py-1.5 text-sm focus:outline-none;
-  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.72));
-  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.11));
+  background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.88));
+  border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.22));
   color: var(--v6-ink, #0B1220);
 }
 

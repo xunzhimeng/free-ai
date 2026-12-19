@@ -66,78 +66,84 @@
           </div>
         </fieldset>
 
-        <fieldset class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
-          <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '光晕氛围' : 'Silk mood' }}</legend>
-          <div class="grid grid-cols-3 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
-            <label
-              v-for="item in THEME_MOODS"
-              :key="item.id"
-              class="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
-              :class="mood === item.id
-                ? 'v6-nav-active-pill'
-                : 'text-[color:var(--v6-ink-2)] hover:text-[color:var(--v6-ink)]'"
-            >
-              <input type="radio" name="customer-mood" class="sr-only" :value="item.id" :checked="mood === item.id" @change="setMood(item.id)">
-              <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: moodSwatch(item.id) }" aria-hidden="true" />
-              {{ zh ? item.zh : item.en }}
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
-          <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
-          <div class="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
-            <label
-              class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
-              :class="override === null
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
-            >
-              <input type="radio" name="customer-mode" class="sr-only" :checked="override === null" @change="setPreference(null)">
-              {{ zh ? '默认' : 'Site' }}
-            </label>
-            <label
-              v-for="mode in modes"
-              :key="mode.id"
-              class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
-              :class="override === mode.id
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
-            >
-              <input type="radio" name="customer-mode" class="sr-only" :checked="override === mode.id" @change="setPreference(mode.id)">
-              {{ zh ? mode.zh : mode.en }}
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset class="mt-3.5 border-t border-slate-200 pt-3 dark:border-white/10">
-          <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '玻璃质感' : 'Glass surface' }}</legend>
-          <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
-            <label
-              v-for="option in glassOptions"
-              :key="option.id"
-              class="flex cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
-              :class="glassIntensity === option.id
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
-            >
-              <input type="radio" name="customer-glass" class="sr-only" :value="option.id" :checked="glassIntensity === option.id" @change="setGlassIntensity(option.id)">
-              {{ zh ? option.zh : option.en }}
-            </label>
-          </div>
-        </fieldset>
-
-        <div class="mt-3.5 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
+        <div class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
           <fieldset>
-            <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '信息密度' : 'Density' }}</legend>
-            <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
+            <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '光晕氛围' : 'Silk mood' }}</legend>
+            <div class="grid grid-cols-3 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
+              <label
+                v-for="item in THEME_MOODS"
+                :key="item.id"
+                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+                :class="mood === item.id
+                  ? 'v6-nav-active-pill'
+                  : 'text-[color:var(--v6-ink-2)] hover:bg-white/60 hover:text-[color:var(--v6-ink)] dark:hover:bg-white/10'"
+              >
+                <input type="radio" name="customer-mood" class="sr-only" :value="item.id" :checked="mood === item.id" @change="setMood(item.id)">
+                <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: moodSwatch(item.id) }" aria-hidden="true" />
+                {{ zh ? item.zh : item.en }}
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
+          <fieldset>
+            <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
+            <div class="grid grid-cols-4 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
+              <label
+                class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+                :class="override === null
+                  ? 'v6-nav-active-pill'
+                  : 'text-[color:var(--v6-ink-2)] hover:bg-white/60 hover:text-[color:var(--v6-ink)] dark:hover:bg-white/10'"
+              >
+                <input type="radio" name="customer-mode" class="sr-only" :checked="override === null" @change="setPreference(null)">
+                {{ zh ? '默认' : 'Site' }}
+              </label>
+              <label
+                v-for="mode in modes"
+                :key="mode.id"
+                class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+                :class="override === mode.id
+                  ? 'v6-nav-active-pill'
+                  : 'text-[color:var(--v6-ink-2)] hover:bg-white/60 hover:text-[color:var(--v6-ink)] dark:hover:bg-white/10'"
+              >
+                <input type="radio" name="customer-mode" class="sr-only" :checked="override === mode.id" @change="setPreference(mode.id)">
+                {{ zh ? mode.zh : mode.en }}
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
+          <fieldset>
+            <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '玻璃质感' : 'Glass surface' }}</legend>
+            <div class="grid grid-cols-3 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
+              <label
+                v-for="option in glassOptions"
+                :key="option.id"
+                class="flex cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+                :class="glassIntensity === option.id
+                  ? 'v6-nav-active-pill'
+                  : 'text-[color:var(--v6-ink-2)] hover:bg-white/60 hover:text-[color:var(--v6-ink)] dark:hover:bg-white/10'"
+              >
+                <input type="radio" name="customer-glass" class="sr-only" :value="option.id" :checked="glassIntensity === option.id" @change="setGlassIntensity(option.id)">
+                {{ zh ? option.zh : option.en }}
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="mt-3.5 grid grid-cols-2 gap-3 border-t border-[color:var(--v6-line)] pt-3">
+          <fieldset>
+            <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '信息密度' : 'Density' }}</legend>
+            <div class="grid grid-cols-2 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
               <label
                 v-for="option in densityOptions"
                 :key="option.id"
                 class="flex cursor-pointer items-center justify-center rounded-lg px-1 py-1 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
                 :class="density === option.id
-                  ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+                  ? 'v6-nav-active-pill'
+                  : 'text-[color:var(--v6-ink-2)] hover:bg-white/60 hover:text-[color:var(--v6-ink)] dark:hover:bg-white/10'"
               >
                 <input type="radio" name="customer-density" class="sr-only" :value="option.id" :checked="density === option.id" @change="setDensity(option.id)">
                 {{ zh ? option.zh : option.en }}
@@ -146,15 +152,15 @@
           </fieldset>
 
           <fieldset>
-            <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '圆角' : 'Radius' }}</legend>
-            <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
+            <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '圆角' : 'Radius' }}</legend>
+            <div class="grid grid-cols-3 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
               <label
                 v-for="option in radiusOptions"
                 :key="option.id"
                 class="flex cursor-pointer items-center justify-center rounded-lg px-1 py-1 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
                 :class="radius === option.id
-                  ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'"
+                  ? 'v6-nav-active-pill'
+                  : 'text-[color:var(--v6-ink-2)] hover:bg-white/60 hover:text-[color:var(--v6-ink)] dark:hover:bg-white/10'"
               >
                 <input type="radio" name="customer-radius" class="sr-only" :value="String(option.id)" :checked="radius === option.id" @change="setRadius(option.id)">
                 {{ zh ? option.zh : option.en }}

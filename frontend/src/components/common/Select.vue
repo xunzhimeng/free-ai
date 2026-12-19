@@ -568,22 +568,26 @@ onUnmounted(() => {
   background: var(--v6-ctrl-bg);
   border: 1px solid var(--v6-ctrl-border);
   color: var(--v6-ink);
-  box-shadow: inset 0 1px 0 var(--v6-ctrl-spec);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.72);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
   @apply focus:outline-none;
   @apply cursor-pointer;
 }
 
+.dark .select-trigger {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
 .select-trigger:hover:not(:disabled) {
   background: var(--v6-ctrl-hover);
-  border-color: rgba(var(--v6-m1), 0.40);
+  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.55);
 }
 
 .select-trigger:focus,
 .select-trigger-open {
   background: var(--v6-ctrl-hover);
-  border-color: rgba(var(--v6-m1), 0.65);
-  box-shadow: 0 0 0 3px rgba(var(--v6-m1), 0.18);
+  border-color: rgb(var(--c-primary-600, 37 99 235));
+  box-shadow: 0 0 0 3px rgb(var(--c-primary-500, 59 130 246) / 0.18);
 }
 
 .select-trigger-error {
@@ -619,7 +623,7 @@ onUnmounted(() => {
   @apply w-max min-w-[200px];
   @apply rounded-2xl overflow-hidden;
   background-color: #FAFBFD;
-  border: 1px solid rgba(15, 23, 42, 0.10);
+  border: 1px solid rgba(15, 23, 42, 0.16);
   box-shadow: 0 18px 42px -12px rgba(32, 28, 76, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   pointer-events: auto !important;
 }

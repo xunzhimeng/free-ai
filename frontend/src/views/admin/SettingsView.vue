@@ -14520,11 +14520,17 @@ h2[id^="settings-section-"]:target {
 
 /* ============ 系统设置 Tab 导航 ============ */
 .settings-tabs-shell {
-  @apply sticky z-20 -mx-1 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
+  @apply sticky z-20 -mx-1 rounded-2xl border border-slate-900/[0.17] bg-white/[0.82] p-1.5 backdrop-blur-xl;
   top: 4.75rem;
   box-shadow:
     0 12px 28px rgb(15 23 42 / 0.07),
     0 1px 0 rgb(255 255 255 / 0.9) inset;
+}
+
+@media (min-width: 1024px) {
+  .settings-tabs-shell {
+    top: 0;
+  }
 }
 
 .settings-tabs-scroll {
@@ -14571,7 +14577,7 @@ h2[id^="settings-section-"]:target {
 }
 
 .settings-tab-active {
-  @apply border-primary-200/80 bg-white text-primary-700 shadow-sm dark:border-primary-400/30 dark:bg-dark-700/95 dark:text-primary-200;
+  @apply border-primary-500/45 bg-primary-500/[0.10] font-semibold text-primary-700 shadow-sm dark:border-primary-400/50 dark:bg-primary-400/[0.18] dark:text-white;
   box-shadow:
     0 8px 18px rgb(15 23 42 / 0.08),
     0 1px 0 rgb(255 255 255 / 0.92) inset;
@@ -14586,10 +14592,10 @@ h2[id^="settings-section-"]:target {
   right: 0.75rem;
   bottom: 0.25rem;
   left: 0.75rem;
-  height: 2px;
+  height: 3px;
   border-radius: 9999px;
   content: "";
-  background: linear-gradient(90deg, #14b8a6, #0ea5e9);
+  background: linear-gradient(90deg, rgb(var(--c-primary-600, 37 99 235)), rgb(var(--c-primary-400, 96 165 250)));
 }
 
 .settings-tab-icon {

@@ -141,8 +141,8 @@ function rateEnabled(r: number): boolean {
   appearance: none;
   -webkit-appearance: none;
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  background-color: rgba(255, 255, 255, 0.88);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
@@ -151,20 +151,20 @@ function rateEnabled(r: number): boolean {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--v6-ink, #0b1220);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .v6-select:hover {
-  background-color: rgba(255, 255, 255, 0.94);
-  border-color: rgba(67, 56, 202, 0.34);
+  background-color: #ffffff;
+  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.55);
 }
 
 .v6-select:focus {
-  background-color: rgba(255, 255, 255, 0.94);
-  border-color: rgba(99, 102, 241, 0.55);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  background-color: #ffffff;
+  border-color: rgb(var(--c-primary-600, 37 99 235));
+  box-shadow: 0 0 0 3px rgb(var(--c-primary-500, 59 130 246) / 0.18);
 }
 
 .v6-select option {

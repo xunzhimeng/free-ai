@@ -2081,10 +2081,10 @@ onUnmounted(() => {
 }
 
 .channel-tab-active {
-  @apply border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400;
+  @apply rounded-t-lg border-b-[2.5px] border-primary-600 bg-primary-500/[0.09] font-semibold text-primary-700 dark:border-primary-400 dark:bg-primary-400/[0.14] dark:text-primary-200;
 }
 
 .channel-tab-inactive {
-  @apply border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300;
+  @apply border-transparent text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white;
 }
 </style>

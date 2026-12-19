@@ -1028,7 +1028,7 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: var(--v6-sticky-head-bg, #F1F5F9);
+  background-color: var(--v6-sticky-head-bg, #E7ECF4);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -1045,19 +1045,19 @@ defineExpose({
 
 /* 高分辨度斑马纹行与悬停高亮 */
 .table-body tr.data-row:not(.row-selected) {
-  background-color: var(--v6-tbl-row-bg, #FFFFFF);
+  background-color: var(--v6-tbl-row-bg, #F5F7FB);
 }
 
 .table-body tr.data-row:nth-child(even):not(.row-selected) {
-  background-color: var(--v6-tbl-row-alt, #F8FAFC);
+  background-color: var(--v6-tbl-row-alt, #EEF2F8);
 }
 
 .table-body tr.data-row:hover {
-  background-color: var(--v6-tbl-hover, #EEF2F7);
+  background-color: var(--v6-tbl-hover, #E6ECF5);
 }
 
 .table-body tr.data-row td {
-  border-bottom: 1px solid var(--v6-tbl-row-line, #E2E8F0);
+  border-bottom: 1px solid var(--v6-tbl-row-line, #DCE3EE);
 }
 
 /* 所有表头单元格固定在顶部（100% 不透明背景，杜绝粘性列名称/操作穿透） */
@@ -1065,7 +1065,7 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: var(--v6-sticky-head-bg, #F1F5F9);
+  background-color: var(--v6-sticky-head-bg, #E7ECF4);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--v6-tbl-head-line, #CBD5E1);
@@ -1080,7 +1080,7 @@ html[data-glass='off'] .table-wrapper .table-header,
 html[data-glass='off'] .sticky-header-cell {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background-color: var(--v6-sticky-head-bg, #F1F5F9);
+  background-color: var(--v6-sticky-head-bg, #E7ECF4);
 }
 
 html.dark[data-glass='off'] .table-wrapper .table-header,
@@ -1093,7 +1093,7 @@ html.dark[data-glass='off'] .sticky-header-cell {
   .sticky-header-cell {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background-color: var(--v6-sticky-head-bg, #F1F5F9);
+    background-color: var(--v6-sticky-head-bg, #E7ECF4);
   }
 
   .dark .table-wrapper .table-header,
@@ -1144,7 +1144,7 @@ html.dark[data-glass='off'] .sticky-header-cell {
 
 /* 表体 sticky 列背景（保持完全不透明，防止横向滚动文字透底） */
 tbody .sticky-col {
-  background-color: var(--v6-sticky-bg, #FFFFFF);
+  background-color: var(--v6-sticky-bg, #F5F7FB);
 }
 
 .dark tbody .sticky-col {
@@ -1153,7 +1153,7 @@ tbody .sticky-col {
 
 /* hover 状态保持 */
 tbody tr:hover .sticky-col {
-  background-color: var(--v6-sticky-hover-bg, #F1F5F9);
+  background-color: var(--v6-sticky-hover-bg, #E6ECF5);
 }
 
 .dark tbody tr:hover .sticky-col {

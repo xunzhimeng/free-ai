@@ -42,8 +42,7 @@
     <template v-else>
       <!-- Sleek 2-Row Sticky Frosted Glass Control Bar -->
       <div
-        class="v6-pearl-panel sticky z-20 rounded-[20px] p-2.5"
-        :class="embedded ? 'top-16' : 'top-14'"
+        class="v6-pearl-panel sticky top-14 z-20 rounded-[20px] p-2.5"
         data-testid="plaza-sticky-toolbar"
       >
         <!-- Row 1: Modality Tabs (left) | Currency Switcher + Rate Pill (right) -->
@@ -177,7 +176,7 @@
             v-if="showLlmSection && filteredGroups.length > 1"
             type="button"
             data-testid="plaza-toggle-all"
-            class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-900/20 bg-white px-3 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] transition hover:border-slate-900/35 hover:bg-slate-50 dark:border-white/20 dark:bg-[#0D1322]/85 dark:hover:border-white/35 dark:hover:bg-[#131C31] dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:bg-white/[0.14]"
+            class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-900/20 bg-[#F8FAFD] px-3 text-xs font-medium text-[color:var(--v6-ink-2,#263247)] transition hover:border-slate-900/35 hover:bg-[#F1F4FA] dark:border-white/20 dark:bg-[#0D1322]/85 dark:text-[color:var(--v6-ink-2,#E6EDF7)] dark:hover:border-white/35 dark:hover:bg-[#131C31]"
             @click="toggleExpandAll"
           >
             {{ allGroupsExpanded ? t('modelPlaza.controls.collapseAll') : t('modelPlaza.controls.expandAll') }}
@@ -189,14 +188,14 @@
       <div v-if="showTocRail" class="relative flex items-center border-b border-slate-900/[0.14] pb-1.5 dark:border-white/[0.16]">
         <div
           v-show="tocCanScrollLeft"
-          class="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--v6-canvas,#EEF0F6)] to-transparent dark:from-[var(--v6-canvas,#161824)]"
+          class="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--v6-canvas,#E2E6EF)] to-transparent dark:from-[var(--v6-canvas,#161824)]"
           aria-hidden="true"
         ></div>
         <button
           v-show="tocCanScrollLeft"
           type="button"
           data-testid="plaza-toc-scroll-left"
-          class="absolute left-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/20 bg-white text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
+          class="absolute left-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/20 bg-[#F7F9FC] text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
           aria-label="Scroll left"
           @click="scrollToc(-220)"
         >
@@ -216,8 +215,8 @@
             type="button"
             class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition"
             :class="activeTocKey === `group-${g.id}`
-              ? 'bg-white/90 font-semibold text-[color:var(--v6-ink,#0B1220)] shadow-[0_2px_8px_-2px_rgba(30,27,75,0.12)] dark:bg-white/[0.14] dark:text-white'
-              : 'font-medium text-[color:var(--v6-ink-2,#263247)] hover:bg-white/60 hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:bg-white/[0.08] dark:hover:text-white'"
+              ? 'bg-[#F7F9FC] font-semibold text-[color:var(--v6-ink,#0B1220)] shadow-[0_2px_8px_-2px_rgba(30,27,75,0.12)] dark:bg-white/[0.14] dark:text-white'
+              : 'font-medium text-[color:var(--v6-ink-2,#263247)] hover:bg-[#F1F4FA]/80 hover:text-[color:var(--v6-ink,#0B1220)] dark:text-[color:var(--v6-ink-3,#B8C7DC)] dark:hover:bg-white/[0.08] dark:hover:text-white'"
             @click="jumpToGroup(g.id)"
           >
             <span class="max-w-[10rem] truncate">{{ g.name }}</span>
@@ -237,14 +236,14 @@
 
         <div
           v-show="tocCanScrollRight"
-          class="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--v6-canvas,#EEF0F6)] to-transparent dark:from-[var(--v6-canvas,#161824)]"
+          class="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--v6-canvas,#E2E6EF)] to-transparent dark:from-[var(--v6-canvas,#161824)]"
           aria-hidden="true"
         ></div>
         <button
           v-show="tocCanScrollRight"
           type="button"
           data-testid="plaza-toc-scroll-right"
-          class="absolute right-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/20 bg-white text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
+          class="absolute right-0 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900/20 bg-[#F7F9FC] text-[color:var(--v6-ink-2,#263247)] shadow-sm transition hover:text-[color:var(--v6-ink,#0B1220)] dark:border-white/25 dark:bg-[#0F1626] dark:text-[#E6EDF7] dark:hover:text-white"
           aria-label="Scroll right"
           @click="scrollToc(220)"
         >
@@ -601,11 +600,11 @@ function jumpToVideo() {
 
 <style scoped>
 .v6-pearl-panel {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
     0 0 0 1px rgba(15, 23, 42, 0.14),
     0 14px 32px -16px rgba(15, 23, 42, 0.18),
@@ -632,7 +631,7 @@ function jumpToVideo() {
 }
 
 .v6-seg-btn.is-active {
-  background: rgba(255, 255, 255, 0.94);
+  background: #f7f9fc;
   color: var(--v6-ink, #0b1220);
   font-weight: 600;
   box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -641,10 +640,10 @@ function jumpToVideo() {
 .v6-search-ctrl {
   border-radius: 12px;
   border: 1px solid rgba(15, 23, 42, 0.22);
-  background: #ffffff;
+  background: rgba(248, 250, 253, 0.94);
   font-size: 12px;
   color: var(--v6-ink, #0b1220);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  box-shadow: inset 0 1px 0 rgba(248, 250, 253, 0.85);
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
@@ -654,7 +653,7 @@ function jumpToVideo() {
 }
 
 .v6-search-ctrl:focus {
-  background: rgba(255, 255, 255, 0.96);
+  background: #f1f4fa;
   border-color: rgba(99, 102, 241, 0.55);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
 }

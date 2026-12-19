@@ -1,12 +1,25 @@
 <template>
   <div class="table-page-layout" :class="{ 'mobile-mode': isMobile }">
-    <!-- 固定区域：操作按钮 -->
-    <div v-if="$slots.actions" class="layout-section-fixed">
+    <!-- 合并操作与筛选：两者同时存在时置于同一张毛玻璃工具栏卡片（左筛选 / 右操作） -->
+    <div
+      v-if="$slots.filters && $slots.actions"
+      class="card layout-section-fixed flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+    >
+      <div class="min-w-0 flex-1">
+        <slot name="filters" />
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <slot name="actions" />
+      </div>
+    </div>
+
+    <!-- 固定区域：操作按钮（仅提供 actions 时） -->
+    <div v-else-if="$slots.actions" class="layout-section-fixed">
       <slot name="actions" />
     </div>
 
-    <!-- 固定区域：搜索和过滤器 -->
-    <div v-if="$slots.filters" class="layout-section-fixed">
+    <!-- 固定区域：搜索和过滤器（仅提供 filters 时） -->
+    <div v-else-if="$slots.filters" class="layout-section-fixed">
       <slot name="filters" />
     </div>
 
@@ -47,7 +60,7 @@ onUnmounted(() => {
 /* 桌面端：Flexbox 布局 */
 .table-page-layout {
   @apply flex flex-col gap-4;
-  height: calc(100vh - 64px - 4rem); /* 减去 header + lg:p-8 的上下padding */
+  height: calc(100vh - 56px - 3.5rem); /* 减去 flush h-14 header + lg:p-7 的上下padding */
 }
 
 .layout-section-fixed {
@@ -76,7 +89,13 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(thead) {
-  @apply bg-slate-50 dark:bg-dark-800/90 backdrop-blur-sm;
+  background-color: var(--v6-sticky-head-bg, #E7ECF4);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.dark .table-scroll-container :deep(thead) {
+  background-color: var(--v6-sticky-head-bg, #0B101D);
 }
 
 .table-scroll-container :deep(tbody) {
@@ -85,11 +104,15 @@ onUnmounted(() => {
 
 .table-scroll-container :deep(th) {
   padding: var(--density-table-py, 0.5rem) var(--density-table-px, 0.75rem);
-  @apply text-left text-xs font-medium text-slate-600 dark:text-dark-300 border-b border-slate-200 dark:border-dark-700;
+  @apply text-left text-xs font-semibold;
+  color: var(--v6-tbl-head-ink, #0F172A);
+  border-bottom: 1px solid var(--v6-tbl-head-line, #CBD5E1);
 }
 
 .table-scroll-container :deep(td) {
-  @apply text-sm text-slate-700 dark:text-gray-300 border-b border-slate-200/90 dark:border-dark-800;
+  @apply text-sm;
+  color: var(--v6-ink, #0B1220);
+  border-bottom: 1px solid var(--v6-tbl-row-line, #E2E8F0);
 }
 
 .table-scroll-container :deep(td:not(.table-empty-cell)) {

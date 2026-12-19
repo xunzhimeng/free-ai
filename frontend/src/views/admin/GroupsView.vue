@@ -2,113 +2,113 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-col-reverse gap-2.5">
-          <!-- Fuzzy search + filters -->
-          <div class="flex w-full flex-wrap items-center gap-2">
-            <div class="relative w-full sm:w-60">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.groups.searchGroups')"
-                class="input scroll-mt-20 pl-10"
-                @focus="handleSearchFocus"
-                @input="handleSearch"
-              />
-            </div>
-            <Select
-              v-model="filters.platform"
-              :options="platformFilterOptions"
-              :placeholder="t('admin.groups.allPlatforms')"
-              class="w-40"
-              @change="loadGroups"
-            />
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              :placeholder="t('admin.groups.allStatus')"
-              class="w-36"
-              @change="loadGroups"
-            />
-            <Select
-              v-if="!authStore.isSimpleMode"
-              v-model="filters.is_exclusive"
-              :options="exclusiveOptions"
-              :placeholder="t('admin.groups.allGroups')"
-              class="w-40"
-              @change="loadGroups"
-            />
-          </div>
-
-          <!-- Actions -->
-          <div
-            class="flex w-full flex-wrap items-center justify-start gap-2 sm:justify-end"
-          >
-            <button
-              @click="loadGroups"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon
-                name="refresh"
-                size="md"
-                :class="loading ? 'animate-spin' : ''"
-              />
-            </button>
-            <div class="relative" ref="columnDropdownRef">
-              <button
-                @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary"
-                :title="t('admin.groups.columnSettings')"
-              >
-                <Icon name="grid" size="md" class="mr-2" />
-                <span class="hidden md:inline">{{
-                  t("admin.groups.columnSettings")
-                }}</span>
-              </button>
-              <div
-                v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
-              >
-                <button
-                  v-for="col in toggleableColumns"
-                  :key="col.key"
-                  @click="toggleColumn(col.key)"
-                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-                >
-                  <span>{{ col.label }}</span>
-                  <Icon
-                    v-if="isColumnVisible(col.key)"
-                    name="check"
-                    size="sm"
-                    class="text-primary-500"
-                    :stroke-width="2"
-                  />
-                </button>
+        <div class="card p-3 sm:px-4">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Fuzzy search + filters -->
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div class="relative w-full sm:w-52">
+                <Icon
+                  name="search"
+                  size="sm"
+                  class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300"
+                />
+                <input
+                  v-model="searchQuery"
+                  type="text"
+                  :placeholder="t('admin.groups.searchGroups')"
+                  class="input scroll-mt-20 py-1.5 pl-9 text-sm"
+                  @focus="handleSearchFocus"
+                  @input="handleSearch"
+                />
               </div>
+              <Select
+                v-model="filters.platform"
+                :options="platformFilterOptions"
+                :placeholder="t('admin.groups.allPlatforms')"
+                class="w-36"
+                @change="loadGroups"
+              />
+              <Select
+                v-model="filters.status"
+                :options="statusOptions"
+                :placeholder="t('admin.groups.allStatus')"
+                class="w-32"
+                @change="loadGroups"
+              />
+              <Select
+                v-if="!authStore.isSimpleMode"
+                v-model="filters.is_exclusive"
+                :options="exclusiveOptions"
+                :placeholder="t('admin.groups.allGroups')"
+                class="w-36"
+                @change="loadGroups"
+              />
             </div>
-            <button
-              v-if="!authStore.isSimpleMode"
-              @click="openSortModal"
-              class="btn btn-secondary"
-              :title="t('admin.groups.sortOrder')"
-            >
-              <Icon name="arrowsUpDown" size="md" class="mr-2" />
-              {{ t("admin.groups.sortOrder") }}
-            </button>
-            <button
-              @click="openCreateModal"
-              class="btn btn-primary"
-              data-tour="groups-create-btn"
-            >
-              <Icon name="plus" size="md" class="mr-2" />
-              {{ t("admin.groups.createGroup") }}
-            </button>
+
+            <!-- Actions -->
+            <div class="flex shrink-0 flex-wrap items-center justify-start gap-1.5 xl:justify-end">
+              <button
+                @click="loadGroups"
+                :disabled="loading"
+                class="btn btn-secondary btn-sm"
+                :title="t('common.refresh')"
+              >
+                <Icon
+                  name="refresh"
+                  size="sm"
+                  :class="loading ? 'animate-spin' : ''"
+                />
+              </button>
+              <div class="relative" ref="columnDropdownRef">
+                <button
+                  @click="showColumnDropdown = !showColumnDropdown"
+                  class="btn btn-secondary btn-sm"
+                  :title="t('admin.groups.columnSettings')"
+                >
+                  <Icon name="grid" size="sm" class="md:mr-1" />
+                  <span class="hidden md:inline">{{
+                    t("admin.groups.columnSettings")
+                  }}</span>
+                </button>
+                <div
+                  v-if="showColumnDropdown"
+                  class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.14] bg-[#F7F9FC] py-1 shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626]"
+                >
+                  <button
+                    v-for="col in toggleableColumns"
+                    :key="col.key"
+                    @click="toggleColumn(col.key)"
+                    class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                  >
+                    <span>{{ col.label }}</span>
+                    <Icon
+                      v-if="isColumnVisible(col.key)"
+                      name="check"
+                      size="sm"
+                      class="text-primary-500"
+                      :stroke-width="2"
+                    />
+                  </button>
+                </div>
+              </div>
+              <button
+                v-if="!authStore.isSimpleMode"
+                @click="openSortModal"
+                class="btn btn-secondary btn-sm"
+                :title="t('admin.groups.sortOrder')"
+              >
+                <Icon name="arrowsUpDown" size="sm" class="mr-1" />
+                {{ t("admin.groups.sortOrder") }}
+              </button>
+              <button
+                @click="openCreateModal"
+                class="btn btn-primary btn-sm"
+                data-tour="groups-create-btn"
+              >
+                <Icon name="plus" size="sm" class="mr-1" />
+                {{ t("admin.groups.createGroup") }}
+              </button>
+            </div>
           </div>
         </div>
       </template>
@@ -385,7 +385,7 @@
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
                 @click="handleEdit(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t("common.edit") }}</span>
@@ -406,7 +406,7 @@
                 "
                 :disabled="duplicatingGroupIds.has(row.id)"
                 @click="handleDuplicate(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
               >
                 <Icon name="copy" size="sm" />
                 <span class="sr-only">
@@ -424,7 +424,7 @@
                 :title="t('admin.groups.compositeRoutes.action')"
                 :aria-label="t('admin.groups.compositeRoutes.action')"
                 @click="handleCompositeRoutes(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-cyan-400 hover:bg-cyan-50 hover:text-cyan-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-cyan-400 hover:bg-cyan-50 hover:text-cyan-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-200"
               >
                 <Icon name="swap" size="sm" />
                 <span class="sr-only">{{
@@ -438,7 +438,7 @@
                 :title="t('admin.groups.rateMultipliers')"
                 :aria-label="t('admin.groups.rateMultipliers')"
                 @click="handleRateMultipliers(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-purple-400 hover:bg-purple-50 hover:text-purple-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-purple-400/50 dark:hover:bg-purple-500/20 dark:hover:text-purple-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-purple-400 hover:bg-purple-50 hover:text-purple-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-purple-400/50 dark:hover:bg-purple-500/20 dark:hover:text-purple-200"
               >
                 <Icon name="dollar" size="sm" />
                 <span class="sr-only">{{
@@ -452,7 +452,7 @@
                 :title="t('admin.groups.rpmOverrides')"
                 :aria-label="t('admin.groups.rpmOverrides')"
                 @click="handleRPMOverrides(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200"
               >
                 <Icon name="bolt" size="sm" />
                 <span class="sr-only">{{
@@ -466,7 +466,7 @@
                 :title="t('admin.groups.userDeniedModels')"
                 :aria-label="t('admin.groups.userDeniedModels')"
                 @click="handleUserDeniedModels(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="ban" size="sm" />
                 <span class="sr-only">{{
@@ -478,7 +478,7 @@
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
                 @click="handleDelete(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="trash" size="sm" />
                 <span class="sr-only">{{ t("common.delete") }}</span>

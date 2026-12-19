@@ -7,7 +7,7 @@
     <header :class="{ 'border-b border-slate-900/[0.14] dark:border-white/[0.18]': isExpanded }">
       <button
         type="button"
-        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/40 dark:hover:bg-white/[0.04] sm:px-5"
+        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#E6ECF5]/60 dark:hover:bg-white/[0.04] sm:px-5"
         :aria-expanded="isExpanded"
         :data-testid="`plaza-group-toggle-${group.id}`"
         @click="toggle"
@@ -188,11 +188,11 @@ const longContextNote = computed(() => {
 
 <style scoped>
 .v6-group-card {
-  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(246, 248, 252, 0.92) 0%, rgba(241, 244, 250, 0.84) 58%, rgba(244, 247, 251, 0.89) 100%));
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    inset 0 1px 0.5px rgba(248, 250, 253, 0.88),
     inset 1px 0 0 rgba(255, 255, 255, 0.45),
     0 0 0 1px rgba(15, 23, 42, 0.14),
     0 14px 32px -16px rgba(15, 23, 42, 0.18),

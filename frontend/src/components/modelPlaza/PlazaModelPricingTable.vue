@@ -11,7 +11,7 @@
         <col class="w-[12%]" />
         <col class="w-[10%]" />
       </colgroup>
-      <thead class="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#0B101D]">
+      <thead class="sticky top-0 z-10 bg-[#E7ECF4] dark:bg-[#0B101D]">
         <tr
           class="text-xs font-semibold uppercase tracking-wider text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"
         >
@@ -60,7 +60,7 @@
         <tr
           v-for="{ model: m, period, key } in rows"
           :key="key"
-          class="border-b border-[#E2E8F0] transition-colors last:border-b-0 odd:bg-white even:bg-[#F8FAFC] hover:bg-indigo-50/50 dark:border-white/[0.12] dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
+          class="border-b border-[#DCE2EC] transition-colors last:border-b-0 odd:bg-[#F5F7FB] even:bg-[#EEF2F8] hover:bg-[#E6ECF5] dark:border-white/[0.12] dark:odd:bg-[rgba(11,16,28,0.78)] dark:even:bg-[rgba(17,24,40,0.82)] dark:hover:bg-[rgba(56,189,248,0.10)]"
         >
           <!-- 模型名 + 非 token 计费模式徽章;分时时段行额外标注时段 -->
           <td class="border-r border-slate-900/[0.11] py-2.5 pl-5 pr-4 align-middle dark:border-white/[0.14]">
@@ -86,7 +86,7 @@
               <!-- 时段徽章紧跟模型名,其余徽章排在后面,空间不足时先换行的是它们 -->
               <span
                 v-if="period"
-                class="inline-flex items-center whitespace-nowrap rounded-md border border-slate-300 bg-slate-100 px-1 py-0.5 font-mono text-[10px] font-medium text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]"
+                class="inline-flex items-center whitespace-nowrap rounded-md border border-[#CBD5E1] bg-[#E7ECF4] px-1 py-0.5 font-mono text-[10px] font-medium text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]"
                 :title="timePricingRowHint(m)"
               >
                 <span v-if="m.time_pricing?.weekdays_only" class="mr-1 font-sans">{{

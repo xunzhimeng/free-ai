@@ -1,17 +1,17 @@
 <template>
   <AppLayout>
     <TablePageLayout>
-      <template #actions>
-        <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.proxies.managementSections')">
-          <button v-for="tab in managementTabs" :key="tab.key" type="button"
-            class="btn" :class="activeManagementTab === tab.key ? 'btn-primary' : 'btn-secondary'"
-            :aria-pressed="activeManagementTab === tab.key" @click="selectManagementTab(tab.key)">
-            {{ t(tab.label) }}
-          </button>
-        </div>
-      </template>
-      <template v-if="isProxyList" #filters>
-        <section class="mb-2.5 space-y-1 rounded-2xl border border-slate-900/[0.08] bg-white/75 p-2.5 dark:border-white/[0.12] dark:bg-white/[0.06]" data-testid="oauth-pool-management">
+      <template #filters>
+        <div class="flex flex-col gap-2.5">
+          <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.proxies.managementSections')">
+            <button v-for="tab in managementTabs" :key="tab.key" type="button"
+              class="btn btn-sm" :class="activeManagementTab === tab.key ? 'btn-primary' : 'btn-secondary'"
+              :aria-pressed="activeManagementTab === tab.key" @click="selectManagementTab(tab.key)">
+              {{ t(tab.label) }}
+            </button>
+          </div>
+          <template v-if="isProxyList">
+            <section class="space-y-1 rounded-2xl border border-slate-900/[0.12] bg-[#F5F7FB]/90 p-2.5 dark:border-white/[0.18] dark:bg-white/[0.06]" data-testid="oauth-pool-management">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-sm font-medium">{{ oauthPoolLoading ? t('common.loading') : t('autoConfig.oauthPool.summary', { count: oauthPoolIds.length }) }}</h2>
@@ -115,6 +115,8 @@
               </button>
             </div>
           </div>
+          </div>
+          </template>
         </div>
       </template>
 
@@ -185,7 +187,7 @@
                 <!-- 右键展开格式选择菜单 -->
                 <div
                   v-if="copyMenuProxyId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1 w-auto min-w-[180px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-500 dark:bg-dark-700"
+                  class="absolute left-0 top-full z-50 mt-1 w-auto min-w-[180px] rounded-lg border border-slate-300/90 bg-[#F7F9FC] py-1 shadow-lg dark:border-white/[0.18] dark:bg-[#0F1626]"
                 >
                   <button
                     v-for="fmt in getCopyFormats(row)"
@@ -329,7 +331,7 @@
                 :disabled="testingProxyIds.has(row.id)"
                 :title="t('admin.proxies.testConnection')"
                 :aria-label="t('admin.proxies.testConnection')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
               >
                 <svg
                   v-if="testingProxyIds.has(row.id)"
@@ -360,7 +362,7 @@
                 :disabled="qualityCheckingProxyIds.has(row.id)"
                 :title="t('admin.proxies.qualityCheck')"
                 :aria-label="t('admin.proxies.qualityCheck')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
               >
                 <svg
                   v-if="qualityCheckingProxyIds.has(row.id)"
@@ -390,7 +392,7 @@
                 @click="handleEdit(row)"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t('common.edit') }}</span>
@@ -400,7 +402,7 @@
                 @click="handleDelete(row)"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="trash" size="sm" />
                 <span class="sr-only">{{ t('common.delete') }}</span>
@@ -941,7 +943,7 @@
               <th class="px-4 py-2 text-left">{{ t('admin.proxies.accountNotes') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
+          <tbody class="divide-y divide-slate-200 bg-[#F5F7FB] dark:divide-white/[0.10] dark:bg-[#0E1424]">
             <tr v-for="account in proxyAccounts" :key="account.id">
               <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">{{ account.name }}</td>
               <td class="px-4 py-2">

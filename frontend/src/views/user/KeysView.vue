@@ -63,7 +63,7 @@
                   </button>
                   <div
                     v-if="showColumnDropdown"
-                    class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
+                    class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.14] bg-[#F7F9FC] py-1 shadow-xl dark:border-white/[0.20] dark:bg-[#0F1626]"
                   >
                     <button
                       v-for="col in toggleableColumns"
@@ -475,7 +475,7 @@
                 @click="openCodexQuickConfigModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="quick-config-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
                 :title="t('keys.quickConfigure')"
                 :aria-label="t('keys.quickConfigure')"
               >
@@ -488,7 +488,7 @@
                 @click="openUseKeyModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="use-key-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
                 :title="t('keys.useKey')"
                 :aria-label="t('keys.useKey')"
               >
@@ -502,7 +502,7 @@
                 @click="importToCcswitch(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="ccswitch-import-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
                 :title="t('keys.importToCcSwitch')"
                 :aria-label="t('keys.importToCcSwitch')"
               >
@@ -514,7 +514,7 @@
                 @click="importToMagpie(row)"
                 :disabled="publicSettingsLoading"
                 data-testid="magpie-import-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
                 :title="t('keys.magpieImport.preview')"
                 :aria-label="t('keys.importToMagpie')"
               >
@@ -526,7 +526,7 @@
                 type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
+                  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
                   row.status === 'active'
                     ? 'hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
                     : 'hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
@@ -542,7 +542,7 @@
               <button
                 type="button"
                 @click="editKey(row)"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
               >
@@ -553,7 +553,7 @@
               <button
                 type="button"
                 @click="confirmDelete(row)"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-white text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-300/90 bg-[#F7F9FC] text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
               >
@@ -1308,7 +1308,7 @@
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
-        class="keys-group-dropdown animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-slate-300/90 bg-white shadow-xl duration-200 sm:min-w-[380px] dark:border-white/20 dark:bg-[#0F1626]"
+        class="keys-group-dropdown animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-slate-300/90 bg-[#F7F9FC] shadow-xl duration-200 sm:min-w-[380px] dark:border-white/20 dark:bg-[#0F1626]"
         style="pointer-events: auto !important;"
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
@@ -1325,7 +1325,7 @@
             <input
               v-model="groupSearchQuery"
               type="text"
-              class="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-white/20 dark:bg-[#0B101D] dark:text-white dark:placeholder:text-slate-300 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
+              class="w-full rounded-lg border border-slate-300 bg-[#F7F9FC] py-1.5 pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-white/20 dark:bg-[#0B101D] dark:text-white dark:placeholder:text-slate-300 dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
               :placeholder="t('keys.searchGroup')"
               @click.stop
             />
@@ -2606,7 +2606,7 @@ onUnmounted(() => {
   padding: 0;
   border-radius: 0.5rem;
   border: 1px solid rgba(203, 213, 225, 0.9);
-  background-color: #ffffff;
+  background-color: #f7f9fc;
   color: #334155;
 }
 

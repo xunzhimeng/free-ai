@@ -708,6 +708,7 @@ func (s *ConcurrencyService) adoptAPIKeyGrantOrRelease(ctx context.Context, cach
 		release()
 		return nil, apiKeyQueueError(APIKeyQueueErrorUnavailable, ErrAPIKeySlotLeaseLost)
 	}
+	release, pauseRenewal = s.registerOwnedAPIKeySlot(apiKeyID, requestID, release, pauseRenewal)
 	return &APIKeySlotReservation{
 		apiKeyID:     apiKeyID,
 		requestID:    requestID,

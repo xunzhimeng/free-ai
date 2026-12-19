@@ -226,7 +226,28 @@ const (
 	maxAccountLoadBatchCacheEntries = 256
 	apiKeyConcurrencyFetchTimeout   = 3 * time.Second
 	apiKeySlotTrackTimeout          = 2 * time.Second
+	ownedSlotsReleaseTimeout        = 5 * time.Second
 )
+
+type ownedSlotKind uint8
+
+const (
+	ownedSlotAccount ownedSlotKind = iota + 1
+	ownedSlotUser
+	ownedSlotTrackedUser
+	ownedSlotAPIKey
+)
+
+type ownedSlotKey struct {
+	kind      ownedSlotKind
+	id        int64
+	requestID string
+}
+
+type ownedSlotEntry struct {
+	key  ownedSlotKey
+	stop func()
+}
 
 // ConcurrencyService 管理账号和用户的并发限制。
 type ConcurrencyService struct {
@@ -237,6 +258,9 @@ type ConcurrencyService struct {
 	accountLoadCacheMu  sync.RWMutex
 	accountLoadCache    map[string]cachedAccountLoadBatch
 	accountLoadGroup    singleflight.Group
+
+	ownedSlotsMu sync.Mutex
+	ownedSlots   map[ownedSlotKey]func()
 
 	// apiKeyQueuePolicy is the immutable process policy for key-level waiting.
 	apiKeyQueuePolicy atomic.Pointer[APIKeyQueuePolicy]
@@ -253,10 +277,129 @@ func NewConcurrencyService(cache ConcurrencyCache) *ConcurrencyService {
 	svc := &ConcurrencyService{
 		cache:            cache,
 		accountLoadCache: make(map[string]cachedAccountLoadBatch),
+		ownedSlots:       make(map[ownedSlotKey]func()),
 		apiKeyQueueStop:  newAPIKeyQueueStopState(),
 	}
 	svc.SetAccountLoadBatchCacheTTL(defaultAccountLoadBatchCacheTTL)
 	return svc
+}
+
+func (s *ConcurrencyService) registerOwnedSlot(key ownedSlotKey, stop func()) {
+	if s == nil || key.id <= 0 || key.requestID == "" {
+		return
+	}
+	s.ownedSlotsMu.Lock()
+	if s.ownedSlots == nil {
+		s.ownedSlots = make(map[ownedSlotKey]func())
+	}
+	s.ownedSlots[key] = stop
+	s.ownedSlotsMu.Unlock()
+}
+
+func (s *ConcurrencyService) unregisterOwnedSlot(key ownedSlotKey) {
+	if s == nil || key.id <= 0 || key.requestID == "" {
+		return
+	}
+	s.ownedSlotsMu.Lock()
+	if s.ownedSlots != nil {
+		delete(s.ownedSlots, key)
+	}
+	s.ownedSlotsMu.Unlock()
+}
+
+func (s *ConcurrencyService) drainOwnedSlots() []ownedSlotEntry {
+	if s == nil {
+		return nil
+	}
+	s.ownedSlotsMu.Lock()
+	if len(s.ownedSlots) == 0 {
+		s.ownedSlotsMu.Unlock()
+		return nil
+	}
+	entries := make([]ownedSlotEntry, 0, len(s.ownedSlots))
+	for key, stop := range s.ownedSlots {
+		entries = append(entries, ownedSlotEntry{key: key, stop: stop})
+	}
+	s.ownedSlots = nil
+	s.ownedSlotsMu.Unlock()
+	return entries
+}
+
+func (s *ConcurrencyService) registerOwnedAPIKeySlot(apiKeyID int64, requestID string, release, pause func()) (func(), func()) {
+	key := ownedSlotKey{kind: ownedSlotAPIKey, id: apiKeyID, requestID: requestID}
+	s.registerOwnedSlot(key, pause)
+	wrappedPause := func() {
+		s.unregisterOwnedSlot(key)
+		if pause != nil {
+			pause()
+		}
+	}
+	wrappedRelease := func() {
+		s.unregisterOwnedSlot(key)
+		if release != nil {
+			release()
+		}
+	}
+	return wrappedRelease, wrappedPause
+}
+
+// ReleaseOwnedSlots releases only the exact active Redis slot members currently
+// registered by this process. It never touches peer prefixes or wait counters,
+// and it drains the in-process registry without holding the lock across I/O.
+func (s *ConcurrencyService) ReleaseOwnedSlots(ctx context.Context) {
+	if s == nil || s.cache == nil {
+		return
+	}
+	entries := s.drainOwnedSlots()
+	if len(entries) == 0 {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	releaseCtx, cancel := context.WithTimeout(ctx, ownedSlotsReleaseTimeout)
+	defer cancel()
+
+	var released, failed int
+	for i, entry := range entries {
+		if releaseCtx.Err() != nil {
+			logger.LegacyPrintf("service.concurrency", "Warning: shutdown slot release aborted with %d slot(s) remaining: %v", len(entries)-i, releaseCtx.Err())
+			break
+		}
+		if entry.stop != nil {
+			entry.stop()
+		}
+		if releaseCtx.Err() != nil {
+			logger.LegacyPrintf("service.concurrency", "Warning: shutdown slot release aborted with %d slot(s) remaining: %v", len(entries)-i, releaseCtx.Err())
+			break
+		}
+		var err error
+		switch entry.key.kind {
+		case ownedSlotAccount:
+			err = s.cache.ReleaseAccountSlot(releaseCtx, entry.key.id, entry.key.requestID)
+		case ownedSlotUser:
+			err = s.cache.ReleaseUserSlot(releaseCtx, entry.key.id, entry.key.requestID)
+		case ownedSlotTrackedUser:
+			tracker, ok := s.cache.(UserSlotTracker)
+			if !ok {
+				continue
+			}
+			err = tracker.ReleaseTrackedUserSlot(releaseCtx, entry.key.id, entry.key.requestID)
+		case ownedSlotAPIKey:
+			apiKeyCache, ok := s.cache.(APIKeyConcurrencyCache)
+			if !ok {
+				continue
+			}
+			err = apiKeyCache.ReleaseAPIKeySlot(releaseCtx, entry.key.id, entry.key.requestID)
+		}
+		if err != nil {
+			failed++
+			logger.LegacyPrintf("service.concurrency", "Warning: failed to release owned slot (kind=%d, id=%d, req=%s) on shutdown: %v", entry.key.kind, entry.key.id, entry.key.requestID, err)
+			continue
+		}
+		released++
+	}
+	logger.LegacyPrintf("service.concurrency", "Released %d owned concurrency slot(s) on shutdown (%d failed)", released, failed)
 }
 
 // AcquireOpenAIWSIngressLease atomically reserves one live ingress connection
@@ -361,9 +504,14 @@ func HoldsDrainingSlot(ctx context.Context) bool {
 }
 
 func keepDrainingSlot(ctx context.Context, refresh func(context.Context) (bool, error), release func()) func() {
+	wrappedRelease, _ := keepDrainingSlotState(ctx, refresh, release)
+	return wrappedRelease
+}
+
+func keepDrainingSlotState(ctx context.Context, refresh func(context.Context) (bool, error), release func()) (func(), func()) {
 	interval, _ := ctx.Value(slotRenewalIntervalKey{}).(time.Duration)
 	if interval <= 0 {
-		return release
+		return release, nil
 	}
 	lifetime, stop := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})
@@ -387,7 +535,8 @@ func keepDrainingSlot(ctx context.Context, refresh func(context.Context) (bool, 
 			}
 		}
 	}()
-	return func() { stop(); <-done; release() }
+	stopRenewal := sync.OnceFunc(func() { stop(); <-done })
+	return func() { stopRenewal(); release() }, stopRenewal
 }
 
 // AcquireAccountSlot attempts to acquire a concurrency slot for an account.
@@ -440,18 +589,22 @@ func (s *ConcurrencyService) AcquireAccountSlot(ctx context.Context, accountID i
 	}
 
 	if acquired {
+		key := ownedSlotKey{kind: ownedSlotAccount, id: accountID, requestID: requestID}
+		release, stopRenewal := keepDrainingSlotState(ctx, func(ctx context.Context) (bool, error) {
+			return s.cache.AcquireAccountSlot(ctx, accountID, maxConcurrency, requestID)
+		}, func() {
+			s.unregisterOwnedSlot(key)
+			bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := s.cache.ReleaseAccountSlot(bgCtx, accountID, requestID); err != nil {
+				logger.LegacyPrintf("service.concurrency", "Warning: failed to release account slot for %d (req=%s): %v", accountID, requestID, err)
+			}
+		})
+		s.registerOwnedSlot(key, stopRenewal)
 		return &AcquireResult{
-			Acquired:  true,
-			RequestID: requestID,
-			ReleaseFunc: keepDrainingSlot(ctx, func(ctx context.Context) (bool, error) {
-				return s.cache.AcquireAccountSlot(ctx, accountID, maxConcurrency, requestID)
-			}, func() {
-				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				if err := s.cache.ReleaseAccountSlot(bgCtx, accountID, requestID); err != nil {
-					logger.LegacyPrintf("service.concurrency", "Warning: failed to release account slot for %d (req=%s): %v", accountID, requestID, err)
-				}
-			}),
+			Acquired:    true,
+			RequestID:   requestID,
+			ReleaseFunc: release,
 		}, nil
 	}
 
@@ -478,18 +631,22 @@ func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, 
 	}
 
 	if acquired {
+		key := ownedSlotKey{kind: ownedSlotUser, id: userID, requestID: requestID}
+		release, stopRenewal := keepDrainingSlotState(ctx, func(ctx context.Context) (bool, error) {
+			return s.cache.AcquireUserSlot(ctx, userID, maxConcurrency, requestID)
+		}, func() {
+			s.unregisterOwnedSlot(key)
+			bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := s.cache.ReleaseUserSlot(bgCtx, userID, requestID); err != nil {
+				logger.LegacyPrintf("service.concurrency", "Warning: failed to release user slot for %d (req=%s): %v", userID, requestID, err)
+			}
+		})
+		s.registerOwnedSlot(key, stopRenewal)
 		return &AcquireResult{
-			Acquired:  true,
-			RequestID: requestID,
-			ReleaseFunc: keepDrainingSlot(ctx, func(ctx context.Context) (bool, error) {
-				return s.cache.AcquireUserSlot(ctx, userID, maxConcurrency, requestID)
-			}, func() {
-				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				if err := s.cache.ReleaseUserSlot(bgCtx, userID, requestID); err != nil {
-					logger.LegacyPrintf("service.concurrency", "Warning: failed to release user slot for %d (req=%s): %v", userID, requestID, err)
-				}
-			}),
+			Acquired:    true,
+			RequestID:   requestID,
+			ReleaseFunc: release,
 		}, nil
 	}
 
@@ -524,12 +681,14 @@ func (s *ConcurrencyService) trackUnlimitedUserSlot(ctx context.Context, userID 
 	}
 	// Release even after a timeout: Redis may have accepted the write.
 	var once sync.Once
+	key := ownedSlotKey{kind: ownedSlotTrackedUser, id: userID, requestID: requestID}
 	result.RequestID = requestID
-	result.ReleaseFunc = keepDrainingSlot(ctx, func(refreshCtx context.Context) (bool, error) {
+	release, stopRenewal := keepDrainingSlotState(ctx, func(refreshCtx context.Context) (bool, error) {
 		err := tracker.TrackUserSlot(refreshCtx, userID, requestID)
 		return err == nil, err
 	}, func() {
 		once.Do(func() {
+			s.unregisterOwnedSlot(key)
 			releaseCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			if err := tracker.ReleaseTrackedUserSlot(releaseCtx, userID, requestID); err != nil {
@@ -537,6 +696,8 @@ func (s *ConcurrencyService) trackUnlimitedUserSlot(ctx context.Context, userID 
 			}
 		})
 	})
+	s.registerOwnedSlot(key, stopRenewal)
+	result.ReleaseFunc = release
 	return result
 }
 
@@ -579,7 +740,9 @@ func (s *ConcurrencyService) AcquireAPIKeySlot(ctx context.Context, apiKeyID int
 	if !acquired {
 		return &AcquireResult{Acquired: false}, nil
 	}
-	return &AcquireResult{Acquired: true, ReleaseFunc: keepEnforcedAPIKeySlot(owner, leaseCache, apiKeyID, requestID, started)}, nil
+	release, pause := keepEnforcedAPIKeySlotState(owner, leaseCache, apiKeyID, requestID, started)
+	release, _ = s.registerOwnedAPIKeySlot(apiKeyID, requestID, release, pause)
+	return &AcquireResult{Acquired: true, ReleaseFunc: release}, nil
 }
 
 // TrackAPIKeySlot records one active request slot for an API key without
@@ -619,6 +782,7 @@ func (s *ConcurrencyService) TrackAPIKeySlotOwned(ctx context.Context, apiKeyID 
 		ctx = context.WithoutCancel(ctx)
 	}
 	release, pause := keepAPIKeySlotState(ctx, cache, apiKeyID, requestID)
+	release, pause = s.registerOwnedAPIKeySlot(apiKeyID, requestID, release, pause)
 	return requestID, release, pause
 }
 

@@ -945,6 +945,12 @@ func provideCleanup(
 		}
 
 		infraSteps := []cleanupStep{
+			{"OwnedConcurrencySlots", func() error {
+				if concurrencyService != nil {
+					concurrencyService.ReleaseOwnedSlots(ctx)
+				}
+				return nil
+			}},
 			{"Redis", func() error {
 				if rdb == nil {
 					return nil

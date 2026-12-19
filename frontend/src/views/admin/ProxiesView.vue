@@ -11,7 +11,7 @@
         </div>
       </template>
       <template v-if="isProxyList" #filters>
-        <section class="mb-2.5 space-y-1 rounded-2xl border border-slate-900/[0.08] bg-white/60 p-2.5 backdrop-blur-md dark:border-white/[0.12] dark:bg-white/[0.06]" data-testid="oauth-pool-management">
+        <section class="mb-2.5 space-y-1 rounded-2xl border border-slate-900/[0.08] bg-white/75 p-2.5 dark:border-white/[0.12] dark:bg-white/[0.06]" data-testid="oauth-pool-management">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-sm font-medium">{{ oauthPoolLoading ? t('common.loading') : t('autoConfig.oauthPool.summary', { count: oauthPoolIds.length }) }}</h2>
@@ -29,89 +29,91 @@
           <p v-if="oauthPoolFailed" role="alert" class="text-xs text-red-600">{{ t('autoConfig.oauthPool.loadingFailed') }}</p>
           <p v-if="oauthPoolNotice" role="status" class="text-xs text-emerald-600">{{ oauthPoolNotice }}</p>
         </section>
-        <div class="flex flex-col-reverse gap-2.5">
-          <!-- Filters row -->
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.proxies.searchProxies')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
+        <div class="card p-3 sm:px-4">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Filters -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative w-full sm:w-56">
+                <Icon
+                  name="search"
+                  size="sm"
+                  class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+                />
+                <input
+                  v-model="searchQuery"
+                  type="text"
+                  :placeholder="t('admin.proxies.searchProxies')"
+                  class="input py-1.5 pl-9 text-sm"
+                  @input="handleSearch"
+                />
+              </div>
+
+              <div class="w-full sm:w-36">
+                <Select
+                  v-model="filters.protocol"
+                  :options="protocolOptions"
+                  :placeholder="t('admin.proxies.allProtocols')"
+                  @change="handleFilterChange"
+                />
+              </div>
+              <div class="w-full sm:w-32">
+                <Select
+                  v-model="filters.status"
+                  :options="statusOptions"
+                  :placeholder="t('admin.proxies.allStatus')"
+                  @change="handleFilterChange"
+                />
+              </div>
             </div>
 
-            <div class="w-full sm:w-40">
-              <Select
-                v-model="filters.protocol"
-                :options="protocolOptions"
-                :placeholder="t('admin.proxies.allProtocols')"
-                @change="handleFilterChange"
-              />
+            <!-- Actions -->
+            <div class="flex flex-wrap items-center justify-start gap-1.5 xl:justify-end">
+              <button
+                @click="loadProxies"
+                :disabled="loading"
+                class="btn btn-secondary btn-sm"
+                :title="t('common.refresh')"
+              >
+                <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+              </button>
+              <button
+                @click="handleBatchTest"
+                :disabled="batchTesting || loading"
+                class="btn btn-secondary btn-sm"
+                :title="t('admin.proxies.testConnection')"
+              >
+                <Icon name="play" size="sm" class="mr-1" />
+                {{ t('admin.proxies.testConnection') }}
+              </button>
+              <button
+                @click="handleBatchQualityCheck"
+                :disabled="batchQualityChecking || loading"
+                class="btn btn-secondary btn-sm"
+                :title="t('admin.proxies.batchQualityCheck')"
+              >
+                <Icon name="shield" size="sm" class="mr-1" :class="batchQualityChecking ? 'animate-pulse' : ''" />
+                {{ t('admin.proxies.batchQualityCheck') }}
+              </button>
+              <button
+                @click="openBatchDelete"
+                :disabled="selectedCount === 0"
+                class="btn btn-danger btn-sm"
+                :title="t('admin.proxies.batchDeleteAction')"
+              >
+                <Icon name="trash" size="sm" class="mr-1" />
+                {{ t('admin.proxies.batchDeleteAction') }}
+              </button>
+              <button @click="showImportData = true" class="btn btn-secondary btn-sm">
+                {{ t('admin.proxies.dataImport') }}
+              </button>
+              <button @click="showExportDataDialog = true" class="btn btn-secondary btn-sm">
+                {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
+              </button>
+              <button @click="showCreateModal = true" class="btn btn-primary btn-sm">
+                <Icon name="plus" size="sm" class="mr-1" />
+                {{ t('admin.proxies.createProxy') }}
+              </button>
             </div>
-            <div class="w-full sm:w-36">
-              <Select
-                v-model="filters.status"
-                :options="statusOptions"
-                :placeholder="t('admin.proxies.allStatus')"
-                @change="handleFilterChange"
-              />
-            </div>
-          </div>
-
-          <!-- Actions row -->
-          <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
-            <button
-              @click="loadProxies"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button
-              @click="handleBatchTest"
-              :disabled="batchTesting || loading"
-              class="btn btn-secondary"
-              :title="t('admin.proxies.testConnection')"
-            >
-              <Icon name="play" size="md" class="mr-2" />
-              {{ t('admin.proxies.testConnection') }}
-            </button>
-            <button
-              @click="handleBatchQualityCheck"
-              :disabled="batchQualityChecking || loading"
-              class="btn btn-secondary"
-              :title="t('admin.proxies.batchQualityCheck')"
-            >
-              <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
-              {{ t('admin.proxies.batchQualityCheck') }}
-            </button>
-            <button
-              @click="openBatchDelete"
-              :disabled="selectedCount === 0"
-              class="btn btn-danger"
-              :title="t('admin.proxies.batchDeleteAction')"
-            >
-              <Icon name="trash" size="md" class="mr-2" />
-              {{ t('admin.proxies.batchDeleteAction') }}
-            </button>
-            <button @click="showImportData = true" class="btn btn-secondary">
-              {{ t('admin.proxies.dataImport') }}
-            </button>
-            <button @click="showExportDataDialog = true" class="btn btn-secondary">
-              {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
-            </button>
-            <button @click="showCreateModal = true" class="btn btn-primary">
-              <Icon name="plus" size="md" class="mr-2" />
-              {{ t('admin.proxies.createProxy') }}
-            </button>
           </div>
         </div>
       </template>
@@ -242,14 +244,14 @@
             <button
               v-if="(value || 0) > 0"
               type="button"
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-gray-200 dark:bg-dark-600 dark:text-primary-300 dark:hover:bg-dark-500"
+              class="inline-flex items-center rounded-full border border-slate-900/[0.08] bg-white/75 px-2.5 py-0.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-2)] transition-colors hover:bg-white hover:text-[color:var(--v6-ink)] dark:border-white/[0.12] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
               @click="openAccountsModal(row)"
             >
               {{ t('admin.groups.accountsCount', { count: value || 0 }) }}
             </button>
             <span
               v-else
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
+              class="inline-flex items-center rounded-full border border-slate-900/[0.06] bg-white/55 px-2.5 py-0.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-3)] dark:border-white/[0.08] dark:bg-white/[0.05]"
             >
               {{ t('admin.groups.accountsCount', { count: 0 }) }}
             </span>

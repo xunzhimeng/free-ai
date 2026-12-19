@@ -267,11 +267,11 @@ const isFramelessEmbed = computed(() => {
     return false
   }
   const id = menuItem.value.id ?? ''
-  if (id === 'jixu-video' || id.startsWith('jixu-')) return true
+  if (id === 'jixu-video' || id.startsWith('jixu-') || id === 'video-models') return true
   try {
     const parsed = new URL(embeddedUrl.value, typeof window !== 'undefined' ? window.location.origin : 'https://localhost')
     const sameOrigin = typeof window === 'undefined' || parsed.origin === window.location.origin
-    return sameOrigin && (parsed.pathname === '/jixu' || parsed.pathname === '/jixu/')
+    return sameOrigin && (parsed.pathname === '/jixu' || parsed.pathname === '/jixu/' || parsed.pathname.startsWith('/jixu/user'))
   } catch {
     return false
   }

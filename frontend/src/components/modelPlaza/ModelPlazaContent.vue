@@ -1,7 +1,10 @@
 <template>
   <div class="v6-plaza-content space-y-3">
-    <!-- Compact Single-Row Header: Title left | Currency Toggle + Rate Pill right -->
-    <div class="flex flex-wrap items-center justify-between gap-2.5">
+    <!-- Compact Standalone Title Header (hidden inside AppLayout when authenticated) -->
+    <div
+      v-if="!embedded || !isAuthenticated"
+      class="flex flex-wrap items-center justify-between gap-2"
+    >
       <div class="flex min-w-0 flex-wrap items-baseline gap-2.5">
         <h1 v-if="!embedded" class="truncate text-xl font-bold tracking-[-0.025em] text-[color:var(--v6-ink,#0F172A)] dark:text-white sm:text-2xl">
           {{ t('modelPlaza.title') }}
@@ -15,51 +18,6 @@
         >
           <Icon name="infoCircle" size="xs" class="h-3 w-3" />
           {{ t('modelPlaza.anonymousHint') }}
-        </span>
-      </div>
-
-      <!-- Compact Currency Basis & Visitor USD/CNY Switcher -->
-      <div
-        v-if="!loading && !error && response"
-        class="flex flex-wrap items-center gap-2"
-        data-testid="plaza-currency"
-      >
-        <template v-if="effectivePriceDisplay">
-          <div
-            class="v6-seg-track text-[11px] font-semibold"
-            role="group"
-            :aria-label="t('modelPlaza.currency.toggleLabel')"
-            data-testid="plaza-currency-toggle"
-          >
-            <button
-              v-for="curr in (['USD', 'CNY'] as const)"
-              :key="curr"
-              type="button"
-              :data-testid="`plaza-currency-${curr.toLowerCase()}`"
-              :aria-pressed="activeCustomerCurrency === curr"
-              class="v6-seg-btn !px-2.5 !py-1 !text-[11px]"
-              :class="{ 'is-active': activeCustomerCurrency === curr }"
-              @click="visitorCurrency = curr"
-            >
-              {{ curr }}
-            </button>
-          </div>
-          <span
-            class="inline-flex items-center gap-1 rounded-full border border-[rgba(15,23,42,0.08)] bg-white/75 px-2.5 py-1 text-[11px] font-medium tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
-            :title="t('modelPlaza.currency.explanation', { value: effectivePriceDisplay.settings.wallet_unit_value, currency: effectivePriceDisplay.settings.wallet_currency })"
-          >
-            {{ t('modelPlaza.currency.reference', { rate: exchangeRateLabel }) }}
-          </span>
-          <span class="sr-only">
-            {{ t('modelPlaza.currency.customerLabel', { currency: effectivePriceDisplay.settings.customer_currency }) }}
-            {{ t('modelPlaza.currency.explanation', { value: effectivePriceDisplay.settings.wallet_unit_value, currency: effectivePriceDisplay.settings.wallet_currency }) }}
-          </span>
-        </template>
-        <span
-          v-else
-          class="inline-flex items-center gap-1 rounded-full border border-[rgba(15,23,42,0.08)] bg-white/75 px-2.5 py-1 text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
-        >
-          {{ t('modelPlaza.currency.unavailable') }}
         </span>
       </div>
     </div>
@@ -82,139 +40,153 @@
       {{ t('modelPlaza.loadFailed') }}
     </div>
     <template v-else>
-      <!-- Sticky Compact Control Bar (single-row desktop alignment — never wraps expandAll!) -->
+      <!-- Sleek 2-Row Sticky Frosted Glass Control Bar -->
       <div
-        class="v6-pearl-panel sticky z-20 flex flex-wrap items-center gap-2 rounded-[20px] p-2 lg:flex-nowrap"
+        class="v6-pearl-panel sticky z-20 rounded-[20px] p-2.5"
         :class="embedded ? 'top-16' : 'top-14'"
         data-testid="plaza-sticky-toolbar"
       >
-        <!-- Modality Switcher -->
+        <!-- Row 1: Modality Tabs (left) | Currency Switcher + Rate Pill (right) -->
         <div
-          v-if="hasVideoCatalog"
-          class="v6-seg-track shrink-0"
-          role="tablist"
-          :aria-label="t('modelPlaza.modalities.label')"
-          data-testid="plaza-modality-switcher"
+          v-if="hasVideoCatalog || response"
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(15,23,42,0.06)] pb-2.5 dark:border-white/[0.08]"
         >
-          <button
-            v-for="tab in modalityTabs"
-            :key="tab.id"
-            type="button"
-            role="tab"
-            :aria-selected="activeModality === tab.id"
-            :data-testid="`plaza-tab-${tab.id}`"
-            class="v6-seg-btn inline-flex items-center gap-1"
-            :class="{ 'is-active': activeModality === tab.id }"
-            @click="activeModality = tab.id"
+          <div
+            v-if="hasVideoCatalog"
+            class="v6-seg-track shrink-0"
+            role="tablist"
+            :aria-label="t('modelPlaza.modalities.label')"
+            data-testid="plaza-modality-switcher"
           >
-            <span>{{ tab.label }}</span>
-            <span class="rounded-full bg-black/[0.06] px-1.5 text-[10px] tabular-nums opacity-85 dark:bg-white/[0.12]">
-              {{ tab.count }}
+            <button
+              v-for="tab in modalityTabs"
+              :key="tab.id"
+              type="button"
+              role="tab"
+              :aria-selected="activeModality === tab.id"
+              :data-testid="`plaza-tab-${tab.id}`"
+              class="v6-seg-btn inline-flex items-center gap-1"
+              :class="{ 'is-active': activeModality === tab.id }"
+              @click="activeModality = tab.id"
+            >
+              <span>{{ tab.label }}</span>
+              <span class="rounded-full bg-black/[0.06] px-1.5 text-[10px] tabular-nums opacity-85 dark:bg-white/[0.12]">
+                {{ tab.count }}
+              </span>
+            </button>
+          </div>
+          <div
+            v-else
+            class="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white"
+          >
+            <span>{{ t('modelPlaza.modalities.llm') }}</span>
+            <span class="rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:bg-white/[0.10] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+              {{ llmModelsCount }}
             </span>
-          </button>
-        </div>
+          </div>
 
-        <!-- Single Unified Search Input (filters LLM + Video) -->
-        <div class="relative min-w-[9.5rem] flex-1">
-          <Icon
-            name="search"
-            size="sm"
-            class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
-          />
-          <input
-            v-model="searchQuery"
-            type="text"
-            data-testid="plaza-unified-search"
-            :placeholder="hasVideoCatalog ? t('modelPlaza.controls.searchAllPlaceholder') : t('modelPlaza.filters.searchPlaceholder')"
-            class="v6-search-ctrl h-9 w-full pl-8 pr-8"
-          />
-          <button
-            v-if="searchQuery"
-            type="button"
-            class="absolute right-2 top-1/2 -translate-y-1/2 text-[color:var(--v6-ink-3,#5B687E)] hover:text-[color:var(--v6-ink,#0F172A)] dark:hover:text-white"
-            @click="searchQuery = ''"
+          <div
+            v-if="response"
+            class="ml-auto flex flex-wrap items-center gap-2"
+            data-testid="plaza-currency"
           >
-            <Icon name="x" size="xs" class="h-3.5 w-3.5" />
-          </button>
+            <template v-if="effectivePriceDisplay">
+              <div
+                class="v6-seg-track text-[11px] font-semibold"
+                role="group"
+                :aria-label="t('modelPlaza.currency.toggleLabel')"
+                data-testid="plaza-currency-toggle"
+              >
+                <button
+                  v-for="curr in (['USD', 'CNY'] as const)"
+                  :key="curr"
+                  type="button"
+                  :data-testid="`plaza-currency-${curr.toLowerCase()}`"
+                  :aria-pressed="activeCustomerCurrency === curr"
+                  class="v6-seg-btn !px-2.5 !py-1 !text-[11px]"
+                  :class="{ 'is-active': activeCustomerCurrency === curr }"
+                  @click="visitorCurrency = curr"
+                >
+                  {{ curr }}
+                </button>
+              </div>
+              <span
+                class="inline-flex items-center rounded-full bg-[rgba(15,23,42,0.045)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
+                :title="t('modelPlaza.currency.explanation', { value: effectivePriceDisplay.settings.wallet_unit_value, currency: effectivePriceDisplay.settings.wallet_currency })"
+              >
+                {{ t('modelPlaza.currency.reference', { rate: exchangeRateLabel }) }}
+              </span>
+              <span class="sr-only">
+                {{ t('modelPlaza.currency.customerLabel', { currency: effectivePriceDisplay.settings.customer_currency }) }}
+                {{ t('modelPlaza.currency.explanation', { value: effectivePriceDisplay.settings.wallet_unit_value, currency: effectivePriceDisplay.settings.wallet_currency }) }}
+              </span>
+            </template>
+            <span
+              v-else
+              class="inline-flex items-center rounded-full bg-[rgba(15,23,42,0.045)] px-2.5 py-1 text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+            >
+              {{ t('modelPlaza.currency.unavailable') }}
+            </span>
+          </div>
         </div>
 
-        <!-- Compact LLM Select Dropdowns -->
-        <PlazaFilterBar
-          v-if="showLlmSection"
-          :platforms="platforms"
-          :groups="groupOptions"
-          :rates="rates"
-          :platform="selectedPlatform"
-          :group-id="selectedGroupId"
-          :rate="selectedRate"
-          :search="searchQuery"
-          @update:platform="selectedPlatform = $event"
-          @update:group-id="selectedGroupId = $event"
-          @update:rate="selectedRate = $event"
-          @update:search="searchQuery = $event"
-        />
+        <!-- Row 2: Unified Search + LLM Filters + Expand/Collapse All -->
+        <div class="flex flex-wrap items-center gap-2 pt-2.5 lg:flex-nowrap">
+          <!-- Single Unified Search Input (filters LLM + Video) -->
+          <div class="relative min-w-[10rem] flex-1">
+            <Icon
+              name="search"
+              size="sm"
+              class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+            />
+            <input
+              v-model="searchQuery"
+              type="text"
+              data-testid="plaza-unified-search"
+              :placeholder="hasVideoCatalog ? t('modelPlaza.controls.searchAllPlaceholder') : t('modelPlaza.filters.searchPlaceholder')"
+              class="v6-search-ctrl h-9 w-full pl-8 pr-8"
+            />
+            <button
+              v-if="searchQuery"
+              type="button"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-[color:var(--v6-ink-3,#5B687E)] hover:text-[color:var(--v6-ink,#0F172A)] dark:hover:text-white"
+              @click="searchQuery = ''"
+            >
+              <Icon name="x" size="xs" class="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-        <!-- Expand / Collapse All (locked on same row at lg+) -->
-        <button
-          v-if="showLlmSection && filteredGroups.length > 1"
-          type="button"
-          data-testid="plaza-toggle-all"
-          class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-[rgba(15,23,42,0.10)] bg-white/75 px-3 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.14]"
-          @click="toggleExpandAll"
-        >
-          {{ allGroupsExpanded ? t('modelPlaza.controls.collapseAll') : t('modelPlaza.controls.expandAll') }}
-        </button>
+          <!-- Compact LLM Select Dropdowns -->
+          <PlazaFilterBar
+            v-if="showLlmSection"
+            :platforms="platforms"
+            :groups="groupOptions"
+            :rates="rates"
+            :platform="selectedPlatform"
+            :group-id="selectedGroupId"
+            :rate="selectedRate"
+            :search="searchQuery"
+            @update:platform="selectedPlatform = $event"
+            @update:group-id="selectedGroupId = $event"
+            @update:rate="selectedRate = $event"
+            @update:search="searchQuery = $event"
+          />
+
+          <!-- Expand / Collapse All (locked on same row at lg+) -->
+          <button
+            v-if="showLlmSection && filteredGroups.length > 1"
+            type="button"
+            data-testid="plaza-toggle-all"
+            class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-[rgba(15,23,42,0.10)] bg-[rgba(255,255,255,0.82)] px-3 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.09] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.14]"
+            @click="toggleExpandAll"
+          >
+            {{ allGroupsExpanded ? t('modelPlaza.controls.collapseAll') : t('modelPlaza.controls.expandAll') }}
+          </button>
+        </div>
       </div>
 
-      <!-- Equal-Rank LLM & Video Portal Strip on "All" Tab -->
-      <div
-        v-if="activeModality === 'all' && hasVideoCatalog && filteredGroups.length > 0"
-        class="grid gap-3 md:grid-cols-2"
-        data-testid="plaza-modality-overview"
-      >
-        <button
-          type="button"
-          class="v6-pearl-panel group flex items-center justify-between gap-3 rounded-[20px] px-4 py-3.5 text-left transition hover:-translate-y-0.5"
-          @click="activeModality = 'llm'"
-        >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="h-[7px] w-[7px] rounded-full bg-indigo-500" aria-hidden="true"></span>
-              <span class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ t('modelPlaza.modalities.llm') }}</span>
-              <span class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ llmModelsCount }}</span>
-            </div>
-            <p class="mt-0.5 truncate text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
-              {{ filteredGroups.slice(0, 3).map((g) => g.name).join(' · ') }}
-            </p>
-          </div>
-          <span class="shrink-0 text-xs font-semibold text-[color:var(--v6-brand,#3730A3)] transition group-hover:translate-x-0.5 dark:text-[color:var(--v6-price-col,#C7D2FE)]">
-            →
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="v6-pearl-panel group flex items-center justify-between gap-3 rounded-[20px] px-4 py-3.5 text-left transition hover:-translate-y-0.5"
-          @click="activeModality = 'video'"
-        >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="h-[7px] w-[7px] rounded-full bg-sky-500" aria-hidden="true"></span>
-              <span class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ t('modelPlaza.modalities.video') }}</span>
-              <span class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ videoModelsCount }}</span>
-            </div>
-            <p class="mt-0.5 truncate text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
-              {{ videoCatalogSummary }}
-            </p>
-          </div>
-          <span class="shrink-0 text-xs font-semibold text-[color:var(--v6-brand,#3730A3)] transition group-hover:translate-x-0.5 dark:text-[color:var(--v6-price-col,#C7D2FE)]">
-            →
-          </span>
-        </button>
-      </div>
-
-      <!-- 1-Line Horizontal Jump-to-Group TOC Rail with Fade Masks & Scroll Chevrons -->
-      <div v-if="showTocRail" class="relative flex items-center">
+      <!-- Clean Borderless Group Jump TOC Rail with Soft Fade Masks -->
+      <div v-if="showTocRail" class="relative flex items-center border-b border-[rgba(15,23,42,0.055)] pb-1.5 dark:border-white/[0.065]">
         <div
           v-show="tocCanScrollLeft"
           class="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--v6-canvas,#EEF0F6)] to-transparent dark:from-[var(--v6-canvas,#161824)]"
@@ -233,7 +205,7 @@
 
         <nav
           ref="tocRef"
-          class="scrollbar-hide flex w-full items-center gap-1.5 overflow-x-auto pb-0.5"
+          class="scrollbar-hide flex w-full items-center gap-1 overflow-x-auto px-0.5 py-0.5"
           aria-label="Groups"
           data-testid="plaza-toc-rail"
           @scroll="updateTocScrollState"
@@ -242,17 +214,20 @@
             v-for="g in filteredGroups"
             :key="`toc-${g.id}`"
             type="button"
-            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[rgba(15,23,42,0.08)] bg-white/65 px-2.5 py-1 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] transition hover:bg-white hover:text-[color:var(--v6-ink,#0F172A)] dark:border-white/10 dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.14]"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition"
+            :class="activeTocKey === `group-${g.id}`
+              ? 'bg-white/90 font-semibold text-[color:var(--v6-ink,#0F172A)] shadow-[0_2px_8px_-2px_rgba(30,27,75,0.12)] dark:bg-white/[0.14] dark:text-white'
+              : 'font-medium text-[color:var(--v6-ink-2,#334155)] hover:bg-white/60 hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:bg-white/[0.08] dark:hover:text-white'"
             @click="jumpToGroup(g.id)"
           >
             <span class="max-w-[10rem] truncate">{{ g.name }}</span>
-            <span class="tabular-nums opacity-70">{{ g.models.length }}</span>
+            <span class="text-[11px] tabular-nums opacity-65">{{ g.models.length }}</span>
           </button>
           <button
             v-if="showVideoSection && videoCatalog"
             type="button"
             data-testid="plaza-toc-video"
-            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--v6-dur-fg,#0369A1)] transition hover:opacity-85 dark:text-[color:var(--v6-dur-fg,#7DD3FC)]"
+            class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] px-2.5 py-1 text-xs font-semibold text-[color:var(--v6-dur-fg,#0369A1)] transition hover:opacity-85 dark:text-[color:var(--v6-dur-fg,#7DD3FC)]"
             @click="jumpToVideo"
           >
             <Icon name="play" size="xs" class="h-3 w-3" />
@@ -301,7 +276,7 @@
       <div
         v-if="showVideoSection && videoCatalog"
         id="plaza-video-anchor"
-        class="scroll-mt-36"
+        class="scroll-mt-48"
         :class="{ 'border-t border-[rgba(15,23,42,0.08)] pt-5 dark:border-white/10': showLlmSection && filteredGroups.length > 0 }"
       >
         <PlazaVideoSection
@@ -390,11 +365,6 @@ const exchangeRateLabel = computed(() =>
 
 const videoCatalog = computed(() => props.response?.video_catalog ?? null)
 const videoModelsCount = computed(() => videoCatalog.value?.models?.length ?? 0)
-const videoCatalogSummary = computed(() => {
-  const models = videoCatalog.value?.models ?? []
-  const families = [...new Set(models.map((m) => m.family).filter(Boolean))]
-  return families.length > 0 ? families.slice(0, 4).join(' · ') : videoCatalog.value?.group_name || ''
-})
 const hasVideoCatalog = computed(() => videoModelsCount.value > 0)
 const videoDisplayTitleMap = computed(() => buildVideoDisplayTitleMap(videoCatalog.value?.models ?? []))
 const selectedVideoDisplayTitle = computed(() =>
@@ -572,6 +542,7 @@ const showTocRail = computed(
 )
 
 const tocRef = ref<HTMLElement | null>(null)
+const activeTocKey = ref('')
 const tocCanScrollLeft = ref(false)
 const tocCanScrollRight = ref(false)
 let tocObserver: ResizeObserver | undefined
@@ -616,12 +587,14 @@ onUnmounted(() => {
 })
 
 async function jumpToGroup(id: number) {
+  activeTocKey.value = `group-${id}`
   setGroupExpanded(id, true)
   await nextTick()
   document.getElementById(`plaza-group-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function jumpToVideo() {
+  activeTocKey.value = 'video'
   document.getElementById('plaza-video-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 </script>
@@ -702,7 +675,8 @@ function jumpToVideo() {
 }
 
 .plaza-description :deep(a) {
-  @apply text-primary-600 underline underline-offset-4 hover:text-primary-700 dark:text-primary-300;
+  color: var(--v6-brand, #3730a3);
+  @apply underline underline-offset-4 hover:opacity-80;
 }
 
 .plaza-description :deep(ul) {
@@ -751,5 +725,9 @@ function jumpToVideo() {
 
 .dark .v6-plaza-content .v6-search-ctrl::placeholder {
   color: #a8b6cc;
+}
+
+.dark .v6-plaza-content .plaza-description a {
+  color: var(--v6-price-col, #c7d2fe);
 }
 </style>

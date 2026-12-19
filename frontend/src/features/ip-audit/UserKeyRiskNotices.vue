@@ -1,20 +1,20 @@
 <template>
-  <section class="min-w-0 rounded-lg border border-amber-200 bg-amber-50/40 dark:border-amber-900 dark:bg-amber-950/20" :aria-labelledby="titleId">
+  <section class="min-w-0 rounded-2xl border border-amber-500/20 bg-amber-50/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:border-amber-400/20 dark:bg-amber-500/[0.08] dark:shadow-none" :aria-labelledby="titleId">
     <h2 :id="titleId">
       <button
         type="button"
-        class="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg px-4 py-2 text-left text-sm"
+        class="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-colors hover:bg-amber-500/[0.05] dark:hover:bg-amber-400/[0.05]"
         :aria-expanded="expanded"
         :aria-controls="detailsId"
         data-test="toggle-risk-notices"
         @click="expanded = !expanded"
       >
         <span class="min-w-0 truncate">
-          <span class="font-medium">{{ t('ipAudit.keyRisk.userTitle') }}</span>
-          <span v-if="error" class="ml-2 text-red-600">{{ t('ipAudit.keyRisk.error') }}</span>
-          <span v-else class="ml-2 text-gray-500 dark:text-gray-400">{{ t('ipAudit.keyRisk.noticeCount', { count: items.length }) }}</span>
+          <span class="font-medium text-amber-900 dark:text-amber-200">{{ t('ipAudit.keyRisk.userTitle') }}</span>
+          <span v-if="error" class="ml-2 text-rose-600 dark:text-rose-300">{{ t('ipAudit.keyRisk.error') }}</span>
+          <span v-else class="ml-2 text-amber-800/75 dark:text-amber-200/70">{{ t('ipAudit.keyRisk.noticeCount', { count: items.length }) }}</span>
         </span>
-        <span class="shrink-0 text-xs text-gray-600 dark:text-gray-300">{{ t(expanded ? 'ipAudit.keyRisk.collapseNotices' : 'ipAudit.keyRisk.expandNotices') }}</span>
+        <span class="shrink-0 text-xs font-medium text-amber-800/80 dark:text-amber-200/80">{{ t(expanded ? 'ipAudit.keyRisk.collapseNotices' : 'ipAudit.keyRisk.expandNotices') }}</span>
       </button>
     </h2>
     <div
@@ -31,7 +31,7 @@
       <p v-if="message" role="status" class="mt-2 text-sm">{{ message }}</p>
       <p v-if="!busy && !error && !items.length" class="mt-2 text-sm">{{ t('ipAudit.keyRisk.noNotices') }}</p>
       <ul class="mt-3 space-y-3">
-        <li v-for="item in items" :key="`${item.event_id}-${item.generation}`" class="rounded-lg border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-800">
+        <li v-for="item in items" :key="`${item.event_id}-${item.generation}`" class="rounded-xl border border-slate-900/[0.07] bg-white/80 p-3 dark:border-white/[0.10] dark:bg-white/[0.05]">
           <p class="font-medium">{{ t(`ipAudit.keyRisk.${item.rule}`) }} · #{{ item.event_id }}</p>
           <div class="my-1 space-y-1 text-sm"><p class="text-xs text-gray-500">{{ t('ipAudit.keyRisk.keys') }}</p><div v-for="id in item.key_ids" :key="id"><RiskIdentity :id="id" :name="item.keys?.find(key => key.id === id)?.name" /></div><p v-if="!item.key_ids.length">—</p></div>
           <p class="text-sm text-gray-500">{{ new Date(item.last_seen).toLocaleString() }} · {{ t('ipAudit.keyRisk.attempts', { count: item.attempts, max: item.max_reminders }) }}</p>
@@ -41,7 +41,7 @@
             <p v-if="item.attempts >= item.max_reminders" class="mt-2 text-sm">{{ t('ipAudit.keyRisk.limitReached') }}</p>
             <button class="btn btn-secondary btn-sm mt-2" :disabled="busy" @click="confirming = item">{{ t('ipAudit.keyRisk.acknowledge') }}</button>
           </template>
-          <div v-if="confirming?.event_id === item.event_id" class="mt-3 space-y-2 rounded border border-amber-300 p-3" role="group" :aria-label="t('ipAudit.keyRisk.acknowledge')">
+          <div v-if="confirming?.event_id === item.event_id" class="mt-3 space-y-2 rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 dark:border-amber-400/25 dark:bg-amber-500/[0.08]" role="group" :aria-label="t('ipAudit.keyRisk.acknowledge')">
             <p class="text-sm">{{ t('ipAudit.keyRisk.ackConfirm') }}</p>
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-primary btn-sm" :disabled="busy" data-test="confirm-risk" @click="acknowledge(item)">{{ t('ipAudit.keyRisk.ackSubmit') }}</button>

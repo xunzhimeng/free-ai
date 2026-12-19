@@ -316,15 +316,6 @@ const GLASS_STORAGE_KEY = 'site-theme-glass'
 const DENSITY_STORAGE_KEY = 'site-theme-density'
 const RADIUS_STORAGE_KEY = 'site-theme-radius'
 const MOOD_STORAGE_KEY = 'site-theme-mood'
-const PRESET_TO_MOOD: Readonly<Record<ThemePreset, ThemeMood>> = {
-  orange: 'solstice',
-  rose: 'solstice',
-  teal: 'glacier',
-  emerald: 'glacier',
-  blue: 'opal',
-  violet: 'opal',
-  graphite: 'opal',
-}
 function readPreset(): ThemePreset | null {
   try {
     const value = localStorage.getItem('site-theme-preset')
@@ -363,9 +354,7 @@ const visitorDensity = ref<ThemeDensity | null>(readDensity())
 const visitorRadius = ref<ThemePersonalRadius | null>(readRadius())
 const visitorMood = ref<ThemeMood | null>(readMood())
 export function resolveThemeMood(): ThemeMood {
-  if (visitorMood.value) return visitorMood.value
-  if (visitorPreset.value) return PRESET_TO_MOOD[visitorPreset.value]
-  return 'opal'
+  return visitorMood.value ?? 'opal'
 }
 function syncRootAppearanceAttributes(): void {
   if (typeof document === 'undefined') return

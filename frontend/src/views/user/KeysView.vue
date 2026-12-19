@@ -4,39 +4,89 @@
       <template #filters>
         <div class="flex flex-col gap-3">
           <UserKeyRiskNotices />
-          <div class="flex flex-wrap items-center gap-3">
-            <SearchInput
-              v-model="filterSearch"
-              :placeholder="t('keys.searchPlaceholder')"
-              class="w-full sm:w-64"
-              @search="onFilterChange"
-            />
-            <Select
-              :model-value="filterGroupId"
-              class="w-40"
-              :options="groupFilterOptions"
-              @update:model-value="onGroupFilterChange"
-            />
-            <Select
-              :model-value="filterStatus"
-              class="w-40"
-              :options="statusFilterOptions"
-              @update:model-value="onStatusFilterChange"
-            />
-            <div class="relative flex flex-wrap items-center gap-2" data-test="key-usage-date-range">
-              <span class="text-sm text-gray-600 dark:text-gray-300">{{ t('keys.usageDateRange') }}</span>
-              <DateRangePicker
-                class="key-usage-range-picker"
-                :start-date="usageStartDate"
-                :end-date="usageEndDate"
-                :show-last24-hours="false"
-                @change="onUsageDateRangeChange"
-              />
-              <NewFeatureBadge
-                v-if="authStore.isAdmin"
-                :notice-id="NEW_FEATURE_NOTICES.apiKeyUsageDateRange"
-                :user-id="authStore.user?.id"
-              />
+          <div class="card p-3 sm:px-4">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <SearchInput
+                  v-model="filterSearch"
+                  :placeholder="t('keys.searchPlaceholder')"
+                  class="w-full sm:w-52"
+                  @search="onFilterChange"
+                />
+                <Select
+                  :model-value="filterGroupId"
+                  class="w-36"
+                  :options="groupFilterOptions"
+                  @update:model-value="onGroupFilterChange"
+                />
+                <Select
+                  :model-value="filterStatus"
+                  class="w-32"
+                  :options="statusFilterOptions"
+                  @update:model-value="onStatusFilterChange"
+                />
+                <div class="relative flex flex-wrap items-center gap-1.5" data-test="key-usage-date-range">
+                  <span class="text-xs font-medium text-[color:var(--v6-ink-2)]">{{ t('keys.usageDateRange') }}</span>
+                  <DateRangePicker
+                    class="key-usage-range-picker"
+                    :start-date="usageStartDate"
+                    :end-date="usageEndDate"
+                    :show-last24-hours="false"
+                    @change="onUsageDateRangeChange"
+                  />
+                  <NewFeatureBadge
+                    v-if="authStore.isAdmin"
+                    :notice-id="NEW_FEATURE_NOTICES.apiKeyUsageDateRange"
+                    :user-id="authStore.user?.id"
+                  />
+                </div>
+              </div>
+              <div class="flex shrink-0 items-center justify-end gap-2">
+                <button
+                  @click="refreshPage"
+                  :disabled="loading || groupPricingLoading"
+                  class="btn btn-secondary btn-sm"
+                  :title="t('common.refresh')"
+                >
+                  <Icon name="refresh" size="sm" :class="loading || groupPricingLoading ? 'animate-spin' : ''" />
+                </button>
+                <div class="relative" ref="columnDropdownRef">
+                  <button
+                    @click="showColumnDropdown = !showColumnDropdown"
+                    class="btn btn-secondary btn-sm px-2 md:px-3"
+                    :title="t('keys.columnSettings')"
+                  >
+                    <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
+                    </svg>
+                    <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
+                  </button>
+                  <div
+                    v-if="showColumnDropdown"
+                    class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
+                  >
+                    <button
+                      v-for="col in toggleableColumns"
+                      :key="col.key"
+                      @click="toggleColumn(col.key)"
+                      class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                    >
+                      <span>{{ col.label }}</span>
+                      <Icon
+                        v-if="isColumnVisible(col.key)"
+                        name="check"
+                        size="sm"
+                        class="text-primary-500"
+                        :stroke-width="2"
+                      />
+                    </button>
+                  </div>
+                </div>
+                <button @click="showCreateModal = true" class="btn btn-primary btn-sm" data-tour="keys-create-btn">
+                  <Icon name="plus" size="sm" class="mr-1" />
+                  {{ t('keys.createKey') }}
+                </button>
+              </div>
             </div>
           </div>
           <EndpointPopover
@@ -62,55 +112,6 @@
               </button>
             </div>
           </div>
-        </div>
-      </template>
-
-      <template #actions>
-        <div class="flex justify-end gap-3">
-          <button
-            @click="refreshPage"
-            :disabled="loading || groupPricingLoading"
-            class="btn btn-secondary"
-            :title="t('common.refresh')"
-          >
-            <Icon name="refresh" size="md" :class="loading || groupPricingLoading ? 'animate-spin' : ''" />
-          </button>
-          <div class="relative" ref="columnDropdownRef">
-            <button
-              @click="showColumnDropdown = !showColumnDropdown"
-              class="btn btn-secondary px-2 md:px-3"
-              :title="t('keys.columnSettings')"
-            >
-              <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
-              </svg>
-              <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
-            </button>
-            <div
-              v-if="showColumnDropdown"
-              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
-            >
-              <button
-                v-for="col in toggleableColumns"
-                :key="col.key"
-                @click="toggleColumn(col.key)"
-                class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <span>{{ col.label }}</span>
-                <Icon
-                  v-if="isColumnVisible(col.key)"
-                  name="check"
-                  size="sm"
-                  class="text-primary-500"
-                  :stroke-width="2"
-                />
-              </button>
-            </div>
-          </div>
-          <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
-            <Icon name="plus" size="md" class="mr-2" />
-            {{ t('keys.createKey') }}
-          </button>
         </div>
       </template>
 
@@ -466,80 +467,98 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <a v-if="!row.key" href="/settings/app-grants" class="text-primary-600">{{ t('apps.grants') }}</a>
-            <div v-else class="flex items-center gap-1 max-lg:flex-wrap">
+            <a v-if="!row.key" href="/settings/app-grants" class="text-[color:var(--v6-brand)] hover:underline">{{ t('apps.grants') }}</a>
+            <div v-else class="flex items-center gap-0.5 whitespace-nowrap">
               <button
                 v-if="isCodexQuickConfigPlatform(row.group?.platform)"
+                type="button"
                 @click="openCodexQuickConfigModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="quick-config-button"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-600 disabled:opacity-50 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-slate-900/[0.06] hover:text-[color:var(--v6-ink)] disabled:opacity-50 dark:hover:bg-white/[0.10]"
                 :title="t('keys.quickConfigure')"
+                :aria-label="t('keys.quickConfigure')"
               >
                 <Icon name="download" size="sm" />
-                <span class="text-xs">{{ t('keys.quickConfigure') }}</span>
+                <span class="sr-only">{{ t('keys.quickConfigure') }}</span>
               </button>
               <!-- Use Key Button -->
               <button
+                type="button"
                 @click="openUseKeyModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="use-key-button"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 disabled:opacity-50 dark:hover:bg-green-900/20 dark:hover:text-green-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-emerald-500/10 hover:text-emerald-700 disabled:opacity-50 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                :title="t('keys.useKey')"
+                :aria-label="t('keys.useKey')"
               >
                 <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.useKey') }}</span>
+                <span class="sr-only">{{ t('keys.useKey') }}</span>
               </button>
               <!-- Import to CC Switch Button -->
               <button
                 v-if="!publicSettings?.hide_ccs_import_button"
+                type="button"
                 @click="importToCcswitch(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="ccswitch-import-button"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-indigo-500/10 hover:text-indigo-700 disabled:opacity-50 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
+                :title="t('keys.importToCcSwitch')"
+                :aria-label="t('keys.importToCcSwitch')"
               >
                 <Icon name="upload" size="sm" />
-                <span class="text-xs">{{ t('keys.importToCcSwitch') }}</span>
+                <span class="sr-only">{{ t('keys.importToCcSwitch') }}</span>
               </button>
               <button
                 type="button"
                 @click="importToMagpie(row)"
                 :disabled="publicSettingsLoading"
                 data-testid="magpie-import-button"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-sky-500/10 hover:text-sky-700 disabled:opacity-50 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
                 :title="t('keys.magpieImport.preview')"
+                :aria-label="t('keys.importToMagpie')"
               >
                 <Icon name="externalLink" size="sm" />
-                <span class="text-xs">{{ t('keys.importToMagpie') }}</span>
+                <span class="sr-only">{{ t('keys.importToMagpie') }}</span>
               </button>
               <!-- Toggle Status Button -->
               <button
+                type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
+                  'inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors',
                   row.status === 'active'
-                    ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
+                    ? 'text-[color:var(--v6-ink-2)] hover:bg-amber-500/10 hover:text-amber-700 dark:hover:bg-amber-500/15 dark:hover:text-amber-300'
+                    : 'text-[color:var(--v6-ink-2)] hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300'
                 ]"
+                :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
+                :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                 <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+                <span class="sr-only">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
               </button>
               <!-- Edit Button -->
               <button
+                type="button"
                 @click="editKey(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-slate-900/[0.06] hover:text-[color:var(--v6-ink)] dark:hover:bg-white/[0.10]"
+                :title="t('common.edit')"
+                :aria-label="t('common.edit')"
               >
                 <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
+                <span class="sr-only">{{ t('common.edit') }}</span>
               </button>
               <!-- Delete Button -->
               <button
+                type="button"
                 @click="confirmDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--v6-ink-2)] transition-colors hover:bg-rose-500/10 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
               >
                 <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
+                <span class="sr-only">{{ t('common.delete') }}</span>
               </button>
             </div>
           </template>

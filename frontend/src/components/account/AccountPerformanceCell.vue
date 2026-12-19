@@ -30,7 +30,7 @@
       <span v-if="!unavailable && metrics?.statistics_updated_at" data-testid="performance-snapshot" class="text-gray-500" :title="metrics.statistics_updated_at">
         {{ t(metrics.statistics_status === 'stale' ? 'accountPerformance.snapshotRefreshing' : 'accountPerformance.snapshotTime', { time: snapshotTime }) }}
       </span>
-      <button v-if="canConfigure" type="button" data-testid="performance-configure" class="text-primary-600 hover:underline dark:text-primary-400" @click="emit('configure')">
+      <button v-if="canConfigure" type="button" data-testid="performance-configure" class="text-slate-500 hover:text-[color:var(--v6-brand)] hover:underline dark:text-slate-400" @click="emit('configure')">
         {{ metrics?.paused ? t('accountPerformance.paused') : t('accountPerformance.configure') }}
       </button>
       <span v-else-if="metrics?.paused" class="text-amber-600">{{ t('accountPerformance.paused') }}</span>

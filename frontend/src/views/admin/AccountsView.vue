@@ -3,22 +3,21 @@
     <TablePageLayout>
       <template #filters>
         <div ref="whitelistBatchStatusTarget" />
-        <div class="flex flex-col-reverse gap-2.5">
-          <AccountTableFilters
-            class="w-full"
-            v-model:searchQuery="params.search"
-            :filters="params"
-            :groups="groups"
-            @update:filters="(newFilters) => Object.assign(params, newFilters)"
-            @change="debouncedReload"
-            @update:searchQuery="debouncedReload"
-          />
-          <AccountTableActions
-            class="w-full justify-start sm:justify-end"
-            :loading="loading"
-            @refresh="handleManualRefresh"
-            @create="showCreate = true"
-          >
+        <div class="card p-3 sm:px-4">
+          <div class="flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/[0.06] pb-2.5 dark:border-white/[0.08]">
+              <div class="flex items-center gap-2 text-sm font-semibold text-[color:var(--v6-ink)]">
+                <span>{{ t('admin.accounts.title') }}</span>
+                <span class="rounded-full border border-slate-900/[0.08] bg-white/70 px-2 py-0.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-2)] dark:border-white/[0.12] dark:bg-white/[0.08]">
+                  {{ pagination.total }}
+                </span>
+              </div>
+              <AccountTableActions
+                class="w-full justify-start sm:w-auto sm:justify-end"
+                :loading="loading"
+                @refresh="handleManualRefresh"
+                @create="showCreate = true"
+              >
             <template #after>
               <div class="relative inline-flex shrink-0 items-center">
                 <a href="/admin/upstream-channels" class="btn btn-secondary" data-testid="manage-upstream-channels">{{ t('upstreamEntities.manage') }}</a>
@@ -212,6 +211,17 @@
               </div>
             </template>
           </AccountTableActions>
+            </div>
+            <AccountTableFilters
+              class="w-full"
+              v-model:searchQuery="params.search"
+              :filters="params"
+              :groups="groups"
+              @update:filters="(newFilters) => Object.assign(params, newFilters)"
+              @change="debouncedReload"
+              @update:searchQuery="debouncedReload"
+            />
+          </div>
         </div>
         <div
           v-if="hasPendingListSync"

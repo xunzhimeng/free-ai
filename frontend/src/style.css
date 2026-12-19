@@ -101,8 +101,8 @@
     --v6-m3: 139, 92, 246;   /* Soft Lavender */
     --v6-m4: 251, 191, 36;   /* Champagne Gold */
     --v6-brand: #B43B0B;
-    --v6-brand-price: #9A3412;
-    --v6-brand-price-dark: #FDBA74;
+    --v6-brand-price: #1E293B;
+    --v6-brand-price-dark: #F1F5F9;
     --v6-dur-light-bg: rgba(139, 92, 246, 0.11);
     --v6-dur-light-fg: #6D28D9;
     --v6-dur-dark-bg: rgba(167, 139, 250, 0.18);
@@ -1224,9 +1224,10 @@
   /* ============ 代码块 ============ */
   .code {
     @apply font-mono text-sm;
-    @apply bg-gray-100 dark:bg-dark-800;
-    @apply rounded px-1.5 py-0.5;
-    @apply text-primary-600 dark:text-primary-400;
+    @apply rounded-md px-1.5 py-0.5;
+    color: var(--v6-ink, #0F172A);
+    background: var(--v6-chip-bg, rgba(15, 23, 42, 0.048));
+    border: 1px solid var(--v6-chip-border, rgba(15, 23, 42, 0.075));
   }
 
   .code-block {

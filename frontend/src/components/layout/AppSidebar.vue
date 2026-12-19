@@ -1210,6 +1210,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* Subtle top/bottom scroll-fade mask so items never hard-clip under the search bar */
+.sidebar-nav {
+  padding-top: 1.125rem;
+  padding-bottom: 1.125rem;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 14px), transparent 100%);
+}
+
 .customer-section-toggle {
   @apply mb-1 flex min-h-8 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-300;
 }

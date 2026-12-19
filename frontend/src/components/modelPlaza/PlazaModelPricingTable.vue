@@ -11,7 +11,7 @@
         <col class="w-[12%]" />
         <col class="w-[10%]" />
       </colgroup>
-      <thead class="sticky top-0 z-10 bg-[rgba(247,248,252,0.92)] backdrop-blur-md dark:bg-[rgba(22,24,36,0.92)]">
+      <thead class="sticky top-0 z-10 bg-[rgba(247,248,252,0.96)] dark:bg-[rgba(22,24,36,0.96)]">
         <tr
           class="text-xs font-semibold uppercase tracking-wider text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
         >
@@ -31,7 +31,7 @@
             colspan="3"
             class="whitespace-nowrap border-l border-[rgba(15,23,42,0.06)] pt-2 text-center dark:border-white/[0.08]"
           >
-            <div class="border-b border-[rgba(15,23,42,0.08)] pb-2 text-[color:var(--v6-ink-3,#5B687E)] dark:border-white/10 dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+            <div class="border-b border-[rgba(15,23,42,0.08)] pb-2 font-semibold text-[color:var(--v6-ink-2,#334155)] opacity-85 dark:border-white/10 dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
               {{ t('modelPlaza.table.officialPrice') }} · {{ officialCurrencyLabel }}
               <span v-if="hasTokenPricing" class="ml-1 normal-case font-normal opacity-80">{{ t('modelPlaza.table.unitPerMillion') }}</span>
             </div>
@@ -70,7 +70,7 @@
                 <button
                   type="button"
                   class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-gray-900/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-white/10"
-                  :class="copiedKey === key ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400 hover:text-primary-600 dark:text-dark-400 dark:hover:text-primary-400'"
+                  :class="copiedKey === key ? 'text-emerald-600 dark:text-emerald-400' : 'text-[color:var(--v6-ink-3,#5B687E)] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-dark-400 dark:hover:text-white'"
                   :title="t('modelPlaza.table.copyModelId', { model: m.name })"
                   :aria-label="t('modelPlaza.table.copyModelId', { model: m.name })"
                   @click="handleCopyModel(m.name, key)"

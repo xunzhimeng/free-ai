@@ -1,7 +1,7 @@
 <template>
   <div class="mb-1 min-w-0 text-left text-xs" @click.stop>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" data-test="timer-manage" class="text-primary-600 hover:underline disabled:opacity-50 dark:text-primary-400" :disabled="busy || loading || switching" :aria-expanded="expanded" @click="begin()">{{ t('admin.accounts.timer.manage') }}</button>
+      <button type="button" data-test="timer-manage" class="font-medium text-[color:var(--v6-ink-2)] hover:text-[color:var(--v6-ink)] hover:underline disabled:opacity-50" :disabled="busy || loading || switching" :aria-expanded="expanded" @click="begin()">{{ t('admin.accounts.timer.manage') }}</button>
       <NewFeatureBadge v-if="canManageTimers && noticeUserId != null" :notice-id="NEW_FEATURE_NOTICES.accountDailyScheduling" :user-id="noticeUserId" compact />
     </div>
     <p v-if="dailyWindow" data-test="timer-daily-window" class="mt-1 max-w-72 whitespace-normal break-words text-gray-600 dark:text-dark-300">{{ dailyWindow }}</p>

@@ -1,7 +1,7 @@
 <template>
   <section
     :id="`plaza-group-${group.id}`"
-    class="v6-group-card relative scroll-mt-36 overflow-hidden rounded-[20px]"
+    class="v6-group-card relative scroll-mt-48 overflow-hidden rounded-[20px]"
   >
     <!-- Collapsible Group Header -->
     <header :class="{ 'border-b border-[rgba(15,23,42,0.08)] dark:border-white/10': isExpanded }">
@@ -28,18 +28,18 @@
             />
             <span
               v-if="group.is_exclusive"
-              class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
+              class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.045)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
             >
               <Icon name="shield" size="xs" class="h-3 w-3 opacity-75" />
               {{ t('modelPlaza.badges.exclusive') }}
             </span>
             <span
               v-if="group.subscription_type === 'subscription'"
-              class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
+              class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.045)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]"
             >
               {{ t('modelPlaza.badges.subscription') }}
             </span>
-            <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+            <span class="rounded-lg bg-[rgba(15,23,42,0.045)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.07] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
               {{ group.models.length }}
             </span>
             <span

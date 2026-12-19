@@ -114,6 +114,52 @@ func TestUpdateSettingsRejectsResendWithoutSavedOrNewKey(t *testing.T) {
 	require.Empty(t, repo.values[service.SettingKeyEmailProvider])
 }
 
+func TestUpdateSettingsBrevoKeyIsEncryptedAndBlankKeyPreservesExisting(t *testing.T) {
+	repo := &settingHandlerRepoStub{values: map[string]string{}}
+	svc := service.NewSettingService(repo, &config.Config{Default: config.DefaultConfig{UserConcurrency: 5}})
+	email := service.NewEmailService(repo, nil)
+	email.SetSecretEncryptor(settingsTestEncryptor{})
+	h := NewSettingHandler(svc, email, nil, nil, nil, nil, nil)
+
+	rec := doUpdateSettings(t, h, map[string]any{"email_provider": "brevo", "brevo_api_key": "xkeysib-test-secret"}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotEqual(t, "xkeysib-test-secret", repo.values[service.SettingKeyBrevoAPIKey])
+	require.Equal(t, "brevo", repo.values[service.SettingKeyEmailProvider])
+	require.Contains(t, rec.Body.String(), `"brevo_api_key_configured":true`)
+	require.NotContains(t, rec.Body.String(), "xkeysib-test-secret")
+	require.NotContains(t, rec.Body.String(), `"brevo_api_key":`)
+
+	stored := repo.values[service.SettingKeyBrevoAPIKey]
+	rec = doUpdateSettings(t, h, map[string]any{"email_provider": "smtp"}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, stored, repo.values[service.SettingKeyBrevoAPIKey])
+	require.Equal(t, "smtp", repo.values[service.SettingKeyEmailProvider])
+}
+
+func TestSendTestEmailBrevoUsesMockTransportWithoutSMTPConfiguration(t *testing.T) {
+	repo := &settingHandlerRepoStub{values: map[string]string{service.SettingKeySiteName: "Example"}}
+	settingService := service.NewSettingService(repo, &config.Config{Default: config.DefaultConfig{UserConcurrency: 5}})
+	emailService := service.NewEmailService(repo, nil)
+	emailService.SetSecretEncryptor(settingsTestEncryptor{})
+	var sent bool
+	emailService.SetBrevoHTTPTransport(emailTestRoundTripper(func(req *http.Request) (*http.Response, error) {
+		sent = req.URL.String() == "https://api.brevo.com/v3/smtp/email" && req.Header.Get("api-key") == "xkeysib-test"
+		return &http.Response{StatusCode: http.StatusCreated, Body: io.NopCloser(strings.NewReader(`{"messageId":"<test@brevo>"}`)), Header: make(http.Header)}, nil
+	}))
+	h := NewSettingHandler(settingService, emailService, nil, nil, nil, nil, nil)
+	rec := doSendTestEmail(t, h, `{"email":"admin@example.net","email_provider":"brevo","brevo_api_key":"xkeysib-test","smtp_from_email":"mail@example.com","smtp_from_name":"自由的AI"}`)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.True(t, sent)
+	require.NotContains(t, rec.Body.String(), "xkeysib-test")
+}
+
+func TestUpdateSettingsRejectsBrevoWithoutSavedOrNewKey(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{})
+	rec := doUpdateSettings(t, h, map[string]any{"email_provider": "brevo"}, nil)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Empty(t, repo.values[service.SettingKeyEmailProvider])
+}
+
 type emailTestRoundTripper func(*http.Request) (*http.Response, error)
 
 func (f emailTestRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }

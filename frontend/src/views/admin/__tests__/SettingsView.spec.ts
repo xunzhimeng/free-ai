@@ -194,6 +194,7 @@ vi.mock("vue-i18n", async () => {
     "admin.settings.wechatConnect.description": "用于微信开放平台或公众号/小程序的第三方登录配置。",
     "admin.settings.wechatConnect.enabledLabel": "启用微信登录",
     "admin.settings.smtp.resendAPIKey": "Resend API Key",
+    "admin.settings.smtp.brevoAPIKey": "Brevo API Key",
     "admin.settings.wechatConnect.enabledHint": "开启后可使用微信第三方登录回调与授权配置。",
     "admin.settings.wechatConnect.appIdLabel": "AppID",
     "admin.settings.wechatConnect.appIdPlaceholder": "微信开放平台 AppID",
@@ -455,6 +456,7 @@ const baseSettingsResponse = {
   smtp_host: "",
   email_provider: "smtp",
   resend_api_key_configured: false,
+  brevo_api_key_configured: false,
   smtp_port: 587,
   smtp_username: "",
   smtp_password_configured: false,
@@ -840,6 +842,50 @@ describe("admin SettingsView Resend provider", () => {
     expect(enSettings.settings.smtp.resendHint).toContain("verify the sender domain");
     expect(zhSettings.settings.smtp.resendKeyConfiguredHint).toContain("留空");
     expect(enSettings.settings.smtp.resendKeyConfiguredHint).toContain("Leave empty");
+    expect(zhSettings.settings.smtp.brevoHint).toContain("Brevo");
+    expect(enSettings.settings.smtp.brevoHint).toContain("Brevo");
+    expect(zhSettings.settings.smtp.brevoKeyConfiguredHint).toContain("留空");
+    expect(enSettings.settings.smtp.brevoKeyConfiguredHint).toContain("Leave empty");
+  });
+
+  it("supports Brevo API key configuration without exposing saved secrets", async () => {
+    let saved = {
+      ...baseSettingsResponse,
+      email_verify_enabled: true,
+      email_provider: "smtp" as "smtp" | "resend" | "brevo",
+      resend_api_key_configured: false,
+      brevo_api_key_configured: false,
+    };
+    getSettings.mockReset().mockImplementation(async () => structuredClone(saved));
+    updateSettings.mockReset().mockImplementation(async (payload) => {
+      const publicPayload = JSON.parse(JSON.stringify(payload));
+      const configured = saved.brevo_api_key_configured || Boolean(publicPayload.brevo_api_key);
+      delete publicPayload.brevo_api_key;
+      delete publicPayload.resend_api_key;
+      delete publicPayload.smtp_password;
+      saved = { ...saved, ...publicPayload, brevo_api_key_configured: configured };
+      return structuredClone(saved);
+    });
+    sendTestEmail.mockReset().mockResolvedValue({ message: "Fixture test email accepted" });
+
+    const wrapper = mountView();
+    await flushPromises();
+    await openEmailTab(wrapper);
+    expect(wrapper.find('[data-testid="brevo-api-key"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="email-provider-select"]').setValue("brevo");
+    const key = wrapper.get<HTMLInputElement>('[data-testid="brevo-api-key"]');
+    expect(key.attributes("type")).toBe("password");
+    await key.setValue("xkeysib-fictional-first");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateSettings.mock.calls[0]![0]).toMatchObject({ email_provider: "brevo", brevo_api_key: "xkeysib-fictional-first" });
+    expect(key.element.value).toBe("");
+    expect(key.attributes("placeholder")).toBe("admin.settings.smtp.brevoKeyConfiguredPlaceholder");
+    const response = await getSettings();
+    expect(response).toMatchObject({ email_provider: "brevo", brevo_api_key_configured: true });
+    expect(response).not.toHaveProperty("brevo_api_key");
+    expect(JSON.stringify(response)).not.toContain("xkeysib-fictional-first");
   });
 });
 

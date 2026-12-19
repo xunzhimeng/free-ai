@@ -275,6 +275,9 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	if settings.ResendAPIKeyEncrypted != "" {
 		updates[SettingKeyResendAPIKey] = settings.ResendAPIKeyEncrypted
 	}
+	if settings.BrevoAPIKeyEncrypted != "" {
+		updates[SettingKeyBrevoAPIKey] = settings.BrevoAPIKeyEncrypted
+	}
 
 	// Cloudflare Turnstile 设置（只有非空才更新密钥）
 	updates[SettingKeyTurnstileEnabled] = strconv.FormatBool(settings.TurnstileEnabled)

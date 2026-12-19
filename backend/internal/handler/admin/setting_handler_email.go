@@ -88,6 +88,7 @@ type SendTestEmailRequest struct {
 	Email         string `json:"email" binding:"required,email"`
 	EmailProvider string `json:"email_provider"`
 	ResendAPIKey  string `json:"resend_api_key"`
+	BrevoAPIKey   string `json:"brevo_api_key"`
 	SMTPHost      string `json:"smtp_host"`
 	SMTPPort      int    `json:"smtp_port"`
 	SMTPUsername  string `json:"smtp_username"`
@@ -109,8 +110,8 @@ func (h *SettingHandler) SendTestEmail(c *gin.Context) {
 	if provider == "" {
 		provider = service.EmailProviderSMTP
 	}
-	if provider != service.EmailProviderSMTP && provider != service.EmailProviderResend {
-		response.BadRequest(c, "email_provider must be smtp or resend")
+	if provider != service.EmailProviderSMTP && provider != service.EmailProviderResend && provider != service.EmailProviderBrevo {
+		response.BadRequest(c, "email_provider must be smtp, resend, or brevo")
 		return
 	}
 
@@ -219,6 +220,32 @@ func (h *SettingHandler) SendTestEmail(c *gin.Context) {
 			return
 		}
 		if err := h.emailService.SendEmailWithResendConfig(c.Request.Context(), resendConfig, req.Email, subject, body); err != nil {
+			response.BadRequest(c, "Failed to send test email: "+err.Error())
+			return
+		}
+	} else if provider == service.EmailProviderBrevo {
+		var brevoConfig *service.BrevoConfig
+		if strings.TrimSpace(req.BrevoAPIKey) != "" {
+			brevoConfig = &service.BrevoConfig{APIKey: strings.TrimSpace(req.BrevoAPIKey), From: req.SMTPFrom, FromName: req.SMTPFromName}
+		} else {
+			var err error
+			brevoConfig, err = h.emailService.GetBrevoConfig(c.Request.Context())
+			if err != nil {
+				response.BadRequest(c, "Failed to send test email: Brevo is not configured")
+				return
+			}
+			if req.SMTPFrom != "" {
+				brevoConfig.From = req.SMTPFrom
+			}
+			if req.SMTPFromName != "" {
+				brevoConfig.FromName = req.SMTPFromName
+			}
+		}
+		if strings.TrimSpace(brevoConfig.From) == "" {
+			response.BadRequest(c, "Brevo sender email is required")
+			return
+		}
+		if err := h.emailService.SendEmailWithBrevoConfig(c.Request.Context(), brevoConfig, req.Email, subject, body); err != nil {
 			response.BadRequest(c, "Failed to send test email: "+err.Error())
 			return
 		}

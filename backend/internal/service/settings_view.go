@@ -49,6 +49,8 @@ type SystemSettings struct {
 	EmailProvider          string
 	ResendAPIKeyConfigured bool
 	ResendAPIKeyEncrypted  string
+	BrevoAPIKeyConfigured  bool
+	BrevoAPIKeyEncrypted   string
 
 	TurnstileEnabled                       bool
 	TurnstileSiteKey                       string

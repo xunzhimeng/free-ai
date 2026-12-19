@@ -173,6 +173,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		SMTPUseTLS:                                             settings.SMTPUseTLS,
 		EmailProvider:                                          settings.EmailProvider,
 		ResendAPIKeyConfigured:                                 settings.ResendAPIKeyConfigured,
+		BrevoAPIKeyConfigured:                                  settings.BrevoAPIKeyConfigured,
 		TurnstileEnabled:                                       settings.TurnstileEnabled,
 		TurnstileSiteKey:                                       settings.TurnstileSiteKey,
 		TurnstileSecretKeyConfigured:                           settings.TurnstileSecretKeyConfigured,

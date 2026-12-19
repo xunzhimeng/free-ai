@@ -410,6 +410,8 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 		EmailProvider:                          normalizeEmailProvider(settings[SettingKeyEmailProvider]),
 		ResendAPIKeyConfigured:                 settings[SettingKeyResendAPIKey] != "",
 		ResendAPIKeyEncrypted:                  settings[SettingKeyResendAPIKey],
+		BrevoAPIKeyConfigured:                  settings[SettingKeyBrevoAPIKey] != "",
+		BrevoAPIKeyEncrypted:                   settings[SettingKeyBrevoAPIKey],
 		TurnstileEnabled:                       settings[SettingKeyTurnstileEnabled] == "true",
 		TurnstileSiteKey:                       settings[SettingKeyTurnstileSiteKey],
 		TurnstileSecretKeyConfigured:           settings[SettingKeyTurnstileSecretKey] != "",
@@ -1198,12 +1200,15 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 const (
 	EmailProviderSMTP   = "smtp"
 	EmailProviderResend = "resend"
+	EmailProviderBrevo  = "brevo"
 )
 
 func normalizeEmailProvider(provider string) string {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case EmailProviderResend:
 		return EmailProviderResend
+	case EmailProviderBrevo:
+		return EmailProviderBrevo
 	default:
 		return EmailProviderSMTP
 	}

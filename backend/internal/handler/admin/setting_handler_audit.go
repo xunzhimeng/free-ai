@@ -136,6 +136,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.ResendAPIKeyConfigured != after.ResendAPIKeyConfigured || req.ResendAPIKeyChanged {
 		changed = append(changed, "resend_api_key")
 	}
+	if before.BrevoAPIKeyConfigured != after.BrevoAPIKeyConfigured || req.BrevoAPIKeyChanged {
+		changed = append(changed, "brevo_api_key")
+	}
 	if before.TurnstileEnabled != after.TurnstileEnabled {
 		changed = append(changed, "turnstile_enabled")
 	}

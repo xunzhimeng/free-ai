@@ -290,8 +290,9 @@ const (
 	SettingKeySMTPFrom      = "smtp_from"      // 发件人地址
 	SettingKeySMTPFromName  = "smtp_from_name" // 发件人名称
 	SettingKeySMTPUseTLS    = "smtp_use_tls"   // 是否使用TLS
-	SettingKeyEmailProvider = "email_provider" // 邮件发送服务商（smtp/resend）
+	SettingKeyEmailProvider = "email_provider" // 邮件发送服务商（smtp/resend/brevo）
 	SettingKeyResendAPIKey  = "resend_api_key" // Resend API 密钥（AES-GCM 加密存储）
+	SettingKeyBrevoAPIKey   = "brevo_api_key"  // Brevo API 密钥（AES-GCM 加密存储）
 
 	// Cloudflare Turnstile 设置
 	SettingKeyTurnstileEnabled   = "turnstile_enabled"    // 是否启用 Turnstile 验证

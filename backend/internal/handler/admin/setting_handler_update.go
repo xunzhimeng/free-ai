@@ -67,6 +67,8 @@ type UpdateSettingsRequest struct {
 	EmailProvider       string `json:"email_provider"`
 	ResendAPIKey        string `json:"resend_api_key"`
 	ResendAPIKeyChanged bool   `json:"-"`
+	BrevoAPIKey         string `json:"brevo_api_key"`
+	BrevoAPIKeyChanged  bool   `json:"-"`
 
 	// Cloudflare Turnstile 设置
 	TurnstileEnabled   bool   `json:"turnstile_enabled"`
@@ -513,6 +515,7 @@ func (h *SettingHandler) ensureActorTotpForStepUp(c *gin.Context) bool {
 var settingKeyJSONAliases = map[string]string{
 	"smtp_from_email": service.SettingKeySMTPFrom,
 	"resend_api_key":  service.SettingKeyResendAPIKey,
+	"brevo_api_key":   service.SettingKeyBrevoAPIKey,
 }
 
 // settingKeyByJSONName maps the value-typed top-level JSON fields of
@@ -564,6 +567,8 @@ func settingsAuditRequest(req UpdateSettingsRequest) UpdateSettingsRequest {
 	req.QQConnectAppKey = nil
 	req.ResendAPIKeyChanged = strings.TrimSpace(req.ResendAPIKey) != ""
 	req.ResendAPIKey = ""
+	req.BrevoAPIKeyChanged = strings.TrimSpace(req.BrevoAPIKey) != ""
+	req.BrevoAPIKey = ""
 	req.TencentCaptchaAppSecretKey = strings.TrimSpace(req.TencentCaptchaAppSecretKey)
 	req.TencentCaptchaCloudSecretID = strings.TrimSpace(req.TencentCaptchaCloudSecretID)
 	req.TencentCaptchaCloudSecretKey = strings.TrimSpace(req.TencentCaptchaCloudSecretKey)
@@ -801,6 +806,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	req.SMTPFromName = strings.TrimSpace(req.SMTPFromName)
 	req.EmailProvider = strings.TrimSpace(req.EmailProvider)
 	req.ResendAPIKey = strings.TrimSpace(req.ResendAPIKey)
+	req.BrevoAPIKey = strings.TrimSpace(req.BrevoAPIKey)
 	req.TencentCaptchaAppID = strings.TrimSpace(req.TencentCaptchaAppID)
 	req.TencentCaptchaAppSecretKey = strings.TrimSpace(req.TencentCaptchaAppSecretKey)
 	req.TencentCaptchaCloudSecretID = strings.TrimSpace(req.TencentCaptchaCloudSecretID)
@@ -831,8 +837,8 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if req.EmailProvider == "" {
 		req.EmailProvider = service.EmailProviderSMTP
 	}
-	if req.EmailProvider != service.EmailProviderSMTP && req.EmailProvider != service.EmailProviderResend {
-		response.BadRequest(c, "email_provider must be smtp or resend")
+	if req.EmailProvider != service.EmailProviderSMTP && req.EmailProvider != service.EmailProviderResend && req.EmailProvider != service.EmailProviderBrevo {
+		response.BadRequest(c, "email_provider must be smtp, resend, or brevo")
 		return
 	}
 	resendAPIKeyEncrypted := previousSettings.ResendAPIKeyEncrypted
@@ -850,6 +856,23 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	}
 	if req.EmailProvider == service.EmailProviderResend && resendAPIKeyEncrypted == "" {
 		response.BadRequest(c, "Resend API key is required when Resend is selected")
+		return
+	}
+	brevoAPIKeyEncrypted := previousSettings.BrevoAPIKeyEncrypted
+	if req.BrevoAPIKey != "" {
+		if h.emailService == nil {
+			response.InternalError(c, "email credential encryption is unavailable")
+			return
+		}
+		var encryptErr error
+		brevoAPIKeyEncrypted, encryptErr = h.emailService.EncryptBrevoAPIKey(req.BrevoAPIKey)
+		if encryptErr != nil {
+			response.InternalError(c, "email credential encryption is unavailable")
+			return
+		}
+	}
+	if req.EmailProvider == service.EmailProviderBrevo && brevoAPIKeyEncrypted == "" {
+		response.BadRequest(c, "Brevo API key is required when Brevo is selected")
 		return
 	}
 
@@ -1825,6 +1848,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		SMTPPassword:                        req.SMTPPassword,
 		EmailProvider:                       req.EmailProvider,
 		ResendAPIKeyEncrypted:               resendAPIKeyEncrypted,
+		BrevoAPIKeyEncrypted:                brevoAPIKeyEncrypted,
 		SMTPFrom:                            req.SMTPFrom,
 		SMTPFromName:                        req.SMTPFromName,
 		SMTPUseTLS:                          req.SMTPUseTLS,
@@ -2821,6 +2845,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		SMTPUseTLS:                                             updatedSettings.SMTPUseTLS,
 		EmailProvider:                                          updatedSettings.EmailProvider,
 		ResendAPIKeyConfigured:                                 updatedSettings.ResendAPIKeyConfigured,
+		BrevoAPIKeyConfigured:                                  updatedSettings.BrevoAPIKeyConfigured,
 		TurnstileEnabled:                                       updatedSettings.TurnstileEnabled,
 		TurnstileSiteKey:                                       updatedSettings.TurnstileSiteKey,
 		TurnstileSecretKeyConfigured:                           updatedSettings.TurnstileSecretKeyConfigured,

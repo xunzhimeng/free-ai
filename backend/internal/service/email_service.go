@@ -118,6 +118,8 @@ type EmailService struct {
 	secretEncryptor          SecretEncryptor
 	resendHTTPMu             sync.RWMutex
 	resendHTTPTransport      http.RoundTripper
+	brevoHTTPMu              sync.RWMutex
+	brevoHTTPTransport       http.RoundTripper
 }
 
 // NewEmailService 创建邮件服务实例
@@ -142,6 +144,16 @@ func (s *EmailService) SetResendHTTPTransport(transport http.RoundTripper) {
 	s.resendHTTPMu.Lock()
 	s.resendHTTPTransport = transport
 	s.resendHTTPMu.Unlock()
+}
+
+// SetBrevoHTTPTransport replaces the Brevo HTTP transport for isolated tests.
+func (s *EmailService) SetBrevoHTTPTransport(transport http.RoundTripper) {
+	if s == nil || transport == nil {
+		return
+	}
+	s.brevoHTTPMu.Lock()
+	s.brevoHTTPTransport = transport
+	s.brevoHTTPMu.Unlock()
 }
 
 func ProvideEmailService(settingRepo SettingRepository, cache EmailCache, encryptor SecretEncryptor) *EmailService {
@@ -220,9 +232,22 @@ type ResendConfig struct {
 	FromName string
 }
 
+type BrevoConfig struct {
+	APIKey   string
+	From     string
+	FromName string
+}
+
 func (s *EmailService) EncryptResendAPIKey(apiKey string) (string, error) {
 	if s == nil || s.secretEncryptor == nil {
 		return "", errors.New("resend API key encryption is unavailable")
+	}
+	return s.secretEncryptor.Encrypt(strings.TrimSpace(apiKey))
+}
+
+func (s *EmailService) EncryptBrevoAPIKey(apiKey string) (string, error) {
+	if s == nil || s.secretEncryptor == nil {
+		return "", errors.New("brevo API key encryption is unavailable")
 	}
 	return s.secretEncryptor.Encrypt(strings.TrimSpace(apiKey))
 }
@@ -245,8 +270,26 @@ func (s *EmailService) GetResendConfig(ctx context.Context) (*ResendConfig, erro
 	return &ResendConfig{APIKey: apiKey, From: strings.TrimSpace(settings[SettingKeySMTPFrom]), FromName: strings.TrimSpace(settings[SettingKeySMTPFromName])}, nil
 }
 
+func (s *EmailService) GetBrevoConfig(ctx context.Context) (*BrevoConfig, error) {
+	if s == nil || s.settingRepo == nil {
+		return nil, ErrEmailNotConfigured
+	}
+	settings, err := s.settingRepo.GetMultiple(ctx, []string{SettingKeyBrevoAPIKey, SettingKeySMTPFrom, SettingKeySMTPFromName})
+	if err != nil {
+		return nil, fmt.Errorf("get Brevo settings: %w", err)
+	}
+	if settings[SettingKeyBrevoAPIKey] == "" || s.secretEncryptor == nil {
+		return nil, ErrEmailNotConfigured
+	}
+	apiKey, err := s.secretEncryptor.Decrypt(settings[SettingKeyBrevoAPIKey])
+	if err != nil || strings.TrimSpace(apiKey) == "" {
+		return nil, errors.New("brevo API key could not be read")
+	}
+	return &BrevoConfig{APIKey: apiKey, From: strings.TrimSpace(settings[SettingKeySMTPFrom]), FromName: strings.TrimSpace(settings[SettingKeySMTPFromName])}, nil
+}
+
 // CheckConfigured checks the selected provider without sending a message.
-// Callers must not require SMTP settings when Resend is selected.
+// Callers must not require SMTP settings when Resend or Brevo is selected.
 func (s *EmailService) CheckConfigured(ctx context.Context) error {
 	if s == nil || s.settingRepo == nil {
 		return ErrEmailNotConfigured
@@ -255,8 +298,18 @@ func (s *EmailService) CheckConfigured(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("get email provider: %w", err)
 	}
-	if normalizeEmailProvider(settings[SettingKeyEmailProvider]) == EmailProviderResend {
+	switch normalizeEmailProvider(settings[SettingKeyEmailProvider]) {
+	case EmailProviderResend:
 		config, err := s.GetResendConfig(ctx)
+		if err != nil {
+			return err
+		}
+		if config.From == "" {
+			return ErrEmailNotConfigured
+		}
+		return nil
+	case EmailProviderBrevo:
+		config, err := s.GetBrevoConfig(ctx)
 		if err != nil {
 			return err
 		}
@@ -289,12 +342,19 @@ func (s *EmailService) SendEmailAlternative(ctx context.Context, to, subject, bo
 	if err != nil {
 		return fmt.Errorf("get email provider: %w", err)
 	}
-	if normalizeEmailProvider(providerSettings[SettingKeyEmailProvider]) == EmailProviderResend {
+	switch normalizeEmailProvider(providerSettings[SettingKeyEmailProvider]) {
+	case EmailProviderResend:
 		config, err := s.GetResendConfig(ctx)
 		if err != nil {
 			return err
 		}
 		return s.sendEmailWithResendAlternative(ctx, config, to, subject, body, plain)
+	case EmailProviderBrevo:
+		config, err := s.GetBrevoConfig(ctx)
+		if err != nil {
+			return err
+		}
+		return s.sendEmailWithBrevoAlternative(ctx, config, to, subject, body, plain)
 	}
 	config, err := s.GetSMTPConfig(ctx)
 	if err != nil {
@@ -306,7 +366,100 @@ func (s *EmailService) SendEmailAlternative(ctx context.Context, to, subject, bo
 const (
 	resendSendEmailEndpoint = "https://api.resend.com/emails"
 	resendRequestTimeout    = 15 * time.Second
+	brevoSendEmailEndpoint  = "https://api.brevo.com/v3/smtp/email"
+	brevoRequestTimeout     = 15 * time.Second
 )
+
+type brevoEmailAddress struct {
+	Email string `json:"email"`
+	Name  string `json:"name,omitempty"`
+}
+
+type brevoSendEmailRequest struct {
+	Sender      brevoEmailAddress   `json:"sender"`
+	To          []brevoEmailAddress `json:"to"`
+	Subject     string              `json:"subject"`
+	HTMLContent string              `json:"htmlContent"`
+	TextContent string              `json:"textContent,omitempty"`
+}
+
+func (s *EmailService) SendEmailWithBrevoConfig(ctx context.Context, config *BrevoConfig, to, subject, body string) error {
+	return s.sendEmailWithBrevoAlternative(ctx, config, to, subject, body, "")
+}
+
+func (s *EmailService) sendEmailWithBrevoAlternative(ctx context.Context, config *BrevoConfig, to, subject, body, plain string) error {
+	if config == nil || strings.TrimSpace(config.APIKey) == "" {
+		return ErrEmailNotConfigured
+	}
+	from, err := parseSMTPAddress(config.From, "from")
+	if err != nil {
+		return errors.New("invalid Brevo sender address")
+	}
+	recipient, err := parseSMTPAddress(to, "recipient")
+	if err != nil {
+		return errors.New("invalid email recipient")
+	}
+	fromName := sanitizeEmailHeader(config.FromName)
+	if fromName == "" {
+		fromName = from.Name
+	}
+	payload, err := json.Marshal(brevoSendEmailRequest{
+		Sender:      brevoEmailAddress{Email: from.Address, Name: fromName},
+		To:          []brevoEmailAddress{{Email: recipient.Address}},
+		Subject:     sanitizeEmailHeader(subject),
+		HTMLContent: body,
+		TextContent: plain,
+	})
+	if err != nil {
+		return errors.New("could not prepare Brevo email")
+	}
+	requestCtx, cancel := context.WithTimeout(ctx, brevoRequestTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodPost, brevoSendEmailEndpoint, bytes.NewReader(payload))
+	if err != nil {
+		return errors.New("could not prepare Brevo request")
+	}
+	req.Header.Set("api-key", strings.TrimSpace(config.APIKey))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	client := &http.Client{
+		Timeout: brevoRequestTimeout,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	if s != nil {
+		s.brevoHTTPMu.RLock()
+		if s.brevoHTTPTransport != nil {
+			client.Transport = s.brevoHTTPTransport
+		}
+		s.brevoHTTPMu.RUnlock()
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(requestCtx.Err(), context.DeadlineExceeded) {
+			return errors.New("brevo request timed out")
+		}
+		return errors.New("brevo request failed")
+	}
+	defer func() { _ = response.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64*1024))
+	if response.StatusCode >= 200 && response.StatusCode < 300 {
+		return nil
+	}
+	switch {
+	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
+		return errors.New("brevo authentication or permission failed")
+	case response.StatusCode == http.StatusTooManyRequests:
+		return errors.New("brevo rate limit exceeded")
+	case response.StatusCode == http.StatusBadRequest || response.StatusCode == http.StatusUnprocessableEntity:
+		return errors.New("brevo rejected the email request")
+	case response.StatusCode >= http.StatusInternalServerError:
+		return errors.New("brevo service is unavailable")
+	default:
+		return errors.New("brevo request failed")
+	}
+}
 
 type resendSendEmailRequest struct {
 	From    string   `json:"from"`

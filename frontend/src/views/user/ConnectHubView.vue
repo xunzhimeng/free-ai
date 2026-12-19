@@ -79,13 +79,13 @@
           </div>
         </div>
 
-        <div class="inline-flex flex-wrap rounded-xl bg-gray-100 p-1 dark:bg-dark-900/70">
+        <div class="inline-flex flex-wrap rounded-[13px] border border-slate-900/[0.075] bg-slate-900/[0.048] p-[3px] dark:border-white/[0.13] dark:bg-white/[0.085]">
           <button
             v-for="tab in videoTabs"
             :key="tab.id"
             type="button"
-            class="rounded-lg px-3 py-1 text-xs font-medium transition"
-            :class="activeVideoTab === tab.id ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-dark-400 dark:hover:text-white'"
+            class="rounded-[10px] px-3 py-1 text-xs font-medium transition"
+            :class="activeVideoTab === tab.id ? 'bg-white text-[#0F172A] shadow-sm dark:bg-white/15 dark:text-white' : 'text-[#334155] hover:text-[#0F172A] dark:text-[#E2E8F4] dark:hover:text-white'"
             @click="activeVideoTab = tab.id"
           >
             {{ tab.label }}
@@ -100,7 +100,7 @@
           >
             {{ videoCopied ? t('connectHub.video.copied') : t('connectHub.video.copy') }}
           </button>
-          <pre class="max-h-72 max-w-full overflow-auto rounded-2xl bg-slate-950 p-4 pr-20 font-mono text-xs leading-relaxed text-slate-100"><code>{{ activeVideoSnippet }}</code></pre>
+          <pre class="max-h-72 max-w-full overflow-auto rounded-2xl bg-[#141722] p-4 pr-20 font-mono text-xs leading-relaxed text-[#E8ECF5]"><code>{{ activeVideoSnippet }}</code></pre>
         </div>
       </section>
 

@@ -1,21 +1,13 @@
 <template>
   <section
     :id="`plaza-group-${group.id}`"
-    class="card relative scroll-mt-36 overflow-hidden rounded-2xl"
-    :style="{ '--group-accent': platformAccentColor(group.platform) }"
+    class="v6-group-card relative scroll-mt-36 overflow-hidden rounded-[20px]"
   >
-    <!-- Crisp 3px platform accent bar on left edge -->
-    <span
-      class="pointer-events-none absolute inset-y-0 left-0 w-[3px]"
-      :style="{ backgroundColor: 'var(--group-accent)' }"
-      aria-hidden="true"
-    ></span>
-
     <!-- Collapsible Group Header -->
-    <header :class="{ 'border-b border-slate-200 dark:border-white/15': isExpanded }">
+    <header :class="{ 'border-b border-[rgba(15,23,42,0.08)] dark:border-white/10': isExpanded }">
       <button
         type="button"
-        class="flex w-full items-center justify-between gap-3 px-4 py-3 pl-5 text-left transition-colors hover:bg-gray-900/[0.025] dark:hover:bg-white/[0.03]"
+        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/40 dark:hover:bg-white/[0.04] sm:px-5"
         :aria-expanded="isExpanded"
         :data-testid="`plaza-group-toggle-${group.id}`"
         @click="toggle"
@@ -36,41 +28,41 @@
             />
             <span
               v-if="group.is_exclusive"
-              class="inline-flex items-center gap-1 rounded-md bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-600 dark:bg-purple-900/25 dark:text-purple-300"
+              class="inline-flex items-center gap-1 rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
             >
-              <Icon name="shield" size="xs" class="h-3 w-3" />
+              <Icon name="shield" size="xs" class="h-3 w-3 opacity-75" />
               {{ t('modelPlaza.badges.exclusive') }}
             </span>
             <span
               v-if="group.subscription_type === 'subscription'"
-              class="inline-flex items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-600 dark:bg-violet-900/25 dark:text-violet-300"
+              class="inline-flex items-center rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15"
             >
               {{ t('modelPlaza.badges.subscription') }}
             </span>
-            <span class="rounded-md bg-gray-900/[0.05] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-600 dark:bg-white/[0.07] dark:text-dark-300">
+            <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
               {{ group.models.length }}
             </span>
             <span
               v-if="minInputLabel"
-              class="text-xs tabular-nums text-gray-500 dark:text-dark-400"
+              class="text-xs font-semibold tabular-nums text-[color:var(--v6-price-col,#312E81)] dark:text-[color:var(--v6-price-col,#C7D2FE)]"
             >
               {{ t('modelPlaza.controls.minInputFrom', { price: minInputLabel }) }}
             </span>
           </div>
-          <p v-if="isExpanded && group.description" class="line-clamp-2 text-xs text-gray-500 dark:text-dark-400">
+          <p v-if="isExpanded && group.description" class="line-clamp-2 text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
             {{ group.description }}
           </p>
           <div v-if="isExpanded && (peakNote || longContextNote)" class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <p
               v-if="peakNote"
-              class="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400"
+              class="inline-flex items-center gap-1 text-[11px] font-medium text-[#B45309] dark:text-[#FCD34D]"
             >
               <Icon name="clock" size="xs" class="h-3 w-3" />
               {{ peakNote }}
             </p>
             <p
               v-if="longContextNote"
-              class="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-dark-400"
+              class="inline-flex items-center gap-1 text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
             >
               <Icon name="infoCircle" size="xs" class="h-3 w-3" />
               {{ longContextNote }}
@@ -81,7 +73,7 @@
         <Icon
           name="chevronDown"
           size="sm"
-          class="shrink-0 text-gray-400 transition-transform duration-200 dark:text-dark-400"
+          class="shrink-0 text-[color:var(--v6-ink-3,#5B687E)] transition-transform duration-200 dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
           :class="{ '-rotate-90': !isExpanded }"
         />
       </button>
@@ -103,7 +95,7 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
+      <p v-else class="px-5 py-5 text-center text-sm text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
         {{ t('modelPlaza.detail.noModels') }}
       </p>
     </div>
@@ -119,7 +111,6 @@ import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { formatPlazaPrice, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
 import type { GroupPlatform, SubscriptionType } from '@/types'
-import { platformAccentColor } from '@/utils/platformColors'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useAppStore } from '@/stores/app'
 
@@ -194,3 +185,27 @@ const longContextNote = computed(() => {
   return hasOfficialLadder ? t('modelPlaza.detail.longContextDisabledNote') : ''
 })
 </script>
+
+<style scoped>
+.v6-group-card {
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.38),
+    0 0 0 1px rgba(15, 23, 42, 0.068),
+    0 14px 34px -16px rgba(32, 28, 76, 0.14),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+}
+</style>
+
+<style>
+.dark .v6-group-card {
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 18px 42px -18px rgba(0, 0, 0, 0.54);
+}
+</style>

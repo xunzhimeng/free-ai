@@ -8,28 +8,28 @@
     </div>
 
     <!-- Stats data -->
-    <div v-else-if="props.stats" class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:block sm:space-y-0.5">
+    <div v-else-if="props.stats" class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs tabular-nums sm:block sm:space-y-0.5">
       <div class="flex min-w-0 items-center gap-1">
-        <span class="min-w-0 truncate text-gray-500 dark:text-gray-400">{{ t('admin.accounts.stats.todayTokens') }}:</span>
-        <span class="whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400">{{
+        <span class="min-w-0 truncate text-[#5B687E] dark:text-[#A8B6CC]">{{ t('admin.accounts.stats.todayTokens') }}:</span>
+        <span class="whitespace-nowrap font-medium text-[#047857] dark:text-[#4ADE80]">{{
           formatTokens(props.stats.tokens)
         }}</span>
       </div>
       <div class="flex min-w-0 items-center gap-1">
-        <span class="min-w-0 truncate text-gray-500 dark:text-gray-400">{{ t('admin.accounts.stats.lifetimeTokens') }}:</span>
-        <span class="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">{{
+        <span class="min-w-0 truncate text-[#5B687E] dark:text-[#A8B6CC]">{{ t('admin.accounts.stats.lifetimeTokens') }}:</span>
+        <span class="whitespace-nowrap font-medium text-[#0F172A] dark:text-white">{{
           ['ready', 'stale'].includes(props.stats.lifetime_status ?? '') || props.stats.lifetime_tokens != null ? formatTokens(props.stats.lifetime_tokens ?? 0) : '—'
         }}</span>
       </div>
       <div class="flex min-w-0 items-center gap-1">
-        <span class="min-w-0 truncate text-gray-500 dark:text-gray-400">{{ t('admin.accounts.stats.todayCost') }}:</span>
-        <span class="whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400">{{
+        <span class="min-w-0 truncate text-[#5B687E] dark:text-[#A8B6CC]">{{ t('admin.accounts.stats.todayCost') }}:</span>
+        <span class="whitespace-nowrap font-semibold text-[color:var(--v6-price-col,#312E81)]">{{
           formatCurrency(props.stats.cost)
         }}</span>
       </div>
       <div class="flex min-w-0 items-center gap-1">
-        <span class="min-w-0 truncate text-gray-500 dark:text-gray-400">{{ t('admin.accounts.stats.lifetimeCost') }}:</span>
-        <span class="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">{{
+        <span class="min-w-0 truncate text-[#5B687E] dark:text-[#A8B6CC]">{{ t('admin.accounts.stats.lifetimeCost') }}:</span>
+        <span class="whitespace-nowrap font-semibold text-[#0F172A] dark:text-white">{{
           ['ready', 'stale'].includes(props.stats.lifetime_status ?? '') || props.stats.lifetime_cost != null ? formatCurrency(props.stats.lifetime_cost ?? 0) : '—'
         }}</span>
       </div>

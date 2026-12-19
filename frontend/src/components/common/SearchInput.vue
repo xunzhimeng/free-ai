@@ -1,7 +1,7 @@
 <template>
   <div class="customer-search relative w-full">
     <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-      <Icon name="search" size="md" class="text-gray-400" />
+      <Icon name="search" size="md" class="text-[color:var(--v6-ink-3)]" />
     </div>
     <input
       ref="inputRef"
@@ -15,7 +15,7 @@
     <button
       v-if="modelValue"
       type="button"
-      class="search-clear absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-dark-300"
+      class="search-clear absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-[color:var(--v6-ink-3)] transition-colors hover:text-[color:var(--v6-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
       :aria-label="t('common.clear')"
       @click="clearSearch"
     >

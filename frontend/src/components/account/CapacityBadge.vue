@@ -17,9 +17,9 @@ defineProps<{
     :title="tooltip"
   >
     <slot />
-    <span class="font-mono">{{ current }}</span>
-    <span class="text-gray-400 dark:text-gray-500">/</span>
-    <span class="font-mono">{{ max }}</span>
+    <span class="tabular-nums font-semibold">{{ current }}</span>
+    <span class="opacity-50">/</span>
+    <span class="tabular-nums">{{ max }}</span>
     <span v-if="suffix" class="text-[9px] opacity-60">{{ suffix }}</span>
   </span>
 </template>

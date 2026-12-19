@@ -19,7 +19,7 @@
         ref="moreButtonRef"
         @click.stop="showPopover = !showPopover"
         :title="hiddenGroupNames"
-        class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500 transition-colors cursor-pointer whitespace-nowrap"
+        class="inline-flex items-center gap-0.5 rounded-lg border border-slate-900/[0.075] bg-slate-900/[0.048] px-1.5 py-0.5 text-xs font-medium text-[#334155] transition-colors hover:bg-slate-900/[0.09] dark:border-white/[0.13] dark:bg-white/[0.085] dark:text-[#E2E8F4] dark:hover:bg-white/[0.14] cursor-pointer whitespace-nowrap"
       >
         <span>+{{ hiddenCount }}</span>
       </button>
@@ -38,7 +38,7 @@
         <div
           v-if="showPopover"
           ref="popoverRef"
-          class="fixed z-50 min-w-48 max-w-96 rounded-lg border border-gray-200 bg-white p-3 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+          class="fixed z-50 min-w-48 max-w-96 rounded-xl border border-slate-900/[0.09] bg-white/95 p-3 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
           :style="popoverStyle"
         >
           <div class="mb-2 flex items-center justify-between">

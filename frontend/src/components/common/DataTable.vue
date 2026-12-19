@@ -1,13 +1,13 @@
 <template>
   <div v-if="!isDesktopViewport" class="mobile-data-table min-w-0 space-y-3">
     <template v-if="loading">
-      <div v-for="i in 5" :key="i" class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
+      <div v-for="i in 5" :key="i" class="mobile-glass-card rounded-2xl border border-[color:var(--v6-outline-soft)] p-4">
         <div class="space-y-3">
           <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
             <div class="h-4 w-20 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
             <div class="h-4 w-32 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
           </div>
-          <div v-if="hasActionsColumn" class="border-t border-gray-200 pt-3 dark:border-dark-700">
+          <div v-if="hasActionsColumn" class="border-t border-[color:var(--v6-line)] pt-3">
             <div class="h-8 w-full animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
           </div>
         </div>
@@ -15,15 +15,15 @@
     </template>
 
     <template v-else-if="!data || data.length === 0">
-      <div class="rounded-lg border border-gray-200 bg-white p-12 text-center dark:border-dark-700 dark:bg-dark-900">
+      <div class="mobile-glass-card rounded-2xl border border-[color:var(--v6-outline-soft)] p-12 text-center">
         <slot name="empty">
           <div class="flex flex-col items-center">
             <Icon
               name="inbox"
               size="xl"
-              class="mb-4 h-12 w-12 text-gray-400 dark:text-dark-500"
+              class="mb-4 h-12 w-12 text-[color:var(--v6-ink-3)]"
             />
-            <p class="text-lg font-medium text-gray-900 dark:text-gray-100">
+            <p class="text-lg font-medium text-[color:var(--v6-ink)]">
               {{ t('empty.noData') }}
             </p>
           </div>
@@ -34,25 +34,25 @@
     <template v-else>
       <div
         v-if="serverSideSort && sortableColumns.length > 0"
-        class="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 dark:border-dark-700 dark:bg-dark-900"
+        class="mobile-glass-card flex items-center gap-2 rounded-2xl border border-[color:var(--v6-outline-soft)] px-3 py-2"
         data-test="mobile-sort-controls"
       >
-        <label class="shrink-0 text-xs font-medium text-gray-500 dark:text-dark-400" :for="mobileSortId">
+        <label class="shrink-0 text-xs font-medium text-[color:var(--v6-ink-3)]" :for="mobileSortId">
           {{ t('common.sort') }}
         </label>
         <select
           :id="mobileSortId"
-          class="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-700 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200"
+          class="min-w-0 flex-1 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-2 py-1.5 text-sm text-[color:var(--v6-ink)] focus:border-[rgba(var(--v6-m1),0.55)] focus:outline-none focus:ring-2 focus:ring-[rgba(var(--v6-m1),0.14)]"
           :value="sortKey"
           @change="handleMobileSortKey(($event.target as HTMLSelectElement).value)"
         >
-          <option v-for="column in sortableColumns" :key="column.key" :value="column.key">
+          <option v-for="column in sortableColumns" :key="column.key" :value="column.key" class="bg-[var(--v6-opt-bg)] text-[color:var(--v6-opt-fg)]">
             {{ column.label }}
           </option>
         </select>
         <button
           type="button"
-          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-gray-300 text-gray-600 hover:bg-gray-100 dark:border-dark-600 dark:text-gray-300 dark:hover:bg-dark-700"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] text-[color:var(--v6-ink-2)] hover:bg-[var(--v6-ctrl-hover)]"
           :aria-label="sortOrder === 'asc' ? t('common.sortDescending') : t('common.sortAscending')"
           :title="sortOrder === 'asc' ? t('common.sortDescending') : t('common.sortAscending')"
           @click="handleMobileSortOrder"
@@ -61,7 +61,7 @@
         </button>
       </div>
       <div v-if="selectable" class="flex items-center justify-end gap-2 px-1">
-        <label class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300">
+        <label class="flex items-center gap-2 text-sm font-medium text-[color:var(--v6-ink-2)]">
           <input
             type="checkbox"
             class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
@@ -76,10 +76,10 @@
       <div
         v-for="(row, index) in sortedData"
         :key="resolveRowKey(row, index)"
-        class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
+        class="mobile-glass-card rounded-2xl border border-[color:var(--v6-outline-soft)] p-4"
         :class="{
           'cursor-pointer': clickableRows,
-          'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
+          'mobile-glass-card-selected border-primary-300 dark:border-primary-700': selectable && isRowSelected(row, index)
         }"
         @click="clickableRows && emit('rowClick', row)"
       >
@@ -127,8 +127,8 @@
       'is-scrollable': isScrollable
     }"
   >
-    <table class="w-full min-w-max divide-y divide-gray-200 dark:divide-dark-700">
-      <thead class="table-header bg-gray-50 dark:bg-dark-800">
+    <table class="w-full min-w-max divide-y divide-[color:var(--v6-line)]">
+      <thead class="table-header">
         <tr>
           <th
             v-if="selectable"
@@ -151,9 +151,9 @@
             scope="col"
             :aria-sort="column.sortable ? getColumnAriaSort(column.key) : undefined"
             :class="[
-              'sticky-header-cell density-cell-y whitespace-nowrap text-left text-xs font-medium uppercase leading-tight tracking-wider text-gray-500 dark:text-dark-400',
+              'sticky-header-cell density-cell-y whitespace-nowrap text-left text-xs font-semibold uppercase leading-tight tracking-wider text-[#334155] dark:text-[#E2E8F4]',
               getAdaptivePaddingClass(),
-              { 'cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-700': column.sortable },
+              { 'cursor-pointer hover:bg-white/70 dark:hover:bg-white/[0.08]': column.sortable },
               getStickyColumnClass(column, index),
               column.class
             ]"
@@ -194,7 +194,7 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body divide-y divide-gray-200/70 bg-transparent dark:divide-dark-700/70">
+      <tbody class="table-body divide-y divide-[color:var(--v6-line-soft)] bg-transparent">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="density-cell-y w-11 min-w-11 px-3">
@@ -241,7 +241,7 @@
             :data-row-id="resolveRowKey(item.row, item.index)"
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
-            class="hover:bg-gray-900/[0.03] dark:hover:bg-white/[0.04]"
+            class="transition-colors hover:bg-[var(--v6-tbl-hover)]"
             :class="{
               'cursor-pointer': clickableRows,
               'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
@@ -987,6 +987,22 @@ defineExpose({
 </script>
 
 <style scoped>
+/* 移动端珍珠玻璃卡片（linear-gradient 必须走 background 而非 background-color） */
+.mobile-glass-card {
+  background: var(--v6-card-bg);
+  backdrop-filter: var(--v6-card-blur);
+  -webkit-backdrop-filter: var(--v6-card-blur);
+  box-shadow: inset 0 1px 0.5px var(--v6-inner-spec), var(--v6-shadow-card);
+}
+
+.mobile-glass-card-selected {
+  background: rgba(var(--v6-m1), 0.08);
+}
+
+.dark .mobile-glass-card-selected {
+  background: rgba(var(--v6-m1), 0.16);
+}
+
 /* 表格密度 Token */
 .density-cell-y {
   padding-top: var(--density-table-py, 0.5rem);
@@ -1009,16 +1025,18 @@ defineExpose({
   isolation: isolate;
 }
 
-/* 表头容器，确保在滚动时覆盖表体内容 */
+/* 表头容器，确保在滚动时覆盖表体内容（柔和半透明磨砂，防止滚动穿透） */
 .table-wrapper .table-header {
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: rgb(248 250 252);
+  background-color: rgba(246, 247, 252, 0.92);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
 .dark .table-wrapper .table-header {
-  background-color: rgb(30 41 59);
+  background-color: rgba(34, 38, 56, 0.92);
 }
 
 /* 表体保持在表头下方 */
@@ -1032,11 +1050,35 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: rgb(248 250 252);
+  background-color: rgba(246, 247, 252, 0.94);
+  border-bottom: 1px solid var(--v6-line);
 }
 
 .dark .sticky-header-cell {
-  background-color: rgb(30 41 59);
+  background-color: rgba(34, 38, 56, 0.94);
+}
+
+html[data-glass='off'] .table-wrapper .table-header,
+html[data-glass='off'] .sticky-header-cell {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: var(--v6-sticky-bg, #F6F7FB);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .table-wrapper .table-header,
+  .sticky-header-cell {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--v6-sticky-bg, #F6F7FB);
+  }
+
+  .dark .table-wrapper .table-header,
+  .dark .sticky-header-cell {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--v6-sticky-bg, #24283A);
+  }
 }
 
 /* Sticky 列基础样式 */
@@ -1077,41 +1119,41 @@ defineExpose({
   z-index: 220; /* 高于普通表头单元格和表体固定列 */
 }
 
-/* 表体 sticky 列背景（保持不透明，防止横向滚动透底） */
+/* 表体 sticky 列背景（保持完全不透明，防止横向滚动文字透底） */
 tbody .sticky-col {
-  background-color: white;
+  background-color: var(--v6-sticky-bg, #F6F7FB);
 }
 
 .dark tbody .sticky-col {
-  background-color: rgb(15 23 42);
+  background-color: var(--v6-sticky-bg, #24283A);
 }
 
 /* hover 状态保持 */
 tbody tr:hover .sticky-col {
-  background-color: rgb(248 250 252);
+  background-color: var(--v6-sticky-hover-bg, #EEF0F7);
 }
 
 .dark tbody tr:hover .sticky-col {
-  background-color: rgb(24 33 52);
+  background-color: var(--v6-sticky-hover-bg, #2D3248);
 }
 
 /* 清晰的 sticky 列分隔线，仅在可滚动时强化阴影 */
 .is-scrollable .sticky-col-left,
 .is-scrollable .sticky-col-left-second {
-  border-right: 1px solid rgb(148 163 184 / 0.55);
+  border-right: 1px solid var(--v6-line);
 }
 
 .dark .is-scrollable .sticky-col-left,
 .dark .is-scrollable .sticky-col-left-second {
-  border-right: 1px solid rgb(255 255 255 / 0.14);
+  border-right: 1px solid var(--v6-line);
 }
 
 .is-scrollable .sticky-col-right {
-  border-left: 1px solid rgb(148 163 184 / 0.55);
+  border-left: 1px solid var(--v6-line);
 }
 
 .dark .is-scrollable .sticky-col-right {
-  border-left: 1px solid rgb(255 255 255 / 0.14);
+  border-left: 1px solid var(--v6-line);
 }
 
 /* 阴影只在可滚动时显示（清晰 8px 边缘投影，避免滚动文字撞进固定列） */

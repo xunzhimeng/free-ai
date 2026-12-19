@@ -11,10 +11,10 @@
       />
       <!-- Charts Section -->
       <div class="space-y-4">
-        <div class="card px-4 py-2.5">
+        <div class="card px-4 py-2">
           <div class="flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">{{ t('admin.dashboard.timeRange') }}</span>
+              <span class="text-xs font-semibold text-[#334155] dark:text-[#E2E8F4]">{{ t('admin.dashboard.timeRange') }}</span>
               <DateRangePicker
                 v-model:start-date="startDate"
                 v-model:end-date="endDate"
@@ -23,7 +23,7 @@
               />
             </div>
             <div v-if="activeTab !== 'errors'" class="ml-auto flex items-center gap-2">
-              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">{{ t('admin.dashboard.granularity') }}</span>
+              <span class="text-xs font-semibold text-[#334155] dark:text-[#E2E8F4]">{{ t('admin.dashboard.granularity') }}</span>
               <div class="w-28">
                 <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
               </div>
@@ -87,7 +87,7 @@
       </div>
       <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
       <div class="card overflow-hidden">
-        <div class="flex flex-wrap items-center border-b border-slate-200 bg-slate-50/70 px-2 dark:border-dark-700 dark:bg-dark-800/40 sm:px-4">
+        <div class="flex flex-wrap items-center border-b border-slate-900/[0.07] bg-white/40 px-2 dark:border-white/[0.09] dark:bg-white/[0.03] sm:px-4">
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
@@ -95,8 +95,8 @@
             data-testid="usage-detail-tab"
             class="-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors sm:px-4"
             :class="activeTab === tab.key
-              ? 'border-primary-600 text-primary-700 dark:border-primary-400 dark:text-primary-400'
-              : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-gray-400 dark:hover:border-dark-500 dark:hover:text-gray-200'"
+              ? 'border-[#3730A3] text-[#0F172A] dark:border-[#C7D2FE] dark:text-white'
+              : 'border-transparent text-[#5B687E] hover:border-slate-900/[0.14] hover:text-[#0F172A] dark:text-[#A8B6CC] dark:hover:border-white/20 dark:hover:text-white'"
             @click="switchTab(tab.key)"
           >
             <Icon :name="tab.icon" size="sm" />
@@ -104,7 +104,7 @@
           </button>
         </div>
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :notice-user-id="props.observerMode ? undefined : authStore.user?.id" class="border-b border-slate-200 dark:border-dark-700" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
+        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :notice-user-id="props.observerMode ? undefined : authStore.user?.id" class="border-b border-slate-900/[0.07] dark:border-white/[0.09]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
             <div v-if="activeTab === 'usage' || activeTab === 'errors'" class="relative" ref="columnDropdownRef">
               <button
@@ -120,7 +120,7 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
               >
                 <button
                   v-for="col in currentToggleableColumns"

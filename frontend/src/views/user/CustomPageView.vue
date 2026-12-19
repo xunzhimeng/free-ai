@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="custom-page-layout">
-      <div class="card flex-1 min-h-0 overflow-hidden">
+    <div class="custom-page-layout" :class="{ 'custom-page-layout--frameless': isFramelessEmbed }">
+      <div :class="isFramelessEmbed ? 'flex-1 min-h-0 bg-transparent border-0 shadow-none p-0' : 'card flex-1 min-h-0 overflow-hidden'">
         <div v-if="loading" class="flex h-full items-center justify-center py-12">
           <div
             class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
@@ -96,7 +96,7 @@
         </div>
 
         <!-- Iframe embed mode -->
-        <div v-else ref="embedShell" class="custom-embed-shell">
+        <div v-else ref="embedShell" class="custom-embed-shell" :class="{ 'custom-embed-shell--frameless': isFramelessEmbed }">
           <a
             v-if="!menuItem?.hide_open_button"
             ref="openButton"
@@ -260,6 +260,21 @@ const isValidUrl = computed(() => {
   if (isMarkdownMode.value) return false
   const url = embeddedUrl.value
   return url.startsWith('http://') || url.startsWith('https://')
+})
+
+const isFramelessEmbed = computed(() => {
+  if (!menuItem.value || isMarkdownMode.value || menuItem.value.url?.startsWith('oauth:') || !isValidUrl.value) {
+    return false
+  }
+  const id = menuItem.value.id ?? ''
+  if (id === 'jixu-video' || id.startsWith('jixu-')) return true
+  try {
+    const parsed = new URL(embeddedUrl.value, typeof window !== 'undefined' ? window.location.origin : 'https://localhost')
+    const sameOrigin = typeof window === 'undefined' || parsed.origin === window.location.origin
+    return sameOrigin && (parsed.pathname === '/jixu' || parsed.pathname === '/jixu/')
+  } catch {
+    return false
+  }
 })
 
 function generateHeadingId(text: string, index: number): string {
@@ -461,6 +476,17 @@ onUnmounted(() => {
   height: calc(100vh - 64px - 4rem);
 }
 
+.custom-page-layout--frameless {
+  height: calc(100dvh - 56px - 2rem);
+  min-height: 520px;
+}
+
+@media (min-width: 1024px) {
+  .custom-page-layout--frameless {
+    height: calc(100dvh - 68px - 3.5rem);
+  }
+}
+
 .toc-sidebar {
   @apply flex flex-col h-full border-r border-gray-200 dark:border-dark-600 bg-gray-50 dark:bg-dark-800;
   width: min(240px, 30%);
@@ -524,6 +550,15 @@ onUnmounted(() => {
   @apply h-full w-full overflow-hidden rounded-2xl;
   @apply bg-gradient-to-b from-gray-50 to-white dark:from-dark-900 dark:to-dark-950;
   @apply p-0;
+}
+
+.custom-embed-shell--frameless {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
 }
 
 .custom-open-fab {

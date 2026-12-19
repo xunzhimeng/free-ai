@@ -11,7 +11,7 @@
         </div>
       </template>
       <template v-if="isProxyList" #filters>
-        <section class="mb-2.5 space-y-1 rounded-xl border border-slate-300/80 bg-white/80 p-2.5 dark:border-white/15 dark:bg-dark-800/70" data-testid="oauth-pool-management">
+        <section class="mb-2.5 space-y-1 rounded-2xl border border-slate-900/[0.08] bg-white/60 p-2.5 backdrop-blur-md dark:border-white/[0.12] dark:bg-white/[0.06]" data-testid="oauth-pool-management">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-sm font-medium">{{ oauthPoolLoading ? t('common.loading') : t('autoConfig.oauthPool.summary', { count: oauthPoolIds.length }) }}</h2>
@@ -308,10 +308,13 @@
           <template #cell-status="{ value }">
             <span
               :class="[
-                'badge',
-                value === 'active' ? 'badge-success' : value === 'expired' ? 'badge-danger' : 'badge-danger'
+                'badge !bg-transparent !px-0 !py-0 !text-xs font-semibold',
+                value === 'active'
+                  ? 'badge-success !text-[#047857] dark:!text-[#4ADE80]'
+                  : 'badge-danger !text-[#BE123C] dark:!text-[#FDA4AF]'
               ]"
             >
+              <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />
               {{ t('admin.accounts.status.' + value) }}
             </span>
           </template>

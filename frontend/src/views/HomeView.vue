@@ -90,36 +90,42 @@
     </footer>
   </div>
 
-  <!-- Default Home Page -->
+  <!-- Default Home Page (v6 流璃 Pearl Liquid Glass) -->
   <div
     v-else
-    class="relative flex min-h-screen flex-col overflow-x-clip bg-[#f2f5fb] dark:bg-[#070b14]"
+    class="v6-home relative flex min-h-screen flex-col overflow-x-clip"
   >
-    <!-- Unified 3-Orb Static Aurora Backdrop -->
-    <div class="pointer-events-none fixed inset-0 bg-mesh-gradient" aria-hidden="true"></div>
-    <div
-      class="pointer-events-none fixed inset-0 bg-[linear-gradient(rgba(15,23,42,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.025)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_72%)] dark:bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)]"
-      aria-hidden="true"
-    ></div>
+    <!-- Velvety Editorial Silk Aurora Backdrop (inherits global style.css mood & glass-off tokens) -->
+    <div class="v6-silk-bg z-0" aria-hidden="true">
+      <div class="v6-blob v6-b1"></div>
+      <div class="v6-blob v6-b2"></div>
+      <div class="v6-blob v6-b3"></div>
+      <div class="v6-blob v6-b4"></div>
+    </div>
 
-    <!-- Frosted Glass Header -->
-    <header class="glass sticky top-0 z-20 border-b px-4 sm:px-6">
+    <!-- Floating Frosted Pearl Header -->
+    <header class="sticky top-0 z-20 border-b border-[rgba(15,23,42,0.068)] bg-[rgba(255,255,255,0.64)] px-4 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/10 dark:bg-[rgba(26,30,46,0.62)] sm:px-6">
       <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
-        <!-- Logo + Brand (monogram fallback eliminates blank flash while loading) -->
+        <!-- Brand: 光翼 SVG mark (or custom siteLogo) -->
         <div class="flex min-w-0 items-center gap-2.5">
           <div
-            class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-600 to-primary-700 text-xs font-bold text-white shadow-sm ring-1 ring-inset ring-white/20"
+            class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[12px] ring-1 ring-inset ring-white/40 dark:ring-white/20"
+            :class="effectiveLogo ? 'bg-white shadow-sm dark:bg-dark-900' : 'shadow-[0_8px_20px_-6px_rgba(67,56,202,0.50)]'"
+            :style="effectiveLogo ? undefined : { background: 'var(--v6-brand-grad, linear-gradient(135deg, #4338CA 0%, #7C3AED 52%, #DB2777 100%))' }"
           >
             <img
               v-if="effectiveLogo"
               :src="effectiveLogo"
               alt="Logo"
-              class="h-full w-full bg-white object-contain dark:bg-dark-900"
+              class="h-full w-full object-contain"
               @error="logoFailed = true"
             />
-            <span v-else aria-hidden="true">{{ brandInitial }}</span>
+            <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4.5 18.5L13.5 5.5L17.2 7.2L8.4 20.2L4.5 18.5Z" fill="#FFFFFF" fill-opacity="0.92" />
+              <path d="M9.6 19.6L17.4 8.6L20.5 10.4L13.2 20.8L9.6 19.6Z" fill="#FFFFFF" fill-opacity="0.62" />
+            </svg>
           </div>
-          <span class="truncate text-sm font-semibold tracking-tight text-gray-900 dark:text-white">{{ siteName }}</span>
+          <span class="truncate text-sm font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ siteName }}</span>
         </div>
 
         <!-- Nav Actions -->
@@ -131,7 +137,7 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :title="t('home.viewDocs')"
           >
             <Icon name="book" size="sm" />
@@ -140,7 +146,7 @@
           <router-link
             v-if="showModelPlazaEntry"
             to="/model-plaza"
-            class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+            class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :title="t('nav.modelPlaza')"
           >
             <Icon name="grid" size="sm" />
@@ -149,7 +155,7 @@
 
           <button
             @click="toggleTheme"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--v6-ink-2,#334155)] transition-colors hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:hover:bg-white/[0.09] dark:hover:text-white"
             :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
           >
             <Icon v-if="isDark" name="sun" size="sm" />
@@ -158,7 +164,7 @@
 
           <router-link
             :to="isAuthenticated ? dashboardPath : '/login'"
-            class="btn-primary inline-flex h-9 items-center rounded-xl px-3.5 text-xs font-semibold transition-[transform,box-shadow,filter] duration-150 sm:text-sm"
+            class="btn-primary inline-flex h-9 items-center rounded-xl px-3.5 text-xs font-semibold sm:text-sm"
           >
             {{ isAuthenticated ? t('home.dashboard') : t('home.login') }}
           </router-link>
@@ -167,156 +173,283 @@
     </header>
 
     <!-- Main Content -->
-    <main class="relative z-10 flex-1 px-6 py-12 lg:py-20">
-      <div class="mx-auto max-w-6xl space-y-14 lg:space-y-20">
-        <!-- Hero Section -->
-        <section class="flex flex-col items-center justify-between gap-10 lg:flex-row lg:gap-14">
-          <!-- Left: Headline & Dual CTAs -->
-          <div class="min-w-0 flex-1 text-center lg:text-left">
-            <span
-              class="glass-card inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold text-primary-700 dark:text-primary-300"
-            >
-              <Icon name="sparkles" size="xs" />
-              {{ t('home.dualBadge') }}
-            </span>
+    <main class="relative z-10 flex-1 px-4 py-8 sm:px-6 sm:py-12 lg:py-14">
+      <div class="mx-auto max-w-6xl space-y-6 lg:space-y-8">
+        <!-- Hero Pearl Glass Card with Sculptural 光翼 SVG -->
+        <section class="v6-pearl-card rounded-[24px] p-6 sm:p-10 lg:p-12">
+          <div class="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+            <!-- Left: Editorial Headline & Glossy Obsidian / Frosted CTAs -->
+            <div class="min-w-0 space-y-5 text-center lg:col-span-7 lg:text-left">
+              <div class="inline-flex items-center gap-2 rounded-full border border-[rgba(15,23,42,0.09)] bg-white/75 px-3 py-1 text-xs font-medium text-[color:var(--v6-ink-2,#334155)] shadow-[inset_0_1px_0_rgba(255,255,255,0.96)] dark:border-white/15 dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+                <span class="h-[7px] w-[7px] rounded-full bg-indigo-600 dark:bg-indigo-300" aria-hidden="true"></span>
+                <span>{{ t('home.dualBadge') }}</span>
+              </div>
 
-            <h1
-              class="mt-5 text-4xl font-bold tracking-[-0.03em] text-gray-900 dark:text-white md:text-5xl lg:text-6xl"
-            >
-              {{ siteName }}
-            </h1>
-            <p class="mx-auto mt-4 max-w-xl text-base leading-relaxed text-gray-600 dark:text-dark-300 md:text-lg lg:mx-0">
-              {{ t('home.providers.description') }}
-            </p>
-            <p
-              v-if="siteSubtitle"
-              class="mx-auto mt-2.5 inline-flex max-w-xl items-center gap-1.5 rounded-full border border-gray-200/80 bg-white/55 px-3 py-1 text-xs font-medium text-gray-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-dark-300 lg:mx-0"
-            >
-              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-500"></span>
-              <span class="truncate">{{ siteSubtitle }}</span>
-            </p>
+              <h1 class="text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-[color:var(--v6-ink,#0F172A)] dark:text-white sm:text-[48px]">
+                <span class="v6-grad-text">{{ siteName }}</span>
+              </h1>
 
-            <!-- Primary & Secondary Glass Pills -->
-            <div class="mt-7 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-              <router-link
-                :to="isAuthenticated ? dashboardPath : '/login'"
-                class="btn btn-primary rounded-xl px-6 py-3 text-sm font-semibold"
+              <p class="mx-auto max-w-xl text-[15px] leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)] sm:text-[16px] lg:mx-0">
+                {{ t('home.providers.description') }}
+              </p>
+
+              <p
+                v-if="siteSubtitle"
+                class="mx-auto inline-flex max-w-xl items-center gap-1.5 text-xs font-medium text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] lg:mx-0"
               >
-                {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
-                <Icon name="arrowRight" size="sm" class="ml-1.5" :stroke-width="2" />
-              </router-link>
+                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#047857] dark:bg-[#4ADE80]" aria-hidden="true"></span>
+                <span class="truncate">{{ siteSubtitle }}</span>
+              </p>
 
-              <router-link
-                v-if="showModelPlazaEntry"
-                to="/model-plaza"
-                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 dark:text-white"
-              >
-                <Icon name="grid" size="sm" class="text-primary-600 dark:text-primary-400" />
-                {{ t('home.heroModelPlazaCta') }}
-              </router-link>
+              <!-- Primary Obsidian CTA & Frosted Secondary CTAs -->
+              <div class="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
+                <router-link
+                  :to="isAuthenticated ? dashboardPath : '/login'"
+                  class="btn btn-primary rounded-xl px-6 py-2.5 text-sm font-semibold"
+                >
+                  {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
+                  <Icon name="arrowRight" size="sm" class="ml-1.5" :stroke-width="2" />
+                </router-link>
 
-              <router-link
-                v-if="showModelPlazaEntry"
-                to="/model-plaza?tab=video"
-                data-testid="home-video-plaza-link"
-                class="glass-card card-hover inline-flex items-center gap-1.5 rounded-xl border-indigo-200/70 px-4 py-3 text-sm font-medium text-indigo-800 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 dark:border-indigo-400/25 dark:text-indigo-200"
-              >
-                <Icon name="play" size="sm" class="text-indigo-600 dark:text-indigo-300" />
-                {{ t('home.heroVideoCta') }}
-              </router-link>
+                <router-link
+                  v-if="showModelPlazaEntry"
+                  to="/model-plaza"
+                  class="v6-btn-soft inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium"
+                >
+                  <Icon name="grid" size="sm" class="text-[color:var(--v6-brand,#3730A3)] dark:text-[color:var(--v6-price-col,#C7D2FE)]" />
+                  {{ t('home.heroModelPlazaCta') }}
+                </router-link>
+
+                <router-link
+                  v-if="showModelPlazaEntry"
+                  to="/model-plaza?tab=video"
+                  data-testid="home-video-plaza-link"
+                  class="v6-btn-soft inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium"
+                >
+                  <Icon name="play" size="sm" class="text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]" />
+                  {{ t('home.heroVideoCta') }}
+                </router-link>
+              </div>
+
+              <!-- Live Stats (reserved height prevents layout jump) -->
+              <div class="flex min-h-[28px] flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 lg:justify-start">
+                <div
+                  v-if="liveLlmGroupCount > 0 || liveVideoModelCount > 0"
+                  class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+                  data-testid="home-live-stats"
+                >
+                  <span v-if="liveLlmGroupCount > 0" class="inline-flex items-center gap-1.5">
+                    <span class="h-[6px] w-[6px] rounded-full bg-indigo-500" aria-hidden="true"></span>
+                    {{ t('home.liveStats.llmGroups', { count: liveLlmGroupCount }) }}
+                  </span>
+                  <span v-if="liveVideoModelCount > 0" class="inline-flex items-center gap-1.5">
+                    <span class="h-[6px] w-[6px] rounded-full bg-sky-500" aria-hidden="true"></span>
+                    {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
+                  </span>
+                </div>
+                <div
+                  v-else-if="plazaLoading"
+                  class="flex flex-wrap items-center gap-2.5"
+                  data-testid="home-live-stats-skeleton"
+                  aria-hidden="true"
+                >
+                  <span class="h-[22px] w-24 animate-pulse rounded-full bg-black/[0.06] dark:bg-white/[0.08]"></span>
+                  <span class="h-[22px] w-28 animate-pulse rounded-full bg-black/[0.06] dark:bg-white/[0.08]"></span>
+                </div>
+              </div>
             </div>
 
-            <!-- Live Stats (reserved height prevents vertical layout jump on fetch) -->
-            <div class="mt-5 flex min-h-[28px] flex-wrap items-center justify-center gap-2.5 lg:justify-start">
-              <div
-                v-if="liveLlmGroupCount > 0 || liveVideoModelCount > 0"
-                class="flex flex-wrap items-center gap-2.5"
-                data-testid="home-live-stats"
-              >
-                <span
-                  v-if="liveLlmGroupCount > 0"
-                  class="glass-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-gray-700 dark:text-dark-200"
-                >
-                  <span class="h-1.5 w-1.5 rounded-full bg-primary-500"></span>
-                  {{ t('home.liveStats.llmGroups', { count: liveLlmGroupCount }) }}
-                </span>
-                <span
-                  v-if="liveVideoModelCount > 0"
-                  class="glass-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-gray-700 dark:text-dark-200"
-                >
-                  <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
-                  {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
-                </span>
+            <!-- Right: Original Iridescent Pearl Wing Sculpture (光翼) -->
+            <div class="relative flex min-h-[250px] items-center justify-center lg:col-span-5">
+              <svg class="v6-wing-bob w-full max-w-[350px]" viewBox="0 0 380 280" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="v6OpalW1" x1="50" y1="240" x2="290" y2="30" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#4F46E5" stop-opacity="0.72" />
+                    <stop offset="0.52" stop-color="#EC4899" stop-opacity="0.58" />
+                    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.92" />
+                  </linearGradient>
+                  <linearGradient id="v6OpalW2" x1="120" y1="250" x2="340" y2="60" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#38BDF8" stop-opacity="0.72" />
+                    <stop offset="1" stop-color="#EC4899" stop-opacity="0.78" />
+                  </linearGradient>
+                </defs>
+                <circle cx="192" cy="142" r="106" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.72)" stroke-width="1.2" />
+                <path d="M58 212 L176 46 L246 68 L128 232 Z" fill="url(#v6OpalW1)" stroke="rgba(255,255,255,0.92)" stroke-width="1.4" />
+                <line x1="114" y1="184" x2="164" y2="178" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+                <line x1="130" y1="160" x2="186" y2="152" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-opacity="0.75" />
+                <path d="M138 228 L252 68 L322 98 L208 250 Z" fill="url(#v6OpalW2)" stroke="rgba(255,255,255,0.95)" stroke-width="1.5" />
+                <rect x="206" y="132" width="66" height="44" rx="12" fill="rgba(15,18,28,0.62)" stroke="rgba(255,255,255,0.82)" stroke-width="1.2" />
+                <path d="M233 145 L251 154 L233 163 Z" fill="#FFFFFF" />
+                <circle cx="294" cy="74" r="6" fill="#FFFFFF" />
+              </svg>
+
+              <!-- Floating Frosted Telemetry Cards -->
+              <div class="v6-pearl-card absolute left-0 top-2 rounded-[14px] px-3.5 py-2 text-xs sm:-left-1">
+                <div class="text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ t('home.protocolToggle.llm') }}</div>
+                <div class="mt-0.5 text-[15px] font-bold tabular-nums text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                  {{ liveLlmGroupCount > 0 ? liveLlmGroupCount : 'LLM' }}
+                </div>
               </div>
-              <div
-                v-else-if="plazaLoading"
-                class="flex flex-wrap items-center gap-2.5"
-                data-testid="home-live-stats-skeleton"
-                aria-hidden="true"
-              >
-                <span class="h-[26px] w-24 animate-pulse rounded-full bg-gray-900/[0.06] dark:bg-white/[0.08]"></span>
-                <span class="h-[26px] w-28 animate-pulse rounded-full bg-gray-900/[0.06] dark:bg-white/[0.08]"></span>
+              <div class="v6-pearl-card absolute bottom-2 right-0 rounded-[14px] px-3.5 py-2 text-xs">
+                <div class="text-[11px] text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">{{ t('home.protocolToggle.video') }}</div>
+                <div class="mt-0.5 text-[15px] font-bold tabular-nums text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                  {{ liveVideoModelCount > 0 ? liveVideoModelCount : 'Video' }}
+                </div>
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- Right: Interactive Frosted-Glass Dual-Protocol Preview Card -->
-          <div class="relative flex w-full flex-1 justify-center lg:justify-end">
-            <div
-              class="pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-primary-500/20 via-indigo-500/15 to-cyan-400/20 blur-2xl dark:from-primary-500/25 dark:via-violet-500/20 dark:to-cyan-500/20"
-              aria-hidden="true"
-            ></div>
-            <div
-              class="glass-popover protocol-card relative w-full max-w-lg overflow-hidden rounded-3xl p-4 sm:p-5"
-              data-testid="hero-protocol-card"
-            >
-              <!-- Segmented Toggle -->
-              <div
-                class="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-gray-200/70 bg-gray-100/80 p-1 dark:border-white/10 dark:bg-dark-950/70"
-                role="tablist"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  data-testid="hero-protocol-llm"
-                  :aria-selected="heroProtocol === 'llm'"
-                  class="rounded-xl px-3 py-2 font-mono text-xs font-semibold transition"
-                  :class="
-                    heroProtocol === 'llm'
-                      ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                      : 'text-gray-500 hover:text-gray-800 dark:text-dark-400 dark:hover:text-white'
-                  "
-                  @click="heroProtocol = 'llm'"
-                >
-                  {{ t('home.protocolToggle.llm') }}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  data-testid="hero-protocol-video"
-                  :aria-selected="heroProtocol === 'video'"
-                  class="rounded-xl px-3 py-2 font-mono text-xs font-semibold transition"
-                  :class="
-                    heroProtocol === 'video'
-                      ? 'bg-white text-sky-700 shadow-sm dark:bg-dark-800 dark:text-sky-300'
-                      : 'text-gray-500 hover:text-gray-800 dark:text-dark-400 dark:hover:text-white'
-                  "
-                  @click="heroProtocol = 'video'"
-                >
-                  {{ t('home.protocolToggle.video') }}
-                </button>
+        <!-- Equal-Rank Twin Flagship Glass Portals (LLM & Video) -->
+        <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <!-- LLM Portal -->
+          <div class="v6-pearl-card v6-card-hover flex flex-col justify-between gap-4 rounded-[20px] p-6">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="rounded-lg bg-[rgba(15,23,42,0.048)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--v6-ink-2,#334155)] ring-1 ring-inset ring-[rgba(15,23,42,0.075)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)] dark:ring-white/15">
+                  {{ t('home.ecosystem.llmHeading') }}
+                </span>
+                <span v-if="liveLlmGroupCount > 0" class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                  {{ t('home.liveStats.llmGroups', { count: liveLlmGroupCount }) }}
+                </span>
               </div>
+              <h2 class="text-[19px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                {{ t('home.capabilities.llmTitle') }}
+              </h2>
+              <p class="text-[13px] leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+                {{ t('home.capabilities.llmDesc') }}
+              </p>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div
+                  v-for="item in llmEcosystem"
+                  :key="item.name"
+                  class="inline-flex items-center gap-2 rounded-xl border border-[rgba(15,23,42,0.075)] bg-white/65 px-3 py-2 dark:border-white/10 dark:bg-white/[0.06]"
+                >
+                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[rgba(67,56,202,0.11)] text-[11px] font-bold text-[color:var(--v6-brand,#3730A3)] dark:bg-indigo-400/20 dark:text-indigo-200">
+                    {{ item.badge }}
+                  </span>
+                  <span class="truncate text-xs font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ item.name }}</span>
+                </div>
+              </div>
+            </div>
 
-              <!-- Code Preview Surface -->
-              <div class="rounded-2xl bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200 sm:p-5">
-                <template v-if="heroProtocol === 'llm'">
-                  <div class="mb-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span class="text-slate-400">{{ t('home.protocolToggle.llmComment') }}</span>
-                    <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
-                      {{ t('home.protocolToggle.llmStatus') }}
-                    </span>
-                  </div>
-                  <pre class="overflow-x-auto"><code><span class="text-sky-400">POST</span> <span class="text-teal-300">/v1/messages</span>
+            <div v-if="showModelPlazaEntry" class="border-t border-[rgba(15,23,42,0.06)] pt-3 dark:border-white/[0.08]">
+              <router-link
+                to="/model-plaza?tab=llm"
+                data-testid="home-llm-plaza-link"
+                class="inline-flex items-center gap-1 text-sm font-semibold text-[color:var(--v6-brand,#3730A3)] transition hover:opacity-80 dark:text-white"
+              >
+                {{ t('home.ecosystem.llmBrowse') }}
+                <Icon name="arrowRight" size="xs" />
+              </router-link>
+            </div>
+          </div>
+
+          <!-- Video Portal -->
+          <div class="v6-pearl-card v6-card-hover flex flex-col justify-between gap-4 rounded-[20px] p-6">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="rounded-lg bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]">
+                  {{ t('home.ecosystem.videoHeading') }}
+                </span>
+                <span v-if="liveVideoModelCount > 0" class="text-xs font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                  {{ t('home.liveStats.videoModels', { count: liveVideoModelCount }) }}
+                </span>
+              </div>
+              <h2 class="text-[19px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                {{ t('home.capabilities.videoTitle') }}
+              </h2>
+              <p class="text-[13px] leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
+                {{ t('home.capabilities.videoDesc') }}
+              </p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <div
+                  v-for="item in displayedVideoChips"
+                  :key="item.name"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(15,23,42,0.075)] bg-white/65 px-3 py-1.5 dark:border-white/10 dark:bg-white/[0.06]"
+                >
+                  <span class="text-xs font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">{{ item.name }}</span>
+                  <span
+                    v-if="item.count !== null"
+                    class="text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]"
+                  >
+                    {{ item.count }}
+                  </span>
+                  <span
+                    v-else
+                    class="text-[10px] font-medium text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]"
+                  >
+                    {{ t('home.ecosystem.videoAvailable') }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="showModelPlazaEntry" class="border-t border-[rgba(15,23,42,0.06)] pt-3 dark:border-white/[0.08]">
+              <router-link
+                to="/model-plaza?tab=video"
+                class="inline-flex items-center gap-1 text-sm font-semibold text-[color:var(--v6-brand,#3730A3)] transition hover:opacity-80 dark:text-white"
+              >
+                {{ t('home.ecosystem.videoBrowse') }}
+                <Icon name="arrowRight" size="xs" />
+              </router-link>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dual-Protocol Code Preview Below Fold -->
+        <section
+          class="v6-pearl-card protocol-card space-y-3 rounded-[20px] p-5"
+          data-testid="hero-protocol-card"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-[15px] font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
+                {{ t('home.providers.title') }}
+              </h2>
+              <p class="text-xs text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
+                {{ heroProtocol === 'llm' ? t('home.protocolToggle.llmComment') : t('home.protocolToggle.videoComment') }}
+              </p>
+            </div>
+
+            <div
+              class="v6-seg-track"
+              role="tablist"
+            >
+              <button
+                type="button"
+                role="tab"
+                data-testid="hero-protocol-llm"
+                :aria-selected="heroProtocol === 'llm'"
+                class="v6-seg-btn"
+                :class="{ 'is-active': heroProtocol === 'llm' }"
+                @click="heroProtocol = 'llm'"
+              >
+                {{ t('home.protocolToggle.llm') }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="hero-protocol-video"
+                :aria-selected="heroProtocol === 'video'"
+                class="v6-seg-btn"
+                :class="{ 'is-active': heroProtocol === 'video' }"
+                @click="heroProtocol = 'video'"
+              >
+                {{ t('home.protocolToggle.video') }}
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-[14px] bg-[#141722] p-4 font-mono text-xs leading-relaxed text-[#E8ECF5] sm:p-5">
+            <template v-if="heroProtocol === 'llm'">
+              <div class="mb-2 flex items-center justify-between gap-2 text-[11px]">
+                <span class="text-slate-400">{{ t('home.protocolToggle.llmComment') }}</span>
+                <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
+                  {{ t('home.protocolToggle.llmStatus') }}
+                </span>
+              </div>
+              <pre class="overflow-x-auto"><code><span class="text-sky-400">POST</span> <span class="text-teal-300">/v1/messages</span>
 <span class="text-slate-400">Authorization:</span> Bearer $API_KEY
 
 {
@@ -324,18 +457,18 @@
   <span class="text-purple-300">"max_tokens"</span>: <span class="text-emerald-300">1024</span>,
   <span class="text-purple-300">"messages"</span>: [{ <span class="text-purple-300">"role"</span>: <span class="text-amber-300">"user"</span>, <span class="text-purple-300">"content"</span>: <span class="text-amber-300">"Hello!"</span> }]
 }</code></pre>
-                  <div class="mt-3 border-t border-white/10 pt-3 text-[11px] text-emerald-300">
-                    { "type": "message", "usage": { "input_tokens": 12, "output_tokens": 18 } }
-                  </div>
-                </template>
-                <template v-else>
-                  <div class="mb-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span class="text-slate-400">{{ t('home.protocolToggle.videoComment') }}</span>
-                    <span class="rounded-md bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-300">
-                      {{ t('home.protocolToggle.videoStatus') }}
-                    </span>
-                  </div>
-                  <pre class="overflow-x-auto"><code><span class="text-sky-400">POST</span> <span class="text-teal-300">/v1/videos</span>
+              <div class="mt-3 border-t border-white/10 pt-3 text-[11px] text-emerald-300">
+                { "type": "message", "usage": { "input_tokens": 12, "output_tokens": 18 } }
+              </div>
+            </template>
+            <template v-else>
+              <div class="mb-2 flex items-center justify-between gap-2 text-[11px]">
+                <span class="text-slate-400">{{ t('home.protocolToggle.videoComment') }}</span>
+                <span class="rounded-md bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-300">
+                  {{ t('home.protocolToggle.videoStatus') }}
+                </span>
+              </div>
+              <pre class="overflow-x-auto"><code><span class="text-sky-400">POST</span> <span class="text-teal-300">/v1/videos</span>
 <span class="text-slate-400">Idempotency-Key:</span> 8f3b-4c2a-91d0
 
 {
@@ -344,184 +477,72 @@
   <span class="text-purple-300">"resolution"</span>: <span class="text-amber-300">"{{ heroVideoPreview.resolution }}"</span>,
   <span class="text-purple-300">"seconds"</span>: <span class="text-emerald-300">{{ heroVideoPreview.seconds }}</span>
 }</code></pre>
-                  <div class="mt-3 border-t border-white/10 pt-3 text-[11px] text-sky-300">
-                    { "task_id": "video_…", "status": "queued", "endpoint": "/v1/videos" }
-                  </div>
-                </template>
+              <div class="mt-3 border-t border-white/10 pt-3 text-[11px] text-sky-300">
+                { "task_id": "video_…", "status": "queued", "endpoint": "/v1/videos" }
               </div>
-            </div>
+            </template>
           </div>
         </section>
 
-        <!-- 4-Card Equal-Weight Bento Capabilities (cohesive monochrome-accented glass icons) -->
+        <!-- 4-Card Capabilities Strip -->
         <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-capabilities">
-          <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
-          >
-            <div
-              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-primary-500/20 bg-primary-500/10 text-primary-700 transition-transform group-hover:scale-105 dark:border-primary-400/20 dark:bg-primary-400/10 dark:text-primary-300"
-            >
+          <div class="v6-pearl-card v6-card-hover rounded-[20px] p-5">
+            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(67,56,202,0.10)] text-[color:var(--v6-brand,#3730A3)] dark:bg-indigo-400/15 dark:text-indigo-200">
               <Icon name="server" size="md" />
             </div>
-            <h3 class="text-base font-semibold tracking-[-0.02em] text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
               {{ t('home.capabilities.llmTitle') }}
             </h3>
-            <p class="mt-2 text-xs leading-relaxed text-gray-600 dark:text-dark-300">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
               {{ t('home.capabilities.llmDesc') }}
             </p>
           </div>
 
-          <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
-          >
-            <div
-              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 transition-transform group-hover:scale-105 dark:border-indigo-400/20 dark:bg-indigo-400/10 dark:text-indigo-300"
-            >
+          <div class="v6-pearl-card v6-card-hover rounded-[20px] p-5">
+            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--v6-dur-bg,rgba(14,165,233,0.11))] text-[color:var(--v6-dur-fg,#0369A1)] dark:text-[color:var(--v6-dur-fg,#7DD3FC)]">
               <Icon name="play" size="md" />
             </div>
-            <h3 class="text-base font-semibold tracking-[-0.02em] text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
               {{ t('home.capabilities.videoTitle') }}
             </h3>
-            <p class="mt-2 text-xs leading-relaxed text-gray-600 dark:text-dark-300">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
               {{ t('home.capabilities.videoDesc') }}
             </p>
           </div>
 
-          <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
-          >
-            <div
-              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-gray-300/70 bg-gray-900/[0.05] text-gray-700 transition-transform group-hover:scale-105 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200"
-            >
+          <div class="v6-pearl-card v6-card-hover rounded-[20px] p-5">
+            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(15,23,42,0.055)] text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
               <Icon name="shield" size="md" />
             </div>
-            <h3 class="text-base font-semibold tracking-[-0.02em] text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
               {{ t('home.capabilities.failoverTitle') }}
             </h3>
-            <p class="mt-2 text-xs leading-relaxed text-gray-600 dark:text-dark-300">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
               {{ t('home.capabilities.failoverDesc') }}
             </p>
           </div>
 
-          <div
-            class="glass-card card-hover group rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1"
-          >
-            <div
-              class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-gray-300/70 bg-gray-900/[0.05] text-gray-700 transition-transform group-hover:scale-105 dark:border-white/10 dark:bg-white/[0.06] dark:text-gray-200"
-            >
+          <div class="v6-pearl-card v6-card-hover rounded-[20px] p-5">
+            <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[rgba(15,23,42,0.055)] text-[color:var(--v6-ink-2,#334155)] dark:bg-white/[0.08] dark:text-[color:var(--v6-ink-2,#E2E8F4)]">
               <Icon name="chart" size="md" />
             </div>
-            <h3 class="text-base font-semibold tracking-[-0.02em] text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-[color:var(--v6-ink,#0F172A)] dark:text-white">
               {{ t('home.capabilities.billingTitle') }}
             </h3>
-            <p class="mt-2 text-xs leading-relaxed text-gray-600 dark:text-dark-300">
+            <p class="mt-1.5 text-xs leading-relaxed text-[color:var(--v6-ink-2,#334155)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
               {{ t('home.capabilities.billingDesc') }}
             </p>
-          </div>
-        </section>
-
-        <!-- Dual Ecosystem Strip -->
-        <section class="space-y-6">
-          <div class="text-center">
-            <h2 class="text-2xl font-bold tracking-[-0.025em] text-gray-900 dark:text-white">
-              {{ t('home.providers.title') }}
-            </h2>
-            <p class="mt-2 text-sm text-gray-600 dark:text-dark-400">
-              {{ t('home.providers.description') }}
-            </p>
-          </div>
-
-          <div class="grid gap-5 lg:grid-cols-2">
-            <!-- LLM Ecosystem -->
-            <div
-              class="glass-card flex flex-col justify-between rounded-3xl p-6"
-            >
-              <div>
-                <h3 class="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-300">
-                  <span class="h-2 w-2 rounded-full bg-primary-500"></span>
-                  {{ t('home.ecosystem.llmHeading') }}
-                </h3>
-                <div class="grid grid-cols-2 gap-2.5">
-                  <div
-                    v-for="item in llmEcosystem"
-                    :key="item.name"
-                    class="inline-flex items-center gap-2.5 rounded-xl border border-gray-200/80 bg-white/75 px-3.5 py-2.5 dark:border-white/10 dark:bg-dark-900/60"
-                  >
-                    <span
-                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary-500/20 bg-primary-500/10 text-xs font-bold text-primary-700 dark:border-primary-400/20 dark:bg-primary-400/15 dark:text-primary-300"
-                    >
-                      {{ item.badge }}
-                    </span>
-                    <span class="truncate text-sm font-medium text-gray-800 dark:text-dark-100">{{ item.name }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="showModelPlazaEntry" class="mt-5 border-t border-gray-200/60 pt-4 dark:border-white/10">
-                <router-link
-                  to="/model-plaza?tab=llm"
-                  data-testid="home-llm-plaza-link"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
-                >
-                  {{ t('home.ecosystem.llmBrowse') }}
-                  <Icon name="arrowRight" size="xs" />
-                </router-link>
-              </div>
-            </div>
-
-            <!-- Video Ecosystem -->
-            <div
-              class="glass-card flex flex-col justify-between rounded-3xl p-6"
-            >
-              <div>
-                <h3 class="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-300">
-                  <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
-                  {{ t('home.ecosystem.videoHeading') }}
-                </h3>
-                <div class="flex flex-wrap gap-2.5">
-                  <div
-                    v-for="item in displayedVideoChips"
-                    :key="item.name"
-                    class="inline-flex items-center gap-2 rounded-xl border border-gray-200/80 bg-white/75 px-3.5 py-2 dark:border-white/10 dark:bg-dark-900/60"
-                  >
-                    <span class="text-sm font-medium text-gray-800 dark:text-dark-100">{{ item.name }}</span>
-                    <span
-                      v-if="item.count !== null"
-                      class="rounded-md bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200"
-                    >
-                      {{ item.count }}
-                    </span>
-                    <span
-                      v-else
-                      class="rounded-md bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200"
-                    >
-                      {{ t('home.ecosystem.videoAvailable') }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="showModelPlazaEntry" class="mt-5 border-t border-gray-200/60 pt-4 dark:border-white/10">
-                <router-link
-                  to="/model-plaza?tab=video"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-800 dark:text-indigo-300 dark:hover:text-indigo-200"
-                >
-                  {{ t('home.ecosystem.videoBrowse') }}
-                  <Icon name="arrowRight" size="xs" />
-                </router-link>
-              </div>
-            </div>
           </div>
         </section>
       </div>
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 border-t border-white/50 px-6 py-8 dark:border-white/10">
+    <footer class="relative z-10 border-t border-[rgba(15,23,42,0.068)] px-6 py-7 dark:border-white/10">
       <div
         class="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 text-center sm:flex-row sm:text-left"
       >
-        <p class="text-sm text-gray-500 dark:text-dark-400">
+        <p class="text-sm text-[color:var(--v6-ink-3,#5B687E)] dark:text-[color:var(--v6-ink-3,#A8B6CC)]">
           &copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}
         </p>
         <div class="flex items-center gap-4">
@@ -530,7 +551,7 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-white"
+            class="text-sm text-[color:var(--v6-ink-3,#5B687E)] transition-colors hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:text-white"
           >
             {{ t('home.docs') }}
           </a>
@@ -538,7 +559,7 @@
             :href="githubUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-white"
+            class="text-sm text-[color:var(--v6-ink-3,#5B687E)] transition-colors hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:text-white"
           >
             GitHub
           </a>
@@ -568,7 +589,6 @@ const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appS
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const logoFailed = ref(false)
 const effectiveLogo = computed(() => (!logoFailed.value && siteLogo.value ? siteLogo.value : ''))
-const brandInitial = computed(() => siteName.value.trim().charAt(0).toUpperCase() || 'A')
 watch(siteLogo, () => { logoFailed.value = false })
 const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_subtitle || 'AI API Gateway Platform')
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
@@ -711,22 +731,151 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.v6-home {
+  background: var(--v6-canvas, #eef0f6);
+  color: var(--v6-ink, #0f172a);
+}
+
+.v6-pearl-card {
+  position: relative;
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 58%, rgba(255, 255, 255, 0.80) 100%));
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.38),
+    0 0 0 1px rgba(15, 23, 42, 0.068),
+    0 14px 34px -16px rgba(32, 28, 76, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.045);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+
+.v6-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+    0 0 0 1px rgba(99, 102, 241, 0.20),
+    0 22px 44px -16px rgba(99, 102, 241, 0.22),
+    0 4px 12px -2px rgba(15, 23, 42, 0.06);
+}
+
+.v6-grad-text {
+  background: var(--v6-brand-grad, linear-gradient(135deg, #4338ca 0%, #7c3aed 52%, #db2777 100%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.v6-btn-soft {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  color: var(--v6-ink, #0f172a);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transition: all 0.16s ease;
+}
+
+.v6-btn-soft:hover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(67, 56, 202, 0.34);
+}
+
+.v6-seg-track {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.048);
+  border: 1px solid rgba(15, 23, 42, 0.075);
+}
+
+.v6-seg-btn {
+  padding: 5px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--v6-ink-2, #334155);
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.v6-seg-btn.is-active {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--v6-ink, #0f172a);
+  font-weight: 600;
+  box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.v6-wing-bob {
+  animation: v6WingBob 7s ease-in-out infinite alternate;
+}
+
+@keyframes v6WingBob {
+  from { transform: translateY(0px) rotate(-0.8deg); }
+  to { transform: translateY(-9px) rotate(1.1deg); }
+}
+
 .protocol-card {
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .protocol-card:hover {
-    transform: translateY(-2px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .v6-wing-bob,
+  .v6-pearl-card,
+  .v6-card-hover:hover,
   .protocol-card {
+    animation: none;
     transition: none;
-  }
-  .protocol-card:hover {
     transform: none;
   }
+}
+</style>
+
+<style>
+.dark .v6-home {
+  background: var(--v6-canvas, #161824);
+  color: #ffffff;
+}
+
+.dark .v6-home .v6-pearl-card {
+  background: var(--v6-card-bg, linear-gradient(150deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 58%, rgba(255, 255, 255, 0.085) 100%));
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 18px 42px -18px rgba(0, 0, 0, 0.56);
+}
+
+.dark .v6-home .v6-card-hover:hover {
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 24px 52px -16px rgba(0, 0, 0, 0.68);
+}
+
+.dark .v6-home .v6-btn-soft {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.dark .v6-home .v6-btn-soft:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.dark .v6-home .v6-seg-track {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.13);
+}
+
+.dark .v6-home .v6-seg-btn {
+  color: #e2e8f4;
+}
+
+.dark .v6-home .v6-seg-btn.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 </style>

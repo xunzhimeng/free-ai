@@ -60,7 +60,7 @@
                   v-if="showAutoRefreshDropdown"
                   data-testid="auto-refresh-menu"
                   :style="autoRefreshDropdownStyle"
-                  class="fixed z-50 overflow-y-auto origin-top-right rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+                  class="fixed z-50 overflow-y-auto origin-top-right rounded-xl border border-slate-900/[0.09] bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
                 >
                   <div class="p-2">
                     <button
@@ -130,7 +130,7 @@
                 <Teleport to="body">
                   <div
                     v-if="showAccountToolsDropdown"
-                    class="fixed z-[9999] origin-top-right overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl dark:border-dark-700 dark:bg-dark-800"
+                    class="fixed z-[9999] origin-top-right overflow-hidden rounded-xl border border-slate-900/[0.09] bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
                     :style="accountToolsDropdownStyle"
                     @click.stop
                   >
@@ -291,14 +291,6 @@
           </template>
           <template #cell-name="{ row, value }">
             <UpstreamCostGuardStatus :extra="row.extra" :user-id="authStore.user?.id" />
-            <a
-              v-if="row.upstream_channel_binding"
-              href="/admin/upstream-channels"
-              class="block max-w-[230px] whitespace-normal break-words text-[11px] leading-tight transition-colors"
-              :class="row.upstream_channel_binding.channel ? 'text-primary-600 hover:text-primary-700 dark:text-primary-400' : 'text-slate-400 hover:text-primary-600 dark:text-dark-400'"
-              :title="row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound')"
-              data-testid="account-current-upstream"
-            >{{ row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound') }}</a>
             <div class="flex min-w-[160px] max-w-[230px] flex-col gap-0.5 whitespace-normal leading-snug">
               <div class="flex min-w-0 items-start gap-1">
                 <HelpTooltip
@@ -312,18 +304,18 @@
                       :href="accountHomepageUrl(row)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="block whitespace-normal break-words [overflow-wrap:anywhere] font-medium text-gray-900 decoration-dotted hover:underline dark:text-white"
+                      class="block whitespace-normal break-words [overflow-wrap:anywhere] font-semibold text-[#0F172A] decoration-dotted hover:underline dark:text-white"
                       :title="String(value ?? '')"
                     >
                       {{ value }}
                     </a>
                   </template>
                 </HelpTooltip>
-                <span v-else class="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] font-medium text-gray-900 dark:text-white" :title="String(value ?? '')">{{ value }}</span>
+                <span v-else class="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] font-semibold text-[#0F172A] dark:text-white" :title="String(value ?? '')">{{ value }}</span>
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
-                  class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                  class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
                   :title="t('admin.accounts.upstreamBilling.saveGroup')"
                   :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
                   :disabled="syncingUpstreamGroup.has(row.id)"
@@ -332,9 +324,17 @@
                   <Icon name="refresh" size="xs" :class="{ 'animate-spin': syncingUpstreamGroup.has(row.id) }" />
                 </button>
               </div>
+              <a
+                v-if="row.upstream_channel_binding"
+                href="/admin/upstream-channels"
+                class="block max-w-[230px] whitespace-normal break-words text-[11px] leading-tight transition-colors"
+                :class="row.upstream_channel_binding.channel ? 'text-[#5B687E] hover:text-indigo-700 dark:text-[#A8B6CC] dark:hover:text-indigo-300' : 'text-[#5B687E]/80 hover:text-[#334155] dark:text-[#A8B6CC]/75 dark:hover:text-white'"
+                :title="row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound')"
+                data-testid="account-current-upstream"
+              >{{ row.upstream_channel_binding.channel ? `${row.upstream_channel_binding.channel.name} · ${row.upstream_channel_binding.channel.code}` : t('upstreamEntities.unbound') }}</a>
               <span
                 v-if="accountDisplayEmail(row)"
-                class="block whitespace-normal break-all text-[11px] leading-tight text-gray-500 dark:text-gray-400"
+                class="block whitespace-normal break-all text-[11px] leading-tight text-[#5B687E] dark:text-[#A8B6CC]"
                 :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
               >
                 {{ accountDisplayEmail(row) }}
@@ -457,7 +457,7 @@
             </div>
           </template>
           <template #cell-rate_multiplier="{ row }">
-            <span class="inline-flex items-center gap-1 text-sm font-mono text-gray-700 dark:text-gray-300">
+            <span class="inline-flex items-center gap-1 text-sm font-medium tabular-nums text-[#334155] dark:text-[#E2E8F4]">
               <span>{{ formatMultiplier(row.rate_multiplier ?? 1) }}x</span>
               <span
                 v-if="row.extra?.upstream_billing_rate_sync_enabled === true && row.extra?.upstream_billing_probe?.data?.billing_mode !== 'multi_group'"
@@ -504,7 +504,7 @@
             </div>
           </template>
           <template #cell-scheduler_score="{ row }">
-            <div v-if="getSchedulerScoreRows(row).length" class="flex min-w-[7rem] flex-col gap-0.5 font-mono text-[11px] leading-4">
+            <div v-if="getSchedulerScoreRows(row).length" class="flex min-w-[7rem] flex-col gap-0.5 tabular-nums text-[11px] leading-4">
               <div
                 v-for="score in getSchedulerScoreRows(row)"
                 :key="String(score.group_id)"

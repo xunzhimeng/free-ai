@@ -3,22 +3,22 @@
     class="grid grid-cols-2 gap-3.5"
     :class="showRate ? 'md:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'"
   >
-    <div class="card flex items-center gap-3.5 border-l-2 border-l-blue-500/80 p-4">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-500/30 dark:bg-blue-900/30 dark:text-blue-400">
+    <div class="card card-hover flex items-center gap-3.5 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/[0.11] text-indigo-700 dark:bg-indigo-400/[0.16] dark:text-indigo-200">
         <Icon name="document" size="md" />
       </div>
       <div class="min-w-0">
-        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.totalRequests') }}</p>
-        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{{ stats?.total_requests?.toLocaleString() || '0' }}</p>
-        <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{{ t('usage.inSelectedRange') }}</p>
+        <p class="text-xs font-medium text-[#334155] dark:text-[#E2E8F4]">{{ t('usage.totalRequests') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-white">{{ stats?.total_requests?.toLocaleString() || '0' }}</p>
+        <p class="mt-0.5 truncate text-[11px] text-[#5B687E] dark:text-[#A8B6CC]">{{ t('usage.inSelectedRange') }}</p>
       </div>
     </div>
-    <div class="card flex items-center gap-3.5 border-l-2 border-l-amber-500/80 p-4">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-500/30 dark:bg-amber-900/30 dark:text-amber-400"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>
+    <div class="card card-hover flex items-center gap-3.5 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/[0.11] text-violet-700 dark:bg-violet-400/[0.16] dark:text-violet-200"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg></div>
       <div class="min-w-0">
-        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.totalTokens') }}</p>
-        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{{ formatTokens(stats?.total_tokens || 0) }}</p>
-        <p class="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px] text-slate-500 dark:text-slate-400">
+        <p class="text-xs font-medium text-[#334155] dark:text-[#E2E8F4]">{{ t('usage.totalTokens') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-white">{{ formatTokens(stats?.total_tokens || 0) }}</p>
+        <p class="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px] tabular-nums text-[#5B687E] dark:text-[#A8B6CC]">
           <span>{{ t('usage.in') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
           <span>/</span>
           <span>{{ t('usage.out') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
@@ -61,12 +61,12 @@
     </div>
     <div
       v-if="showRate"
-      class="card flex flex-col justify-center gap-1.5 border-l-2 border-l-cyan-500/80 p-4"
+      class="card card-hover flex flex-col justify-center gap-1.5 p-4"
       data-testid="usage-rate-card"
       :title="t('usage.rateCardHint')"
     >
       <p class="flex items-baseline justify-between gap-3">
-        <span class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <span class="flex items-center gap-1.5 text-xs font-medium text-[#334155] dark:text-[#E2E8F4]">
           RPM
           <NewFeatureBadge
             v-if="showBadges && noticeUserId != null"
@@ -75,26 +75,26 @@
             compact
           />
         </span>
-        <span class="text-lg font-bold tracking-tight tabular-nums text-slate-900 dark:text-white" data-testid="usage-rpm">{{ formatUsageRate(rpm) }}</span>
+        <span class="text-lg font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-white" data-testid="usage-rpm">{{ formatUsageRate(rpm) }}</span>
       </p>
-      <div class="border-t border-slate-200 dark:border-dark-700" />
+      <div class="border-t border-slate-900/[0.06] dark:border-white/[0.08]" />
       <p class="flex items-baseline justify-between gap-3">
-        <span class="text-xs font-medium text-slate-600 dark:text-slate-300">TPM</span>
-        <span class="text-lg font-bold tracking-tight tabular-nums text-slate-900 dark:text-white" data-testid="usage-tpm">{{ formatUsageRate(tpm) }}</span>
+        <span class="text-xs font-medium text-[#334155] dark:text-[#E2E8F4]">TPM</span>
+        <span class="text-lg font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-white" data-testid="usage-tpm">{{ formatUsageRate(tpm) }}</span>
       </p>
     </div>
-    <div class="card flex items-center gap-3.5 border-l-2 border-l-emerald-500/80 p-4">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-900/30 dark:text-emerald-400">
+    <div class="card card-hover flex items-center gap-3.5 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/[0.11] text-[#0369A1] dark:bg-sky-400/[0.16] dark:text-sky-200">
         <Icon name="dollar" size="md" />
       </div>
       <div class="min-w-0 flex-1">
-        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.totalCost') }}</p>
-        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+        <p class="text-xs font-medium text-[#334155] dark:text-[#E2E8F4]">{{ t('usage.totalCost') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-[color:var(--v6-price-col,#312E81)]">
           ${{ (stats?.total_actual_cost || 0).toFixed(4) }}
         </p>
-        <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <p class="mt-0.5 text-[11px] tabular-nums text-[#5B687E] dark:text-[#A8B6CC]">
           <template v-if="showAccountCost && totalAccountCost != null">
-            <span class="font-medium text-orange-600 dark:text-orange-400">{{ t('usage.accountCost') }} ${{ totalAccountCost.toFixed(4) }}</span>
+            <span class="font-medium text-[#B45309] dark:text-[#FCD34D]">{{ t('usage.accountCost') }} ${{ totalAccountCost.toFixed(4) }}</span>
             <span> · </span>
           </template>
           <span>
@@ -104,13 +104,13 @@
         </p>
       </div>
     </div>
-    <div class="card flex items-center gap-3.5 border-l-2 border-l-violet-500/80 p-4">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-600 dark:border-violet-500/30 dark:bg-violet-900/30 dark:text-violet-400">
+    <div class="card card-hover flex items-center gap-3.5 p-4">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-500/[0.11] text-rose-700 dark:bg-pink-400/[0.16] dark:text-rose-200">
         <Icon name="clock" size="md" />
       </div>
       <div class="min-w-0">
-        <p class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('usage.avgDuration') }}</p>
-        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{{ formatDuration(stats?.average_duration_ms || 0) }}</p>
+        <p class="text-xs font-medium text-[#334155] dark:text-[#E2E8F4]">{{ t('usage.avgDuration') }}</p>
+        <p class="mt-0.5 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-white">{{ formatDuration(stats?.average_duration_ms || 0) }}</p>
       </div>
     </div>
   </div>

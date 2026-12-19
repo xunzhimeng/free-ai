@@ -44,21 +44,23 @@
             :api-base-url="publicSettings?.api_base_url || ''"
             :custom-endpoints="publicSettings?.custom_endpoints || []"
           />
-          <div v-if="selectedIds.length" class="flex flex-wrap items-center gap-3 text-sm">
-            <span class="text-gray-600 dark:text-gray-300">
+          <div v-if="selectedIds.length" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0F121C]/90 px-4 py-2.5 text-sm text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_20px_44px_-14px_rgba(15,23,42,0.45)] backdrop-blur-xl">
+            <span class="font-semibold tabular-nums text-white">
               {{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}
             </span>
-            <button
-              class="btn btn-primary btn-sm"
-              :disabled="loading"
-              data-test="bulk-edit-keys"
-              @click="showBulkEditModal = true"
-            >
-              {{ t('keys.bulkEdit.title') }}
-            </button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds = []">
-              {{ t('keys.bulkEdit.clearSelection') }}
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] shadow-sm transition hover:bg-indigo-50"
+                :disabled="loading"
+                data-test="bulk-edit-keys"
+                @click="showBulkEditModal = true"
+              >
+                {{ t('keys.bulkEdit.title') }}
+              </button>
+              <button class="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25" @click="selectedIds = []">
+                {{ t('keys.bulkEdit.clearSelection') }}
+              </button>
+            </div>
           </div>
         </div>
       </template>
@@ -86,7 +88,7 @@
             </button>
             <div
               v-if="showColumnDropdown"
-              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
             >
               <button
                 v-for="col in toggleableColumns"
@@ -239,7 +241,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m8-8a4 4 0 100-8 4 4 0 000 8" />
               </svg>
               <span class="sr-only">{{ t('keys.concurrencyCount') }}{{ ' ' }}</span>
-              <span class="whitespace-nowrap font-mono">
+              <span class="whitespace-nowrap tabular-nums">
                 {{ concurrencyRows[row.id]?.current ?? '—' }}
                 <span v-if="concurrencyRows[row.id]?.limit > 0" class="ml-1">/ {{ concurrencyRows[row.id]?.limit }}</span>
               </span>
@@ -262,7 +264,7 @@
                       <path stroke-linecap="round" d="M12 7v5l3 2" />
                     </svg>
                     <span class="sr-only">{{ t('keys.waitingCount') }}{{ ' ' }}</span>
-                    <span class="whitespace-nowrap font-mono">{{ concurrencyRows[row.id]?.waiting ?? '—' }}<template v-if="queuePolicy.max_waiting > 0"> / {{ queuePolicy.max_waiting }}</template></span>
+                    <span class="whitespace-nowrap tabular-nums">{{ concurrencyRows[row.id]?.waiting ?? '—' }}<template v-if="queuePolicy.max_waiting > 0"> / {{ queuePolicy.max_waiting }}</template></span>
                   </span>
                   <span v-if="concurrencyRows[row.id]?.full"> · {{ t('keys.queueFull') }}</span>
                 </span>

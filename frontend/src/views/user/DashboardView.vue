@@ -3,16 +3,16 @@
     <div class="space-y-6">
       <div v-if="loading && !stats" data-testid="summary-skeleton" role="status" :aria-label="t('common.loading')" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div v-for="n in 4" :key="n" class="card h-36 space-y-4 p-6 motion-safe:animate-pulse" aria-hidden="true">
-          <div class="h-4 w-24 rounded bg-gray-200 dark:bg-dark-700" />
-          <div class="h-8 w-32 rounded bg-gray-200 dark:bg-dark-700" />
+          <div class="h-4 w-24 rounded-lg bg-slate-900/[0.06] dark:bg-white/[0.08]" />
+          <div class="h-8 w-32 rounded-lg bg-slate-900/[0.06] dark:bg-white/[0.08]" />
         </div>
       </div>
-      <div v-if="error" class="card flex flex-wrap items-center justify-between gap-3 p-4" role="alert" data-testid="summary-error">
+      <div v-if="error" class="card flex flex-wrap items-center justify-between gap-3 border border-rose-200/70 bg-rose-50/70 bg-none p-4 text-rose-800 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200" role="alert" data-testid="summary-error">
         <p>{{ t(error) }} <span v-if="stats">{{ t('dashboard.retainedSnapshot') }}</span></p>
         <button class="btn btn-secondary" :disabled="loading" @click="refresh(true)">{{ t('dashboard.retryLoad') }}</button>
       </div>
       <UserDashboardStats v-if="stats" :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="quotas" />
-      <div v-if="quotaError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 p-4" data-testid="quota-error">
+      <div v-if="quotaError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 border border-rose-200/70 bg-rose-50/70 bg-none p-4 text-rose-800 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200" data-testid="quota-error">
         <p>{{ t('dashboard.quotaLoadError') }}</p>
         <button class="btn btn-secondary" :disabled="loadingQuotas" @click="loadQuotas()">{{ t('dashboard.retryLoad') }}</button>
       </div>
@@ -22,14 +22,14 @@
         <PrivateUsageRankStrip v-for="rank in yesterdayRanks" :key="`${rank.group_id}:${rank.day}`" :snapshot="rank" />
       </section>
       <section :aria-label="t('dashboard.timeRange')" class="space-y-3">
-        <div v-if="chartsError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 p-4" data-testid="charts-error">
+        <div v-if="chartsError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 border border-rose-200/70 bg-rose-50/70 bg-none p-4 text-rose-800 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200" data-testid="charts-error">
           <p>{{ t('dashboard.chartsLoadError') }} <span v-if="charts">{{ t('dashboard.retainedSnapshot') }}</span></p>
           <button class="btn btn-secondary" :disabled="loadingCharts" @click="loadCharts()">{{ t('dashboard.retryLoad') }}</button>
         </div>
         <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="charts?.trend || []" :models="charts?.models || []" @refresh="refreshAll" />
       </section>
       <div class="space-y-3">
-          <div v-if="recentError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 p-4" data-testid="recent-error">
+          <div v-if="recentError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 border border-rose-200/70 bg-rose-50/70 bg-none p-4 text-rose-800 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200" data-testid="recent-error">
             <p>{{ t('dashboard.recentLoadError') }} <span v-if="recent">{{ t('dashboard.retainedSnapshot') }}</span></p>
             <button class="btn btn-secondary" :disabled="loadingUsage" @click="loadRecent()">{{ t('dashboard.retryLoad') }}</button>
           </div>

@@ -9,40 +9,46 @@
     >bps</span>
     <div class="flex items-center gap-2">
       <!-- OpenAI OAuth RPM Display - keep the pause reason explicit -->
-      <div v-if="isRPMPaused" class="flex flex-col items-center gap-1">
-        <span class="badge text-xs badge-warning">{{ t('admin.accounts.status.rpmPaused') }}</span>
-        <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ rpmResumeText }}</span>
+      <div v-if="isRPMPaused" class="flex flex-col items-start gap-0.5">
+        <span class="badge badge-warning !bg-transparent !px-0 !py-0 !text-xs font-semibold !text-[#B45309] dark:!text-[#FCD34D]">
+          <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ t('admin.accounts.status.rpmPaused') }}
+        </span>
+        <span class="text-[11px] text-[#5B687E] dark:text-[#A8B6CC]">{{ rpmResumeText }}</span>
       </div>
 
       <!-- Rate Limit Display (429) - Two-line layout -->
-      <div v-else-if="isRateLimited" class="flex flex-col items-center gap-1">
-        <span class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
-        <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ rateLimitResumeText }}</span>
+      <div v-else-if="isRateLimited" class="flex flex-col items-start gap-0.5">
+        <span class="badge badge-warning !bg-transparent !px-0 !py-0 !text-xs font-semibold !text-[#B45309] dark:!text-[#FCD34D]">
+          <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ t('admin.accounts.status.rateLimited') }}
+        </span>
+        <span class="text-[11px] text-[#5B687E] dark:text-[#A8B6CC]">{{ rateLimitResumeText }}</span>
       </div>
 
       <!-- Overload Display (529) - Two-line layout -->
-      <div v-else-if="isOverloaded" class="flex flex-col items-center gap-1">
-        <span class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
-        <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ overloadCountdown }}</span>
+      <div v-else-if="isOverloaded" class="flex flex-col items-start gap-0.5">
+        <span class="badge badge-danger !bg-transparent !px-0 !py-0 !text-xs font-semibold !text-[#BE123C] dark:!text-[#FDA4AF]">
+          <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ t('admin.accounts.status.overloaded') }}
+        </span>
+        <span class="text-[11px] text-[#5B687E] dark:text-[#A8B6CC]">{{ overloadCountdown }}</span>
       </div>
 
       <!-- Main Status Badge (shown when not rate limited/overloaded) -->
       <template v-else>
-        <div v-if="isTempUnschedulable" class="flex flex-col items-center gap-1">
+        <div v-if="isTempUnschedulable" class="flex flex-col items-start gap-0.5">
           <button
             type="button"
-            :class="['badge text-xs', statusClass, 'cursor-pointer']"
+            :class="['badge !bg-transparent !px-0 !py-0 !text-xs font-semibold cursor-pointer', statusClass, statusDotTextClass]"
             :title="t('admin.accounts.status.viewTempUnschedDetails')"
             @click="handleTempUnschedClick"
           >
-            {{ statusText }}
+            <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ statusText }}
           </button>
-          <span class="max-w-[180px] text-center text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+          <span class="max-w-[180px] text-left text-[11px] leading-4 text-[#5B687E] dark:text-[#A8B6CC]">
             {{ tempUnschedRecoveryText }}
           </span>
         </div>
-        <span v-else :class="['badge text-xs', statusClass]">
-          {{ statusText }}
+        <span v-else :class="['badge !bg-transparent !px-0 !py-0 !text-xs font-semibold', statusClass, statusDotTextClass]">
+          <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ statusText }}
         </span>
       </template>
 
@@ -366,6 +372,13 @@ const statusClass = computed(() => {
     return 'badge-gray'
   }
   return 'badge-success'
+})
+
+const statusDotTextClass = computed(() => {
+  if (hasError.value) return '!text-[#BE123C] dark:!text-[#FDA4AF]'
+  if (isTempUnschedulable.value || isQuotaExceeded.value) return '!text-[#B45309] dark:!text-[#FCD34D]'
+  if (props.account.status !== 'active' || !props.account.schedulable) return '!text-[#5B687E] dark:!text-[#A8B6CC]'
+  return '!text-[#047857] dark:!text-[#4ADE80]'
 })
 
 // Computed: status text

@@ -22,8 +22,8 @@
         class="rounded-full px-2.5 py-0.5 text-[11px] font-medium transition"
         :class="
           String(filters.status || '') === chip.value
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-gray-200/80 bg-white/80 text-gray-600 hover:border-primary-300 hover:text-primary-700 dark:border-white/10 dark:bg-dark-800/70 dark:text-dark-300 dark:hover:text-white'
+            ? 'bg-gradient-to-b from-[#252A3A] to-[#10131C] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.42)] dark:from-white dark:to-[#E8ECF5] dark:text-[#0B0E17]'
+            : 'border border-slate-900/[0.08] bg-white/60 text-[#334155] hover:bg-white/95 hover:text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#E2E8F4] dark:hover:bg-white/[0.12]'
         "
         @click="pickQuickStatus(chip.value)"
       >

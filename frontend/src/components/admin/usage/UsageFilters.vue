@@ -1,5 +1,5 @@
 <template>
-  <div :class="flat ? 'px-4 py-3 sm:px-5' : 'card p-4 sm:p-5'">
+  <div :class="['usage-filters-root', flat ? 'px-4 py-3 sm:px-5' : 'card p-4 sm:p-5']">
     <!-- Primary filter row: compact 6-col grid -->
     <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <!-- User Search -->
@@ -9,7 +9,7 @@
           <input
             v-model="userKeyword"
             type="text"
-            class="input !box-border !h-[34px] !rounded-[0.625rem] !bg-white !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!bg-dark-800"
+            class="input !box-border !h-[34px] !rounded-[0.625rem] !border-slate-900/10 !bg-white/75 !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!border-white/15 dark:!bg-white/[0.08]"
             :placeholder="t('admin.usage.searchUserPlaceholder')"
             @input="debounceUserSearch"
             @focus="showUserDropdown = true"
@@ -26,7 +26,7 @@
         </div>
         <div
           v-if="showUserDropdown && (userResults.length > 0 || userKeyword)"
-          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-300 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
+          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-slate-900/10 bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/15 dark:bg-[#1E2233]/95"
         >
           <button
             v-for="u in userResults"
@@ -48,7 +48,7 @@
           <input
             v-model="apiKeyKeyword"
             type="text"
-            class="input !box-border !h-[34px] !rounded-[0.625rem] !bg-white !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!bg-dark-800"
+            class="input !box-border !h-[34px] !rounded-[0.625rem] !border-slate-900/10 !bg-white/75 !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!border-white/15 dark:!bg-white/[0.08]"
             :placeholder="t('admin.usage.searchApiKeyPlaceholder')"
             @input="debounceApiKeySearch"
             @focus="onApiKeyFocus"
@@ -65,7 +65,7 @@
         </div>
         <div
           v-if="showApiKeyDropdown && apiKeyResults.length > 0"
-          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-300 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
+          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-slate-900/10 bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/15 dark:bg-[#1E2233]/95"
         >
           <button
             v-for="k in apiKeyResults"
@@ -110,7 +110,7 @@
           <input
             v-model="accountKeyword"
             type="text"
-            class="input !box-border !h-[34px] !rounded-[0.625rem] !bg-white !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!bg-dark-800"
+            class="input !box-border !h-[34px] !rounded-[0.625rem] !border-slate-900/10 !bg-white/75 !py-0 !pl-3 !pr-7 !text-xs !leading-[32px] dark:!border-white/15 dark:!bg-white/[0.08]"
             :placeholder="t('admin.usage.searchAccountPlaceholder')"
             @input="debounceAccountSearch"
             @focus="showAccountDropdown = true"
@@ -127,7 +127,7 @@
         </div>
         <div
           v-if="showAccountDropdown && (accountResults.length > 0 || accountKeyword)"
-          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-300 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
+          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-slate-900/10 bg-white/95 shadow-xl backdrop-blur-xl dark:border-white/15 dark:bg-[#1E2233]/95"
         >
           <button
             v-for="a in accountResults"
@@ -152,7 +152,7 @@
     <!-- Collapsible secondary filter row (v-show keeps controls mounted for specs) -->
     <div
       v-show="showAdvancedFilters || mode === 'cleanup' || mode === 'errors'"
-      class="mt-2.5 grid grid-cols-1 gap-2.5 border-t border-slate-200/80 pt-2.5 dark:border-dark-700 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+      class="mt-2.5 grid grid-cols-1 gap-2.5 border-t border-slate-900/[0.06] pt-2.5 dark:border-white/[0.08] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
     >
       <!-- Request Type Filter (usage only) -->
       <div v-if="mode !== 'errors' && mode !== 'connections' && mode !== 'latency'" class="min-w-0">
@@ -660,5 +660,15 @@ defineExpose({ getUserSearchRevision, setUserKeyword })
   font-size: 0.75rem;
   line-height: 1rem;
   border-radius: 0.625rem;
+  background-color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+</style>
+
+<style>
+/* Unscoped so Vue's scoped-CSS compiler doesn't drop dark-mode override in prod builds */
+.dark .usage-filters-root .select-trigger {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 </style>

@@ -11,7 +11,8 @@
       <!-- Custom Logo or Default Logo -->
       <router-link
         :to="homePath"
-        class="sidebar-logo flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl ring-1 ring-white/50 shadow-glow transition-opacity hover:opacity-85 dark:ring-white/15"
+        class="sidebar-logo flex h-9 w-9 items-center justify-center overflow-hidden rounded-[13px] ring-1 ring-white/60 [box-shadow:0_6px_18px_-6px_rgba(var(--v6-m1),0.45)] transition-opacity hover:opacity-90 dark:ring-white/20"
+        style="background: var(--v6-brand-grad);"
         @click="handleMenuItemClick(homePath)"
       >
         <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
@@ -19,7 +20,7 @@
       <div class="sidebar-brand" :class="{ 'sidebar-brand-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
         <router-link
           :to="homePath"
-          class="sidebar-brand-title text-lg font-bold text-gray-900 transition-colors hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
+          class="sidebar-brand-title text-[17px] font-bold tracking-[-0.02em] text-[color:var(--v6-ink)] transition-colors hover:text-[color:var(--v6-brand)] dark:hover:text-white"
           @click="handleMenuItemClick(homePath)"
         >
           {{ siteName }}
@@ -213,7 +214,7 @@
     </nav>
 
     <!-- Bottom Section -->
-    <div class="mt-auto border-t border-slate-200 p-3 dark:border-dark-800">
+    <div class="mt-auto border-t border-[color:var(--v6-line)] p-3">
       <!-- Theme Toggle -->
       <button
         @click="toggleTheme"
@@ -246,7 +247,7 @@
   <transition name="fade">
     <div
       v-if="mobileOpen"
-      class="fixed inset-0 z-30 bg-black/50 lg:hidden"
+      class="fixed inset-0 z-30 bg-slate-950/35 backdrop-blur-xs lg:hidden"
       @click="closeMobile"
     ></div>
   </transition>

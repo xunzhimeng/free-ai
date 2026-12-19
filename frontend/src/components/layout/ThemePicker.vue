@@ -66,8 +66,26 @@
           </div>
         </fieldset>
 
-        <fieldset class="mt-3.5 border-t border-slate-200 pt-3 dark:border-white/10">
-          <legend class="mb-2 text-xs font-medium text-slate-600 dark:text-dark-400">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
+        <fieldset class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
+          <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '光晕氛围' : 'Silk mood' }}</legend>
+          <div class="grid grid-cols-3 gap-1 rounded-xl border border-[color:var(--v6-chip-border)] bg-[var(--v6-chip-bg)] p-1">
+            <label
+              v-for="item in THEME_MOODS"
+              :key="item.id"
+              class="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
+              :class="mood === item.id
+                ? 'v6-nav-active-pill'
+                : 'text-[color:var(--v6-ink-2)] hover:text-[color:var(--v6-ink)]'"
+            >
+              <input type="radio" name="customer-mood" class="sr-only" :value="item.id" :checked="mood === item.id" @change="setMood(item.id)">
+              <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: moodSwatch(item.id) }" aria-hidden="true" />
+              {{ zh ? item.zh : item.en }}
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="mt-3.5 border-t border-[color:var(--v6-line)] pt-3">
+          <legend class="mb-2 text-xs font-medium text-[color:var(--v6-ink-3)]">{{ zh ? '明暗模式' : 'Color mode' }}</legend>
           <div class="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:ring-white/10">
             <label
               class="flex cursor-pointer items-center justify-center rounded-lg px-1.5 py-1.5 text-center text-[11px] font-medium transition-all focus-within:ring-2 focus-within:ring-primary-500/60"
@@ -154,13 +172,14 @@
 import { computed, onBeforeUnmount, onMounted, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import { THEME_PRESETS, useSiteColorMode, useSiteTheme } from '@/composables/useSiteTheme'
+import { THEME_MOODS, THEME_PRESETS, useSiteColorMode, useSiteTheme, type ThemeMood } from '@/composables/useSiteTheme'
 import { paletteHex } from '@/theme/palettes'
 const { locale } = useI18n()
 const zh = computed(() => locale.value.startsWith('zh'))
 const label = computed(() => zh.value ? '外观与主题' : 'Appearance and themes')
 const {
   preset, setPreset,
+  mood, setMood,
   glassIntensity, setGlassIntensity,
   density, setDensity,
   radius, setRadius,
@@ -174,6 +193,11 @@ const modes = [{ id: 'light', zh: '浅色', en: 'Light' }, { id: 'dark', zh: '�
 const glassOptions = [{ id: 'off', zh: '关闭', en: 'Off' }, { id: 'subtle', zh: '轻柔', en: 'Subtle' }, { id: 'frosted', zh: '磨砂', en: 'Frosted' }] as const
 const densityOptions = [{ id: 'comfortable', zh: '舒适', en: 'Comfy' }, { id: 'compact', zh: '紧凑', en: 'Dense' }] as const
 const radiusOptions = [{ id: 0.25, zh: '方', en: 'S' }, { id: 0.375, zh: '中', en: 'M' }, { id: 0.5, zh: '圆', en: 'L' }] as const
+const moodSwatch = (id: ThemeMood) => {
+  if (id === 'solstice') return 'linear-gradient(135deg, #F97316, #EC4899)'
+  if (id === 'glacier') return 'linear-gradient(135deg, #10B981, #38BDF8)'
+  return 'linear-gradient(135deg, #6366F1, #F472B6)'
+}
 const swatch = (item: typeof THEME_PRESETS[number]) => paletteHex(item.primary === 'black' ? 'neutral' : item.primary, 600)
 async function toggle() {
   open.value = !open.value

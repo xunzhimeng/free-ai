@@ -18,7 +18,7 @@ const highlights = computed(() => (['types', 'accounts'] as const).map(dimension
   const label = !bucket?.key ? t(dimension === 'accounts' ? 'errorInsights.unassigned' : 'errorInsights.unknown') : bucket.label
   return { dimension, label: dimension === 'types' && te(`errorInsights.typeLabels.${bucket?.key}`) ? t(`errorInsights.typeLabels.${bucket?.key}`) + ` · ${label}` : label, count: bucket?.count ?? 0, percent: props.data?.total ? ((bucket?.count ?? 0) / props.data.total * 100).toFixed(1) : '0.0' }
 }))
-const colors = ['#e87989', '#5e9eaa', '#8b89c7', '#c49b59']
+const colors = ['#6366F1', '#0EA5E9', '#8B5CF6', '#E11D48']
 const charts = computed(() => (['types', 'accounts', 'groups', 'models'] as const).map((dimension, index) => {
   const buckets = (props.data?.[dimension] ?? []).map(bucket => ({
     ...bucket,
@@ -80,7 +80,7 @@ const windowLabel = computed(() => {
                   <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-gray-300" :title="bucket.label">{{ bucket.label }}</span>
                   <span class="font-medium tabular-nums text-slate-900 dark:text-gray-100">{{ number(bucket.count) }}</span><span class="w-12 text-right tabular-nums text-slate-500 dark:text-slate-400">{{ bucket.percent }}%</span>
                 </div>
-                <div class="h-1.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-dark-700" aria-hidden="true"><div class="h-full rounded-full" :style="{ width: `${Math.min(100, Number(bucket.percent))}%`, backgroundColor: chart.color }" /></div>
+                <div class="h-1.5 overflow-hidden rounded-full bg-slate-900/[0.06] dark:bg-white/[0.08]" aria-hidden="true"><div class="h-full rounded-full" :style="{ width: `${Math.min(100, Number(bucket.percent))}%`, backgroundColor: chart.color }" /></div>
               </li>
             </ul>
             <details v-if="chart.buckets.length > 3" class="mt-3 border-t border-slate-200 pt-2 dark:border-dark-700">

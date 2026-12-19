@@ -1,6 +1,6 @@
 <template>
-  <header class="glass sticky top-0 z-30 border-b shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.65)]">
-    <div class="flex h-16 items-center justify-between gap-2 px-2 sm:px-4 md:px-6">
+  <header class="sticky top-0 z-30 lg:px-7 lg:pt-3">
+    <div class="v6-topbar flex h-14 items-center justify-between gap-2 px-2 sm:px-4 md:px-5 lg:rounded-[18px]">
       <!-- Left: Mobile Menu Toggle + Page Title -->
       <div class="flex min-w-0 items-center gap-2 sm:gap-4">
         <button
@@ -12,10 +12,10 @@
         </button>
 
         <div class="hidden min-w-0 lg:block">
-          <h1 class="truncate text-lg font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">
+          <h1 class="truncate text-[17px] font-semibold tracking-[-0.025em] text-[color:var(--v6-ink)]">
             {{ pageTitle }}
           </h1>
-          <p v-if="pageDescription" class="truncate text-xs text-slate-600 dark:text-dark-400" :title="pageDescription">
+          <p v-if="pageDescription" class="truncate text-xs text-[color:var(--v6-ink-3)]" :title="pageDescription">
             {{ pageDescription }}
           </p>
         </div>
@@ -63,10 +63,10 @@
         <!-- Balance Display -->
         <div
           v-if="user"
-          class="group relative hidden h-9 items-center gap-2 rounded-xl border border-primary-500/20 bg-primary-500/[0.08] px-3 transition-colors hover:bg-primary-500/[0.12] dark:border-primary-400/20 dark:bg-primary-400/[0.12] sm:flex"
+          class="group relative hidden h-9 min-h-9 items-center gap-2 rounded-xl border border-[color:var(--v6-ctrl-border)] bg-[var(--v6-ctrl-bg)] px-3 [box-shadow:inset_0_1px_0_var(--v6-inner-spec)] backdrop-blur-md transition-colors hover:bg-[var(--v6-ctrl-hover)] sm:flex"
         >
           <svg
-            class="h-4 w-4 text-primary-600 dark:text-primary-400"
+            class="h-4 w-4 text-[color:var(--v6-brand)] dark:text-[#C7D2FE]"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -78,7 +78,7 @@
               d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"
             />
           </svg>
-          <span class="tabular-nums text-sm font-semibold text-primary-700 dark:text-primary-300" data-testid="header-balance">
+          <span class="font-sans tabular-nums text-sm font-semibold text-[color:var(--v6-price-col)]" data-testid="header-balance">
             {{ formatHeaderMoney(availableBalance) }}
           </span>
           <span
@@ -114,7 +114,10 @@
             class="flex min-h-9 items-center gap-2 rounded-xl px-1.5 py-0.5 transition-colors hover:bg-gray-900/[0.05] dark:hover:bg-white/[0.08]"
             :aria-label="t('common.userMenu')"
           >
-            <div class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
+            <div
+              class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl text-sm font-medium text-white shadow-sm"
+              style="background: var(--v6-brand-grad);"
+            >
               <img
                 v-if="avatarUrl"
                 :src="avatarUrl"
@@ -167,7 +170,7 @@
                 <div class="text-xs text-gray-500 dark:text-dark-400">
                   {{ t('common.balance') }}
                 </div>
-                <div class="text-sm font-semibold text-primary-600 dark:text-primary-400">
+                <div class="font-sans tabular-nums text-sm font-semibold text-[color:var(--v6-price-col)]">
                   {{ formatHeaderMoney(availableBalance) }}
                 </div>
                 <div v-if="frozenBalance > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-300">

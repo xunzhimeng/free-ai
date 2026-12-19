@@ -1,20 +1,25 @@
 <template>
-  <div class="min-h-screen bg-[#e9eef5] dark:bg-[#070b14]"
+  <div class="relative min-h-screen bg-[var(--v6-canvas)] text-[color:var(--v6-ink)] transition-colors duration-300"
     :class="{ 'customer-layout': !isAdmin }">
-    <!-- Background Decoration (shared static GPU dual-orb mesh for admin & customer) -->
+    <!-- v6 流璃 Iridescent Silk Aurora Backdrop (solid fallback when glass='off' / reduced transparency) -->
     <div
-      class="pointer-events-none fixed inset-0 bg-mesh-gradient"
-      :class="{ 'customer-mesh': !isAdmin }"
+      class="v6-silk-bg customer-mesh"
       aria-hidden="true"
-    ></div>
+    >
+      <div class="v6-blob v6-b1"></div>
+      <div class="v6-blob v6-b2"></div>
+      <div class="v6-blob v6-b3"></div>
+      <div class="v6-blob v6-b4"></div>
+      <div class="v6-noise-veil"></div>
+    </div>
 
     <!-- Sidebar -->
     <AppSidebar />
 
     <!-- Main Content Area -->
     <div
-      class="app-content relative min-h-screen transition-all duration-300"
-      :class="[sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-64']"
+      class="app-content relative z-10 min-h-screen transition-all duration-300"
+      :class="[sidebarCollapsed ? 'lg:ml-[84px]' : 'lg:ml-[268px]']"
     >
       <!-- Header -->
       <AppHeader />

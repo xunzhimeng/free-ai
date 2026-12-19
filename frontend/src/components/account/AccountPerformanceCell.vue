@@ -23,7 +23,7 @@
             </HelpTooltip>
           </template>
         </span>
-        <span class="font-mono tabular-nums" :class="unavailable ? uncollectedClass : line.color">{{ metricValue(line.key, line.value) }}</span>
+        <span class="tabular-nums font-medium" :class="unavailable ? uncollectedClass : line.color">{{ metricValue(line.key, line.value) }}</span>
       </span>
     </div>
     <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-tight">

@@ -2,10 +2,10 @@
   <!-- 用量页"用户排行"tab 内容：无卡片外观，依赖父级统一卡片；筛选/时间范围复用页面级筛选栏 -->
   <div>
     <!-- Toolbar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5 dark:border-dark-700 sm:px-6">
-      <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('admin.usage.tokenRanking.subtitle') }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/[0.07] px-4 py-2.5 dark:border-white/[0.09] sm:px-6">
+      <p class="text-xs text-[#5B687E] dark:text-[#A8B6CC]">{{ t('admin.usage.tokenRanking.subtitle') }}</p>
       <div class="flex items-center gap-3">
-        <span v-if="!loading && items.length > 0" class="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <span v-if="!loading && items.length > 0" class="text-xs font-medium tabular-nums text-[#5B687E] dark:text-[#A8B6CC]">
           {{ t('admin.usage.tokenRanking.userCount', { count: items.length }) }}
         </span>
         <div class="w-28">
@@ -16,8 +16,8 @@
 
     <!-- Table -->
     <div class="overflow-x-auto">
-      <table class="w-full min-w-max divide-y divide-slate-200 dark:divide-dark-700">
-        <thead class="bg-slate-50 dark:bg-dark-800">
+      <table class="w-full min-w-max divide-y divide-slate-900/[0.06] dark:divide-white/[0.07]">
+        <thead class="bg-white/45 dark:bg-white/[0.04]">
           <tr>
             <th class="w-16 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-dark-300 sm:px-6">#</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-dark-300">
@@ -35,7 +35,7 @@
             </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200 bg-transparent dark:divide-dark-700">
+        <tbody class="divide-y divide-slate-900/[0.055] bg-transparent dark:divide-white/[0.065]">
           <tr v-if="loading">
             <td :colspan="sortableColumns.length + 2" class="py-12 text-center">
               <LoadingSpinner />
@@ -71,7 +71,7 @@
             <td class="whitespace-nowrap px-4 py-2.5 text-right text-sm tabular-nums text-slate-700 dark:text-gray-300">{{ fmtTokens(item.output_tokens) }}</td>
             <td class="whitespace-nowrap px-4 py-2.5 text-right text-sm tabular-nums text-slate-700 dark:text-gray-300">{{ fmtTokens(item.cache_tokens) }}</td>
             <td class="whitespace-nowrap px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-slate-900 dark:text-gray-100">{{ fmtTokens(item.total_tokens) }}</td>
-            <td class="whitespace-nowrap px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">${{ fmtCost(item.actual_cost) }}</td>
+            <td class="whitespace-nowrap px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-[color:var(--v6-price-col,#312E81)]">${{ fmtCost(item.actual_cost) }}</td>
           </tr>
         </tbody>
       </table>

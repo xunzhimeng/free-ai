@@ -73,7 +73,7 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-xl border border-slate-900/[0.09] bg-white/95 py-1 shadow-xl backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#1E2233]/95"
               >
                 <button
                   v-for="col in toggleableColumns"
@@ -294,20 +294,20 @@
 
           <template #cell-account_count="{ row }">
             <div
-              class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-gray-200/80 bg-gray-50/80 px-2 py-0.5 text-xs tabular-nums dark:border-white/10 dark:bg-white/[0.04]"
+              class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-900/[0.075] bg-slate-900/[0.048] px-2 py-0.5 text-xs tabular-nums dark:border-white/[0.13] dark:bg-white/[0.085]"
               :title="`${t('admin.groups.accountsAvailable')}: ${row.active_account_count || 0}${row.rate_limited_account_count ? ` · ${t('admin.groups.accountsRateLimited')}: ${row.rate_limited_account_count}` : ''} · ${t('admin.groups.accountsTotal')}: ${row.account_count || 0} ${t('admin.groups.accountsUnit')}`"
             >
-              <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{
+              <span class="font-semibold text-[#047857] dark:text-[#4ADE80]">{{
                 row.active_account_count || 0
               }}</span>
               <template v-if="row.rate_limited_account_count">
-                <span class="text-gray-300 dark:text-dark-500">/</span>
-                <span class="inline-flex items-center rounded bg-amber-500/15 px-1 text-[10px] font-semibold leading-tight text-amber-700 dark:text-amber-300">{{
+                <span class="text-[#5B687E]/50 dark:text-[#A8B6CC]/50">/</span>
+                <span class="inline-flex items-center rounded bg-amber-500/15 px-1 text-[10px] font-semibold leading-tight text-[#B45309] dark:text-[#FCD34D]">{{
                   row.rate_limited_account_count
                 }}</span>
               </template>
-              <span class="text-gray-300 dark:text-dark-500">/</span>
-              <span class="font-medium text-gray-700 dark:text-gray-300">{{
+              <span class="text-[#5B687E]/50 dark:text-[#A8B6CC]/50">/</span>
+              <span class="font-medium text-[#334155] dark:text-[#E2E8F4]">{{
                 row.account_count || 0
               }}</span>
             </div>
@@ -367,10 +367,13 @@
           <template #cell-status="{ value }">
             <span
               :class="[
-                'badge',
-                value === 'active' ? 'badge-success' : 'badge-danger',
+                'badge !bg-transparent !px-0 !py-0 !text-xs font-semibold',
+                value === 'active'
+                  ? 'badge-success !text-[#047857] dark:!text-[#4ADE80]'
+                  : 'badge-danger !text-[#BE123C] dark:!text-[#FDA4AF]',
               ]"
             >
+              <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />
               {{ t("admin.accounts.status." + value) }}
             </span>
           </template>

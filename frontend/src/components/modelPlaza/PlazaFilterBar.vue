@@ -1,10 +1,10 @@
 <template>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="v6-plaza-filter flex shrink-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
     <select
       :value="platform"
       :aria-label="t('modelPlaza.filters.platformLabel')"
       data-testid="plaza-filter-platform"
-      class="input h-9 w-auto min-w-[7.5rem] rounded-xl py-1 pl-3 pr-8 text-xs font-medium"
+      class="v6-select h-9 w-auto min-w-[6.75rem] max-w-[9.5rem]"
       @change="$emit('update:platform', ($event.target as HTMLSelectElement).value)"
     >
       <option value="all">{{ t('modelPlaza.controls.allPlatforms') }}</option>
@@ -22,7 +22,7 @@
       :value="groupId === 'all' ? 'all' : String(groupId)"
       :aria-label="t('modelPlaza.filters.groupLabel')"
       data-testid="plaza-filter-group"
-      class="input h-9 w-auto max-w-[14rem] rounded-xl py-1 pl-3 pr-8 text-xs font-medium"
+      class="v6-select h-9 w-auto min-w-[6.75rem] max-w-[11rem]"
       @change="onGroupChange(($event.target as HTMLSelectElement).value)"
     >
       <option value="all">{{ t('modelPlaza.controls.allGroups') }}</option>
@@ -40,7 +40,7 @@
       :value="rate === 'all' ? 'all' : String(rate)"
       :aria-label="t('modelPlaza.filters.rateLabel')"
       data-testid="plaza-filter-rate"
-      class="input h-9 w-auto min-w-[6.75rem] rounded-xl py-1 pl-3 pr-8 font-mono text-xs font-medium"
+      class="v6-select h-9 w-auto min-w-[6rem] max-w-[7.5rem] tabular-nums"
       @change="onRateChange(($event.target as HTMLSelectElement).value)"
     >
       <option value="all">{{ t('modelPlaza.controls.allRates') }}</option>
@@ -58,7 +58,7 @@
       v-if="hasActiveFilter"
       type="button"
       data-testid="plaza-filter-reset"
-      class="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-gray-500 transition hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+      class="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[color:var(--v6-ink-3,#5B687E)] transition hover:bg-black/[0.05] hover:text-[color:var(--v6-ink,#0F172A)] dark:text-[color:var(--v6-ink-3,#A8B6CC)] dark:hover:bg-white/[0.09] dark:hover:text-white"
       @click="resetFilters"
     >
       <Icon name="x" size="xs" />
@@ -135,3 +135,61 @@ function rateEnabled(r: number): boolean {
   )
 }
 </script>
+
+<style scoped>
+.v6-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background-color: rgba(255, 255, 255, 0.78);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B687E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 0.875rem;
+  padding: 0.25rem 2rem 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--v6-ink, #0f172a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.v6-select:hover {
+  background-color: rgba(255, 255, 255, 0.94);
+  border-color: rgba(67, 56, 202, 0.34);
+}
+
+.v6-select:focus {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-color: rgba(99, 102, 241, 0.55);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.v6-select option {
+  background-color: #ffffff;
+  color: #0b0e17;
+}
+</style>
+
+<style>
+.dark .v6-plaza-filter .v6-select {
+  border-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(255, 255, 255, 0.085);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23A8B6CC' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.dark .v6-plaza-filter .v6-select:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.dark .v6-plaza-filter .v6-select option {
+  background-color: #1e2233;
+  color: #f8fafc;
+}
+</style>

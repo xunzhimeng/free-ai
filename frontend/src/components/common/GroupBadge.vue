@@ -133,8 +133,30 @@ const labelClass = computed(() => {
   const base = 'px-1.5 py-0.5 rounded text-[10px] font-semibold'
 
   if (!isSubscription.value) {
-    // Standard: crisp cool primary-blue rate sub-pill
-    return `${base} border border-primary-500/20 bg-primary-500/[0.10] text-primary-700 tabular-nums dark:border-primary-400/25 dark:bg-primary-400/15 dark:text-primary-200`
+    // Standard: match each platform's vibrant semantic palette
+    switch (props.platform) {
+      case 'openai':
+        return `${base} bg-emerald-500/[0.16] text-emerald-800 tabular-nums dark:bg-emerald-400/20 dark:text-emerald-200`
+      case 'anthropic':
+      case 'mistral':
+        return `${base} bg-amber-500/[0.16] text-amber-800 tabular-nums dark:bg-amber-400/20 dark:text-amber-200`
+      case 'gemini':
+        return `${base} bg-blue-500/[0.16] text-blue-800 tabular-nums dark:bg-sky-400/20 dark:text-sky-200`
+      case 'antigravity':
+        return `${base} bg-violet-500/[0.16] text-violet-800 tabular-nums dark:bg-violet-400/20 dark:text-violet-200`
+      case 'deepseek':
+        return `${base} bg-teal-500/[0.16] text-teal-800 tabular-nums dark:bg-teal-400/20 dark:text-teal-200`
+      case 'zhipu':
+        return `${base} bg-indigo-500/[0.16] text-indigo-800 tabular-nums dark:bg-indigo-400/20 dark:text-indigo-200`
+      case 'kimi':
+        return `${base} bg-pink-500/[0.16] text-pink-800 tabular-nums dark:bg-pink-400/20 dark:text-pink-200`
+      case 'minimax':
+        return `${base} bg-rose-500/[0.16] text-rose-800 tabular-nums dark:bg-rose-400/20 dark:text-rose-200`
+      case 'composite':
+        return `${base} bg-cyan-500/[0.16] text-cyan-800 tabular-nums dark:bg-cyan-400/20 dark:text-cyan-200`
+      default:
+        return `${base} bg-indigo-500/[0.16] text-indigo-800 tabular-nums dark:bg-indigo-400/20 dark:text-indigo-200`
+    }
   }
 
   // 订阅类型：根据剩余天数显示不同颜色
@@ -187,30 +209,30 @@ const peakRateClass = computed(() => {
   return 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
 })
 
-// Badge color: high-contrast frosted pearl chips in light, subtle semantic platform tints + crisp #F8FAFC ink in dark
+// Badge color: vibrant semantic platform tints + colored text in both Light & Dark modes
 const standardPlatformTint = computed(() => {
   switch (props.platform) {
     case 'openai':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-[#F8FAFC]'
+      return 'border border-emerald-600/25 bg-emerald-500/[0.10] text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300'
     case 'anthropic':
     case 'mistral':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-[#F8FAFC]'
+      return 'border border-amber-600/25 bg-amber-500/[0.11] text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300'
     case 'gemini':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-[#F8FAFC]'
+      return 'border border-blue-600/25 bg-blue-500/[0.10] text-blue-700 dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-sky-300'
     case 'antigravity':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-[#F8FAFC]'
+      return 'border border-violet-600/25 bg-violet-500/[0.10] text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-violet-300'
     case 'kimi':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-pink-400/30 dark:bg-pink-500/15 dark:text-[#F8FAFC]'
+      return 'border border-pink-600/25 bg-pink-500/[0.10] text-pink-700 dark:border-pink-400/30 dark:bg-pink-500/15 dark:text-pink-300'
     case 'zhipu':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-[#F8FAFC]'
+      return 'border border-indigo-600/25 bg-indigo-500/[0.10] text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300'
     case 'deepseek':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-[#F8FAFC]'
+      return 'border border-teal-600/25 bg-teal-500/[0.10] text-teal-700 dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-teal-300'
     case 'minimax':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-[#F8FAFC]'
+      return 'border border-rose-600/25 bg-rose-500/[0.10] text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-300'
     case 'composite':
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-cyan-400/30 dark:bg-cyan-500/15 dark:text-[#F8FAFC]'
+      return 'border border-cyan-600/25 bg-cyan-500/[0.10] text-cyan-700 dark:border-cyan-400/30 dark:bg-cyan-500/15 dark:text-cyan-300'
     default:
-      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-[#F8FAFC]'
+      return 'border border-indigo-600/20 bg-indigo-500/[0.08] text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300'
   }
 })
 

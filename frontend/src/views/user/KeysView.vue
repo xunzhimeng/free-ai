@@ -45,7 +45,7 @@
                 <button
                   @click="refreshPage"
                   :disabled="loading || groupPricingLoading"
-                  class="btn btn-secondary px-3"
+                  class="btn btn-secondary h-[42px] w-[42px] p-0"
                   :title="t('common.refresh')"
                 >
                   <Icon name="refresh" size="sm" :class="loading || groupPricingLoading ? 'animate-spin' : ''" />
@@ -53,7 +53,7 @@
                 <div class="relative" ref="columnDropdownRef">
                   <button
                     @click="showColumnDropdown = !showColumnDropdown"
-                    class="btn btn-secondary px-3"
+                    class="btn btn-secondary h-[42px] px-3"
                     :title="t('keys.columnSettings')"
                   >
                     <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
@@ -82,7 +82,7 @@
                     </button>
                   </div>
                 </div>
-                <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
+                <button @click="showCreateModal = true" class="btn btn-primary h-[42px]" data-tour="keys-create-btn">
                   <Icon name="plus" size="sm" class="mr-1" />
                   {{ t('keys.createKey') }}
                 </button>
@@ -288,7 +288,7 @@
                   :class="[
                     'key-usage-amount tabular-nums',
                     Number(usageStats[row.id]?.today_actual_cost ?? 0) > 0
-                      ? 'font-semibold text-primary-700 dark:text-primary-300'
+                      ? 'font-semibold text-blue-600 dark:text-sky-300'
                       : 'font-normal text-slate-400 dark:text-slate-500'
                   ]"
                 >
@@ -304,7 +304,7 @@
                   :class="[
                     'key-usage-amount tabular-nums',
                     Number(usageStats[row.id]?.total_actual_cost ?? 0) > 0
-                      ? 'font-semibold text-slate-900 dark:text-white'
+                      ? 'font-semibold text-emerald-700 dark:text-emerald-300'
                       : 'font-normal text-slate-400 dark:text-slate-500'
                   ]"
                   :title="`${usageStartDate} ~ ${usageEndDate}`"
@@ -321,7 +321,7 @@
                     'key-quota-values flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 font-semibold tabular-nums',
                     row.quota_used >= row.quota ? 'text-rose-600 dark:text-rose-400' :
                     row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
-                    'text-slate-800 dark:text-white'
+                    'text-blue-700 dark:text-sky-300'
                   ]">
                     <span class="key-usage-amount">${{ row.quota_used?.toFixed(2) || '0.00' }}</span>
                     <span class="font-normal text-slate-400">/</span>
@@ -446,11 +446,11 @@
           <template #cell-expires_at="{ value }">
             <span v-if="value" :class="[
               'block max-w-[88px] whitespace-normal text-xs leading-tight tabular-nums',
-              new Date(value) < new Date() ? 'font-medium text-rose-600 dark:text-rose-300' : 'font-normal text-slate-600 dark:text-slate-300'
+              new Date(value) < new Date() ? 'font-medium text-rose-600 dark:text-rose-300' : 'font-normal text-indigo-700 dark:text-indigo-300'
             ]">
               {{ formatDateTime(value) }}
             </span>
-            <span v-else class="text-xs font-normal text-slate-600 dark:text-slate-300">{{ t('keys.noExpiration') }}</span>
+            <span v-else class="text-xs font-medium text-teal-700/85 dark:text-teal-300/90">{{ t('keys.noExpiration') }}</span>
           </template>
 
           <template #cell-status="{ value }">
@@ -497,7 +497,7 @@
                 @click="openCodexQuickConfigModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="quick-config-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-600/20 bg-sky-500/[0.06] text-sky-600 transition-colors hover:border-sky-500/50 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
                 :title="t('keys.quickConfigure')"
                 :aria-label="t('keys.quickConfigure')"
               >
@@ -510,7 +510,7 @@
                 @click="openUseKeyModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="use-key-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-600/20 bg-emerald-500/[0.06] text-emerald-600 transition-colors hover:border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
                 :title="t('keys.useKey')"
                 :aria-label="t('keys.useKey')"
               >
@@ -524,7 +524,7 @@
                 @click="importToCcswitch(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="ccswitch-import-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-indigo-600/20 bg-indigo-500/[0.06] text-indigo-600 transition-colors hover:border-indigo-500/50 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 dark:border-indigo-400/25 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
                 :title="t('keys.importToCcSwitch')"
                 :aria-label="t('keys.importToCcSwitch')"
               >
@@ -536,7 +536,7 @@
                 @click="importToMagpie(row)"
                 :disabled="publicSettingsLoading"
                 data-testid="magpie-import-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-500/[0.06] text-blue-600 transition-colors hover:border-blue-500/50 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/20 dark:hover:text-blue-200"
                 :title="t('keys.magpieImport.preview')"
                 :aria-label="t('keys.importToMagpie')"
               >
@@ -548,10 +548,10 @@
                 type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
+                  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors',
                   row.status === 'active'
-                    ? 'hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
-                    : 'hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
+                    ? 'border-amber-600/20 bg-amber-500/[0.06] text-amber-600 hover:border-amber-500/50 hover:bg-amber-50 hover:text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
+                    : 'border-emerald-600/20 bg-emerald-500/[0.06] text-emerald-600 hover:border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
                 ]"
                 :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
                 :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
@@ -564,7 +564,7 @@
               <button
                 type="button"
                 @click="editKey(row)"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-500/[0.06] text-blue-600 transition-colors hover:border-blue-500/50 hover:bg-blue-50 hover:text-blue-700 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
               >
@@ -575,7 +575,7 @@
               <button
                 type="button"
                 @click="confirmDelete(row)"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-rose-600/20 bg-rose-500/[0.06] text-rose-600 transition-colors hover:border-rose-500/50 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
               >
@@ -2627,15 +2627,15 @@ onUnmounted(() => {
   gap: 0;
   padding: 0;
   border-radius: 0.5rem;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  background-color: rgba(255, 255, 255, 0.80);
-  color: #475569;
+  border: 1px solid rgba(124, 58, 237, 0.22);
+  background-color: rgba(139, 92, 246, 0.06);
+  color: #7c3aed;
 }
 
 .keys-page-layout :deep([data-testid='velai-import-button']:hover) {
-  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.5);
-  background-color: #ffffff;
-  color: rgb(var(--c-primary-700, 29 78 216));
+  border-color: rgba(124, 58, 237, 0.5);
+  background-color: #f5f3ff;
+  color: #6d28d9;
 }
 
 .keys-page-layout :deep([data-testid='velai-import-button'] > span) {
@@ -2714,15 +2714,15 @@ onUnmounted(() => {
 
 <style>
 .dark .keys-page-layout [data-testid='velai-import-button'] {
-  border-color: rgba(255, 255, 255, 0.2);
-  background-color: rgba(13, 19, 34, 0.9);
-  color: #f1f5f9;
+  border-color: rgba(167, 139, 250, 0.30);
+  background-color: rgba(139, 92, 246, 0.12);
+  color: #c4b5fd;
 }
 
 .dark .keys-page-layout [data-testid='velai-import-button']:hover {
-  border-color: rgba(129, 140, 248, 0.5);
-  background-color: rgba(99, 102, 241, 0.2);
-  color: #c7d2fe;
+  border-color: rgba(167, 139, 250, 0.55);
+  background-color: rgba(139, 92, 246, 0.22);
+  color: #ddd6fe;
 }
 
 .keys-group-dropdown .whitespace-pre-line {

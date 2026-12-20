@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
       <span class="font-medium text-slate-700 dark:text-slate-200">{{ item.name }}</span>
       <span
         v-if="item.isDefault"
-        class="rounded-md border border-primary-500/25 bg-primary-500/[0.10] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-700 dark:border-primary-400/25 dark:bg-primary-400/15 dark:text-primary-300"
+        class="rounded-md border border-teal-600/25 bg-teal-500/[0.11] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-teal-700 dark:border-teal-400/30 dark:bg-teal-400/15 dark:text-teal-300"
       >{{ t('keys.endpoints.default') }}</span>
 
       <span class="h-3.5 w-px bg-slate-900/[0.16] dark:bg-white/[0.18]" aria-hidden="true" />
@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
         </div>
 
         <code
-          class="min-w-0 cursor-pointer break-all font-mono font-medium text-slate-800 decoration-slate-400 decoration-dashed underline-offset-2 hover:text-primary-700 hover:underline focus:text-primary-700 focus:underline focus:outline-none dark:text-sky-200 dark:decoration-slate-500 dark:hover:text-sky-100"
+          class="min-w-0 cursor-pointer break-all font-mono font-medium text-teal-700 decoration-teal-400/70 decoration-dashed underline-offset-2 hover:text-teal-800 hover:underline focus:text-teal-800 focus:underline focus:outline-none dark:text-teal-300 dark:decoration-teal-500/70 dark:hover:text-teal-200 dark:focus:text-teal-200"
           role="button"
           tabindex="0"
           @click="copy(item.endpoint)"

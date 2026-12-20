@@ -1337,15 +1337,15 @@
   .code {
     @apply font-mono text-sm;
     @apply rounded-md px-1.5 py-0.5;
-    color: #334155;
-    background: rgba(15, 23, 42, 0.048);
-    border: 1px solid rgba(15, 23, 42, 0.13);
+    color: #0F766E;
+    background: rgba(13, 148, 136, 0.09);
+    border: 1px solid rgba(13, 148, 136, 0.24);
   }
 
   .dark .code {
-    color: #E0F2FE;
-    background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(125, 211, 252, 0.30);
+    color: #5EEAD4;
+    background: rgba(20, 184, 166, 0.14);
+    border: 1px solid rgba(45, 212, 191, 0.30);
   }
 
   .code-block {

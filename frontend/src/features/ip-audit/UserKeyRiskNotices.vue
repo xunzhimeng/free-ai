@@ -1,20 +1,21 @@
 <template>
-  <section class="min-w-0 rounded-2xl border border-amber-500/20 bg-amber-50/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:border-amber-400/20 dark:bg-amber-500/[0.08] dark:shadow-none" :aria-labelledby="titleId">
+  <section class="min-w-0 rounded-2xl border border-slate-900/[0.15] bg-white/80 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_8px_24px_-14px_rgba(32,28,76,0.12)] dark:border-white/[0.16] dark:bg-white/[0.06] dark:shadow-none" :aria-labelledby="titleId">
     <h2 :id="titleId">
       <button
         type="button"
-        class="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-colors hover:bg-amber-500/[0.05] dark:hover:bg-amber-400/[0.05]"
+        class="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-colors hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04]"
         :aria-expanded="expanded"
         :aria-controls="detailsId"
         data-test="toggle-risk-notices"
         @click="expanded = !expanded"
       >
-        <span class="min-w-0 truncate">
-          <span class="font-medium text-amber-900 dark:text-amber-200">{{ t('ipAudit.keyRisk.userTitle') }}</span>
-          <span v-if="error" class="ml-2 text-rose-600 dark:text-rose-300">{{ t('ipAudit.keyRisk.error') }}</span>
-          <span v-else class="ml-2 text-amber-800/75 dark:text-amber-200/70">{{ t('ipAudit.keyRisk.noticeCount', { count: items.length }) }}</span>
+        <span class="flex min-w-0 items-center gap-2.5">
+          <span class="h-2 w-2 shrink-0 rounded-full bg-amber-500 ring-4 ring-amber-500/15" aria-hidden="true" />
+          <span class="min-w-0 truncate font-semibold text-slate-900 dark:text-white">{{ t('ipAudit.keyRisk.userTitle') }}</span>
+          <span v-if="error" class="shrink-0 text-xs font-medium text-rose-600 dark:text-rose-300">{{ t('ipAudit.keyRisk.error') }}</span>
+          <span v-else class="inline-flex shrink-0 items-center rounded-full border border-amber-600/25 bg-amber-500/[0.11] px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-200">{{ t('ipAudit.keyRisk.noticeCount', { count: items.length }) }}</span>
         </span>
-        <span class="shrink-0 text-xs font-medium text-amber-800/80 dark:text-amber-200/80">{{ t(expanded ? 'ipAudit.keyRisk.collapseNotices' : 'ipAudit.keyRisk.expandNotices') }}</span>
+        <span class="shrink-0 rounded-lg border border-slate-900/[0.14] bg-white/85 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-primary-500/45 hover:text-primary-700 dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-slate-200">{{ t(expanded ? 'ipAudit.keyRisk.collapseNotices' : 'ipAudit.keyRisk.expandNotices') }}</span>
       </button>
     </h2>
     <div

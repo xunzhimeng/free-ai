@@ -26,7 +26,7 @@
                   @update:model-value="onStatusFilterChange"
                 />
                 <div class="relative flex flex-wrap items-center gap-1.5" data-test="key-usage-date-range">
-                  <span class="text-xs font-medium text-[color:var(--v6-ink-2)]">{{ t('keys.usageDateRange') }}</span>
+                  <span class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ t('keys.usageDateRange') }}</span>
                   <DateRangePicker
                     class="key-usage-range-picker"
                     :start-date="usageStartDate"
@@ -45,7 +45,7 @@
                 <button
                   @click="refreshPage"
                   :disabled="loading || groupPricingLoading"
-                  class="btn btn-secondary btn-sm"
+                  class="btn btn-secondary px-3"
                   :title="t('common.refresh')"
                 >
                   <Icon name="refresh" size="sm" :class="loading || groupPricingLoading ? 'animate-spin' : ''" />
@@ -53,7 +53,7 @@
                 <div class="relative" ref="columnDropdownRef">
                   <button
                     @click="showColumnDropdown = !showColumnDropdown"
-                    class="btn btn-secondary btn-sm px-2 md:px-3"
+                    class="btn btn-secondary px-3"
                     :title="t('keys.columnSettings')"
                   >
                     <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
@@ -82,7 +82,7 @@
                     </button>
                   </div>
                 </div>
-                <button @click="showCreateModal = true" class="btn btn-primary btn-sm" data-tour="keys-create-btn">
+                <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
                   <Icon name="plus" size="sm" class="mr-1" />
                   {{ t('keys.createKey') }}
                 </button>
@@ -142,11 +142,11 @@
               </code>
               <button
                 @click="copyToClipboard(value, row.id)"
-                class="rounded-lg p-0.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="rounded-lg p-0.5 transition-colors hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
                 :class="
                   copiedKeyId === row.id
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-slate-500 hover:text-primary-600 dark:text-slate-300 dark:hover:text-primary-300'
                 "
                 :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
               >
@@ -163,7 +163,7 @@
 
           <template #cell-name="{ value, row }">
             <div class="flex max-w-[140px] items-start gap-1 whitespace-normal break-words text-xs leading-snug">
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+              <span class="font-semibold text-slate-900 dark:text-white">{{ value }}</span>
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
                 name="shield"
@@ -223,12 +223,12 @@
             <span
               :title="t('keys.concurrencyCount')"
               :class="[
-                'inline-flex items-center gap-1 rounded-md px-1.5 py-px text-xs font-normal leading-tight tabular-nums',
+                'inline-flex items-center gap-1 rounded-md px-1.5 py-px text-xs leading-tight tabular-nums',
                 concurrencyRows[row.id]?.concurrencyFull
-                  ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/25 dark:text-amber-300 dark:ring-amber-800'
+                  ? 'bg-amber-50 font-medium text-amber-700 ring-1 ring-amber-600/25 dark:bg-amber-900/25 dark:text-amber-300 dark:ring-amber-800'
                   : (concurrencyRows[row.id]?.current ?? 0) > 0
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
+                  ? 'bg-emerald-50 font-medium text-emerald-700 ring-1 ring-emerald-600/25 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
+                  : 'bg-gray-100 font-normal text-gray-600 ring-1 ring-slate-900/[0.08] dark:bg-white/[0.08] dark:text-slate-300 dark:ring-white/[0.12]'
               ]"
             >
               <svg
@@ -253,12 +253,12 @@
                 <span v-if="queuePolicy.max_waiting > 0 || (concurrencyRows[row.id]?.waiting ?? 0) > 0"
                   :class="{ 'text-amber-600 dark:text-amber-400': concurrencyRows[row.id]?.full }">
                   <span :class="[
-                    'inline-flex items-center gap-1 rounded-md px-1.5 py-px font-normal leading-tight tabular-nums',
+                    'inline-flex items-center gap-1 rounded-md px-1.5 py-px leading-tight tabular-nums',
                     concurrencyRows[row.id]?.full
-                      ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/25 dark:text-amber-300 dark:ring-amber-800'
+                      ? 'bg-amber-50 font-medium text-amber-700 ring-1 ring-amber-600/25 dark:bg-amber-900/25 dark:text-amber-300 dark:ring-amber-800'
                       : concurrencyRows[row.id]?.waiting === 0
-                        ? 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
-                        : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
+                        ? 'bg-gray-100 font-normal text-gray-600 ring-1 ring-slate-900/[0.08] dark:bg-white/[0.08] dark:text-slate-300 dark:ring-white/[0.12]'
+                        : 'bg-emerald-50 font-medium text-emerald-700 ring-1 ring-emerald-600/25 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
                   ]" :title="t('keys.waitingCount')">
                     <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <circle cx="12" cy="12" r="9" />
@@ -279,45 +279,62 @@
 
           <template #cell-usage="{ row }">
             <div class="key-usage-cell text-xs leading-snug">
-              <div class="flex items-center gap-1">
-                <span class="key-usage-label text-slate-600 dark:text-slate-300">{{ t('keys.today') }}:</span>
+              <div class="flex items-center gap-1.5">
+                <span class="key-usage-label font-normal text-slate-500 dark:text-slate-400">{{ t('keys.today') }}:</span>
                 <span v-if="usageLoading" data-test="usage-pending"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-slate-200 dark:bg-white/15" />
-                <span v-else-if="usageStats[row.id]" class="key-usage-amount font-semibold tabular-nums text-slate-900 dark:text-white">
+                <span
+                  v-else-if="usageStats[row.id]"
+                  :class="[
+                    'key-usage-amount tabular-nums',
+                    Number(usageStats[row.id]?.today_actual_cost ?? 0) > 0
+                      ? 'font-semibold text-primary-700 dark:text-primary-300'
+                      : 'font-normal text-slate-400 dark:text-slate-500'
+                  ]"
+                >
                   {{ formatUsageCost(row.id, 'today_actual_cost') }}
                 </span>
-                <span v-else class="text-slate-600 dark:text-slate-300" :title="t('usage.statsUnavailable')">—</span>
+                <span v-else class="text-slate-400 dark:text-slate-500" :title="t('usage.statsUnavailable')">—</span>
               </div>
               <div class="mt-0.5 flex items-center gap-1.5">
-                <span class="key-usage-label text-slate-600 dark:text-slate-300">{{ t(usagePreset === '30days' ? 'keys.total' : 'keys.selectedPeriod') }}:</span>
+                <span class="key-usage-label font-normal text-slate-500 dark:text-slate-400">{{ t(usagePreset === '30days' ? 'keys.total' : 'keys.selectedPeriod') }}:</span>
                 <span v-if="usageLoading" class="inline-block h-3 w-14 animate-pulse rounded bg-slate-200 dark:bg-white/15" />
-                <span v-else-if="usageStats[row.id]" class="key-usage-amount font-semibold tabular-nums text-slate-900 dark:text-white" :title="`${usageStartDate} ~ ${usageEndDate}`">
+                <span
+                  v-else-if="usageStats[row.id]"
+                  :class="[
+                    'key-usage-amount tabular-nums',
+                    Number(usageStats[row.id]?.total_actual_cost ?? 0) > 0
+                      ? 'font-semibold text-slate-900 dark:text-white'
+                      : 'font-normal text-slate-400 dark:text-slate-500'
+                  ]"
+                  :title="`${usageStartDate} ~ ${usageEndDate}`"
+                >
                   {{ formatUsageCost(row.id, 'total_actual_cost') }}
                 </span>
-                <span v-else class="text-slate-600 dark:text-slate-300" :title="t('usage.statsUnavailable')">—</span>
+                <span v-else class="text-slate-400 dark:text-slate-500" :title="t('usage.statsUnavailable')">—</span>
               </div>
               <!-- Quota progress (if quota is set) -->
               <div v-if="row.quota > 0" class="mt-1.5">
                 <div class="flex items-center gap-1.5">
-                  <span class="key-usage-label text-gray-500 dark:text-gray-400">{{ t('keys.quota') }}:</span>
+                  <span class="key-usage-label font-normal text-slate-500 dark:text-slate-400">{{ t('keys.quota') }}:</span>
                   <div :class="[
-                    'key-quota-values flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 font-medium',
-                    row.quota_used >= row.quota ? 'text-red-500' :
+                    'key-quota-values flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 font-semibold tabular-nums',
+                    row.quota_used >= row.quota ? 'text-rose-600 dark:text-rose-400' :
                     row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
-                    'text-gray-900 dark:text-white'
+                    'text-slate-800 dark:text-white'
                   ]">
                     <span class="key-usage-amount">${{ row.quota_used?.toFixed(2) || '0.00' }}</span>
-                    <span>/</span>
+                    <span class="font-normal text-slate-400">/</span>
                     <span class="key-usage-amount">${{ row.quota?.toFixed(2) }}</span>
                   </div>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/[0.08] dark:bg-white/[0.12]">
                   <div
                     :class="[
                       'h-full rounded-full transition-all',
-                      row.quota_used >= row.quota ? 'bg-red-500' :
-                      row.quota_used >= row.quota * 0.8 ? 'bg-yellow-500' :
-                      'bg-primary-500'
+                      row.quota_used >= row.quota ? 'bg-rose-500' :
+                      row.quota_used >= row.quota * 0.8 ? 'bg-amber-500' :
+                      'bg-primary-600'
                     ]"
                     :style="{ width: Math.min((row.quota_used / row.quota) * 100, 100) + '%' }"
                   />
@@ -428,22 +445,27 @@
 
           <template #cell-expires_at="{ value }">
             <span v-if="value" :class="[
-              'block max-w-[88px] whitespace-normal text-xs font-medium leading-tight tabular-nums',
-              new Date(value) < new Date() ? 'text-rose-600 dark:text-rose-300' : 'text-slate-700 dark:text-slate-200'
+              'block max-w-[88px] whitespace-normal text-xs leading-tight tabular-nums',
+              new Date(value) < new Date() ? 'font-medium text-rose-600 dark:text-rose-300' : 'font-normal text-slate-600 dark:text-slate-300'
             ]">
               {{ formatDateTime(value) }}
             </span>
-            <span v-else class="text-xs font-medium text-slate-700 dark:text-slate-200">{{ t('keys.noExpiration') }}</span>
+            <span v-else class="text-xs font-normal text-slate-600 dark:text-slate-300">{{ t('keys.noExpiration') }}</span>
           </template>
 
           <template #cell-status="{ value }">
             <span :class="[
-              'badge',
+              'badge inline-flex items-center gap-1.5',
               value === 'active' ? 'badge-success' :
               value === 'quota_exhausted' ? 'badge-warning' :
               value === 'expired' ? 'badge-danger' :
               'badge-gray'
             ]">
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="value === 'active' ? 'bg-emerald-500' : value === 'quota_exhausted' ? 'bg-amber-500' : value === 'expired' ? 'bg-rose-500' : 'bg-slate-400'"
+                aria-hidden="true"
+              />
               {{ t('keys.status.' + value) }}
             </span>
           </template>
@@ -463,7 +485,7 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="block max-w-[88px] whitespace-normal text-xs leading-tight tabular-nums text-slate-700 dark:text-slate-200">{{ formatDateTime(value) }}</span>
+            <span class="block max-w-[88px] whitespace-normal text-xs leading-tight tabular-nums text-slate-500 dark:text-slate-400">{{ formatDateTime(value) }}</span>
           </template>
 
           <template #cell-actions="{ row }">
@@ -475,7 +497,7 @@
                 @click="openCodexQuickConfigModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="quick-config-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
                 :title="t('keys.quickConfigure')"
                 :aria-label="t('keys.quickConfigure')"
               >
@@ -488,7 +510,7 @@
                 @click="openUseKeyModal(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="use-key-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
                 :title="t('keys.useKey')"
                 :aria-label="t('keys.useKey')"
               >
@@ -502,7 +524,7 @@
                 @click="importToCcswitch(row)"
                 :disabled="row.group?.platform === 'openai' && publicSettingsLoading"
                 data-testid="ccswitch-import-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
                 :title="t('keys.importToCcSwitch')"
                 :aria-label="t('keys.importToCcSwitch')"
               >
@@ -514,7 +536,7 @@
                 @click="importToMagpie(row)"
                 :disabled="publicSettingsLoading"
                 data-testid="magpie-import-button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
                 :title="t('keys.magpieImport.preview')"
                 :aria-label="t('keys.importToMagpie')"
               >
@@ -526,7 +548,7 @@
                 type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
+                  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
                   row.status === 'active'
                     ? 'hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
                     : 'hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
@@ -542,7 +564,7 @@
               <button
                 type="button"
                 @click="editKey(row)"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
               >
@@ -553,7 +575,7 @@
               <button
                 type="button"
                 @click="confirmDelete(row)"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.15] bg-white/80 text-slate-600 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
               >
@@ -2605,9 +2627,9 @@ onUnmounted(() => {
   gap: 0;
   padding: 0;
   border-radius: 0.5rem;
-  border: 1px solid rgba(15, 23, 42, 0.18);
-  background-color: rgba(255, 255, 255, 0.85);
-  color: #334155;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background-color: rgba(255, 255, 255, 0.80);
+  color: #475569;
 }
 
 .keys-page-layout :deep([data-testid='velai-import-button']:hover) {

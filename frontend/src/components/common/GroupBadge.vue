@@ -133,8 +133,8 @@ const labelClass = computed(() => {
   const base = 'px-1.5 py-0.5 rounded text-[10px] font-semibold'
 
   if (!isSubscription.value) {
-    // Standard: crisp high-contrast pill
-    return `${base} bg-slate-900/[0.08] text-slate-900 dark:bg-white/[0.14] dark:text-[#F8FAFC]`
+    // Standard: crisp cool primary-blue rate sub-pill
+    return `${base} border border-primary-500/20 bg-primary-500/[0.10] text-primary-700 tabular-nums dark:border-primary-400/25 dark:bg-primary-400/15 dark:text-primary-200`
   }
 
   // 订阅类型：根据剩余天数显示不同颜色
@@ -191,26 +191,26 @@ const peakRateClass = computed(() => {
 const standardPlatformTint = computed(() => {
   switch (props.platform) {
     case 'openai':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-[#F8FAFC]'
     case 'anthropic':
     case 'mistral':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-[#F8FAFC]'
     case 'gemini':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-[#F8FAFC]'
     case 'antigravity':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-[#F8FAFC]'
     case 'kimi':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-pink-400/30 dark:bg-pink-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-pink-400/30 dark:bg-pink-500/15 dark:text-[#F8FAFC]'
     case 'zhipu':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-[#F8FAFC]'
     case 'deepseek':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-[#F8FAFC]'
     case 'minimax':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-[#F8FAFC]'
     case 'composite':
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-cyan-400/30 dark:bg-cyan-500/15 dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-cyan-400/30 dark:bg-cyan-500/15 dark:text-[#F8FAFC]'
     default:
-      return 'border border-slate-900/[0.09] bg-slate-900/[0.048] text-[#0F172A] dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-[#F8FAFC]'
+      return 'border border-slate-900/[0.15] bg-white/[0.88] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-[#F8FAFC]'
   }
 })
 

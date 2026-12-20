@@ -68,15 +68,15 @@ onBeforeUnmount(() => {
     <div
       v-for="(item, index) in allEndpoints"
       :key="index"
-      class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs transition-colors hover:border-primary-200 dark:border-dark-600 dark:bg-dark-800 dark:hover:border-primary-700"
+      class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-900/[0.15] bg-white/[0.82] px-3 py-1.5 text-xs backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-colors hover:border-primary-500/45 dark:border-white/[0.16] dark:bg-white/[0.06] dark:hover:border-primary-400/45"
     >
-      <span class="font-medium text-gray-600 dark:text-gray-300">{{ item.name }}</span>
+      <span class="font-medium text-slate-700 dark:text-slate-200">{{ item.name }}</span>
       <span
         v-if="item.isDefault"
-        class="rounded bg-primary-50 px-1 py-px text-[10px] font-medium leading-tight text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
+        class="rounded-md border border-primary-500/25 bg-primary-500/[0.10] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-700 dark:border-primary-400/25 dark:bg-primary-400/15 dark:text-primary-300"
       >{{ t('keys.endpoints.default') }}</span>
 
-      <span class="text-gray-300 dark:text-dark-500">|</span>
+      <span class="h-3.5 w-px bg-slate-900/[0.16] dark:bg-white/[0.18]" aria-hidden="true" />
 
       <div class="group/endpoint relative flex min-w-0 max-w-full items-center gap-1.5">
         <div
@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
         </div>
 
         <code
-          class="min-w-0 cursor-pointer break-all font-mono text-gray-500 decoration-gray-400 decoration-dashed underline-offset-2 hover:text-primary-600 hover:underline focus:text-primary-600 focus:underline focus:outline-none dark:text-gray-400 dark:decoration-gray-500 dark:hover:text-primary-400 dark:focus:text-primary-400"
+          class="min-w-0 cursor-pointer break-all font-mono font-medium text-slate-800 decoration-slate-400 decoration-dashed underline-offset-2 hover:text-primary-700 hover:underline focus:text-primary-700 focus:underline focus:outline-none dark:text-sky-200 dark:decoration-slate-500 dark:hover:text-sky-100"
           role="button"
           tabindex="0"
           @click="copy(item.endpoint)"
@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
           class="shrink-0 rounded p-0.5 transition-colors"
           :class="copiedEndpoint === item.endpoint
             ? 'text-emerald-500 dark:text-emerald-400'
-            : 'text-gray-400 hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400'"
+            : 'text-slate-500 hover:bg-slate-900/[0.06] hover:text-primary-600 dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-primary-400'"
           :aria-label="tooltipHint(item.endpoint)"
           @click="copy(item.endpoint)"
         >
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
           :href="speedTestUrl(item.endpoint)"
           target="_blank"
           rel="noopener noreferrer"
-          class="shrink-0 rounded p-0.5 text-gray-400 transition-colors hover:text-amber-500 dark:text-gray-500 dark:hover:text-amber-400"
+          class="shrink-0 rounded p-0.5 text-slate-500 transition-colors hover:bg-slate-900/[0.06] hover:text-primary-600 dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-primary-400"
           :title="t('keys.endpoints.speedTest')"
         >
           <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

@@ -557,7 +557,7 @@ export default {
         hints: {
           recommended: '推荐：运算符 {operator}，阈值 {threshold}{unit}',
           groupRequired: '该指标为分组级别指标，必须选择分组（group_id）。',
-          groupOptional: '可选：通过 group_id 将规则限定到某个分组。'
+          groupOptional: '可选：限定到 1 个或多个分组；留空则沿用「邮件通知配置」中的告警监控分组（未配置时为全部分组）。'
         },
         table: {
           name: '名称',
@@ -572,8 +572,13 @@ export default {
           metric: '指标',
           operator: '运算符',
           groupId: '分组（group_id）',
+          groups: '监控分组（支持多选）',
           groupPlaceholder: '请选择分组',
+          groupSearchPlaceholder: '搜索分组名称或 ID...',
           allGroups: '全部分组',
+          selectSelfHosted: '仅选含「自研」分组',
+          clearGroups: '清空（默认全部）',
+          selectedGroupCount: '已选 {count} 个分组',
           threshold: '阈值',
           severity: '级别',
           window: '统计窗口（分钟）',
@@ -590,7 +595,7 @@ export default {
           groupIdRequired: '分组级别指标必须指定 group_id',
           operatorRequired: '运算符不能为空',
           thresholdRequired: '阈值必须为数字',
-          windowRange: '统计窗口必须为 1 / 5 / 60 分钟之一',
+          windowRange: '统计窗口必须为 1 / 5 / 10 / 15 / 30 / 60 分钟之一',
           sustainedRange: '连续样本数必须在 1 到 1440 之间',
           cooldownRange: '冷却期必须在 0 到 1440 分钟之间'
         }
@@ -683,6 +688,14 @@ export default {
         rateLimitPerHour: '每小时限额',
         batchWindowSeconds: '合并窗口（秒）',
         includeResolved: '包含恢复通知',
+        monitoredGroups: '告警监控分组',
+        monitoredGroupsAll: '全部分组',
+        monitoredGroupsCount: '已选 {count} 个分组',
+        monitoredGroupsHint: '勾选后，全局告警规则仅统计和告警这些分组，非勾选分组不会触发邮件报警；留空表示全部分组。',
+        selectSelfHostedGroups: '仅选含「自研」分组',
+        clearMonitoredGroups: '清空（全部分组）',
+        searchGroupsPlaceholder: '搜索分组名称或 ID...',
+        noMatchingGroups: '无匹配分组',
         dailySummary: '每日摘要',
         weeklySummary: '每周摘要',
         errorDigest: '错误摘要',

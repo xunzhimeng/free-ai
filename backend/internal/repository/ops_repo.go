@@ -999,9 +999,12 @@ func buildOpsErrorLogsWhere(filter *service.OpsErrorLogFilter) (string, []any) {
 		}
 		clauses = append(clauses, match)
 	}
-	if filter.GroupID != nil && *filter.GroupID > 0 {
-		args = append(args, *filter.GroupID)
+	if groupIDs := effectiveFilterGroupIDs(filter.GroupID, filter.GroupIDs); len(groupIDs) == 1 {
+		args = append(args, groupIDs[0])
 		clauses = append(clauses, "e.group_id = $"+itoa(len(args)))
+	} else if len(groupIDs) > 1 {
+		args = append(args, pq.Array(groupIDs))
+		clauses = append(clauses, "e.group_id = ANY($"+itoa(len(args))+")")
 	}
 	if filter.AccountID != nil && *filter.AccountID > 0 {
 		args = append(args, *filter.AccountID)

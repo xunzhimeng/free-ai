@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,8 +47,9 @@ type OpsAlertEvaluatorService struct {
 	stopOnce  sync.Once
 	wg        sync.WaitGroup
 
-	mu         sync.Mutex
-	ruleStates map[int64]*opsAlertRuleState
+	mu                sync.Mutex
+	ruleStates        map[int64]*opsAlertRuleState
+	lastFamilyEmailAt map[string]time.Time
 
 	emailLimiter *slidingWindowLimiter
 
@@ -208,16 +210,54 @@ func (s *OpsAlertEvaluatorService) evaluateOnce(interval time.Duration) {
 
 	systemMetrics, _ := s.opsRepo.GetLatestSystemMetrics(ctx, 1)
 
+	var globalAlertGroupIDs []int64
+	if s.opsService != nil {
+		if emailCfg, cfgErr := s.opsService.GetEmailNotificationConfig(ctx); cfgErr == nil && emailCfg != nil {
+			globalAlertGroupIDs = normalizePositiveInt64IDs(emailCfg.Alert.GroupIDs)
+		}
+	}
+
 	// Cleanup stale state for removed rules.
 	s.pruneRuleStates(rules)
 
+	// Evaluate higher-severity rules first (P0 -> P1 -> P2 -> P3) so that when
+	// overlapping rules in the same metric family and scope fire together (e.g.
+	// success_rate < 95% P0 and error_rate > 5% P1), only the highest-severity
+	// alert sends an email instead of spamming duplicate alerts.
+	orderedRules := make([]*OpsAlertRule, 0, len(rules))
 	for _, rule := range rules {
-		if rule == nil || !rule.Enabled || rule.ID <= 0 {
-			continue
+		if rule != nil && rule.Enabled && rule.ID > 0 {
+			orderedRules = append(orderedRules, rule)
 		}
+	}
+	sort.SliceStable(orderedRules, func(i, j int) bool {
+		ri := opsAlertSeverityRank(orderedRules[i].Severity)
+		rj := opsAlertSeverityRank(orderedRules[j].Severity)
+		if ri != rj {
+			return ri > rj
+		}
+		return orderedRules[i].ID < orderedRules[j].ID
+	})
+
+	// Track the highest severity already emailed (either currently active or sent
+	// in this tick) per (metric family, effective scope) to prevent duplicate emails.
+	emailedSeverityByScope := make(map[string]int)
+
+	for _, rule := range orderedRules {
 		rulesEnabled++
 
-		scopePlatform, scopeGroupID, scopeRegion := parseOpsAlertRuleScope(rule.Filters)
+		scopePlatform, _, ruleGroupIDs, scopeRegion := parseOpsAlertRuleScope(rule.Filters)
+		scopeGroupID, scopeGroupIDs, excludedByGroupScope := resolveEffectiveOpsAlertGroupScope(rule.MetricType, ruleGroupIDs, globalAlertGroupIDs)
+		if excludedByGroupScope {
+			s.resetRuleState(rule.ID, now)
+			if activeEvent, err := s.opsRepo.GetActiveAlertEvent(ctx, rule.ID); err == nil && activeEvent != nil {
+				resolvedAt := now
+				if err := s.opsRepo.UpdateAlertEventStatus(ctx, activeEvent.ID, OpsAlertStatusResolved, &resolvedAt); err == nil {
+					eventsResolved++
+				}
+			}
+			continue
+		}
 
 		windowMinutes := rule.WindowMinutes
 		if windowMinutes <= 0 {
@@ -226,7 +266,7 @@ func (s *OpsAlertEvaluatorService) evaluateOnce(interval time.Duration) {
 		windowStart := safeEnd.Add(-time.Duration(windowMinutes) * time.Minute)
 		windowEnd := safeEnd
 
-		metricValue, ok := s.computeRuleMetric(ctx, rule, systemMetrics, windowStart, windowEnd, scopePlatform, scopeGroupID)
+		metricValue, ok := s.computeRuleMetricForGroups(ctx, rule, systemMetrics, windowStart, windowEnd, scopePlatform, scopeGroupIDs)
 		if !ok {
 			s.resetRuleState(rule.ID, now)
 			continue
@@ -243,8 +283,14 @@ func (s *OpsAlertEvaluatorService) evaluateOnce(interval time.Duration) {
 			continue
 		}
 
+		dedupKey := opsAlertEmailDedupKey(rule.MetricType, scopePlatform, scopeGroupIDs)
+		ruleSevRank := opsAlertSeverityRank(rule.Severity)
+
 		if breachedNow && consecutive >= required {
 			if activeEvent != nil {
+				if activeEvent.EmailSent && ruleSevRank > emailedSeverityByScope[dedupKey] {
+					emailedSeverityByScope[dedupKey] = ruleSevRank
+				}
 				continue
 			}
 
@@ -276,10 +322,10 @@ func (s *OpsAlertEvaluatorService) evaluateOnce(interval time.Duration) {
 				Severity:       strings.TrimSpace(rule.Severity),
 				Status:         OpsAlertStatusFiring,
 				Title:          fmt.Sprintf("%s: %s", strings.TrimSpace(rule.Severity), strings.TrimSpace(rule.Name)),
-				Description:    buildOpsAlertDescription(rule, metricValue, windowMinutes, scopePlatform, scopeGroupID),
+				Description:    buildOpsAlertDescription(rule, metricValue, windowMinutes, scopePlatform, scopeGroupID, scopeGroupIDs),
 				MetricValue:    float64Ptr(metricValue),
 				ThresholdValue: float64Ptr(rule.Threshold),
-				Dimensions:     buildOpsAlertDimensions(scopePlatform, scopeGroupID),
+				Dimensions:     buildOpsAlertDimensions(scopePlatform, scopeGroupID, scopeGroupIDs),
 				FiredAt:        now,
 				CreatedAt:      now,
 			}
@@ -292,8 +338,16 @@ func (s *OpsAlertEvaluatorService) evaluateOnce(interval time.Duration) {
 
 			eventsCreated++
 			if created != nil && created.ID > 0 {
-				if s.maybeSendAlertEmail(ctx, runtimeCfg, rule, created, OpsDashboardFilter{StartTime: windowStart, EndTime: windowEnd, Platform: scopePlatform, GroupID: scopeGroupID}) {
+				if emailedSeverityByScope[dedupKey] >= ruleSevRank {
+					// Another rule in the same metric family & scope with equal or higher
+					// severity already sent an alert email for this incident; skip duplicate.
+					continue
+				}
+				if s.maybeSendAlertEmail(ctx, runtimeCfg, rule, created, OpsDashboardFilter{StartTime: windowStart, EndTime: windowEnd, Platform: scopePlatform, GroupID: scopeGroupID, GroupIDs: scopeGroupIDs}) {
 					emailsSent++
+					if ruleSevRank > emailedSeverityByScope[dedupKey] {
+						emailedSeverityByScope[dedupKey] = ruleSevRank
+					}
 				}
 			}
 			continue
@@ -388,38 +442,70 @@ func requiredSustainedBreaches(sustainedMinutes int, interval time.Duration) int
 	return required
 }
 
-func parseOpsAlertRuleScope(filters map[string]any) (platform string, groupID *int64, region *string) {
+func parsePositiveGroupIDValue(v any) (int64, bool) {
+	switch t := v.(type) {
+	case float64:
+		if t > 0 && math.Trunc(t) == t {
+			return int64(t), true
+		}
+	case int64:
+		if t > 0 {
+			return t, true
+		}
+	case int:
+		if t > 0 {
+			return int64(t), true
+		}
+	case string:
+		n, err := strconv.ParseInt(strings.TrimSpace(t), 10, 64)
+		if err == nil && n > 0 {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+func parseOpsAlertRuleScope(filters map[string]any) (platform string, groupID *int64, groupIDs []int64, region *string) {
 	if filters == nil {
-		return "", nil, nil
+		return "", nil, nil, nil
 	}
 	if v, ok := filters["platform"]; ok {
 		if s, ok := v.(string); ok {
 			platform = strings.TrimSpace(s)
 		}
 	}
+	var collected []int64
 	if v, ok := filters["group_id"]; ok {
-		switch t := v.(type) {
-		case float64:
-			if t > 0 {
-				id := int64(t)
-				groupID = &id
+		if id, ok := parsePositiveGroupIDValue(v); ok {
+			collected = append(collected, id)
+		}
+	}
+	if v, ok := filters["group_ids"]; ok {
+		switch arr := v.(type) {
+		case []any:
+			for _, item := range arr {
+				if id, ok := parsePositiveGroupIDValue(item); ok {
+					collected = append(collected, id)
+				}
 			}
-		case int64:
-			if t > 0 {
-				id := t
-				groupID = &id
+		case []int64:
+			for _, id := range arr {
+				if id > 0 {
+					collected = append(collected, id)
+				}
 			}
-		case int:
-			if t > 0 {
-				id := int64(t)
-				groupID = &id
-			}
-		case string:
-			n, err := strconv.ParseInt(strings.TrimSpace(t), 10, 64)
-			if err == nil && n > 0 {
-				groupID = &n
+		case []int:
+			for _, id := range arr {
+				if id > 0 {
+					collected = append(collected, int64(id))
+				}
 			}
 		}
+	}
+	groupIDs = normalizePositiveInt64IDs(collected)
+	if len(groupIDs) == 1 {
+		id := groupIDs[0]
+		groupID = &id
 	}
 	if v, ok := filters["region"]; ok {
 		if s, ok := v.(string); ok {
@@ -429,7 +515,89 @@ func parseOpsAlertRuleScope(filters map[string]any) (platform string, groupID *i
 			}
 		}
 	}
-	return platform, groupID, region
+	return platform, groupID, groupIDs, region
+}
+
+func opsAlertMetricSupportsGroupFilter(metricType string) bool {
+	switch strings.TrimSpace(metricType) {
+	case "cpu_usage_percent", "memory_usage_percent", "concurrency_queue_depth",
+		"proxy_expired_count", "proxy_expiring_soon_count":
+		return false
+	default:
+		return true
+	}
+}
+
+func resolveEffectiveOpsAlertGroupScope(metricType string, ruleGroupIDs []int64, globalGroupIDs []int64) (effectiveGroupID *int64, effectiveGroupIDs []int64, excluded bool) {
+	if !opsAlertMetricSupportsGroupFilter(metricType) {
+		return nil, nil, false
+	}
+	ruleIDs := normalizePositiveInt64IDs(ruleGroupIDs)
+	globalIDs := normalizePositiveInt64IDs(globalGroupIDs)
+
+	var out []int64
+	if len(globalIDs) == 0 {
+		out = ruleIDs
+	} else if len(ruleIDs) == 0 {
+		out = globalIDs
+	} else {
+		allowed := make(map[int64]struct{}, len(globalIDs))
+		for _, id := range globalIDs {
+			allowed[id] = struct{}{}
+		}
+		for _, id := range ruleIDs {
+			if _, ok := allowed[id]; ok {
+				out = append(out, id)
+			}
+		}
+		if len(out) == 0 {
+			return nil, nil, true
+		}
+	}
+
+	if len(out) == 1 {
+		id := out[0]
+		return &id, out, false
+	}
+	return nil, out, false
+}
+
+func opsAlertSeverityRank(severity string) int {
+	switch strings.ToUpper(strings.TrimSpace(severity)) {
+	case "P0":
+		return 4
+	case "P1":
+		return 3
+	case "P2":
+		return 2
+	case "P3":
+		return 1
+	default:
+		return 0
+	}
+}
+
+func opsAlertMetricFamily(metricType string) string {
+	switch strings.TrimSpace(metricType) {
+	case "success_rate", "error_rate", "upstream_error_rate":
+		return "request_failure_rate"
+	default:
+		return strings.TrimSpace(metricType)
+	}
+}
+
+func opsAlertEmailDedupKey(metricType, platform string, groupIDs []int64) string {
+	family := opsAlertMetricFamily(metricType)
+	plat := strings.ToLower(strings.TrimSpace(platform))
+	normalized := normalizePositiveInt64IDs(groupIDs)
+	if len(normalized) == 0 {
+		return family + "::" + plat + "::all"
+	}
+	parts := make([]string, len(normalized))
+	for i, id := range normalized {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return family + "::" + plat + "::" + strings.Join(parts, ",")
 }
 
 func (s *OpsAlertEvaluatorService) computeRuleMetric(
@@ -441,8 +609,30 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 	platform string,
 	groupID *int64,
 ) (float64, bool) {
+	var groupIDs []int64
+	if groupID != nil && *groupID > 0 {
+		groupIDs = []int64{*groupID}
+	}
+	return s.computeRuleMetricForGroups(ctx, rule, systemMetrics, start, end, platform, groupIDs)
+}
+
+func (s *OpsAlertEvaluatorService) computeRuleMetricForGroups(
+	ctx context.Context,
+	rule *OpsAlertRule,
+	systemMetrics *OpsSystemMetricsSnapshot,
+	start time.Time,
+	end time.Time,
+	platform string,
+	groupIDs []int64,
+) (float64, bool) {
 	if rule == nil {
 		return 0, false
+	}
+	normalizedGroups := normalizePositiveInt64IDs(groupIDs)
+	var singleGroupID *int64
+	if len(normalizedGroups) == 1 {
+		id := normalizedGroups[0]
+		singleGroupID = &id
 	}
 	switch strings.TrimSpace(rule.MetricType) {
 	case "cpu_usage_percent":
@@ -461,13 +651,13 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		}
 		return 0, false
 	case "group_available_accounts":
-		if groupID == nil || *groupID <= 0 {
+		if singleGroupID == nil || *singleGroupID <= 0 {
 			return 0, false
 		}
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailability(ctx, platform, singleGroupID)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -476,13 +666,13 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		}
 		return float64(availability.Group.AvailableCount), true
 	case "group_available_ratio":
-		if groupID == nil || *groupID <= 0 {
+		if singleGroupID == nil || *singleGroupID <= 0 {
 			return 0, false
 		}
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailability(ctx, platform, singleGroupID)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -491,7 +681,7 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailabilityForGroups(ctx, platform, normalizedGroups)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -502,7 +692,7 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailabilityForGroups(ctx, platform, normalizedGroups)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -513,7 +703,7 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailabilityForGroups(ctx, platform, normalizedGroups)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -522,13 +712,13 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 			return acc.TempUnschedulableUntil != nil && now.Before(*acc.TempUnschedulableUntil)
 		})), true
 	case "group_rate_limit_ratio":
-		if groupID == nil || *groupID <= 0 {
+		if singleGroupID == nil || *singleGroupID <= 0 {
 			return 0, false
 		}
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailability(ctx, platform, singleGroupID)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -540,7 +730,7 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailabilityForGroups(ctx, platform, normalizedGroups)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -556,7 +746,7 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		if s == nil || s.opsService == nil {
 			return 0, false
 		}
-		availability, err := s.opsService.GetAccountAvailability(ctx, platform, groupID)
+		availability, err := s.opsService.GetAccountAvailabilityForGroups(ctx, platform, normalizedGroups)
 		if err != nil || availability == nil {
 			return 0, false
 		}
@@ -587,7 +777,8 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		StartTime: start,
 		EndTime:   end,
 		Platform:  platform,
-		GroupID:   groupID,
+		GroupID:   singleGroupID,
+		GroupIDs:  normalizedGroups,
 		QueryMode: OpsQueryModeRaw,
 	})
 	if err != nil {
@@ -637,13 +828,18 @@ func compareMetric(value float64, operator string, threshold float64) bool {
 	}
 }
 
-func buildOpsAlertDimensions(platform string, groupID *int64) map[string]any {
+func buildOpsAlertDimensions(platform string, groupID *int64, groupIDs []int64) map[string]any {
 	dims := map[string]any{}
 	if strings.TrimSpace(platform) != "" {
 		dims["platform"] = strings.TrimSpace(platform)
 	}
-	if groupID != nil && *groupID > 0 {
+	normalized := normalizePositiveInt64IDs(groupIDs)
+	if len(normalized) > 1 {
+		dims["group_ids"] = normalized
+	} else if groupID != nil && *groupID > 0 {
 		dims["group_id"] = *groupID
+	} else if len(normalized) == 1 {
+		dims["group_id"] = normalized[0]
 	}
 	if len(dims) == 0 {
 		return nil
@@ -651,7 +847,7 @@ func buildOpsAlertDimensions(platform string, groupID *int64) map[string]any {
 	return dims
 }
 
-func buildOpsAlertDescription(rule *OpsAlertRule, value float64, windowMinutes int, platform string, groupID *int64) string {
+func buildOpsAlertDescription(rule *OpsAlertRule, value float64, windowMinutes int, platform string, groupID *int64, groupIDs []int64) string {
 	if rule == nil {
 		return ""
 	}
@@ -659,8 +855,17 @@ func buildOpsAlertDescription(rule *OpsAlertRule, value float64, windowMinutes i
 	if strings.TrimSpace(platform) != "" {
 		scope = fmt.Sprintf("platform=%s", strings.TrimSpace(platform))
 	}
-	if groupID != nil && *groupID > 0 {
+	normalized := normalizePositiveInt64IDs(groupIDs)
+	if len(normalized) > 1 {
+		parts := make([]string, len(normalized))
+		for i, id := range normalized {
+			parts[i] = strconv.FormatInt(id, 10)
+		}
+		scope = fmt.Sprintf("%s group_ids=%s", scope, strings.Join(parts, ","))
+	} else if groupID != nil && *groupID > 0 {
 		scope = fmt.Sprintf("%s group_id=%d", scope, *groupID)
+	} else if len(normalized) == 1 {
+		scope = fmt.Sprintf("%s group_id=%d", scope, normalized[0])
 	}
 	if windowMinutes <= 0 {
 		windowMinutes = 1
@@ -673,6 +878,30 @@ func buildOpsAlertDescription(rule *OpsAlertRule, value float64, windowMinutes i
 		windowMinutes,
 		strings.TrimSpace(scope),
 	)
+}
+
+func (s *OpsAlertEvaluatorService) allowEmailBatchWindow(dedupKey string, windowSeconds int, now time.Time) bool {
+	if windowSeconds <= 0 {
+		return true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastFamilyEmailAt == nil {
+		return true
+	}
+	if prev, ok := s.lastFamilyEmailAt[dedupKey]; ok && now.Sub(prev) < time.Duration(windowSeconds)*time.Second {
+		return false
+	}
+	return true
+}
+
+func (s *OpsAlertEvaluatorService) markEmailBatchWindow(dedupKey string, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastFamilyEmailAt == nil {
+		s.lastFamilyEmailAt = make(map[string]time.Time)
+	}
+	s.lastFamilyEmailAt[dedupKey] = now
 }
 
 func (s *OpsAlertEvaluatorService) maybeSendAlertEmail(ctx context.Context, runtimeCfg *OpsAlertRuntimeSettings, rule *OpsAlertRule, event *OpsAlertEvent, filter OpsDashboardFilter) bool {
@@ -698,17 +927,25 @@ func (s *OpsAlertEvaluatorService) maybeSendAlertEmail(ctx context.Context, runt
 		return false
 	}
 
+	nowUTC := time.Now().UTC()
 	if runtimeCfg != nil && runtimeCfg.Silencing.Enabled {
-		if isOpsAlertSilenced(time.Now().UTC(), rule, event, runtimeCfg.Silencing) {
+		if isOpsAlertSilenced(nowUTC, rule, event, runtimeCfg.Silencing) {
 			return false
 		}
 	}
 
+	dedupKey := opsAlertEmailDedupKey(rule.MetricType, filter.Platform, filter.GroupIDs)
+	if !s.allowEmailBatchWindow(dedupKey, emailCfg.Alert.BatchingWindowSeconds, nowUTC) {
+		return false
+	}
+
 	// Apply/update rate limiter.
-	s.emailLimiter.SetLimit(emailCfg.Alert.RateLimitPerHour)
+	if s.emailLimiter != nil {
+		s.emailLimiter.SetLimit(emailCfg.Alert.RateLimitPerHour)
+	}
 
 	var loadErrorInsights func() *OpsErrorInsights
-	if rule.MetricType == "success_rate" || rule.MetricType == "error_rate" {
+	if rule.MetricType == "success_rate" || rule.MetricType == "error_rate" || rule.MetricType == "upstream_error_rate" {
 		loadErrorInsights = newOpsAlertErrorInsightsLoader(ctx, s.opsService, filter)
 	}
 
@@ -718,7 +955,7 @@ func (s *OpsAlertEvaluatorService) maybeSendAlertEmail(ctx context.Context, runt
 		if addr == "" {
 			continue
 		}
-		if !s.emailLimiter.Allow(time.Now().UTC()) {
+		if s.emailLimiter != nil && !s.emailLimiter.Allow(nowUTC) {
 			continue
 		}
 		locale := notificationEmailLocaleChinese
@@ -766,7 +1003,10 @@ func (s *OpsAlertEvaluatorService) maybeSendAlertEmail(ctx context.Context, runt
 	}
 
 	if anySent {
-		_ = s.opsRepo.UpdateAlertEventEmailSent(context.Background(), event.ID, true)
+		s.markEmailBatchWindow(dedupKey, nowUTC)
+		if s.opsRepo != nil {
+			_ = s.opsRepo.UpdateAlertEventEmailSent(context.Background(), event.ID, true)
+		}
 	}
 	return anySent
 }

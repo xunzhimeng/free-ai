@@ -16,22 +16,49 @@ func (s *OpsService) GetAccountAvailabilityStats(ctx context.Context, platformFi
 	*time.Time,
 	error,
 ) {
+	var groupIDs []int64
+	if groupIDFilter != nil && *groupIDFilter > 0 {
+		groupIDs = []int64{*groupIDFilter}
+	}
+	return s.GetAccountAvailabilityStatsForGroups(ctx, platformFilter, groupIDs)
+}
+
+func (s *OpsService) GetAccountAvailabilityStatsForGroups(ctx context.Context, platformFilter string, groupIDs []int64) (
+	map[string]*PlatformAvailability,
+	map[int64]*GroupAvailability,
+	map[int64]*AccountAvailability,
+	*time.Time,
+	error,
+) {
 	if err := s.RequireMonitoringEnabled(ctx); err != nil {
 		return nil, nil, nil, nil, err
 	}
 
-	accounts, err := s.listAllAccountsForOps(ctx, platformFilter, groupIDFilter)
+	normalizedGroupIDs := normalizePositiveInt64IDs(groupIDs)
+	var singleGroupFilter *int64
+	if len(normalizedGroupIDs) == 1 {
+		id := normalizedGroupIDs[0]
+		singleGroupFilter = &id
+	}
+
+	accounts, err := s.listAllAccountsForOps(ctx, platformFilter, singleGroupFilter)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
 
-	if groupIDFilter != nil && *groupIDFilter > 0 {
+	if len(normalizedGroupIDs) > 0 {
+		allowed := make(map[int64]struct{}, len(normalizedGroupIDs))
+		for _, id := range normalizedGroupIDs {
+			allowed[id] = struct{}{}
+		}
 		filtered := make([]Account, 0, len(accounts))
 		for _, acc := range accounts {
 			for _, grp := range acc.Groups {
-				if grp != nil && grp.ID == *groupIDFilter {
-					filtered = append(filtered, acc)
-					break
+				if grp != nil {
+					if _, ok := allowed[grp.ID]; ok {
+						filtered = append(filtered, acc)
+						break
+					}
 				}
 			}
 		}
@@ -188,6 +215,55 @@ func (s *OpsService) GetAccountAvailability(ctx context.Context, platformFilter 
 
 	return &OpsAccountAvailability{
 		Group:       group,
+		Accounts:    accountStats,
+		CollectedAt: collectedAt,
+	}, nil
+}
+
+func (s *OpsService) GetAccountAvailabilityForGroups(ctx context.Context, platformFilter string, groupIDs []int64) (*OpsAccountAvailability, error) {
+	if s == nil {
+		return nil, errors.New("ops service is nil")
+	}
+	normalized := normalizePositiveInt64IDs(groupIDs)
+	if len(normalized) == 0 {
+		return s.GetAccountAvailability(ctx, platformFilter, nil)
+	}
+	if len(normalized) == 1 {
+		id := normalized[0]
+		return s.GetAccountAvailability(ctx, platformFilter, &id)
+	}
+	if s.getAccountAvailability != nil {
+		avail, err := s.getAccountAvailability(ctx, platformFilter, nil)
+		if err != nil || avail == nil {
+			return avail, err
+		}
+		allowed := make(map[int64]struct{}, len(normalized))
+		for _, id := range normalized {
+			allowed[id] = struct{}{}
+		}
+		filtered := make(map[int64]*AccountAvailability, len(avail.Accounts))
+		for accID, acc := range avail.Accounts {
+			if acc == nil {
+				continue
+			}
+			if _, ok := allowed[acc.GroupID]; ok {
+				filtered[accID] = acc
+			}
+		}
+		return &OpsAccountAvailability{
+			Group:       avail.Group,
+			Accounts:    filtered,
+			CollectedAt: avail.CollectedAt,
+		}, nil
+	}
+	_, _, accountStats, collectedAt, err := s.GetAccountAvailabilityStatsForGroups(ctx, platformFilter, normalized)
+	if err != nil {
+		return nil, err
+	}
+	if accountStats == nil {
+		accountStats = map[int64]*AccountAvailability{}
+	}
+	return &OpsAccountAvailability{
 		Accounts:    accountStats,
 		CollectedAt: collectedAt,
 	}, nil

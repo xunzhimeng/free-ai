@@ -124,6 +124,7 @@ type OpsErrorLogFilter struct {
 
 	Platform  string
 	GroupID   *int64
+	GroupIDs  []int64
 	AccountID *int64
 
 	StatusCodes      []int

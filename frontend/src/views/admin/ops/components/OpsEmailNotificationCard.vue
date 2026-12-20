@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
+import { adminAPI } from '@/api'
 import { opsAPI } from '@/api/admin/ops'
 import type { EmailNotificationConfig, AlertSeverity } from '../types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -20,6 +21,66 @@ const alertRecipientInput = ref('')
 const reportRecipientInput = ref('')
 const alertRecipientError = ref('')
 const reportRecipientError = ref('')
+const allGroups = ref<Array<{ id: number; name: string }>>([])
+const groupSearch = ref('')
+
+const groupNameMap = computed(() => {
+  const map = new Map<number, string>()
+  for (const g of allGroups.value) {
+    map.set(g.id, g.name)
+  }
+  return map
+})
+
+const filteredGroups = computed(() => {
+  const q = groupSearch.value.trim().toLowerCase()
+  if (!q) return allGroups.value
+  return allGroups.value.filter(
+    (g) => g.name.toLowerCase().includes(q) || String(g.id).includes(q)
+  )
+})
+
+function formatGroupLabel(id: number): string {
+  const name = groupNameMap.value.get(id)
+  return name ? `${name} (#${id})` : `#${id}`
+}
+
+async function loadGroups() {
+  try {
+    const list = await adminAPI.groups.getAll()
+    allGroups.value = list.map((g) => ({ id: g.id, name: g.name }))
+  } catch (err) {
+    console.error('[OpsEmailNotificationCard] Failed to load groups', err)
+    allGroups.value = []
+  }
+}
+
+function toggleAlertGroup(id: number) {
+  if (!draft.value) return
+  const current = Array.isArray(draft.value.alert.group_ids) ? [...draft.value.alert.group_ids] : []
+  const idx = current.indexOf(id)
+  if (idx >= 0) {
+    current.splice(idx, 1)
+  } else {
+    current.push(id)
+  }
+  current.sort((a, b) => a - b)
+  draft.value.alert.group_ids = current
+}
+
+function selectSelfHostedAlertGroups() {
+  if (!draft.value) return
+  const ids = allGroups.value
+    .filter((g) => g.name.includes('自研'))
+    .map((g) => g.id)
+    .sort((a, b) => a - b)
+  draft.value.alert.group_ids = ids
+}
+
+function clearAlertGroups() {
+  if (!draft.value) return
+  draft.value.alert.group_ids = []
+}
 
 const severityOptions: Array<{ value: AlertSeverity | ''; label: string }> = [
   { value: '', label: t('admin.ops.email.minSeverityAll') },
@@ -63,10 +124,14 @@ async function saveConfig() {
 function openEditor() {
   if (!config.value) return
   draft.value = JSON.parse(JSON.stringify(config.value))
+  if (draft.value && !Array.isArray(draft.value.alert.group_ids)) {
+    draft.value.alert.group_ids = []
+  }
   alertRecipientInput.value = ''
   reportRecipientInput.value = ''
   alertRecipientError.value = ''
   reportRecipientError.value = ''
+  groupSearch.value = ''
   showEditor.value = true
 }
 
@@ -177,6 +242,7 @@ function removeRecipient(target: 'alert' | 'report', email: string) {
 
 onMounted(() => {
   loadConfig()
+  loadGroups()
 })
 </script>
 
@@ -230,6 +296,25 @@ onMounted(() => {
           <div class="text-xs text-gray-600 dark:text-gray-300">
             {{ t('admin.ops.email.rateLimitPerHour') }}:
             <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ config.alert.rate_limit_per_hour }}</span>
+          </div>
+          <div class="text-xs text-gray-600 dark:text-gray-300 md:col-span-2">
+            {{ t('admin.ops.email.monitoredGroups') }}:
+            <span class="ml-1 font-medium text-gray-900 dark:text-white">
+              {{
+                config.alert.group_ids && config.alert.group_ids.length > 0
+                  ? t('admin.ops.email.monitoredGroupsCount', { count: config.alert.group_ids.length })
+                  : t('admin.ops.email.monitoredGroupsAll')
+              }}
+            </span>
+            <div v-if="config.alert.group_ids && config.alert.group_ids.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+              <span
+                v-for="gid in config.alert.group_ids"
+                :key="gid"
+                class="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+              >
+                {{ formatGroupLabel(gid) }}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -329,6 +414,81 @@ onMounted(() => {
               <input v-model="draft.alert.include_resolved_alerts" type="checkbox" class="h-4 w-4 rounded border-gray-300" />
               <span>{{ draft.alert.include_resolved_alerts ? t('common.enabled') : t('common.disabled') }}</span>
             </label>
+          </div>
+
+          <div class="md:col-span-2">
+            <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                {{ t('admin.ops.email.monitoredGroups') }}
+                <span class="ml-1 text-gray-400">
+                  ({{
+                    draft.alert.group_ids && draft.alert.group_ids.length > 0
+                      ? t('admin.ops.email.monitoredGroupsCount', { count: draft.alert.group_ids.length })
+                      : t('admin.ops.email.monitoredGroupsAll')
+                  }})
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                  @click="selectSelfHostedAlertGroups"
+                >
+                  {{ t('admin.ops.email.selectSelfHostedGroups') }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500"
+                  @click="clearAlertGroups"
+                >
+                  {{ t('admin.ops.email.clearMonitoredGroups') }}
+                </button>
+              </div>
+            </div>
+            <input
+              v-model="groupSearch"
+              type="text"
+              class="input mb-2"
+              :placeholder="t('admin.ops.email.searchGroupsPlaceholder')"
+            />
+            <div class="max-h-40 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-800">
+              <div v-if="filteredGroups.length === 0" class="py-3 text-center text-xs text-gray-400">
+                {{ t('admin.ops.email.noMatchingGroups') }}
+              </div>
+              <div v-else class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                <label
+                  v-for="g in filteredGroups"
+                  :key="g.id"
+                  class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-700"
+                >
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                    :checked="Boolean(draft.alert.group_ids?.includes(g.id))"
+                    @change="toggleAlertGroup(g.id)"
+                  />
+                  <span class="truncate">{{ g.name }}</span>
+                  <span class="shrink-0 text-[10px] text-gray-400">#{{ g.id }}</span>
+                </label>
+              </div>
+            </div>
+            <div v-if="draft.alert.group_ids && draft.alert.group_ids.length > 0" class="mt-2 flex flex-wrap gap-1.5">
+              <span
+                v-for="gid in draft.alert.group_ids"
+                :key="gid"
+                class="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+              >
+                {{ formatGroupLabel(gid) }}
+                <button
+                  type="button"
+                  class="text-blue-700/80 hover:text-blue-900 dark:text-blue-200"
+                  @click="toggleAlertGroup(gid)"
+                >
+                  ×
+                </button>
+              </span>
+            </div>
+            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.email.monitoredGroupsHint') }}</div>
           </div>
         </div>
       </div>

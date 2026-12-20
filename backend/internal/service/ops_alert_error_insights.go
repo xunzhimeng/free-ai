@@ -23,7 +23,7 @@ func newOpsAlertErrorInsightsLoader(ctx context.Context, svc *OpsService, window
 		defer cancel()
 		start, end := window.StartTime.UTC(), window.EndTime.UTC()
 		insights, err := svc.GetErrorInsights(queryCtx, OpsErrorLogFilter{
-			StartTime: &start, EndTime: &end, Platform: window.Platform, GroupID: window.GroupID, View: "all",
+			StartTime: &start, EndTime: &end, Platform: window.Platform, GroupID: window.GroupID, GroupIDs: window.GroupIDs, View: "all",
 		})
 		if err != nil {
 			return nil

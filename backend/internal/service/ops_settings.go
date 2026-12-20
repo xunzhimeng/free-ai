@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -75,6 +76,9 @@ func (s *OpsService) UpdateEmailNotificationConfig(ctx context.Context, req *Ops
 		cfg.Alert.RateLimitPerHour = req.Alert.RateLimitPerHour
 		cfg.Alert.BatchingWindowSeconds = req.Alert.BatchingWindowSeconds
 		cfg.Alert.IncludeResolvedAlerts = req.Alert.IncludeResolvedAlerts
+		if req.Alert.GroupIDs != nil {
+			cfg.Alert.GroupIDs = req.Alert.GroupIDs
+		}
 	}
 
 	if req.Report != nil {
@@ -118,6 +122,7 @@ func defaultOpsEmailNotificationConfig() *OpsEmailNotificationConfig {
 			RateLimitPerHour:      0,
 			BatchingWindowSeconds: 0,
 			IncludeResolvedAlerts: false,
+			GroupIDs:              []int64{},
 		},
 		Report: OpsEmailReportConfig{
 			Enabled:                         false,
@@ -143,6 +148,7 @@ func normalizeOpsEmailNotificationConfig(cfg *OpsEmailNotificationConfig) {
 	if cfg.Alert.Recipients == nil {
 		cfg.Alert.Recipients = []string{}
 	}
+	cfg.Alert.GroupIDs = normalizePositiveInt64IDs(cfg.Alert.GroupIDs)
 	if cfg.Report.Recipients == nil {
 		cfg.Report.Recipients = []string{}
 	}
@@ -184,6 +190,11 @@ func validateOpsEmailNotificationConfig(cfg *OpsEmailNotificationConfig) error {
 	default:
 		return errors.New("alert.min_severity must be one of: critical, warning, info, or empty")
 	}
+	for _, gid := range cfg.Alert.GroupIDs {
+		if gid <= 0 {
+			return errors.New("alert.group_ids must contain positive integers")
+		}
+	}
 
 	if cfg.Report.ErrorDigestMinCount < 0 {
 		return errors.New("report.error_digest_min_count must be >= 0")
@@ -192,6 +203,26 @@ func validateOpsEmailNotificationConfig(cfg *OpsEmailNotificationConfig) error {
 		return errors.New("report.account_health_error_rate_threshold must be between 0 and 100")
 	}
 	return nil
+}
+
+func normalizePositiveInt64IDs(ids []int64) []int64 {
+	if len(ids) == 0 {
+		return []int64{}
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }
 
 // =========================

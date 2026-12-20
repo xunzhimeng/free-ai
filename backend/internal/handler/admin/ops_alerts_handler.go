@@ -202,9 +202,9 @@ func validateOpsAlertRulePayload(raw map[string]json.RawMessage) (*opsAlertRuleV
 			return nil, fmt.Errorf("window_minutes must be an integer")
 		}
 		switch validated.WindowMinutes {
-		case 1, 5, 60:
+		case 1, 5, 10, 15, 30, 60:
 		default:
-			return nil, fmt.Errorf("window_minutes must be one of: 1, 5, 60")
+			return nil, fmt.Errorf("window_minutes must be one of: 1, 5, 10, 15, 30, 60")
 		}
 	} else {
 		validated.WindowMinutes = 1

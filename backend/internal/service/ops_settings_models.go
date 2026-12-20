@@ -14,6 +14,7 @@ type OpsEmailAlertConfig struct {
 	RateLimitPerHour      int      `json:"rate_limit_per_hour"`
 	BatchingWindowSeconds int      `json:"batching_window_seconds"`
 	IncludeResolvedAlerts bool     `json:"include_resolved_alerts"`
+	GroupIDs              []int64  `json:"group_ids"`
 }
 
 type OpsEmailReportConfig struct {

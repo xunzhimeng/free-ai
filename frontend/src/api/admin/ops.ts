@@ -749,6 +749,7 @@ export interface EmailNotificationConfig {
     rate_limit_per_hour: number
     batching_window_seconds: number
     include_resolved_alerts: boolean
+    group_ids?: number[]
   }
   report: {
     enabled: boolean

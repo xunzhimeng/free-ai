@@ -74,15 +74,55 @@ function parsePositiveInt(value: unknown): number | null {
 }
 
 const groupOptionsBase = ref<SelectOption[]>([])
+const allGroups = ref<Array<{ id: number; name: string }>>([])
+const ruleGroupSearch = ref('')
 
 async function loadGroups() {
   try {
     const list = await adminAPI.groups.getAll()
+    allGroups.value = list.map((g) => ({ id: g.id, name: g.name }))
     groupOptionsBase.value = list.map((g) => ({ value: g.id, label: g.name }))
   } catch (err) {
     console.error('[OpsAlertRulesCard] Failed to load groups', err)
+    allGroups.value = []
     groupOptionsBase.value = []
   }
+}
+
+const groupNameMap = computed(() => {
+  const map = new Map<number, string>()
+  for (const g of allGroups.value) {
+    map.set(g.id, g.name)
+  }
+  return map
+})
+
+const filteredRuleGroups = computed(() => {
+  const q = ruleGroupSearch.value.trim().toLowerCase()
+  if (!q) return allGroups.value
+  return allGroups.value.filter(
+    (g) => g.name.toLowerCase().includes(q) || String(g.id).includes(q)
+  )
+})
+
+function extractRuleGroupIds(filters?: Record<string, any>): number[] {
+  if (!filters) return []
+  const ids = new Set<number>()
+  const single = parsePositiveInt(filters.group_id)
+  if (single != null) ids.add(single)
+  if (Array.isArray(filters.group_ids)) {
+    for (const raw of filters.group_ids) {
+      const parsed = parsePositiveInt(raw)
+      if (parsed != null) ids.add(parsed)
+    }
+  }
+  return Array.from(ids).sort((a, b) => a - b)
+}
+
+function formatRuleGroupScope(filters?: Record<string, any>): string {
+  const ids = extractRuleGroupIds(filters)
+  if (ids.length === 0) return ''
+  return ids.map((id) => groupNameMap.value.get(id) || `#${id}`).join(', ')
 }
 
 const isGroupMetricSelected = computed(() => {
@@ -99,15 +139,60 @@ const draftGroupId = computed<number | null>({
     if (value == null) {
       if (!draft.value.filters) return
       delete draft.value.filters.group_id
+      delete draft.value.filters.group_ids
       if (Object.keys(draft.value.filters).length === 0) {
         delete draft.value.filters
       }
       return
     }
     if (!draft.value.filters) draft.value.filters = {}
+    delete draft.value.filters.group_ids
     draft.value.filters.group_id = value
   }
 })
+
+const draftGroupIds = computed<number[]>({
+  get() {
+    return extractRuleGroupIds(draft.value?.filters)
+  },
+  set(values) {
+    if (!draft.value) return
+    const normalized = Array.from(new Set(values.filter((v) => Number.isInteger(v) && v > 0))).sort((a, b) => a - b)
+    if (normalized.length === 0) {
+      if (!draft.value.filters) return
+      delete draft.value.filters.group_id
+      delete draft.value.filters.group_ids
+      if (Object.keys(draft.value.filters).length === 0) {
+        delete draft.value.filters
+      }
+      return
+    }
+    if (!draft.value.filters) draft.value.filters = {}
+    if (normalized.length === 1) {
+      draft.value.filters.group_id = normalized[0]
+      delete draft.value.filters.group_ids
+    } else {
+      delete draft.value.filters.group_id
+      draft.value.filters.group_ids = normalized
+    }
+  }
+})
+
+function toggleRuleGroup(id: number) {
+  const current = [...draftGroupIds.value]
+  const idx = current.indexOf(id)
+  if (idx >= 0) current.splice(idx, 1)
+  else current.push(id)
+  draftGroupIds.value = current
+}
+
+function selectSelfHostedRuleGroups() {
+  draftGroupIds.value = allGroups.value.filter((g) => g.name.includes('自研')).map((g) => g.id)
+}
+
+function clearRuleGroups() {
+  draftGroupIds.value = []
+}
 
 const groupOptions = computed<SelectOption[]>(() => {
   if (isGroupMetricSelected.value) return groupOptionsBase.value
@@ -280,7 +365,7 @@ const severityOptions = computed(() => {
 })
 
 const windowOptions = computed(() => {
-  const windows = [1, 5, 60]
+  const windows = [1, 5, 10, 15, 30, 60]
   return windows.map((m) => ({ value: m, label: `${m}m` }))
 })
 
@@ -292,22 +377,24 @@ function newRuleDraft(): AlertRule {
     metric_type: 'error_rate',
     operator: '>',
     threshold: 1,
-    window_minutes: 1,
-    sustained_minutes: 2,
-    severity: 'P1',
-    cooldown_minutes: 10,
+    window_minutes: 10,
+    sustained_minutes: 10,
+    severity: 'P0',
+    cooldown_minutes: 30,
     notify_email: true
   }
 }
 
 function openCreate() {
   editingId.value = null
+  ruleGroupSearch.value = ''
   draft.value = newRuleDraft()
   showEditor.value = true
 }
 
 function openEdit(rule: AlertRule) {
   editingId.value = rule.id ?? null
+  ruleGroupSearch.value = ''
   draft.value = JSON.parse(JSON.stringify(rule))
   showEditor.value = true
 }
@@ -324,7 +411,7 @@ const editorValidation = computed(() => {
   if (!r.operator) errors.push(t('admin.ops.alertRules.validation.operatorRequired'))
   if (!(typeof r.threshold === 'number' && Number.isFinite(r.threshold)))
     errors.push(t('admin.ops.alertRules.validation.thresholdRequired'))
-  if (!(typeof r.window_minutes === 'number' && Number.isFinite(r.window_minutes) && [1, 5, 60].includes(r.window_minutes))) {
+  if (!(typeof r.window_minutes === 'number' && Number.isFinite(r.window_minutes) && [1, 5, 10, 15, 30, 60].includes(r.window_minutes))) {
     errors.push(t('admin.ops.alertRules.validation.windowRange'))
   }
   if (!(typeof r.sustained_minutes === 'number' && Number.isInteger(r.sustained_minutes) && r.sustained_minutes >= 1 && r.sustained_minutes <= 1440)) {
@@ -482,6 +569,9 @@ function cancelDelete() {
                 <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
                   {{ row.description }}
                 </div>
+                <div v-if="formatRuleGroupScope(row.filters)" class="mt-1 text-[11px] text-blue-600 dark:text-blue-400">
+                  {{ formatRuleGroupScope(row.filters) }}
+                </div>
                 <div v-if="row.updated_at" class="mt-1 text-[10px] text-gray-400">
                   {{ formatDateTime(row.updated_at) }}
                 </div>
@@ -490,6 +580,7 @@ function cancelDelete() {
                 <span class="font-mono">{{ row.metric_type }}</span>
                 <span class="mx-1 text-gray-400">{{ row.operator }}</span>
                 <span class="font-mono">{{ row.threshold }}</span>
+                <span class="ml-1.5 text-[11px] text-gray-400">{{ row.window_minutes }}m / {{ row.sustained_minutes }}m</span>
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-200">
                 {{ row.severity }}
@@ -555,20 +646,82 @@ function cancelDelete() {
           </div>
 
           <div class="md:col-span-2">
-            <label class="input-label">
-              {{ t('admin.ops.alertRules.form.groupId') }}
-              <span v-if="isGroupMetricSelected" class="ml-1 text-red-500">*</span>
-            </label>
-            <Select
-              v-model="draftGroupId"
-              :options="groupOptions"
-              searchable
-              :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')"
-              :error="isGroupMetricSelected && !draftGroupId"
-            />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ isGroupMetricSelected ? t('admin.ops.alertRules.hints.groupRequired') : t('admin.ops.alertRules.hints.groupOptional') }}
-            </p>
+            <template v-if="isGroupMetricSelected">
+              <label class="input-label">
+                {{ t('admin.ops.alertRules.form.groupId') }}
+                <span class="ml-1 text-red-500">*</span>
+              </label>
+              <Select
+                v-model="draftGroupId"
+                :options="groupOptions"
+                searchable
+                :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')"
+                :error="!draftGroupId"
+              />
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ t('admin.ops.alertRules.hints.groupRequired') }}
+              </p>
+            </template>
+            <template v-else>
+              <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <label class="input-label mb-0">
+                  {{ t('admin.ops.alertRules.form.groups') }}
+                  <span class="ml-1 font-normal text-gray-400">
+                    ({{
+                      draftGroupIds.length > 0
+                        ? t('admin.ops.alertRules.form.selectedGroupCount', { count: draftGroupIds.length })
+                        : t('admin.ops.alertRules.form.allGroups')
+                    }})
+                  </span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                    @click="selectSelfHostedRuleGroups"
+                  >
+                    {{ t('admin.ops.alertRules.form.selectSelfHosted') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-md bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500"
+                    @click="clearRuleGroups"
+                  >
+                    {{ t('admin.ops.alertRules.form.clearGroups') }}
+                  </button>
+                </div>
+              </div>
+              <input
+                v-model="ruleGroupSearch"
+                type="text"
+                class="input mb-2"
+                :placeholder="t('admin.ops.alertRules.form.groupSearchPlaceholder')"
+              />
+              <div class="max-h-36 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-800">
+                <div v-if="filteredRuleGroups.length === 0" class="py-2 text-center text-xs text-gray-400">
+                  {{ t('admin.ops.alertRules.form.allGroups') }}
+                </div>
+                <div v-else class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                  <label
+                    v-for="g in filteredRuleGroups"
+                    :key="g.id"
+                    class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-700"
+                  >
+                    <input
+                      type="checkbox"
+                      class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                      :checked="draftGroupIds.includes(g.id)"
+                      @change="toggleRuleGroup(g.id)"
+                    />
+                    <span class="truncate">{{ g.name }}</span>
+                    <span class="shrink-0 text-[10px] text-gray-400">#{{ g.id }}</span>
+                  </label>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ t('admin.ops.alertRules.hints.groupOptional') }}
+              </p>
+            </template>
           </div>
 
           <div>

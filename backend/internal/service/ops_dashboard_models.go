@@ -8,6 +8,7 @@ type OpsDashboardFilter struct {
 
 	Platform string
 	GroupID  *int64
+	GroupIDs []int64
 
 	// Internal fallback scope: attribute traffic to OpenAI OAuth accounts, not
 	// the OpenAI-compatible protocol. Hourly platform aggregates cannot serve it.

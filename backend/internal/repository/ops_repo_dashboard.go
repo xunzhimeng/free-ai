@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/lib/pq"
 )
 
 const (
@@ -29,7 +31,7 @@ func (r *opsRepository) GetDashboardOverview(ctx context.Context, filter *servic
 	}
 
 	mode := filter.QueryMode
-	if !mode.IsValid() || filter.OpenAIOAuthOnly {
+	if !mode.IsValid() || filter.OpenAIOAuthOnly || len(filter.GroupIDs) > 0 {
 		mode = service.OpsQueryModeRaw
 	}
 
@@ -1020,12 +1022,39 @@ func isQueryTimeoutErr(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
+func effectiveFilterGroupIDs(groupID *int64, groupIDs []int64) []int64 {
+	if len(groupIDs) == 0 {
+		if groupID != nil && *groupID > 0 {
+			return []int64{*groupID}
+		}
+		return nil
+	}
+	seen := make(map[int64]struct{}, len(groupIDs)+1)
+	out := make([]int64, 0, len(groupIDs)+1)
+	if groupID != nil && *groupID > 0 {
+		seen[*groupID] = struct{}{}
+		out = append(out, *groupID)
+	}
+	for _, id := range groupIDs {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
 func buildUsageWhere(filter *service.OpsDashboardFilter, start, end time.Time, startIndex int) (join string, where string, args []any, nextIndex int) {
 	platform := ""
-	groupID := (*int64)(nil)
+	var groupIDs []int64
 	if filter != nil {
 		platform = strings.TrimSpace(strings.ToLower(filter.Platform))
-		groupID = filter.GroupID
+		groupIDs = effectiveFilterGroupIDs(filter.GroupID, filter.GroupIDs)
 	}
 
 	idx := startIndex
@@ -1039,9 +1068,13 @@ func buildUsageWhere(filter *service.OpsDashboardFilter, start, end time.Time, s
 	clauses = append(clauses, fmt.Sprintf("ul.created_at < $%d", idx))
 	idx++
 
-	if groupID != nil && *groupID > 0 {
-		args = append(args, *groupID)
+	if len(groupIDs) == 1 {
+		args = append(args, groupIDs[0])
 		clauses = append(clauses, fmt.Sprintf("ul.group_id = $%d", idx))
+		idx++
+	} else if len(groupIDs) > 1 {
+		args = append(args, pq.Array(groupIDs))
+		clauses = append(clauses, fmt.Sprintf("ul.group_id = ANY($%d)", idx))
 		idx++
 	}
 	if filter != nil && filter.OpenAIOAuthOnly {
@@ -1061,10 +1094,10 @@ func buildUsageWhere(filter *service.OpsDashboardFilter, start, end time.Time, s
 
 func buildErrorWhere(filter *service.OpsDashboardFilter, start, end time.Time, startIndex int) (where string, args []any, nextIndex int) {
 	platform := ""
-	groupID := (*int64)(nil)
+	var groupIDs []int64
 	if filter != nil {
 		platform = strings.TrimSpace(strings.ToLower(filter.Platform))
-		groupID = filter.GroupID
+		groupIDs = effectiveFilterGroupIDs(filter.GroupID, filter.GroupIDs)
 	}
 
 	idx := startIndex
@@ -1080,9 +1113,13 @@ func buildErrorWhere(filter *service.OpsDashboardFilter, start, end time.Time, s
 
 	clauses = append(clauses, "is_count_tokens = FALSE")
 
-	if groupID != nil && *groupID > 0 {
-		args = append(args, *groupID)
+	if len(groupIDs) == 1 {
+		args = append(args, groupIDs[0])
 		clauses = append(clauses, fmt.Sprintf("group_id = $%d", idx))
+		idx++
+	} else if len(groupIDs) > 1 {
+		args = append(args, pq.Array(groupIDs))
+		clauses = append(clauses, fmt.Sprintf("group_id = ANY($%d)", idx))
 		idx++
 	}
 	if platform != "" && !filter.OpenAIOAuthOnly {

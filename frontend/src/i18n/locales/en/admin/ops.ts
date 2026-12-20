@@ -557,7 +557,7 @@ export default {
         hints: {
           recommended: 'Recommended: operator {operator}, threshold {threshold}{unit}',
           groupRequired: 'This is a group-level metric; selecting a group (group_id) is required.',
-          groupOptional: 'Optional: limit the rule to a specific group via group_id.'
+          groupOptional: 'Optional: limit the rule to one or more groups. Leave empty to inherit the Alert Email monitored groups (or all groups if unset).'
         },
         table: {
           name: 'Name',
@@ -572,8 +572,13 @@ export default {
           metric: 'Metric',
           operator: 'Operator',
           groupId: 'Group (group_id)',
+          groups: 'Monitored Groups (multi-select)',
           groupPlaceholder: 'Select a group',
+          groupSearchPlaceholder: 'Search group name or ID...',
           allGroups: 'All groups',
+          selectSelfHosted: 'Select "自研" groups only',
+          clearGroups: 'Clear (default all)',
+          selectedGroupCount: '{count} selected',
           threshold: 'Threshold',
           severity: 'Severity',
           window: 'Window (minutes)',
@@ -590,7 +595,7 @@ export default {
           groupIdRequired: 'group_id is required for group-level metrics',
           operatorRequired: 'Operator is required',
           thresholdRequired: 'Threshold must be a number',
-          windowRange: 'Window must be one of: 1, 5, 60 minutes',
+          windowRange: 'Window must be one of: 1, 5, 10, 15, 30, 60 minutes',
           sustainedRange: 'Sustained must be between 1 and 1440 samples',
           cooldownRange: 'Cooldown must be between 0 and 1440 minutes'
         }
@@ -683,6 +688,14 @@ export default {
         rateLimitPerHour: 'Rate limit per hour',
         batchWindowSeconds: 'Batch window (seconds)',
         includeResolved: 'Include resolved alerts',
+        monitoredGroups: 'Alert Monitored Groups',
+        monitoredGroupsAll: 'All groups',
+        monitoredGroupsCount: '{count} groups selected',
+        monitoredGroupsHint: 'When selected, global alert rules evaluate and notify only for these groups; non-selected groups will not send alert emails. Leave empty for all groups.',
+        selectSelfHostedGroups: 'Select "自研" groups only',
+        clearMonitoredGroups: 'Clear (all groups)',
+        searchGroupsPlaceholder: 'Search group name or ID...',
+        noMatchingGroups: 'No matching groups',
         dailySummary: 'Daily summary',
         weeklySummary: 'Weekly summary',
         errorDigest: 'Error digest',

@@ -12,7 +12,17 @@ import OpsAlertRulesCard from '../OpsAlertRulesCard.vue'
 import { ref } from 'vue'
 const { createAlertRule } = vi.hoisted(() => ({ createAlertRule: vi.fn() }))
 vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(true) }))
-vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
+vi.mock('@/api', () => ({
+  adminAPI: {
+    groups: {
+      getAll: vi.fn().mockResolvedValue([
+        { id: 10, name: 'gpt-0.075-自研' },
+        { id: 11, name: 'claude-自研主力' },
+        { id: 32, name: '国模全家桶MAX' },
+      ]),
+    },
+  },
+}))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertRules: vi.fn().mockResolvedValue([]), createAlertRule } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
 
@@ -46,5 +56,19 @@ describe('alert rule integer durations', () => {
     await save.trigger('click')
     await flushPromises()
     expect(createAlertRule).toHaveBeenCalledWith(expect.objectContaining({ sustained_minutes: 1440, cooldown_minutes: 0, threshold: 1.25 }))
+  })
+  it('defaults to 10m window/sustained and supports selecting self-hosted groups', async () => {
+    const wrapper = await openRule()
+    const selfHostedBtn = wrapper.findAll('button').find(b => b.text().includes('admin.ops.alertRules.form.selectSelfHosted'))!
+    await selfHostedBtn.trigger('click')
+    const save = wrapper.findAll('button').find(b => b.text() === 'common.save')!
+    await save.trigger('click')
+    await flushPromises()
+    expect(createAlertRule).toHaveBeenCalledWith(expect.objectContaining({
+      window_minutes: 10,
+      sustained_minutes: 10,
+      cooldown_minutes: 30,
+      filters: { group_ids: [10, 11] },
+    }))
   })
 })

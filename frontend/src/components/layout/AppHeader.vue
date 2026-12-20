@@ -5,7 +5,7 @@
       <div class="flex min-w-0 items-center gap-2 sm:gap-4">
         <button
           @click="toggleMobileSidebar"
-          class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white lg:hidden"
+          class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-gray-900/[0.05] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[0.08] dark:hover:text-white lg:hidden"
           :aria-label="t('common.toggleMenu')"
         >
           <Icon name="menu" size="md" />
@@ -15,7 +15,7 @@
           <h1 class="truncate text-[17px] font-semibold tracking-[-0.025em] text-[color:var(--v6-ink)]">
             {{ pageTitle }}
           </h1>
-          <p v-if="pageDescription" class="truncate text-xs text-[color:var(--v6-ink-3)]" :title="pageDescription">
+          <p v-if="pageDescription" class="truncate text-xs text-slate-600 dark:text-slate-300" :title="pageDescription">
             {{ pageDescription }}
           </p>
         </div>
@@ -32,7 +32,7 @@
           :href="docUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="hidden h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white sm:inline-flex"
+          class="hidden h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-gray-900/[0.05] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[0.08] dark:hover:text-white sm:inline-flex"
         >
           <Icon name="book" size="sm" />
           <span class="hidden sm:inline">{{ t('nav.docs') }}</span>
@@ -44,7 +44,7 @@
           :to="{ path: '/model-plaza', query: { embedded: '1' } }"
           :title="t('nav.modelPlaza')"
           :aria-label="t('nav.modelPlaza')"
-          class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-900/[0.05] hover:text-gray-900 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+          class="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-gray-900/[0.05] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[0.08] dark:hover:text-white"
         >
           <Icon name="grid" size="sm" />
           <span class="hidden xl:inline">{{ t('nav.modelPlaza') }}</span>
@@ -58,7 +58,7 @@
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
 
-        <span v-if="user" class="mx-0.5 hidden h-5 w-px bg-slate-300/80 dark:bg-white/10 sm:block" aria-hidden="true" />
+        <span v-if="user" class="mx-0.5 hidden h-5 w-px bg-slate-900/[0.16] dark:bg-white/[0.18] sm:block" aria-hidden="true" />
 
         <!-- Balance Display -->
         <div

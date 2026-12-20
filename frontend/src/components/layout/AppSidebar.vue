@@ -1213,14 +1213,18 @@ onBeforeUnmount(() => {
 /* Subtle top/bottom scroll-fade mask so items never hard-clip under the search bar */
 .sidebar-nav {
   padding-top: 1.125rem;
-  padding-bottom: 1.125rem;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 14px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 14px), transparent 100%);
+  padding-bottom: 1.75rem;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 8px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 8px), transparent 100%);
 }
 
 .customer-section-toggle {
-  @apply mb-1 flex min-h-8 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;
-  color: var(--v6-ink-3);
+  @apply mb-1 flex min-h-8 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;
+  color: var(--v6-ink-2);
+}
+.customer-section-toggle:hover {
+  background: var(--v6-ctrl-bg);
+  color: var(--v6-ink);
 }
 [data-customer-section] .sidebar-link {
   @apply min-h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;

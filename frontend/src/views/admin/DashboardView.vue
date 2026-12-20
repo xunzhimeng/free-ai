@@ -67,7 +67,7 @@
                 <p class="tabular-nums text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white">
                   {{ stats.today_requests }}
                 </p>
-                <p class="tabular-nums text-xs text-[#5B687E] dark:text-[#A8B6CC]">
+                <p class="tabular-nums text-xs text-slate-600 dark:text-slate-300">
                   {{ t('common.total') }}: {{ formatNumber(stats.total_requests) }}
                 </p>
               </div>
@@ -87,7 +87,7 @@
                 <p class="tabular-nums text-2xl font-bold tracking-tight text-[#047857] dark:text-[#4ADE80]">
                   +{{ stats.today_new_users }}
                 </p>
-                <p class="tabular-nums text-xs text-[#5B687E] dark:text-[#A8B6CC]">
+                <p class="tabular-nums text-xs text-slate-600 dark:text-slate-300">
                   {{ t('common.total') }}: {{ formatNumber(stats.total_users) }}
                 </p>
               </div>
@@ -116,15 +116,15 @@
                     :title="t('admin.dashboard.actual')"
                     >${{ formatCost(stats.today_actual_cost) }}</span
                   >
-                  <span class="text-[#5B687E]/60 dark:text-[#A8B6CC]/50"> / </span>
+                  <span class="text-slate-400 dark:text-slate-500"> / </span>
                   <span
-                    class="text-[#B45309] dark:text-[#FCD34D]"
+                    class="font-medium text-orange-700 dark:text-orange-300"
                     :title="t('admin.dashboard.accountCost')"
                     >${{ formatCost(stats.today_account_cost) }}</span
                   >
-                  <span class="text-[#5B687E]/60 dark:text-[#A8B6CC]/50"> / </span>
+                  <span class="text-slate-400 dark:text-slate-500"> / </span>
                   <span
-                    class="text-[#5B687E] dark:text-[#A8B6CC]"
+                    class="text-slate-600 dark:text-slate-300"
                     :title="t('admin.dashboard.standard')"
                     >${{ formatCost(stats.today_cost) }}</span
                   >
@@ -152,15 +152,15 @@
                     :title="t('admin.dashboard.actual')"
                     >${{ formatCost(stats.total_actual_cost) }}</span
                   >
-                  <span class="text-[#5B687E]/60 dark:text-[#A8B6CC]/50"> / </span>
+                  <span class="text-slate-400 dark:text-slate-500"> / </span>
                   <span
-                    class="text-[#B45309] dark:text-[#FCD34D]"
+                    class="font-medium text-orange-700 dark:text-orange-300"
                     :title="t('admin.dashboard.accountCost')"
                     >${{ formatCost(stats.total_account_cost) }}</span
                   >
-                  <span class="text-[#5B687E]/60 dark:text-[#A8B6CC]/50"> / </span>
+                  <span class="text-slate-400 dark:text-slate-500"> / </span>
                   <span
-                    class="text-[#5B687E] dark:text-[#A8B6CC]"
+                    class="text-slate-600 dark:text-slate-300"
                     :title="t('admin.dashboard.standard')"
                     >${{ formatCost(stats.total_cost) }}</span
                   >
@@ -183,7 +183,7 @@
                   <p class="tabular-nums text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white">
                     {{ formatTokens(stats.rpm) }}
                   </p>
-                  <span class="text-xs text-[#5B687E] dark:text-[#A8B6CC]">RPM</span>
+                  <span class="text-xs text-slate-600 dark:text-slate-300">RPM</span>
                 </div>
               </div>
             </div>
@@ -195,14 +195,14 @@
               <span class="shrink-0 text-sm font-semibold text-primary-700 dark:text-primary-300">
                 {{ accountConcurrency === null ? '—' : formatNumber(accountConcurrency) }}
               </span>
-              <span class="shrink-0 text-xs text-slate-500 dark:text-gray-400">
+              <span class="shrink-0 text-xs text-slate-600 dark:text-slate-300">
                 {{ t('admin.dashboard.accountConcurrency') }}
               </span>
-              <span class="shrink-0 text-xs text-slate-400 dark:text-gray-500">/</span>
+              <span class="shrink-0 text-xs text-slate-400 dark:text-slate-500">/</span>
               <span class="shrink-0 text-sm font-semibold text-primary-700 dark:text-primary-300">
                 {{ formatTokens(stats.tpm) }}
               </span>
-              <span class="shrink-0 text-xs text-slate-500 dark:text-gray-400">TPM</span>
+              <span class="shrink-0 text-xs text-slate-600 dark:text-slate-300">TPM</span>
             </div>
           </div>
 
@@ -219,7 +219,7 @@
                 <p class="tabular-nums text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white">
                   {{ formatDuration(stats.average_duration_ms) }}
                 </p>
-                <p class="tabular-nums text-xs text-[#5B687E] dark:text-[#A8B6CC]">
+                <p class="tabular-nums text-xs text-slate-600 dark:text-slate-300">
                   {{ stats.active_users }} {{ t('admin.dashboard.activeUsers') }}
                 </p>
               </div>
@@ -240,7 +240,7 @@
           >
             <button
               type="button"
-              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white/60 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-indigo-500/25 hover:bg-white/95 hover:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:border-white/20 dark:hover:bg-white/[0.10]"
+              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.16] bg-white/80 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-primary-500/45 hover:bg-white hover:shadow-sm dark:border-white/[0.16] dark:bg-white/[0.06] dark:hover:border-primary-400/40 dark:hover:bg-white/[0.10]"
               @click="router.push('/admin/accounts')"
             >
               <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-primary-500/20 bg-primary-500/10 text-primary-700 dark:border-primary-400/20 dark:bg-primary-400/10 dark:text-primary-300">
@@ -250,15 +250,15 @@
                 <span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
                   {{ t('admin.dashboard.manageAccounts') }}
                 </span>
-                <span class="block truncate text-xs text-slate-500 dark:text-gray-400">
+                <span class="block truncate text-xs text-slate-600 dark:text-slate-300">
                   {{ t('admin.dashboard.configureAiAccounts') }}
                 </span>
               </span>
-              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-primary-400" />
+              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-500 group-hover:text-primary-600 dark:text-slate-300 dark:group-hover:text-primary-400" />
             </button>
             <button
               type="button"
-              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white/60 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-indigo-500/25 hover:bg-white/95 hover:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:border-white/20 dark:hover:bg-white/[0.10]"
+              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.16] bg-white/80 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-primary-500/45 hover:bg-white hover:shadow-sm dark:border-white/[0.16] dark:bg-white/[0.06] dark:hover:border-primary-400/40 dark:hover:bg-white/[0.10]"
               @click="router.push('/admin/usage')"
             >
               <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10 text-sky-700 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-300">
@@ -268,15 +268,15 @@
                 <span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
                   {{ t('admin.usage.title') }}
                 </span>
-                <span class="block truncate text-xs text-slate-500 dark:text-gray-400">
+                <span class="block truncate text-xs text-slate-600 dark:text-slate-300">
                   {{ t('admin.usage.description') }}
                 </span>
               </span>
-              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-primary-400" />
+              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-500 group-hover:text-primary-600 dark:text-slate-300 dark:group-hover:text-primary-400" />
             </button>
             <button
               type="button"
-              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white/60 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-indigo-500/25 hover:bg-white/95 hover:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:border-white/20 dark:hover:bg-white/[0.10]"
+              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.16] bg-white/80 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-primary-500/45 hover:bg-white hover:shadow-sm dark:border-white/[0.16] dark:bg-white/[0.06] dark:hover:border-primary-400/40 dark:hover:bg-white/[0.10]"
               @click="router.push('/admin/groups')"
             >
               <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-violet-700 dark:border-violet-400/20 dark:bg-violet-400/10 dark:text-violet-300">
@@ -286,16 +286,16 @@
                 <span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
                   {{ t('admin.dashboard.groupPricing') }}
                 </span>
-                <span class="block truncate text-xs text-slate-500 dark:text-gray-400">
+                <span class="block truncate text-xs text-slate-600 dark:text-slate-300">
                   {{ t('admin.dashboard.groupPricingDesc') }}
                 </span>
               </span>
-              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-primary-400" />
+              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-500 group-hover:text-primary-600 dark:text-slate-300 dark:group-hover:text-primary-400" />
             </button>
             <button
               v-if="canUseBatchImage"
               type="button"
-              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.08] bg-white/60 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-indigo-500/25 hover:bg-white/95 hover:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:border-white/20 dark:hover:bg-white/[0.10]"
+              class="group flex items-center gap-3 rounded-xl border border-slate-900/[0.16] bg-white/80 p-3 text-left transition-[border-color,background-color,box-shadow] hover:border-primary-500/45 hover:bg-white hover:shadow-sm dark:border-white/[0.16] dark:bg-white/[0.06] dark:hover:border-primary-400/40 dark:hover:bg-white/[0.10]"
               @click="router.push('/batch-image')"
             >
               <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300">
@@ -305,11 +305,11 @@
                 <span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
                   {{ t('admin.dashboard.batchImage') }}
                 </span>
-                <span class="block truncate text-xs text-slate-500 dark:text-gray-400">
+                <span class="block truncate text-xs text-slate-600 dark:text-slate-300">
                   {{ t('admin.dashboard.batchImageDesc') }}
                 </span>
               </span>
-              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-primary-400" />
+              <Icon name="chevronRight" size="sm" class="shrink-0 text-slate-500 group-hover:text-primary-600 dark:text-slate-300 dark:group-hover:text-primary-400" />
             </button>
           </div>
         </div>
@@ -320,7 +320,7 @@
           <div class="card px-4 py-2.5">
             <div class="flex flex-wrap items-center gap-3">
               <div class="flex items-center gap-2">
-                <span class="text-sm font-medium text-slate-700 dark:text-gray-300"
+                <span class="text-sm font-medium text-slate-700 dark:text-slate-200"
                   >{{ t('admin.dashboard.timeRange') }}:</span
                 >
                 <DateRangePicker
@@ -334,7 +334,7 @@
                 {{ t('common.refresh') }}
               </button>
               <div class="ml-auto flex items-center gap-2">
-                <span class="text-sm font-medium text-slate-700 dark:text-gray-300"
+                <span class="text-sm font-medium text-slate-700 dark:text-slate-200"
                   >{{ t('admin.dashboard.granularity') }}:</span
                 >
                 <div class="w-28">
@@ -372,13 +372,13 @@
             <div class="mb-4 flex items-center justify-between gap-3">
               <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
               <div
-                class="inline-flex gap-0.5 rounded-[13px] border border-slate-900/[0.075] bg-slate-900/[0.048] p-[3px] dark:border-white/[0.13] dark:bg-white/[0.085]"
+                class="inline-flex gap-0.5 rounded-[13px] border border-[color:var(--v6-chip-border)] bg-[color:var(--v6-chip-bg)] p-1"
                 role="group"
                 :aria-label="t('admin.dashboard.recentUsage')"
               >
                 <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
                   class="rounded-[10px] px-2.5 py-1 text-xs font-medium transition-colors"
-                  :class="userTrendMetric === metric ? 'bg-white text-[#0F172A] shadow-sm dark:bg-white/15 dark:text-white' : 'text-[#334155] hover:text-[#0F172A] dark:text-[#E2E8F4] dark:hover:text-white'"
+                  :class="userTrendMetric === metric ? 'v6-nav-active-pill font-semibold' : 'text-[color:var(--v6-ink-2)] hover:text-[color:var(--v6-ink)]'"
                   :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
                   {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
                 </button>

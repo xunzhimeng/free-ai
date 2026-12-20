@@ -3,7 +3,7 @@
     <button
       ref="trigger"
       type="button"
-      class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition-all hover:bg-gray-900/[0.05] hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60 dark:text-dark-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+      class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 transition-all hover:bg-gray-900/[0.05] hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60 dark:text-slate-200 dark:hover:bg-white/[0.08] dark:hover:text-white"
       :aria-label="label"
       :title="label"
       :aria-expanded="open"

@@ -6,24 +6,24 @@
       </h3>
       <div
         v-if="showMetricToggle"
-        class="inline-flex rounded-lg border border-slate-300/80 bg-slate-100 p-0.5 dark:border-dark-600 dark:bg-dark-800"
+        class="inline-flex rounded-xl border border-[color:var(--v6-chip-border)] bg-[color:var(--v6-chip-bg)] p-1"
       >
         <button
           type="button"
-          class="rounded-md px-2.5 py-1 text-xs font-medium transition-all"
+          class="rounded-lg px-2.5 py-1 text-xs font-medium transition-all"
           :class="metric === 'tokens'
-            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 dark:bg-dark-700 dark:text-white dark:ring-white/10'
-            : 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-gray-200'"
+            ? 'v6-nav-active-pill font-semibold'
+            : 'text-[color:var(--v6-ink-2)] hover:text-[color:var(--v6-ink)]'"
           @click="emit('update:metric', 'tokens')"
         >
           {{ t('admin.dashboard.metricTokens') }}
         </button>
         <button
           type="button"
-          class="rounded-md px-2.5 py-1 text-xs font-medium transition-all"
+          class="rounded-lg px-2.5 py-1 text-xs font-medium transition-all"
           :class="metric === 'actual_cost'
-            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 dark:bg-dark-700 dark:text-white dark:ring-white/10'
-            : 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-gray-200'"
+            ? 'v6-nav-active-pill font-semibold'
+            : 'text-[color:var(--v6-ink-2)] hover:text-[color:var(--v6-ink)]'"
           @click="emit('update:metric', 'actual_cost')"
         >
           {{ t('admin.dashboard.metricActualCost') }}
@@ -37,10 +37,10 @@
       <div class="h-36 w-36 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="max-h-48 w-full min-w-0 overflow-auto rounded-lg border border-slate-200 dark:border-dark-700">
+      <div class="max-h-48 w-full min-w-0 overflow-auto rounded-lg border border-[color:var(--v6-line)] bg-white/45 dark:border-white/[0.16] dark:bg-white/[0.03]">
         <table class="w-full text-[11px]">
-          <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm dark:border-dark-700 dark:bg-dark-800/95">
-            <tr class="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
+          <thead class="sticky top-0 z-10 border-b border-[color:var(--v6-tbl-head-line)] bg-[color:var(--v6-sticky-head-bg)] text-[color:var(--v6-tbl-head-ink)]">
+            <tr class="text-[10.5px] font-semibold">
               <th class="whitespace-nowrap px-1.5 py-1.5 text-left">{{ t('admin.dashboard.group') }}</th>
               <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="whitespace-nowrap px-1.5 py-1.5 text-right">{{ t('admin.dashboard.tokens') }}</th>
@@ -52,7 +52,7 @@
           <tbody>
             <template v-for="group in displayGroupStats" :key="group.group_id">
               <tr
-                class="border-t border-slate-200/80 transition-colors first:border-t-0 dark:border-dark-700"
+                class="border-t border-[color:var(--v6-tbl-row-line)] transition-colors first:border-t-0"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-dark-700/40' : ''"
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
@@ -76,10 +76,10 @@
                 <td class="whitespace-nowrap px-1.5 py-1.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                   ${{ formatCost(group.actual_cost) }}
                 </td>
-                <td v-if="showAccountCost" class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-orange-600 dark:text-orange-400">
+                <td v-if="showAccountCost" class="whitespace-nowrap px-1.5 py-1.5 text-right font-medium tabular-nums text-orange-700 dark:text-orange-300">
                   ${{ formatCost(group.account_cost) }}
                 </td>
-                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
                   ${{ formatCost(group.cost) }}
                 </td>
               </tr>
@@ -100,7 +100,7 @@
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-dark-700 dark:text-gray-400"
+      class="flex h-48 items-center justify-center rounded-lg border border-dashed border-[color:var(--v6-line)] text-sm text-slate-600 dark:text-slate-300"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>

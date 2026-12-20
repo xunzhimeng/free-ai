@@ -16,7 +16,7 @@
     </div>
     <div
       v-else
-      class="flex h-56 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-dark-700 dark:text-gray-400"
+      class="flex h-56 items-center justify-center rounded-lg border border-dashed border-[color:var(--v6-line)] text-sm text-slate-600 dark:text-slate-300"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -25,6 +25,7 @@
 
 <script setup lang="ts">
 import { useThemeChartColors } from '@/composables/useThemeChartColors'
+import { useSiteColorMode } from '@/composables/useSiteTheme'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -79,11 +80,13 @@ const props = withDefaults(defineProps<{
 })
 
 const themeColors = useThemeChartColors()
+const { isDark } = useSiteColorMode()
 const chartColors = computed(() => ({
-  text: themeColors.value.text,
-  grid: themeColors.value.grid,
+  text: isDark.value ? themeColors.value.text : '#334155',
+  grid: isDark.value ? themeColors.value.grid : 'rgba(15, 23, 42, 0.10)',
   areaAlpha: themeColors.value.areaAlpha,
-  ...themeColors.value.tokens
+  ...themeColors.value.tokens,
+  cacheHitRate: isDark.value ? '#C084FC' : '#6D28D9'
 }))
 
 const chartData = computed(() => {
@@ -210,6 +213,13 @@ const lineOptions = computed(() => ({
         color: chartColors.value.text,
         font: {
           size: 10
+        },
+        callback(this: any, value: string | number) {
+          const rawLabel = typeof this?.getLabelForValue === 'function'
+            ? this.getLabelForValue(value)
+            : value
+          const label = String(rawLabel ?? '')
+          return /^\d{4}-\d{2}-\d{2}(?:\s|$)/.test(label) ? label.slice(5) : label
         }
       }
     },

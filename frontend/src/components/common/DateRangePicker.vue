@@ -422,7 +422,7 @@ onUnmounted(() => {
 <style scoped>
 .date-picker-trigger {
   @apply flex items-center gap-2;
-  @apply rounded-xl px-3 py-2 text-sm;
+  @apply rounded-xl px-3 py-2.5 text-sm;
   background: var(--v6-ctrl-bg, rgba(255, 255, 255, 0.88));
   border: 1px solid var(--v6-ctrl-border, rgba(15, 23, 42, 0.22));
   color: var(--v6-ink, #0B1220);
@@ -446,6 +446,8 @@ onUnmounted(() => {
 
 .date-picker-icon,
 .date-picker-chevron {
+  display: inline-flex;
+  align-items: center;
   color: var(--v6-ink-3, #475569);
 }
 

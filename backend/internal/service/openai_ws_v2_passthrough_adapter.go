@@ -1786,11 +1786,32 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if eventType != "error" {
 					return nil
 				}
-				if wroteDownstream || !isOpenAIWSRateLimitError(errCodeRaw, errTypeRaw, errMsgRaw) {
+				isProviderUnavailable := isOpenAIWSProviderUnavailableError(errCodeRaw, errTypeRaw, errMsgRaw)
+				if wroteDownstream || (!isOpenAIWSRateLimitError(errCodeRaw, errTypeRaw, errMsgRaw) && !isProviderUnavailable) {
 					return nil
 				}
 				if !OpenAIWSAgentRecoveryCanRetry(ctx) {
 					return nil
+				}
+				if isProviderUnavailable {
+					if requestPreviousResponseID != "" {
+						return nil
+					}
+					logOpenAIWSV2Passthrough(
+						"relay_provider_unavailable_failover account_id=%d err_code=%s err_type=%s err_message=%s",
+						account.ID,
+						truncateOpenAIWSLogValue(errCodeRaw, openAIWSLogValueMaxLen),
+						truncateOpenAIWSLogValue(errTypeRaw, openAIWSLogValueMaxLen),
+						truncateOpenAIWSLogValue(errMsgRaw, openAIWSLogValueMaxLen),
+					)
+					if completedTurns.Load() > 0 {
+						return NewOpenAIWSClientCloseError(
+							coderws.StatusTryAgainLater,
+							"upstream provider unavailable; please reconnect",
+							errors.New("later passthrough turn hit no available provider before output"),
+						)
+					}
+					return s.newOpenAIWSProviderUnavailableFailoverError(account, handshakeHeaders, payload, errMsgRaw)
 				}
 				s.persistOpenAIWSRateLimitSignal(ctx, account, handshakeHeaders, payload, errCodeRaw, errTypeRaw, errMsgRaw, *activePolicyModel.Load())
 				logOpenAIWSV2Passthrough(

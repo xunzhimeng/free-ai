@@ -2522,6 +2522,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 					lease.MarkBroken()
 					return nil, s.newOpenAIWSRateLimitFailoverError(account, lease.HandshakeHeaders(), upstreamMessage, errMsgRaw)
 				}
+				if !sessionBlocked && !wroteDownstream && turnPreviousResponseID == "" && isOpenAIWSProviderUnavailableError(errCodeRaw, errTypeRaw, errMsgRaw) {
+					lease.MarkBroken()
+					return nil, s.newOpenAIWSProviderUnavailableFailoverError(account, lease.HandshakeHeaders(), upstreamMessage, errMsgRaw)
+				}
 				// Upstreams often return a bare previous_response_not_found error event
 				// and keep the socket open without a subsequent response.failed. End the
 				// turn right after relaying the error so slots release and the client can

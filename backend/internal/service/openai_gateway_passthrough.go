@@ -2149,6 +2149,9 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 	if isOpenAIUpstreamAccessStateError(message, payload) {
 		return true
 	}
+	if errCode, errType, errMsg := parseOpenAIWSErrorEventFields(payload); isOpenAIWSProviderUnavailableError(errCode, errType, firstNonEmpty(errMsg, message)) {
+		return true
+	}
 	switch openAIStreamFailedEventSemanticStatus(payload, message) {
 	case http.StatusForbidden:
 		return openAIStream403AccountFailure(payload, message)

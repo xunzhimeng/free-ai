@@ -344,7 +344,7 @@ func openAIWSPayloadTransientStatus(payload []byte) int {
 		errType = strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, "error.type").String()))
 	}
 	switch {
-	case code == "server_is_overloaded", code == "slow_down":
+	case code == "server_is_overloaded", code == "slow_down", code == "no_available_provider":
 		return http.StatusServiceUnavailable
 	case strings.Contains(code, "server_error"),
 		strings.Contains(code, "internal_error"),
@@ -895,6 +895,17 @@ func isOpenAIWSRateLimitError(codeRaw, errTypeRaw, msgRaw string) bool {
 	return false
 }
 
+func isOpenAIWSProviderUnavailableError(codeRaw, _, msgRaw string) bool {
+	code := strings.ToLower(strings.TrimSpace(codeRaw))
+	msg := strings.ToLower(strings.TrimSpace(msgRaw))
+	if code == "no_available_provider" {
+		return true
+	}
+	return strings.Contains(msg, "no eligible account") ||
+		strings.Contains(msg, "found no eligible account") ||
+		strings.Contains(msg, "no eligible codex account")
+}
+
 func (s *OpenAIGatewayService) persistOpenAIWSRateLimitSignal(ctx context.Context, account *Account, headers http.Header, responseBody []byte, codeRaw, errTypeRaw, msgRaw string, canonicalModel ...string) {
 	if s == nil || s.rateLimitService == nil || account == nil || account.Platform != PlatformOpenAI {
 		return
@@ -929,6 +940,18 @@ func (s *OpenAIGatewayService) newOpenAIWSRateLimitFailoverError(account *Accoun
 	return s.newOpenAIAccountFailoverError(
 		account,
 		http.StatusTooManyRequests,
+		headers,
+		responseBody,
+		strings.TrimSpace(message),
+		false,
+		false,
+	)
+}
+
+func (s *OpenAIGatewayService) newOpenAIWSProviderUnavailableFailoverError(account *Account, headers http.Header, responseBody []byte, message string) *UpstreamFailoverError {
+	return s.newOpenAIAccountFailoverError(
+		account,
+		http.StatusServiceUnavailable,
 		headers,
 		responseBody,
 		strings.TrimSpace(message),
@@ -996,7 +1019,7 @@ func openAIWSErrorHTTPStatusFromRaw(codeRaw, errTypeRaw string) int {
 	switch {
 	case code == "encrypted_agent_recovery_owner_unavailable":
 		return http.StatusConflict
-	case code == "session_account_auth_refreshing":
+	case code == "session_account_auth_refreshing", code == "no_available_provider":
 		return http.StatusServiceUnavailable
 	case code == "session_account_auth_failed":
 		return http.StatusBadRequest

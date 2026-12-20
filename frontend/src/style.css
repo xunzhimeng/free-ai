@@ -206,7 +206,7 @@
     --glass-card-blur: var(--v6-card-blur);
   }
 
-  html[data-glass='subtle'] {
+  html:not(.dark)[data-glass='subtle'] {
     --v6-card-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, rgba(250, 251, 255, 0.80) 100%);
     --v6-dock-bg: rgba(255, 255, 255, 0.78);
     --v6-bar-bg: rgba(255, 255, 255, 0.80);
@@ -241,7 +241,7 @@
     --glass-card-blur: var(--v6-card-blur);
   }
 
-  html[data-glass='frosted'] {
+  html:not(.dark)[data-glass='frosted'] {
     --v6-card-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.82) 0%, rgba(250, 251, 255, 0.66) 58%, rgba(252, 253, 255, 0.76) 100%);
     --v6-dock-bg: rgba(255, 255, 255, 0.58);
     --v6-bar-bg: rgba(255, 255, 255, 0.64);
@@ -287,7 +287,7 @@
     --glass-card-blur: var(--v6-card-blur);
   }
 
-  html[data-glass='off'] {
+  html:not(.dark)[data-glass='off'] {
     --v6-card-bg: #F4F6FA;
     --v6-dock-bg: #F2F5FA;
     --v6-bar-bg: #F3F6FB;
@@ -325,8 +325,8 @@
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    html,
-    html[data-glass] {
+    html:not(.dark),
+    html:not(.dark)[data-glass] {
       --v6-card-bg: #F4F6FA;
       --v6-dock-bg: #F2F5FA;
       --v6-bar-bg: #F3F6FB;

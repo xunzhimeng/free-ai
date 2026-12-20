@@ -984,6 +984,14 @@ export default {
       noMatch: '没有符合条件的视频模型',
       empty: '暂无可用视频模型',
       modelCount: '{count} 个模型',
+      sort: {
+        label: '排序',
+        default: '默认排序',
+        priceAsc: '价格从低到高',
+        priceDesc: '价格从高到低',
+        durationDesc: '最长秒数优先',
+        nameAsc: '名称 A → Z'
+      },
       capabilities: {
         text: '文生视频',
         image: '图生视频',

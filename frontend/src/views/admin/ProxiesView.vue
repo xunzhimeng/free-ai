@@ -331,7 +331,7 @@
                 :disabled="testingProxyIds.has(row.id)"
                 :title="t('admin.proxies.testConnection')"
                 :aria-label="t('admin.proxies.testConnection')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-600/20 bg-emerald-500/[0.06] text-emerald-600 transition-colors hover:border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
               >
                 <svg
                   v-if="testingProxyIds.has(row.id)"
@@ -362,7 +362,7 @@
                 :disabled="qualityCheckingProxyIds.has(row.id)"
                 :title="t('admin.proxies.qualityCheck')"
                 :aria-label="t('admin.proxies.qualityCheck')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-sky-600/20 bg-sky-500/[0.06] text-sky-600 transition-colors hover:border-sky-500/50 hover:bg-sky-50 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
               >
                 <svg
                   v-if="qualityCheckingProxyIds.has(row.id)"
@@ -392,7 +392,7 @@
                 @click="handleEdit(row)"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-500/[0.06] text-blue-600 transition-colors hover:border-blue-500/50 hover:bg-blue-50 hover:text-blue-700 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t('common.edit') }}</span>
@@ -402,7 +402,7 @@
                 @click="handleDelete(row)"
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-600/20 bg-rose-500/[0.06] text-rose-600 transition-colors hover:border-rose-500/50 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="trash" size="sm" />
                 <span class="sr-only">{{ t('common.delete') }}</span>

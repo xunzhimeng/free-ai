@@ -446,7 +446,14 @@
             <div class="flex items-center gap-2">
               <div class="group relative">
                 <button
-                  class="font-semibold tabular-nums text-[color:var(--v6-price-col,#312E81)] underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors hover:opacity-80 dark:decoration-white/25"
+                  :class="[
+                    'font-semibold tabular-nums underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors hover:opacity-80 dark:decoration-white/25',
+                    value > 0
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : value < 0
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-slate-400 dark:text-slate-500'
+                  ]"
                   @click="handleBalanceHistory(row)"
                 >
                   ${{ value.toFixed(2) }}
@@ -459,7 +466,7 @@
               </div>
               <button
                 @click.stop="handleDeposit(row)"
-                class="rounded px-2 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+                class="rounded px-2 py-0.5 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-sky-300 dark:hover:bg-sky-500/15"
                 :title="t('admin.users.deposit')"
               >
                 {{ t('admin.users.deposit') }}
@@ -653,7 +660,7 @@
                 @click="handleEdit(row)"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-500/[0.06] text-blue-600 transition-colors hover:border-blue-500/50 hover:bg-blue-50 hover:text-blue-700 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t('common.edit') }}</span>
@@ -667,10 +674,10 @@
                 :title="row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')"
                 :aria-label="row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')"
                 :class="[
-                  'inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100',
+                  'inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors',
                   row.status === 'active'
-                    ? 'hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
-                    : 'hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
+                    ? 'border-amber-600/20 bg-amber-500/[0.06] text-amber-600 hover:border-amber-500/50 hover:bg-amber-50 hover:text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
+                    : 'border-emerald-600/20 bg-emerald-500/[0.06] text-emerald-600 hover:border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200'
                 ]"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
@@ -684,8 +691,8 @@
                 @click="openActionMenu(row, $event)"
                 :title="t('common.more')"
                 :aria-label="t('common.more')"
-                class="action-menu-trigger inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
-                :class="{ 'border-primary-500/50 bg-white text-slate-950 dark:border-white/40 dark:bg-white/15 dark:text-white': activeMenuId === row.id }"
+                class="action-menu-trigger inline-flex h-7 w-7 items-center justify-center rounded-lg border border-indigo-600/20 bg-indigo-500/[0.06] text-indigo-600 transition-colors hover:border-indigo-500/50 hover:bg-indigo-50 hover:text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
+                :class="{ 'border-indigo-500/50 bg-indigo-50 text-indigo-700 dark:border-indigo-400/50 dark:bg-indigo-500/25 dark:text-indigo-200': activeMenuId === row.id }"
               >
                 <Icon name="more" size="sm" />
                 <span class="sr-only">{{ t('common.more') }}</span>

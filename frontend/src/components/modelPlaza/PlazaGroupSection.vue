@@ -39,7 +39,7 @@
             >
               {{ t('modelPlaza.badges.subscription') }}
             </span>
-            <span class="rounded-lg bg-slate-900/[0.06] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[color:var(--v6-ink-2,#263247)] dark:bg-white/[0.10] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">
+            <span class="rounded-lg bg-indigo-500/[0.09] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200">
               {{ group.models.length }}
             </span>
             <span

@@ -980,6 +980,14 @@ export default {
       noMatch: 'No video models match your filters',
       empty: 'No video models available',
       modelCount: '{count} models',
+      sort: {
+        label: 'Sort',
+        default: 'Default',
+        priceAsc: 'Price: Low to High',
+        priceDesc: 'Price: High to Low',
+        durationDesc: 'Longest Duration',
+        nameAsc: 'Name A–Z'
+      },
       capabilities: {
         text: 'Text to Video',
         image: 'Image to Video',

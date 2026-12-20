@@ -1,8 +1,12 @@
 <template>
   <div class="group/usage relative text-sm">
     <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-gray-500 dark:text-gray-400">{{ t('admin.users.today') }}:</span>
-      <span class="font-medium text-gray-900 dark:text-white">${{ today.toFixed(4) }}</span>
+      <span class="text-slate-500 dark:text-slate-400">{{ t('admin.users.today') }}:</span>
+      <span
+        :class="today > 0
+          ? 'font-semibold tabular-nums text-blue-600 dark:text-sky-300'
+          : 'font-normal tabular-nums text-slate-400 dark:text-slate-500'"
+      >${{ today.toFixed(4) }}</span>
       <button
         v-if="hasBreakdown"
         type="button"
@@ -17,8 +21,12 @@
       </button>
     </div>
     <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
-      <span class="text-gray-500 dark:text-gray-400">{{ t('admin.users.total') }}:</span>
-      <span class="font-medium text-gray-900 dark:text-white">${{ total.toFixed(4) }}</span>
+      <span class="text-slate-500 dark:text-slate-400">{{ t('admin.users.total') }}:</span>
+      <span
+        :class="total > 0
+          ? 'font-semibold tabular-nums text-emerald-700 dark:text-emerald-300'
+          : 'font-normal tabular-nums text-slate-400 dark:text-slate-500'"
+      >${{ total.toFixed(4) }}</span>
     </div>
 
     <div

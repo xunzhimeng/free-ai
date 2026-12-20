@@ -279,7 +279,7 @@
           </template>
 
           <template #cell-rate_multiplier="{ value }">
-            <span class="text-sm text-gray-700 dark:text-gray-300"
+            <span class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200"
               >{{ value }}x</span
             >
           </template>
@@ -333,7 +333,13 @@
                 <span class="text-slate-500 dark:text-slate-300">{{
                   t("admin.groups.usageToday")
                 }}</span>
-                <span class="ml-0.5 font-medium text-gray-800 dark:text-gray-200"
+                <span
+                  :class="[
+                    'ml-0.5',
+                    (usageMap.get(row.id)?.today_cost ?? 0) > 0
+                      ? 'font-semibold text-blue-600 dark:text-sky-300'
+                      : 'font-normal text-slate-400 dark:text-slate-500'
+                  ]"
                   >${{
                     formatCost(usageMap.get(row.id)?.today_cost ?? 0)
                   }}</span
@@ -344,7 +350,13 @@
                 <span class="text-slate-500 dark:text-slate-300">{{
                   t("admin.groups.usageYesterday")
                 }}</span>
-                <span class="ml-0.5 font-medium text-gray-600 dark:text-gray-300"
+                <span
+                  :class="[
+                    'ml-0.5',
+                    (usageMap.get(row.id)?.yesterday_cost ?? 0) > 0
+                      ? 'font-medium text-indigo-600 dark:text-indigo-300'
+                      : 'font-normal text-slate-400 dark:text-slate-500'
+                  ]"
                   >${{
                     formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)
                   }}</span
@@ -355,7 +367,13 @@
                 <span class="text-slate-500 dark:text-slate-300">{{
                   t("admin.groups.usageTotal")
                 }}</span>
-                <span class="ml-0.5 font-medium text-gray-600 dark:text-gray-300"
+                <span
+                  :class="[
+                    'ml-0.5',
+                    (usageMap.get(row.id)?.total_cost ?? 0) > 0
+                      ? 'font-semibold text-emerald-700 dark:text-emerald-300'
+                      : 'font-normal text-slate-400 dark:text-slate-500'
+                  ]"
                   >${{
                     formatCost(usageMap.get(row.id)?.total_cost ?? 0)
                   }}</span
@@ -385,7 +403,7 @@
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
                 @click="handleEdit(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-500/[0.06] text-blue-600 transition-colors hover:border-blue-500/50 hover:bg-blue-50 hover:text-blue-700 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:hover:text-sky-200"
               >
                 <Icon name="edit" size="sm" />
                 <span class="sr-only">{{ t("common.edit") }}</span>
@@ -406,7 +424,7 @@
                 "
                 :disabled="duplicatingGroupIds.has(row.id)"
                 @click="handleDuplicate(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-primary-500/50 hover:bg-white hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-white/40 dark:hover:bg-white/15 dark:hover:text-white"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-indigo-600/20 bg-indigo-500/[0.06] text-indigo-600 transition-colors hover:border-indigo-500/50 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-400/25 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-200"
               >
                 <Icon name="copy" size="sm" />
                 <span class="sr-only">
@@ -424,7 +442,7 @@
                 :title="t('admin.groups.compositeRoutes.action')"
                 :aria-label="t('admin.groups.compositeRoutes.action')"
                 @click="handleCompositeRoutes(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-cyan-400 hover:bg-cyan-50 hover:text-cyan-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-cyan-600/20 bg-cyan-500/[0.06] text-cyan-700 transition-colors hover:border-cyan-500/50 hover:bg-cyan-50 hover:text-cyan-800 dark:border-cyan-400/25 dark:bg-cyan-500/10 dark:text-cyan-300 dark:hover:border-cyan-400/50 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-200"
               >
                 <Icon name="swap" size="sm" />
                 <span class="sr-only">{{
@@ -438,7 +456,7 @@
                 :title="t('admin.groups.rateMultipliers')"
                 :aria-label="t('admin.groups.rateMultipliers')"
                 @click="handleRateMultipliers(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-purple-400 hover:bg-purple-50 hover:text-purple-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-purple-400/50 dark:hover:bg-purple-500/20 dark:hover:text-purple-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-600/20 bg-amber-500/[0.06] text-amber-600 transition-colors hover:border-amber-500/50 hover:bg-amber-50 hover:text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200"
               >
                 <Icon name="dollar" size="sm" />
                 <span class="sr-only">{{
@@ -452,7 +470,7 @@
                 :title="t('admin.groups.rpmOverrides')"
                 :aria-label="t('admin.groups.rpmOverrides')"
                 @click="handleRPMOverrides(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/20 dark:hover:text-amber-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-600/20 bg-emerald-500/[0.06] text-emerald-600 transition-colors hover:border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200"
               >
                 <Icon name="bolt" size="sm" />
                 <span class="sr-only">{{
@@ -466,7 +484,7 @@
                 :title="t('admin.groups.userDeniedModels')"
                 :aria-label="t('admin.groups.userDeniedModels')"
                 @click="handleUserDeniedModels(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-600/20 bg-rose-500/[0.06] text-rose-600 transition-colors hover:border-rose-500/50 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="ban" size="sm" />
                 <span class="sr-only">{{
@@ -478,7 +496,7 @@
                 :title="t('common.delete')"
                 :aria-label="t('common.delete')"
                 @click="handleDelete(row)"
-                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-900/[0.18] bg-white/85 text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 dark:border-white/20 dark:bg-[#0D1322]/90 dark:text-slate-100 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-600/20 bg-rose-500/[0.06] text-rose-600 transition-colors hover:border-rose-500/50 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 <Icon name="trash" size="sm" />
                 <span class="sr-only">{{ t("common.delete") }}</span>

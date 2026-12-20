@@ -66,7 +66,7 @@
           <td class="border-r border-slate-900/[0.14] py-2.5 pl-5 pr-4 align-middle dark:border-white/[0.14]">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="inline-flex min-w-0 items-center gap-1">
-                <span data-model-name class="min-w-0 break-words font-medium text-gray-900 dark:text-white">{{ m.name }}</span>
+                <span data-model-name class="min-w-0 break-words font-semibold text-teal-800 dark:text-teal-300">{{ m.name }}</span>
                 <button
                   type="button"
                   class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-gray-900/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-white/10"
@@ -146,7 +146,7 @@
 
           <!-- token 计费:输入 / 输出 / 缓存(写/读),有阶梯时每档一行;档位标签只放输入列,其余列按行对齐 -->
           <template v-if="billingMode(m) === BILLING_MODE_TOKEN">
-            <td class="px-3 py-2.5 align-middle font-semibold tabular-nums text-[color:var(--v6-price-col,#312E81)] dark:text-[color:var(--v6-price-col,#C7D2FE)]">
+            <td class="px-3 py-2.5 align-middle font-semibold tabular-nums text-blue-700 dark:text-sky-300">
               <template v-if="tokenIntervals(m).length">
                 <div
                   v-for="(iv, idx) in tokenIntervals(m)"
@@ -159,7 +159,7 @@
               </template>
               <template v-else>{{ paidPerMillion(m.pricing?.input_price, period) }}</template>
             </td>
-            <td class="px-3 py-2.5 align-middle font-semibold tabular-nums text-[color:var(--v6-price-col,#312E81)] dark:text-[color:var(--v6-price-col,#C7D2FE)]">
+            <td class="px-3 py-2.5 align-middle font-semibold tabular-nums text-violet-700 dark:text-violet-300">
               <template v-if="tokenIntervals(m).length">
                 <div
                   v-for="(iv, idx) in tokenIntervals(m)"
@@ -177,42 +177,33 @@
                 <div
                   v-for="(iv, idx) in tokenIntervals(m)"
                   :key="idx"
-                  class="whitespace-nowrap text-xs font-medium leading-5 tabular-nums text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
+                  class="whitespace-nowrap text-xs font-medium leading-5 tabular-nums"
                   :title="tierHint(m)"
                 >
                   <template v-if="iv.cache_write_price != null || iv.cache_write_1h_price != null || iv.cache_write_12h_price != null || iv.cache_read_price != null">
-                    <span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
-                    {{ paidPerMillion(iv.cache_write_price, period) }}
-                    <span v-if="iv.cache_write_1h_price != null" class="whitespace-nowrap"
-                      ><span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"> (1h </span>{{ paidPerMillion(iv.cache_write_1h_price, period)
-                      }}<span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">)</span></span
-                    ><span v-if="iv.cache_write_12h_price != null" class="whitespace-nowrap"
-                      ><span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"> (12h </span>{{ paidPerMillion(iv.cache_write_12h_price, period)
-                      }}<span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">)</span></span
-                    >
-                    <span class="ml-1 font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ t('modelPlaza.table.cacheReadShort') }}</span>
-                    {{ paidPerMillion(iv.cache_read_price, period) }}
+                    <span class="text-amber-700 dark:text-amber-300"><span class="font-normal opacity-85">{{ t('modelPlaza.table.cacheWriteShort') }}</span> {{ paidPerMillion(iv.cache_write_price, period) }}<span v-if="iv.cache_write_1h_price != null" class="whitespace-nowrap"><span class="font-normal opacity-85"> (1h </span>{{ paidPerMillion(iv.cache_write_1h_price, period) }}<span class="font-normal opacity-85">)</span></span><span v-if="iv.cache_write_12h_price != null" class="whitespace-nowrap"><span class="font-normal opacity-85"> (12h </span>{{ paidPerMillion(iv.cache_write_12h_price, period) }}<span class="font-normal opacity-85">)</span></span></span>
+                    <span class="ml-1.5 text-emerald-700 dark:text-emerald-300"><span class="font-normal opacity-85">{{ t('modelPlaza.table.cacheReadShort') }}</span> {{ paidPerMillion(iv.cache_read_price, period) }}</span>
                   </template>
                   <span v-else class="text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">-</span>
                 </div>
               </template>
               <div
                 v-else-if="hasCachePricing(m)"
-                class="space-y-0.5 text-xs font-medium tabular-nums text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
+                class="space-y-0.5 text-xs font-medium tabular-nums"
               >
-                <div class="whitespace-nowrap">
-                  <span class="mr-1 font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
+                <div class="whitespace-nowrap text-amber-700 dark:text-amber-300">
+                  <span class="mr-1 font-normal opacity-85">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
                   {{ paidPerMillion(m.pricing?.cache_write_price, period)
                   }}<span v-if="m.pricing?.cache_write_1h_price != null" class="whitespace-nowrap"
-                    ><span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"> (1h </span>{{ paidPerMillion(m.pricing.cache_write_1h_price, period)
-                    }}<span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">)</span></span
+                    ><span class="font-normal opacity-85"> (1h </span>{{ paidPerMillion(m.pricing.cache_write_1h_price, period)
+                    }}<span class="font-normal opacity-85">)</span></span
                   ><span v-if="m.pricing?.cache_write_12h_price != null" class="whitespace-nowrap"
-                    ><span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]"> (12h </span>{{ paidPerMillion(m.pricing.cache_write_12h_price, period)
-                    }}<span class="font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">)</span></span
+                    ><span class="font-normal opacity-85"> (12h </span>{{ paidPerMillion(m.pricing.cache_write_12h_price, period)
+                    }}<span class="font-normal opacity-85">)</span></span
                   >
                 </div>
-                <div class="whitespace-nowrap">
-                  <span class="mr-1 font-normal text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ t('modelPlaza.table.cacheReadShort') }}</span>
+                <div class="whitespace-nowrap text-emerald-700 dark:text-emerald-300">
+                  <span class="mr-1 font-normal opacity-85">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                   {{ paidPerMillion(m.pricing?.cache_read_price, period) }}
                 </div>
               </div>
@@ -329,20 +320,20 @@
           >
             <span
               v-if="period"
-              class="font-semibold text-[color:var(--v6-brand,#3730A3)] dark:text-[color:var(--v6-price-col,#C7D2FE)]"
+              class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200"
               :title="t('modelPlaza.table.timePricingRateHint', { rate: effectiveRate, multiplier: period.multiplier })"
               >{{ periodRate(period) }}x</span
             >
             <span
               v-else-if="usesIndependentMediaRate(m)"
-              class="font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]"
+              class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200"
               >{{ requestRate(m) }}x</span
             >
             <template v-else-if="hasCustomRate">
               <span class="mr-1 text-[color:var(--v6-ink-3,#475569)] line-through opacity-90 dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ rateMultiplier }}x</span>
-              <span class="font-semibold text-[color:var(--v6-brand,#3730A3)] dark:text-[color:var(--v6-price-col,#C7D2FE)]">{{ effectiveRate }}x</span>
+              <span class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200">{{ effectiveRate }}x</span>
             </template>
-            <span v-else class="font-semibold text-[color:var(--v6-ink-2,#263247)] dark:text-[color:var(--v6-ink-2,#E6EDF7)]">{{ effectiveRate }}x</span>
+            <span v-else class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200">{{ effectiveRate }}x</span>
           </td>
         </tr>
       </tbody>

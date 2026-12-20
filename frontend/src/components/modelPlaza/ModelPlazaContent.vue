@@ -70,7 +70,14 @@
               @click="activeModality = tab.id"
             >
               <span>{{ tab.label }}</span>
-              <span class="rounded-full bg-black/[0.06] px-1.5 text-[10px] tabular-nums opacity-85 dark:bg-white/[0.12]">
+              <span
+                class="rounded-full px-1.5 text-[10px] font-semibold tabular-nums"
+                :class="tab.id === 'llm'
+                  ? 'bg-blue-500/10 text-blue-700 dark:bg-sky-400/15 dark:text-sky-200'
+                  : tab.id === 'video'
+                    ? 'bg-violet-500/10 text-violet-700 dark:bg-violet-400/15 dark:text-violet-200'
+                    : 'bg-black/[0.06] opacity-85 dark:bg-white/[0.12]'"
+              >
                 {{ tab.count }}
               </span>
             </button>
@@ -80,7 +87,7 @@
             class="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[color:var(--v6-ink,#0B1220)] dark:text-white"
           >
             <span>{{ t('modelPlaza.modalities.llm') }}</span>
-            <span class="rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[color:var(--v6-ink-3,#475569)] dark:bg-white/[0.10] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
+            <span class="rounded-full bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blue-700 dark:bg-sky-400/15 dark:text-sky-200">
               {{ llmModelsCount }}
             </span>
           </div>

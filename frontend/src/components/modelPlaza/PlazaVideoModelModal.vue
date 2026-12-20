@@ -31,7 +31,7 @@
         >
           {{ t('modelPlaza.videoModal.maxPromptSpec', { count: model.prompt_max_length }) }}
         </span>
-        <code class="rounded-lg border border-[rgba(15,23,42,0.16)] bg-[rgba(238,242,252,0.82)] px-2 py-0.5 font-mono text-[11px] text-[#0F172A] dark:border-sky-300/30 dark:bg-sky-400/[0.14] dark:text-[#E0F2FE]">
+        <code class="rounded-lg border border-[rgba(13,148,136,0.24)] bg-[rgba(13,148,136,0.09)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#0F766E] dark:border-[rgba(45,212,191,0.30)] dark:bg-[rgba(20,184,166,0.14)] dark:text-[#5EEAD4]">
           {{ model.id }}
         </code>
         <button

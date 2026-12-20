@@ -63,28 +63,28 @@
             <div v-if="row.model_mapping_chain && row.model_mapping_chain.includes('→')" class="space-y-0">
               <div v-for="(step, i) in row.model_mapping_chain.split('→')" :key="i"
                    class="break-all"
-                   :class="i === 0 ? 'font-medium text-gray-900 dark:text-white' : 'text-[11px] text-gray-500 dark:text-gray-400'"
+                   :class="i === 0 ? 'font-medium text-teal-700 dark:text-teal-300' : 'text-[11px] text-slate-500 dark:text-slate-400'"
                    :style="i > 0 ? `padding-left: ${i * 0.5}rem` : ''">
                 <span v-if="i > 0" class="mr-0.5">↳</span>{{ step }}
               </div>
             </div>
             <div v-else-if="row.upstream_model && row.upstream_model !== row.model" class="space-y-0">
-              <div class="break-all font-medium text-gray-900 dark:text-white">
+              <div class="break-all font-medium text-teal-700 dark:text-teal-300">
                 {{ row.model }}
               </div>
-              <div class="break-all text-[11px] text-gray-500 dark:text-gray-400">
+              <div class="break-all text-[11px] text-slate-500 dark:text-slate-400">
                 <span class="mr-0.5">↳</span>{{ row.upstream_model }}
               </div>
             </div>
             <div v-else-if="row.response_model && row.response_model !== row.model && !userVisibleResponseModel(row)" class="space-y-0">
-              <div class="break-all font-medium text-gray-900 dark:text-white">
+              <div class="break-all font-medium text-teal-700 dark:text-teal-300">
                 {{ row.model }}
               </div>
-              <div class="break-all text-[11px] text-gray-500 dark:text-gray-400" :title="t('usage.responseModel')">
+              <div class="break-all text-[11px] text-slate-500 dark:text-slate-400" :title="t('usage.responseModel')">
                 <span class="mr-0.5">↳</span>{{ row.response_model }}
               </div>
             </div>
-            <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
+            <span v-else class="font-medium text-teal-700 dark:text-teal-300">{{ row.model }}</span>
             <div
               v-if="userVisibleResponseModel(row)"
               class="break-all text-[11px] leading-tight text-gray-500 dark:text-gray-400"
@@ -184,18 +184,18 @@
             <div class="space-y-0.5 text-xs leading-tight">
               <div class="flex items-center gap-2">
                 <div class="inline-flex items-center gap-0.5">
-                  <Icon name="arrowDown" size="xs" class="h-3 w-3 text-emerald-500" />
-                  <span class="font-medium text-gray-900 dark:text-white">{{ row.input_tokens?.toLocaleString() || 0 }}</span>
+                  <Icon name="arrowDown" size="xs" class="h-3 w-3 text-blue-500" />
+                  <span class="font-medium tabular-nums text-blue-700 dark:text-sky-300">{{ row.input_tokens?.toLocaleString() || 0 }}</span>
                 </div>
                 <div class="inline-flex items-center gap-0.5">
                   <Icon name="arrowUp" size="xs" class="h-3 w-3 text-violet-500" />
-                  <span class="font-medium text-gray-900 dark:text-white">{{ row.output_tokens?.toLocaleString() || 0 }}</span>
+                  <span class="font-medium tabular-nums text-violet-700 dark:text-violet-300">{{ row.output_tokens?.toLocaleString() || 0 }}</span>
                 </div>
               </div>
               <div v-if="row.cache_read_tokens > 0 || row.cache_creation_tokens > 0 || hasImageInputTokens(row) || hasImageOutputTokens(row)" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-tight">
                 <div v-if="row.cache_read_tokens > 0" class="inline-flex items-center gap-0.5">
-                  <svg class="h-3 w-3 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
-                  <span class="font-medium text-sky-600 dark:text-sky-400">{{ formatCacheTokens(row.cache_read_tokens) }}</span>
+                  <svg class="h-3 w-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+                  <span class="font-medium tabular-nums text-emerald-700 dark:text-emerald-300">{{ formatCacheTokens(row.cache_read_tokens) }}</span>
                 </div>
                 <div v-if="row.cache_creation_tokens > 0" class="inline-flex items-center gap-0.5">
                   <svg class="h-3 w-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
@@ -232,7 +232,11 @@
             @mouseleave="!isMobile && scheduleHide(hideTooltip)"
             @click="showTooltip($event, row)">
             <span class="flex items-center gap-1">
-              <span class="font-medium text-green-600 dark:text-green-400">${{ row.actual_cost?.toFixed(6) || '0.000000' }}</span>
+              <span
+                :class="(row.actual_cost ?? 0) > 0
+                  ? 'font-semibold tabular-nums text-emerald-700 dark:text-emerald-300'
+                  : 'font-normal tabular-nums text-slate-400 dark:text-slate-500'"
+              >${{ row.actual_cost?.toFixed(6) || '0.000000' }}</span>
               <span
                 v-if="showLongContextBadge && row.long_context_billing_applied"
                 data-testid="long-context-billing-marker"

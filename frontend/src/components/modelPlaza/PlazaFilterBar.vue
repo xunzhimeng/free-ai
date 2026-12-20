@@ -1,58 +1,34 @@
 <template>
   <div class="v6-plaza-filter flex shrink-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
-    <select
-      :value="platform"
+    <Select
+      :model-value="platform"
+      :options="platformOptions"
       :aria-label="t('modelPlaza.filters.platformLabel')"
+      :searchable="false"
       data-testid="plaza-filter-platform"
-      class="v6-select h-9 w-auto min-w-[6.75rem] max-w-[9.5rem]"
-      @change="$emit('update:platform', ($event.target as HTMLSelectElement).value)"
-    >
-      <option value="all">{{ t('modelPlaza.controls.allPlatforms') }}</option>
-      <option
-        v-for="p in platforms"
-        :key="`platform-${p}`"
-        :value="p"
-        :disabled="!platformEnabled(p)"
-      >
-        {{ p }}
-      </option>
-    </select>
+      class="v6-filter-select w-[7.75rem] shrink-0"
+      @update:model-value="onPlatformChange"
+    />
 
-    <select
-      :value="groupId === 'all' ? 'all' : String(groupId)"
+    <Select
+      :model-value="groupId === 'all' ? 'all' : String(groupId)"
+      :options="groupOptions"
       :aria-label="t('modelPlaza.filters.groupLabel')"
+      :searchable="groups.length > 5"
       data-testid="plaza-filter-group"
-      class="v6-select h-9 w-auto min-w-[6.75rem] max-w-[11rem]"
-      @change="onGroupChange(($event.target as HTMLSelectElement).value)"
-    >
-      <option value="all">{{ t('modelPlaza.controls.allGroups') }}</option>
-      <option
-        v-for="g in groups"
-        :key="`group-${g.id}`"
-        :value="String(g.id)"
-        :disabled="!groupEnabled(g)"
-      >
-        {{ g.name }}
-      </option>
-    </select>
+      class="v6-filter-select w-[8.75rem] shrink-0"
+      @update:model-value="onGroupChange"
+    />
 
-    <select
-      :value="rate === 'all' ? 'all' : String(rate)"
+    <Select
+      :model-value="rate === 'all' ? 'all' : String(rate)"
+      :options="rateOptions"
       :aria-label="t('modelPlaza.filters.rateLabel')"
+      :searchable="false"
       data-testid="plaza-filter-rate"
-      class="v6-select h-9 w-auto min-w-[6rem] max-w-[7.5rem] tabular-nums"
-      @change="onRateChange(($event.target as HTMLSelectElement).value)"
-    >
-      <option value="all">{{ t('modelPlaza.controls.allRates') }}</option>
-      <option
-        v-for="r in rates"
-        :key="`rate-${r}`"
-        :value="String(r)"
-        :disabled="!rateEnabled(r)"
-      >
-        {{ r }}x
-      </option>
-    </select>
+      class="v6-filter-select w-[6.75rem] shrink-0 tabular-nums"
+      @update:model-value="onRateChange"
+    />
 
     <button
       v-if="hasActiveFilter"
@@ -71,6 +47,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import Select, { type SelectOption } from '@/components/common/Select.vue'
 
 const props = defineProps<{
   platforms: string[]
@@ -95,12 +72,43 @@ const hasActiveFilter = computed(
   () => props.platform !== 'all' || props.groupId !== 'all' || props.rate !== 'all' || props.search.trim() !== ''
 )
 
-function onGroupChange(val: string) {
-  emit('update:groupId', val === 'all' ? 'all' : Number(val))
+const platformOptions = computed<SelectOption[]>(() => [
+  { value: 'all', label: t('modelPlaza.controls.allPlatforms') },
+  ...props.platforms.map((p) => ({
+    value: p,
+    label: p,
+    disabled: !platformEnabled(p)
+  }))
+])
+
+const groupOptions = computed<SelectOption[]>(() => [
+  { value: 'all', label: t('modelPlaza.controls.allGroups') },
+  ...props.groups.map((g) => ({
+    value: String(g.id),
+    label: g.name,
+    disabled: !groupEnabled(g)
+  }))
+])
+
+const rateOptions = computed<SelectOption[]>(() => [
+  { value: 'all', label: t('modelPlaza.controls.allRates') },
+  ...props.rates.map((r) => ({
+    value: String(r),
+    label: `${r}x`,
+    disabled: !rateEnabled(r)
+  }))
+])
+
+function onPlatformChange(val: string | number | null) {
+  emit('update:platform', val == null ? 'all' : String(val))
 }
 
-function onRateChange(val: string) {
-  emit('update:rate', val === 'all' ? 'all' : Number(val))
+function onGroupChange(val: string | number | null) {
+  emit('update:groupId', val == null || val === 'all' ? 'all' : Number(val))
+}
+
+function onRateChange(val: string | number | null) {
+  emit('update:rate', val == null || val === 'all' ? 'all' : Number(val))
 }
 
 function resetFilters() {
@@ -137,59 +145,12 @@ function rateEnabled(r: number): boolean {
 </script>
 
 <style scoped>
-.v6-select {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
+.v6-filter-select :deep(.select-trigger) {
+  height: 2.25rem;
+  min-height: 2.25rem;
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.22);
-  background-color: rgba(255, 255, 255, 0.88);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-  background-repeat: no-repeat !important;
-  background-position: right 0.625rem center !important;
-  background-size: 0.875rem !important;
-  padding: 0.25rem 2rem 0.25rem 0.75rem;
+  padding: 0.25rem 0.625rem 0.25rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--v6-ink, #0b1220);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
-  outline: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
-}
-
-.v6-select:hover {
-  background-color: #ffffff;
-  border-color: rgb(var(--c-primary-500, 59 130 246) / 0.55);
-}
-
-.v6-select:focus {
-  background-color: #ffffff;
-  border-color: rgb(var(--c-primary-600, 37 99 235));
-  box-shadow: 0 0 0 3px rgb(var(--c-primary-500, 59 130 246) / 0.18);
-}
-
-.v6-select option {
-  background-color: #fafbfd;
-  color: #0b0e17;
-}
-</style>
-
-<style>
-.dark .v6-plaza-filter .v6-select {
-  border-color: rgba(255, 255, 255, 0.20);
-  background-color: rgba(8, 13, 24, 0.84);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23CBD5E1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-
-.dark .v6-plaza-filter .v6-select:hover {
-  background-color: rgba(15, 22, 36, 0.94);
-  border-color: rgba(255, 255, 255, 0.36);
-}
-
-.dark .v6-plaza-filter .v6-select option {
-  background-color: #0f1626;
-  color: #f8fafc;
 }
 </style>

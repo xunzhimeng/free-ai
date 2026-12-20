@@ -849,7 +849,8 @@ const TONE_CLASSES: Record<ColorTone, { rest: string; active: string; text: stri
 function familyTone(family: string): ColorTone {
   const f = family.toLowerCase()
   if (f.includes('happywan') || f.includes('happy')) return 'violet'
-  if (/(seedance|dance).*(2\.5|2\.6)/.test(f) && !f.includes('flash')) return 'rose'
+  if (/(seedance|dance).*flash/.test(f)) return 'emerald'
+  if (/(seedance|dance).*(2\.5|2\.6)/.test(f)) return 'rose'
   if (f.includes('seedance') || f.includes('dance')) return 'fuchsia'
   if (f.includes('minimax') || f.includes('hailuo')) return 'amber'
   if (f.includes('wan')) return 'sky'

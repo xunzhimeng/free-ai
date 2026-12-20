@@ -262,6 +262,22 @@ func admitOpenAIWSTurn(
 	apiKeyID int64,
 	keyLimit int,
 ) (func(), bool, error) {
+	return admitOpenAIWSTurnWithWait(h, ctx, c, userID, maxConcurrency, apiKeyID, keyLimit, openAIWSUserSlotWait)
+}
+
+func admitOpenAIWSTurnWithWait(
+	h *ConcurrencyHelper,
+	ctx context.Context,
+	c *gin.Context,
+	userID int64,
+	maxConcurrency int,
+	apiKeyID int64,
+	keyLimit int,
+	userSlotWait time.Duration,
+) (func(), bool, error) {
+	if userSlotWait <= 0 {
+		userSlotWait = openAIWSUserSlotWait
+	}
 	var userRelease func()
 	reservation, err := service.WaitOpenAIWSKeyAdmission(ctx, c, func(waitCtx context.Context) (*service.APIKeySlotReservation, error) {
 		reservation, err := h.ReserveWSAPIKeySlotWithWait(waitCtx, apiKeyID, keyLimit)
@@ -270,7 +286,7 @@ func admitOpenAIWSTurn(
 		}
 		// Keep the sole WS reader responsive during both key and user waits.
 		// The key is already reserved, so user waiting must not acquire it again.
-		userRelease, err = h.AcquireUserSlotForAPIKeyWithWait(waitCtx, userID, maxConcurrency, 0, openAIWSUserSlotWait)
+		userRelease, err = h.AcquireUserSlotForAPIKeyWithWait(waitCtx, userID, maxConcurrency, 0, userSlotWait)
 		if err != nil {
 			if reservation != nil {
 				reservation.Release()
@@ -379,7 +395,7 @@ func (h *OpenAIGatewayHandler) admitOpenAIWSTurnForPricing(
 	reqLog *zap.Logger,
 	turnPricing *openAIWSTurnPricing,
 ) (func(), func(), error) {
-	userRelease, userAcquired, err := admitOpenAIWSTurn(h.concurrencyHelper, ctx, c, userID, userConcurrency, apiKey.ID, apiKey.ConcurrencyLimit)
+	userRelease, userAcquired, err := admitOpenAIWSTurnWithWait(h.concurrencyHelper, ctx, c, userID, userConcurrency, apiKey.ID, apiKey.ConcurrencyLimit, resolveOpenAIWSUserSlotWait(h.cfg))
 	if err != nil {
 		return nil, nil, mapOpenAIWSTurnAdmissionError(err)
 	}
@@ -3847,7 +3863,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 
 	// 首轮准入携带本轮的不可变权限快照；failover 重入复用同一 ctx 链条。
 	ctx = service.WithAPIKeyQueueRequestPermissions(ctx, firstTurnQueuePermissions)
-	userReleaseFunc, userAcquired, err := admitOpenAIWSTurn(h.concurrencyHelper, ctx, c, subject.UserID, subject.Concurrency, apiKey.ID, apiKey.ConcurrencyLimit)
+	userReleaseFunc, userAcquired, err := admitOpenAIWSTurnWithWait(h.concurrencyHelper, ctx, c, subject.UserID, subject.Concurrency, apiKey.ID, apiKey.ConcurrencyLimit, resolveOpenAIWSUserSlotWait(h.cfg))
 	if err != nil {
 		closeOpenAIWSAdmissionError(wsConn, reqLog, "openai.websocket_user_slot_acquire_failed", err)
 		return
@@ -3863,7 +3879,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		if currentUserRelease != nil {
 			return true
 		}
-		userReleaseFunc, userAcquired, err := admitOpenAIWSTurn(h.concurrencyHelper, ctx, c, subject.UserID, subject.Concurrency, apiKey.ID, apiKey.ConcurrencyLimit)
+		userReleaseFunc, userAcquired, err := admitOpenAIWSTurnWithWait(h.concurrencyHelper, ctx, c, subject.UserID, subject.Concurrency, apiKey.ID, apiKey.ConcurrencyLimit, resolveOpenAIWSUserSlotWait(h.cfg))
 		if err != nil {
 			closeOpenAIWSAdmissionError(wsConn, reqLog, "openai.websocket_user_slot_reacquire_failed", err)
 			return false

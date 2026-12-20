@@ -796,6 +796,13 @@ func TestLoadDefaultOpenAIWSConfig(t *testing.T) {
 			DefaultOpenAIWSClientFirstMessageTimeoutSeconds,
 		)
 	}
+	if cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds != DefaultOpenAIWSUserSlotWaitTimeoutSeconds {
+		t.Fatalf(
+			"Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds = %d, want %d",
+			cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds,
+			DefaultOpenAIWSUserSlotWaitTimeoutSeconds,
+		)
+	}
 	if cfg.Gateway.OpenAIWS.IngressInterTurnIdleTimeoutSeconds != 300 {
 		t.Fatalf("Gateway.OpenAIWS.IngressInterTurnIdleTimeoutSeconds = %d, want 300", cfg.Gateway.OpenAIWS.IngressInterTurnIdleTimeoutSeconds)
 	}
@@ -811,6 +818,15 @@ func TestLoadOpenAIWSClientFirstMessageTimeoutFromEnv(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, 120, cfg.Gateway.OpenAIWS.ClientFirstMessageTimeoutSeconds)
+}
+
+func TestLoadOpenAIWSUserSlotWaitTimeoutFromEnv(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	t.Setenv("GATEWAY_OPENAI_WS_USER_SLOT_WAIT_TIMEOUT_SECONDS", "50")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, 50, cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds)
 }
 
 func TestLoadOpenAIWSForceHTTPFromEnv(t *testing.T) {
@@ -2536,6 +2552,16 @@ func TestValidateConfig_OpenAIWSRules(t *testing.T) {
 			name:    "client_first_message_timeout_seconds 不能为负数",
 			mutate:  func(c *Config) { c.Gateway.OpenAIWS.ClientFirstMessageTimeoutSeconds = -1 },
 			wantErr: "gateway.openai_ws.client_first_message_timeout_seconds",
+		},
+		{
+			name:    "user_slot_wait_timeout_seconds 必须为正数",
+			mutate:  func(c *Config) { c.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds = 0 },
+			wantErr: "gateway.openai_ws.user_slot_wait_timeout_seconds",
+		},
+		{
+			name:    "user_slot_wait_timeout_seconds 不能为负数",
+			mutate:  func(c *Config) { c.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds = -1 },
+			wantErr: "gateway.openai_ws.user_slot_wait_timeout_seconds",
 		},
 		{
 			name:    "ingress_inter_turn_idle_timeout_seconds 不能为负数",

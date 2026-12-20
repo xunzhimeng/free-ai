@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/tidwall/gjson"
 	"strings"
@@ -97,11 +98,18 @@ func parseOpenAIResponsesIngressFields(body []byte) openAIResponsesIngressFields
 	return fields
 }
 
-var openAIWSUserSlotWait = 60 * time.Second
+var openAIWSUserSlotWait = time.Duration(config.DefaultOpenAIWSUserSlotWaitTimeoutSeconds) * time.Second
+
+func resolveOpenAIWSUserSlotWait(cfg *config.Config) time.Duration {
+	if cfg != nil && cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds > 0 {
+		return time.Duration(cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds) * time.Second
+	}
+	return openAIWSUserSlotWait
+}
 
 //nolint:unused // Retained for build-tagged regression and historical source compatibility.
 func (h *OpenAIGatewayHandler) acquireOpenAIWSUserSlot(ctx context.Context, subject middleware2.AuthSubject, apiKeyID int64) (func(), bool, error) {
-	releaseFunc, err := h.concurrencyHelper.AcquireUserSlotForAPIKeyWithWait(ctx, subject.UserID, subject.Concurrency, apiKeyID, openAIWSUserSlotWait)
+	releaseFunc, err := h.concurrencyHelper.AcquireUserSlotForAPIKeyWithWait(ctx, subject.UserID, subject.Concurrency, apiKeyID, resolveOpenAIWSUserSlotWait(h.cfg))
 	if err == nil {
 		return releaseFunc, true, nil
 	}

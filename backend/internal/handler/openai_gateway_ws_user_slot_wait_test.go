@@ -189,3 +189,92 @@ func TestOpenAIResponsesWebSocket_ClosesWhenUserSlotWaitTimesOut(t *testing.T) {
 	require.ErrorContains(t, err, "too many concurrent requests")
 	require.Zero(t, upstreamMessages.Load(), "a turn without a user slot must not reach the upstream")
 }
+
+func TestResolveOpenAIWSUserSlotWait_UsesConfigAndFallsBackToDefault(t *testing.T) {
+	require.Equal(t, 45*time.Second, resolveOpenAIWSUserSlotWait(nil))
+
+	cfg := &config.Config{}
+	cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds = 0
+	require.Equal(t, 45*time.Second, resolveOpenAIWSUserSlotWait(cfg))
+
+	cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds = 12
+	require.Equal(t, 12*time.Second, resolveOpenAIWSUserSlotWait(cfg))
+}
+
+func TestOpenAIResponsesWebSocket_UsesConfiguredUserSlotWaitTimeout(t *testing.T) {
+	previousWait := openAIWSUserSlotWait
+	openAIWSUserSlotWait = 5 * time.Second
+	t.Cleanup(func() { openAIWSUserSlotWait = previousWait })
+
+	cfg := &config.Config{}
+	cfg.RunMode = config.RunModeSimple
+	cfg.Default.RateMultiplier = 1
+	cfg.Security.URLAllowlist.Enabled = false
+	cfg.Security.URLAllowlist.AllowInsecureHTTP = true
+	cfg.Gateway.OpenAIWS.Enabled = true
+	cfg.Gateway.OpenAIWS.APIKeyEnabled = true
+	cfg.Gateway.OpenAIWS.ResponsesWebsocketsV2 = true
+	cfg.Gateway.OpenAIWS.ModeRouterV2Enabled = true
+	cfg.Gateway.OpenAIWS.DialTimeoutSeconds = 3
+	cfg.Gateway.OpenAIWS.ReadTimeoutSeconds = 3
+	cfg.Gateway.OpenAIWS.WriteTimeoutSeconds = 3
+	cfg.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds = 1
+
+	var userAttempts atomic.Int32
+	cache := &concurrencyCacheMock{
+		acquireUserSlotFn: func(context.Context, int64, int, string) (bool, error) {
+			userAttempts.Add(1)
+			return false, nil
+		},
+		acquireAccountSlotFn: func(context.Context, int64, int, string) (bool, error) {
+			return true, nil
+		},
+	}
+	accountRepo := &openAIWSFailoverHandlerAccountRepoStub{}
+	rateLimitSvc := service.NewRateLimitService(accountRepo, nil, cfg, nil, nil)
+	billingCacheSvc := service.NewBillingCacheService(nil, nil, nil, nil, nil, nil, cfg, nil)
+	t.Cleanup(billingCacheSvc.Stop)
+	gatewaySvc := service.NewOpenAIGatewayService(
+		accountRepo, nil, nil, nil, nil, nil, nil, nil, cfg, nil, nil,
+		service.NewBillingService(cfg, nil), rateLimitSvc, billingCacheSvc, nil,
+		&service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil,
+	)
+	h := &OpenAIGatewayHandler{
+		gatewayService:      gatewaySvc,
+		billingCacheService: billingCacheSvc,
+		apiKeyService:       &service.APIKeyService{},
+		concurrencyHelper:   NewConcurrencyHelper(service.NewConcurrencyService(cache), SSEPingFormatNone, time.Second),
+		maxAccountSwitches:  1,
+		cfg:                 cfg,
+	}
+	groupID := int64(4302)
+	apiKey := &service.APIKey{
+		ID:               1952,
+		AllowLongContext: true,
+		GroupID:          &groupID,
+		User:             &service.User{ID: 1852, Status: service.StatusActive},
+		Group:            &service.Group{ID: groupID, Platform: service.PlatformOpenAI, Status: service.StatusActive},
+	}
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(string(middleware.ContextKeyAPIKey), apiKey)
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: apiKey.User.ID, Concurrency: 1})
+		c.Next()
+	})
+	router.GET("/openai/v1/responses", h.ResponsesWebSocket)
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+
+	url := "ws" + strings.TrimPrefix(server.URL, "http") + "/openai/v1/responses"
+	conn := dialOpenAIWSUserSlotTestClient(t, url)
+	start := time.Now()
+	writeOpenAIWSUserSlotTestMessage(t, conn, `{"type":"response.create","model":"gpt-5.1","input":[{"role":"user","content":"first"}]}`)
+	_, err := readOpenAIWSUserSlotTestEvent(conn)
+	elapsed := time.Since(start)
+	require.Equal(t, coderws.StatusTryAgainLater, coderws.CloseStatus(err), "got %v", err)
+	require.ErrorContains(t, err, "too many concurrent requests")
+	require.GreaterOrEqual(t, elapsed, 900*time.Millisecond)
+	require.Less(t, elapsed, 3*time.Second, "must honor cfg UserSlotWaitTimeoutSeconds=1 instead of fallback 5s")
+	require.Greater(t, userAttempts.Load(), int32(1))
+}

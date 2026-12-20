@@ -515,7 +515,9 @@ func provideCleanup(
 		infraSteps := []cleanupStep{
 			{"OwnedConcurrencySlots", func() error {
 				if concurrencyService != nil {
-					concurrencyService.ReleaseOwnedSlots(ctx)
+					releaseCtx, releaseCancel := context.WithTimeout(context.Background(), 5*time.Second)
+					defer releaseCancel()
+					concurrencyService.ReleaseOwnedSlots(releaseCtx)
 				}
 				return nil
 			}},

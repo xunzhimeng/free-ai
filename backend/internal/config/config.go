@@ -1645,6 +1645,10 @@ type OpenAICodexTicketConfig struct {
 // DefaultOpenAIWSClientFirstMessageTimeoutSeconds preserves the legacy ingress deadline.
 const DefaultOpenAIWSClientFirstMessageTimeoutSeconds = 30
 
+// DefaultOpenAIWSUserSlotWaitTimeoutSeconds keeps the WebSocket user concurrency wait
+// below common 60s client first-frame timeouts so clients receive an explicit 1013 close.
+const DefaultOpenAIWSUserSlotWaitTimeoutSeconds = 45
+
 // GatewayOpenAIWSSmartProtocolConfig controls new sessions only. Disabled preserves legacy routing.
 type GatewayOpenAIWSSmartProtocolConfig struct {
 	Enabled              bool   `mapstructure:"enabled"`
@@ -1664,6 +1668,10 @@ type GatewayOpenAIWSConfig struct {
 	// ClientFirstMessageTimeoutSeconds bounds the total time to read and decompress
 	// the first client response.create message after the WebSocket upgrade.
 	ClientFirstMessageTimeoutSeconds int `mapstructure:"client_first_message_timeout_seconds"`
+	// UserSlotWaitTimeoutSeconds bounds how long a WebSocket turn waits for a user
+	// concurrency slot before closing with 1013. Keeping it below common 60s client
+	// first-frame deadlines lets clients observe the concurrency error directly.
+	UserSlotWaitTimeoutSeconds int `mapstructure:"user_slot_wait_timeout_seconds"`
 	// IngressInterTurnIdleTimeoutSeconds bounds the time a client may remain idle
 	// between completed ingress turns. Zero disables this protection.
 	IngressInterTurnIdleTimeoutSeconds int `mapstructure:"ingress_inter_turn_idle_timeout_seconds"`
@@ -2951,6 +2959,7 @@ func setDefaults() {
 	viper.SetDefault("gateway.openai_ws.mode_router_v2_enabled", false)
 	viper.SetDefault("gateway.openai_ws.ingress_mode_default", "ctx_pool")
 	viper.SetDefault("gateway.openai_ws.client_first_message_timeout_seconds", DefaultOpenAIWSClientFirstMessageTimeoutSeconds)
+	viper.SetDefault("gateway.openai_ws.user_slot_wait_timeout_seconds", DefaultOpenAIWSUserSlotWaitTimeoutSeconds)
 	viper.SetDefault("gateway.openai_ws.ingress_inter_turn_idle_timeout_seconds", 300)
 	viper.SetDefault("gateway.openai_ws.max_ingress_connections_per_api_key", 64)
 	viper.SetDefault("gateway.openai_ws.oauth_enabled", true)
@@ -4082,6 +4091,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Gateway.OpenAIWS.ClientFirstMessageTimeoutSeconds <= 0 {
 		return fmt.Errorf("gateway.openai_ws.client_first_message_timeout_seconds must be positive")
+	}
+	if c.Gateway.OpenAIWS.UserSlotWaitTimeoutSeconds <= 0 {
+		return fmt.Errorf("gateway.openai_ws.user_slot_wait_timeout_seconds must be positive")
 	}
 	if c.Gateway.OpenAIWS.IngressInterTurnIdleTimeoutSeconds < 0 {
 		return fmt.Errorf("gateway.openai_ws.ingress_inter_turn_idle_timeout_seconds must be non-negative")

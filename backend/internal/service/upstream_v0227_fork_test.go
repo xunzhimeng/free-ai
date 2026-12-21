@@ -12,7 +12,8 @@ func TestUpstreamV0227KeywordFastPathKeepsCurrentUserBoundary(t *testing.T) {
 	content, keywords := extractContentModerationInputFast(ContentModerationProtocolOpenAIResponses, body, true, true)
 	require.NotContains(t, keywords, "historical forbidden")
 	require.Contains(t, keywords, "current marker")
-	require.Contains(t, keywords, "current tool output")
+	// Tool outputs stay in semantic moderation only to avoid false-positive keyword hard blocks.
+	require.NotContains(t, keywords, "current tool output")
 	require.NotContains(t, content.Text, "current marker")
 	require.Contains(t, content.Text, "current tool output")
 }

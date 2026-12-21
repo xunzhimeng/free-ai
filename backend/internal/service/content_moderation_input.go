@@ -17,10 +17,12 @@ func ExtractContentModerationInput(protocol string, body []byte) ContentModerati
 	return extractContentModerationInput(protocol, body, true, false)
 }
 
-// Keyword checks share semantic moderation's current-user boundaries, but must
-// inspect client-supplied reminder blocks as ordinary user text.
+// Keyword checks share semantic moderation's current-user boundaries, keep
+// client-supplied reminder blocks, and skip tool outputs / standalone
+// file_content JSON wrappers to prevent coding-agent false positives.
 func extractContentModerationKeywordText(protocol string, body []byte) string {
-	return extractContentModerationInput(protocol, body, false, false).Text
+	_, keywordText := extractContentModerationInputFast(protocol, body, true, false)
+	return keywordText
 }
 
 type moderationTextCollector struct {
@@ -108,7 +110,9 @@ func (collector moderationTextCollector) collectRecoveredResponsesValue(value gj
 	if value.IsObject() {
 		switch value.Get("type").String() {
 		case "function_call_output", "custom_tool_call_output":
-			collector.collectRecoveredResponsesValue(value.Get("output"), parts, images)
+			// Tool outputs stay visible to semantic moderation, but skip local
+			// keyword hard-blocks so code/docs/test fixtures do not false-positive.
+			collector.withoutKeywords().collectRecoveredResponsesValue(value.Get("output"), parts, images)
 			return
 		case "output_text", "summary_text":
 			collector.addModerationText(parts, value.Get("text").String())
@@ -297,6 +301,9 @@ func (collector moderationTextCollector) collectAnthropicUserContentValue(value 
 			return true
 		})
 	case value.IsObject():
+		if value.Get("__ui_type").String() == "file_content" {
+			collector = collector.withoutKeywords()
+		}
 		typ := strings.ToLower(strings.TrimSpace(value.Get("type").String()))
 		switch typ {
 		case "", "text", "input_text", "message":
@@ -354,7 +361,9 @@ func (collector moderationTextCollector) collectLastResponsesInput(input gjson.R
 func (collector moderationTextCollector) collectResponsesAuditItem(item gjson.Result, parts *[]string, images *[]string) {
 	switch item.Get("type").String() {
 	case "function_call_output", "custom_tool_call_output":
-		collector.collectContentValue(item.Get("output"), parts, images)
+		// Tool outputs stay visible to semantic moderation, but skip local
+		// keyword hard-blocks so code/docs/test fixtures do not false-positive.
+		collector.withoutKeywords().collectContentValue(item.Get("output"), parts, images)
 		return
 	}
 	if collector.isResponsesUserTextItem(item) {
@@ -446,6 +455,9 @@ func (collector moderationTextCollector) collectContentValue(value gjson.Result,
 			return true
 		})
 	case value.IsObject():
+		if value.Get("__ui_type").String() == "file_content" {
+			collector = collector.withoutKeywords()
+		}
 		typ := strings.ToLower(strings.TrimSpace(value.Get("type").String()))
 		if images != nil {
 			addModerationImage(images, value.Get("image_url.url").String())
@@ -553,12 +565,31 @@ func (collector moderationTextCollector) addKeywordOnlyText(text string) {
 	*collector.keywordParts = append(*collector.keywordParts, text)
 }
 
+func (collector moderationTextCollector) withoutKeywords() moderationTextCollector {
+	collector.keywordParts = nil
+	return collector
+}
+
+// isUIFileContentPayload detects standalone JSON file-content wrappers such as
+// {"__ui_type":"file_content","content":"..."}. Malformed JSON or trailing text
+// fails closed and remains subject to keyword blocking.
+func isUIFileContentPayload(text string) bool {
+	trimmed := strings.TrimSpace(text)
+	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
+		return false
+	}
+	if !strings.Contains(trimmed, `"__ui_type"`) || !gjson.Valid(trimmed) {
+		return false
+	}
+	return gjson.Get(trimmed, "__ui_type").String() == "file_content"
+}
+
 func (collector moderationTextCollector) addModerationText(parts *[]string, text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
 	}
-	if collector.keywordParts != nil {
+	if collector.keywordParts != nil && !isUIFileContentPayload(text) {
 		*collector.keywordParts = append(*collector.keywordParts, text)
 	}
 	if collector.filterReminders && strings.Contains(text, "<system-reminder>") {

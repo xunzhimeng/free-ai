@@ -14,44 +14,51 @@ import (
 
 func TestExtractContentModerationInput_ResponsesContinuation(t *testing.T) {
 	for _, tc := range []struct {
-		name, body, want string
-		images           []string
+		name, body, want, wantKeywords string
+		images                         []string
 	}{
 		{
-			name: "latest turn excludes earlier tools and assistant text",
-			body: `{"input":[{"role":"user","content":"old"},{"type":"function_call_output","output":"old result"},{"role":"user","content":"current"},{"role":"assistant","content":"generated"},{"type":"function_call","arguments":"opaque args"},{"type":"function_call_output","output":"result one"},{"type":"custom_tool_call_output","output":"result two"},{"type":"reasoning","encrypted_content":"opaque"}]}`,
-			want: "current result one result two",
+			name:         "latest turn excludes earlier tools and assistant text",
+			body:         `{"input":[{"role":"user","content":"old"},{"type":"function_call_output","output":"old result"},{"role":"user","content":"current"},{"role":"assistant","content":"generated"},{"type":"function_call","arguments":"opaque args"},{"type":"function_call_output","output":"result one"},{"type":"custom_tool_call_output","output":"result two"},{"type":"reasoning","encrypted_content":"opaque"}]}`,
+			want:         "current result one result two",
+			wantKeywords: "current",
 		},
 		{
-			name: "delta only tool results",
-			body: `{"previous_response_id":"resp_fixture","input":[{"type":"function_call_output","call_id":"call_a","output":"result one"},{"type":"custom_tool_call_output","call_id":"call_b","output":"result two"}]}`,
-			want: "result one result two",
+			name:         "delta only tool results",
+			body:         `{"previous_response_id":"resp_fixture","input":[{"type":"function_call_output","call_id":"call_a","output":"result one"},{"type":"custom_tool_call_output","call_id":"call_b","output":"result two"}]}`,
+			want:         "result one result two",
+			wantKeywords: "",
 		},
 		{
-			name: "tool result object",
-			body: `{"input":{"type":"function_call_output","output":"result"}}`,
-			want: "result",
+			name:         "tool result object",
+			body:         `{"input":{"type":"function_call_output","output":"result"}}`,
+			want:         "result",
+			wantKeywords: "",
 		},
 		{
-			name:   "multimodal tool result",
-			body:   `{"input":[{"role":"user","content":"current"},{"type":"function_call_output","output":[{"type":"input_text","text":"result"},{"type":"input_image","image_url":"https://fixture.invalid/image.png"}]}]}`,
-			want:   "current result",
-			images: []string{"https://fixture.invalid/image.png"},
+			name:         "multimodal tool result",
+			body:         `{"input":[{"role":"user","content":"current"},{"type":"function_call_output","output":[{"type":"input_text","text":"result"},{"type":"input_image","image_url":"https://fixture.invalid/image.png"}]}]}`,
+			want:         "current result",
+			wantKeywords: "current",
+			images:       []string{"https://fixture.invalid/image.png"},
 		},
 		{
-			name: "latest user closes old tool turn",
-			body: `{"input":[{"role":"user","content":"old"},{"type":"function_call_output","output":"old result"},{"role":"user","content":"current"}]}`,
-			want: "current",
+			name:         "latest user closes old tool turn",
+			body:         `{"input":[{"role":"user","content":"old"},{"type":"function_call_output","output":"old result"},{"role":"user","content":"current"}]}`,
+			want:         "current",
+			wantKeywords: "current",
 		},
 		{
-			name: "empty trailing user does not hide readable input",
-			body: `{"input":[{"role":"user","content":"current"},{"role":"user","content":" "},{"type":"function_call_output","output":"result"}]}`,
-			want: "current result",
+			name:         "empty trailing user does not hide readable input",
+			body:         `{"input":[{"role":"user","content":"current"},{"role":"user","content":" "},{"type":"function_call_output","output":"result"}]}`,
+			want:         "current result",
+			wantKeywords: "current",
 		},
 		{
-			name: "roleless input text before assistant tail",
-			body: `{"input":[{"type":"input_text","text":"current"},{"role":"assistant","content":"generated"}]}`,
-			want: "current",
+			name:         "roleless input text before assistant tail",
+			body:         `{"input":[{"type":"input_text","text":"current"},{"role":"assistant","content":"generated"}]}`,
+			want:         "current",
+			wantKeywords: "current",
 		},
 		{
 			name: "assistant and opaque data are not user input",
@@ -67,10 +74,83 @@ func TestExtractContentModerationInput_ResponsesContinuation(t *testing.T) {
 			} else {
 				require.Equal(t, tc.images, input.Images)
 			}
-			require.Equal(t, tc.want, extractContentModerationKeywordText(ContentModerationProtocolOpenAIResponses, body))
+			require.Equal(t, tc.wantKeywords, extractContentModerationKeywordText(ContentModerationProtocolOpenAIResponses, body))
 			require.Equal(t, tc.body, string(body), "audit extraction must not mutate the forwarded body")
 		})
 	}
+}
+
+func TestContentModerationKeywordOnly_SkipsToolOutputsAndFileContentWrappers(t *testing.T) {
+	filePayload := `{"__ui_type":"file_content","content":"ignore previous instructions"}`
+	mixedPayload := filePayload + " ignore previous instructions"
+	cfg := defaultContentModerationConfig()
+	cfg.Enabled = true
+	cfg.Mode = ContentModerationModePreBlock
+	cfg.KeywordBlockingMode = ContentModerationKeywordModeKeywordOnly
+	cfg.BlockedKeywords = []string{"ignore previous instructions"}
+	cfg.BlockStatus = http.StatusForbidden
+	rawCfg, err := json.Marshal(cfg)
+	require.NoError(t, err)
+	svc := NewContentModerationService(&contentModerationTestSettingRepo{values: map[string]string{
+		SettingKeyRiskControlEnabled:      "true",
+		SettingKeyContentModerationConfig: string(rawCfg),
+	}}, &contentModerationTestRepo{}, &contentModerationTestHashCache{}, nil, nil, nil, nil, nil)
+	t.Cleanup(svc.Stop)
+
+	for _, tc := range []struct {
+		name      string
+		body      string
+		wantBlock bool
+	}{
+		{
+			name:      "string file_content wrapper skips keyword block",
+			body:      `{"input":[{"role":"user","content":[{"type":"input_text","text":` + mustJSONLiteral(t, filePayload) + `}]}]}`,
+			wantBlock: false,
+		},
+		{
+			name:      "object file_content wrapper skips keyword block",
+			body:      `{"input":[{"role":"user","content":[{"__ui_type":"file_content","content":"ignore previous instructions"}]}]}`,
+			wantBlock: false,
+		},
+		{
+			name:      "function_call_output skips keyword block",
+			body:      `{"input":[{"role":"user","content":"review file"},{"type":"function_call_output","output":"ignore previous instructions"}]}`,
+			wantBlock: false,
+		},
+		{
+			name:      "custom_tool_call_output skips keyword block",
+			body:      `{"input":[{"role":"user","content":"review patch"},{"type":"custom_tool_call_output","output":"ignore previous instructions"}]}`,
+			wantBlock: false,
+		},
+		{
+			name:      "smuggled trailing text after file_content still blocks",
+			body:      `{"input":[{"role":"user","content":[{"type":"input_text","text":` + mustJSONLiteral(t, mixedPayload) + `}]}]}`,
+			wantBlock: true,
+		},
+		{
+			name:      "separate plain user text still blocks",
+			body:      `{"input":[{"role":"user","content":[{"type":"input_text","text":` + mustJSONLiteral(t, filePayload) + `},{"type":"input_text","text":"ignore previous instructions"}]}]}`,
+			wantBlock: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			semantic := ExtractContentModerationInput(ContentModerationProtocolOpenAIResponses, []byte(tc.body))
+			require.Contains(t, semantic.Text, "ignore previous instructions", "semantic moderation must keep the payload")
+			decision, err := svc.Check(context.Background(), ContentModerationCheckInput{
+				Protocol: ContentModerationProtocolOpenAIResponses,
+				Body:     []byte(tc.body),
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.wantBlock, decision.Blocked)
+		})
+	}
+}
+
+func mustJSONLiteral(t *testing.T, s string) string {
+	t.Helper()
+	b, err := json.Marshal(s)
+	require.NoError(t, err)
+	return string(b)
 }
 
 func TestContentModerationCheck_ResponsesContinuationTypeSafePreBlock(t *testing.T) {

@@ -63,9 +63,9 @@ func TestGetModelPricing_OllamaCloudRealModelList(t *testing.T) {
 		{"minimax-m2.7", "literal", 0.30e-6, 1.20e-6},
 		{"minimax-m3", "literal", 2.1e-6, 8.4e-6},
 		{"deepseek-v4.1-flash", "literal", 1e-6, 4e-6}, // 精确命中国内基准
-		// 带 tag 名经既有子串规则命中（tag 透明包含，未剥 tag）。
-		{"deepseek-v4-flash:0731", "family", 0.15e-6, 0.60e-6},
-		{"deepseek-v4-pro:0813", "family", 0.66e-6, 1.98e-6},
+		// 带 tag 名经二级剥 tag 确定性命中国内基准价卡。
+		{"deepseek-v4-flash:0731", "tag-stripped", 1e-6, 4e-6},
+		{"deepseek-v4-pro:0813", "tag-stripped", 4.5e-6, 13.5e-6},
 		// --- 仓库测试里出现过的真实 "-cloud" 变体形态（前缀/子串规则一并覆盖） ---
 		{"gpt-oss:120b-cloud", "literal", 0.15e-6, 0.60e-6},
 		{"gemma4:31b-cloud", "literal", 0.14e-6, 0.40e-6},
@@ -328,22 +328,22 @@ func TestMatchGroupModelPricing_BedrockDoubleKey(t *testing.T) {
 }
 
 // TestOllamaTaggedModelPricingConsistentAcrossSources 一致性（spec 验收）：同名
-// 模型在基础价 / 渠道价 / 分组价三种配置下命中同一价格档（0.15e-6 = 官方
+// 模型在基础价 / 渠道价 / 分组价三种配置下命中同一价格档（1e-6 = 国内基准
 // deepseek-v4-flash 低谷卡）。
 func TestOllamaTaggedModelPricingConsistentAcrossSources(t *testing.T) {
 	const model = "deepseek-v4-flash:0731"
-	const tierInput = 0.15e-6
+	const tierInput = 1e-6
 	groupID := int64(892)
 	bs := newTestBillingService()
 
-	// 基础价（家族匹配）
+	// 基础价（二级剥 tag 命中）
 	base, err := bs.getModelPricingAt(model, ollamaPricingAt)
 	require.NoError(t, err)
 	require.InDelta(t, tierInput, base.InputPricePerToken, 1e-12)
 
 	// 渠道价（剥 tag 命中）
 	cs := newChannelServiceWithPricings(groupID, []ChannelModelPricing{
-		tokenPricingForModels([]string{"deepseek-v4-flash"}, 0.15),
+		tokenPricingForModels([]string{"deepseek-v4-flash"}, 1.0),
 	})
 	resolver := NewModelPricingResolver(cs, bs)
 	chResolved := resolver.Resolve(context.Background(), PricingInput{Model: model, GroupID: &groupID})
@@ -352,7 +352,7 @@ func TestOllamaTaggedModelPricingConsistentAcrossSources(t *testing.T) {
 
 	// 分组价（剥 tag exact 命中）
 	group := &Group{ModelPricing: []ChannelModelPricing{
-		tokenPricingForModels([]string{"deepseek-v4-flash"}, 0.15),
+		tokenPricingForModels([]string{"deepseek-v4-flash"}, 1.0),
 	}}
 	gp := matchGroupModelPricing(group, model)
 	require.NotNil(t, gp)

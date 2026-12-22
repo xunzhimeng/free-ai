@@ -301,11 +301,8 @@ const (
 )
 
 // isDeepSeekModel 判断模型名是否为 DeepSeek 模型（大小写不敏感）。
-// 任意 deepseek- 前缀均视为 DeepSeek 模型：官方模型（v4-flash / v4-pro /
-// v4-flash-vision-exp）按各自价卡计价，其余 deepseek-*（含已停服的
-// deepseek-chat / deepseek-reasoner 与未知型号）统一按 flash 价兜底，
-// 避免计费中断；新名字由 fallback warn 日志（每模型每进程一条）暴露，
-// 运营者据此更新价卡。
+// 仅国内基准表（domestic_model_pricing.json）已收录的精确模型 ID 拥有默认价卡；
+// 其余未收录的 deepseek-* 型号一律 fail-closed 返回 ErrModelPricingUnavailable。
 func isDeepSeekModel(model string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "deepseek-")
 }
@@ -325,12 +322,6 @@ func deepseekPeakMultiplierAt(now time.Time) float64 {
 		return 2.0
 	}
 	return 1.0
-}
-
-// isDeepSeekProModel 判断模型名是否归入 deepseek-v4-pro 档（含版本化名称，
-// 如 deepseek-v4-pro-0813）。
-func isDeepSeekProModel(model string) bool {
-	return strings.Contains(strings.ToLower(strings.TrimSpace(model)), "deepseek-v4-pro")
 }
 
 // BillingService 计费服务
@@ -1362,23 +1353,10 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 		return s.fallbackPrices["qwen4-max"]
 	}
 
-	// DeepSeek 系列：官方模型 V4 Pro/Flash（含 vision-exp）按各自价卡；
-	// 其余 deepseek-*（含已停服的 deepseek-chat / deepseek-reasoner 与未知型号）
-	// 统一按 flash 价兜底，避免计费中断。新名字由 fallback warn 日志
-	// （每模型每进程一条）暴露，运营者据此更新价卡。
-	// "deepseek-v4-flash-vision-exp" 含 "deepseek-v4-flash" 子串，显式分支置于 flash 之前，语义清晰。
-	if strings.Contains(modelLower, "deepseek-v4-flash-vision-exp") {
-		return s.fallbackPrices["deepseek-v4-flash-vision-exp"]
-	}
-	if strings.Contains(modelLower, "deepseek-v4-flash") {
-		return s.fallbackPrices["deepseek-v4-flash"]
-	}
-	if strings.Contains(modelLower, "deepseek-v4-pro") {
-		return s.fallbackPrices["deepseek-v4-pro"]
-	}
-	if strings.HasPrefix(modelLower, "deepseek-") {
-		return s.fallbackPrices["deepseek-v4-flash"]
-	}
+	// DeepSeek 系列：已核实的精确模型 ID 已在上方 s.domesticFallbackPrices 命中；
+	// 未收录的 deepseek-* 型号（含已停服的 deepseek-chat / deepseek-reasoner 与未知日期后缀）
+	// 不再猜测回退到旧 USD 兜底价，统一 fail-closed 返回 nil（ErrModelPricingUnavailable），
+	// 避免静默按错误币种/价格计费。
 
 	// ---- 国产 LLM 兜底匹配 ----
 	// 匹配策略：长 key 优先（具体模型 → 系列 / 厂商），未知型号不回退以避免误计价。
@@ -1816,7 +1794,11 @@ func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time
 	// 2. 使用硬编码回退价格
 	var fallback *ModelPricing
 	if identifiedOnly {
-		fallback = s.fallbackPrices[model]
+		if p := s.domesticFallbackPrices[model]; p != nil {
+			fallback = p
+		} else {
+			fallback = s.fallbackPrices[model]
+		}
 	} else {
 		fallback = s.getFallbackPricing(model)
 	}
@@ -2337,17 +2319,13 @@ func (s *BillingService) applyModelSpecificPricingPolicyEx(model string, pricing
 	// 官方后续保留了 Pro 服务及其计费方式，Pro 不按日期切换成 Flash 价。
 	// 高峰时段倍率不在本函数处理，由 calculateTokenCost 按 deepseekPeakMultiplierAt
 	// 对默认价卡另行叠加（分组/渠道自定义定价不叠加）。
-	if forceDeepSeekRates && isDeepSeekModel(model) {
+	if forceDeepSeekRates && isDeepSeekModel(model) && pricing.domesticLedgerModel != "" {
+		baseline := domesticDefaultPricing(pricing.domesticLedgerModel)
+		if baseline == nil {
+			return pricing
+		}
 		cloned := *pricing
-		inputPrice, outputPrice, cacheReadPrice := deepseekFlashOffPeakInputPrice, deepseekFlashOffPeakOutputPrice, deepseekFlashOffPeakCacheRead
-		if isDeepSeekProModel(model) {
-			inputPrice, outputPrice, cacheReadPrice = deepseekProOffPeakInputPrice, deepseekProOffPeakOutputPrice, deepseekProOffPeakCacheRead
-		}
-		if pricing.domesticLedgerModel != "" {
-			if baseline := domesticDefaultPricing(pricing.domesticLedgerModel); baseline != nil {
-				inputPrice, outputPrice, cacheReadPrice = baseline.InputCostPerToken, baseline.OutputCostPerToken, baseline.CacheReadInputTokenCost
-			}
-		}
+		inputPrice, outputPrice, cacheReadPrice := baseline.InputCostPerToken, baseline.OutputCostPerToken, baseline.CacheReadInputTokenCost
 		if !cloned.priceOverrides.input {
 			cloned.InputPricePerToken = inputPrice
 		}

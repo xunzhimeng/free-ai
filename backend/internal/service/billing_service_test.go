@@ -543,26 +543,20 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 			expectedCacheRead: floatPtr(0.02e-6),
 		},
 		{
-			// deepseek-chat / deepseek-reasoner 已停止服务，统一按 flash 价兜底。
-			name:              "deepseek chat discontinued maps to flash",
-			model:             "deepseek-chat",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			// deepseek-chat / deepseek-reasoner 已停止服务且未收录在国内基准表，必须 fail-closed。
+			name:             "deepseek chat discontinued no fallback",
+			model:            "deepseek-chat",
+			expectNilPricing: true,
 		},
 		{
-			name:              "deepseek reasoner discontinued maps to flash",
-			model:             "deepseek-reasoner",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			name:             "deepseek reasoner discontinued no fallback",
+			model:            "deepseek-reasoner",
+			expectNilPricing: true,
 		},
 		{
-			name:              "unknown deepseek maps to flash",
-			model:             "deepseek-foo",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			name:             "unknown deepseek no fallback",
+			model:            "deepseek-foo",
+			expectNilPricing: true,
 		},
 
 		// ---- 智谱 GLM（本次已核实型号使用国内账面基价，其余保持旧兜底）----

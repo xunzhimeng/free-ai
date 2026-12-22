@@ -277,17 +277,12 @@ func TestListPlazaGroups_DeepSeekProAliasOfficialPricing(t *testing.T) {
 		require.InDelta(t, 13.5e-6, *official.OutputPrice, 1e-15, model)
 		require.InDelta(t, 0.15e-6, *official.CacheReadPrice, 1e-15, model)
 	}
-	for _, model := range []string{"deepseek-flash", "deepseek-pro-preview"} {
-		official := byName[model].OfficialPricing
-		require.NotNil(t, official, model)
-		input, output, cacheRead := 0.15e-6, 0.6e-6, 0.003e-6
-		if model == "deepseek-flash" {
-			input, output, cacheRead = 1e-6, 4e-6, 0.02e-6
-		}
-		require.InDelta(t, input, *official.InputPrice, 1e-15, model)
-		require.InDelta(t, output, *official.OutputPrice, 1e-15, model)
-		require.InDelta(t, cacheRead, *official.CacheReadPrice, 1e-15, model)
-	}
+	flashOfficial := byName["deepseek-flash"].OfficialPricing
+	require.NotNil(t, flashOfficial, "deepseek-flash")
+	require.InDelta(t, 1e-6, *flashOfficial.InputPrice, 1e-15, "deepseek-flash")
+	require.InDelta(t, 4e-6, *flashOfficial.OutputPrice, 1e-15, "deepseek-flash")
+	require.InDelta(t, 0.02e-6, *flashOfficial.CacheReadPrice, 1e-15, "deepseek-flash")
+	require.Nil(t, byName["deepseek-pro-preview"].OfficialPricing, "unreviewed deepseek-pro-preview must not fall back to legacy USD flash pricing")
 }
 
 func TestListPlazaGroups_GroupImagePriceOverridesChannelPricing(t *testing.T) {

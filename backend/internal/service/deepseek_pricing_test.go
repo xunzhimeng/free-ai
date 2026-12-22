@@ -134,23 +134,27 @@ func TestCalculateCostUnified_DeepseekVersionedNamePeakMultiplier(t *testing.T) 
 	resolver := NewModelPricingResolver(nil, bs)
 
 	tokens := UsageTokens{InputTokens: 1000, OutputTokens: 500, CacheReadTokens: 1000}
-	offPeakTotal := 1000*1.5e-7 + 500*6e-7 + 1000*3e-9
+	offPeakTotal := 1000*1e-6 + 500*4e-6 + 1000*0.02e-6
 
-	offPeak, err := bs.CalculateCostUnified(CostInput{
-		Ctx: context.Background(), Model: "deepseek-v4-flash-0731", Tokens: tokens,
-		RateMultiplier: 1.0, Resolver: resolver,
-		PricingAt: time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC), // 周一低谷
-	})
-	require.NoError(t, err)
-	require.InDelta(t, offPeakTotal, offPeak.TotalCost, 1e-10)
+	for _, model := range []string{"deepseek-v4-flash-0731", "deepseek-v4.1-flash-1214", "deepseek-v4-1-flash-1214", "deepseek-v4-1-flash-1017"} {
+		t.Run(model, func(t *testing.T) {
+			offPeak, err := bs.CalculateCostUnified(CostInput{
+				Ctx: context.Background(), Model: model, Tokens: tokens,
+				RateMultiplier: 1.0, Resolver: resolver,
+				PricingAt: time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC), // 周一低谷
+			})
+			require.NoError(t, err)
+			require.InDelta(t, offPeakTotal, offPeak.TotalCost, 1e-10)
 
-	peak, err := bs.CalculateCostUnified(CostInput{
-		Ctx: context.Background(), Model: "deepseek-v4-flash-0731", Tokens: tokens,
-		RateMultiplier: 1.0, Resolver: resolver,
-		PricingAt: time.Date(2026, 8, 24, 2, 0, 0, 0, time.UTC), // 周一高峰
-	})
-	require.NoError(t, err)
-	require.InDelta(t, offPeakTotal*2, peak.TotalCost, 1e-10)
+			peak, err := bs.CalculateCostUnified(CostInput{
+				Ctx: context.Background(), Model: model, Tokens: tokens,
+				RateMultiplier: 1.0, Resolver: resolver,
+				PricingAt: time.Date(2026, 8, 24, 2, 0, 0, 0, time.UTC), // 周一高峰
+			})
+			require.NoError(t, err)
+			require.InDelta(t, offPeakTotal*2, peak.TotalCost, 1e-10)
+		})
+	}
 }
 
 func TestCalculateCostUnified_DeepseekGroupPricingNotScaledByPeak(t *testing.T) {
@@ -236,39 +240,44 @@ func TestCalculateCostUnified_DeepseekPricingAtZeroFallsBackToNow(t *testing.T) 
 // ---------------------------------------------------------------------------
 
 func TestGetModelPricing_DeepseekForcesOfficialRatesOverJSON(t *testing.T) {
-	// JSON 给任意价（模拟远端旧价/占位价），deepseek-* 必须被强制覆盖为官方低谷价。
-	pricingSvc := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
-		"deepseek-flash":               {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-v4-flash":            {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-v4-pro":              {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-v4-flash-vision-exp": {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-chat":                {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-reasoner":            {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-	}}
+	// 经 buildPricingData 加载远端旧价时，已收录的 DeepSeek 模型必须使用国内基准 CNY 低谷价，
+	// 而未收录的 deepseek-*（如自定义条目）保留其自身价格，不被旧 USD 常量静默覆盖。
+	pricingSvc := &PricingService{cfg: &config.Config{}}
+	data, _, err := pricingSvc.buildPricingData([]byte(`{
+		"deepseek-flash":               {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4-flash":            {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4-flash-0731":       {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4.1-flash-1214":     {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4-1-flash-1017":     {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4-1-flash-1214":     {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4-pro":              {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-v4-flash-vision-exp": {"input_cost_per_token": 1e-6, "output_cost_per_token": 2e-6, "cache_read_input_token_cost": 1e-8},
+		"deepseek-custom-catalog":      {"input_cost_per_token": 3e-6, "output_cost_per_token": 9e-6, "cache_read_input_token_cost": 5e-8}
+	}`))
+	require.NoError(t, err)
+	pricingSvc.pricingData = data
 	bs := NewBillingService(&config.Config{}, pricingSvc)
 
 	tests := []struct {
 		model                    string
 		input, output, cacheRead float64
 	}{
-		// 2026-09-10 官方降价后：deepseek-flash（V4.1-Flash 新名）与旧名
-		// deepseek-v4-flash 同按 Flash 新价。
-		{"deepseek-flash", 1.5e-7, 6e-7, 3e-9},
-		{"deepseek-v4-flash", 1.5e-7, 6e-7, 3e-9},
-		{"deepseek-v4-flash-vision-exp", 1.5e-7, 6e-7, 3e-9},
-		// 已停服的 chat/reasoner：即使 JSON 有旧条目也按 flash 价兜底。
-		{"deepseek-chat", 1.5e-7, 6e-7, 3e-9},
-		{"deepseek-reasoner", 1.5e-7, 6e-7, 3e-9},
+		{"deepseek-flash", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-flash", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-flash-0731", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4.1-flash-1214", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-1-flash-1017", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-1-flash-1214", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-flash-vision-exp", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-custom-catalog", 3e-6, 9e-6, 5e-8},
 	}
 	for _, tt := range tests {
 		t.Run(tt.model, func(t *testing.T) {
-			// Flash 默认价格不随日期切换。
 			pricing, err := bs.GetModelPricing(tt.model)
 			require.NoError(t, err)
 			require.InDelta(t, tt.input, pricing.InputPricePerToken, 1e-15)
 			require.InDelta(t, tt.output, pricing.OutputPricePerToken, 1e-15)
 			require.InDelta(t, tt.cacheRead, pricing.CacheReadPricePerToken, 1e-15)
-			// 固定时点 2026-10-01 复核：仍走 Flash 新价。
 			atPricing, err := bs.getModelPricingAt(tt.model, time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))
 			require.NoError(t, err)
 			require.InDelta(t, tt.input, atPricing.InputPricePerToken, 1e-15)
@@ -278,69 +287,38 @@ func TestGetModelPricing_DeepseekForcesOfficialRatesOverJSON(t *testing.T) {
 		})
 	}
 
-	// pro 档（含版本化名称）：断言经固定时点的 getModelPricingAt，不依赖墙上时钟。
-	// 官方确认 2026-09-14 后继续提供 Pro，计费方式保持不变。
+	// pro 档（含版本化名称）：均保持国内基准 Pro 价。
 	for _, model := range []string{"deepseek-v4-pro", "deepseek-v4-pro-0813"} {
 		t.Run(model+"/after-september-14", func(t *testing.T) {
 			pricing, err := bs.getModelPricingAt(model, time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))
 			require.NoError(t, err)
-			input, output, cacheRead := 6.6e-7, 1.98e-6, 2.2e-8
-			if model == "deepseek-v4-pro-0813" {
-				// 此 fixture 没有该精确目录条目，使用新内置国内回退。
-				input, output, cacheRead = 4.5e-6, 13.5e-6, 0.15e-6
-			}
-			require.InDelta(t, input, pricing.InputPricePerToken, 1e-15)
-			require.InDelta(t, output, pricing.OutputPricePerToken, 1e-15)
-			require.InDelta(t, cacheRead, pricing.CacheReadPricePerToken, 1e-15)
+			require.InDelta(t, 4.5e-6, pricing.InputPricePerToken, 1e-15)
+			require.InDelta(t, 13.5e-6, pricing.OutputPricePerToken, 1e-15)
+			require.InDelta(t, 0.15e-6, pricing.CacheReadPricePerToken, 1e-15)
 		})
 	}
 
-	// 原计划切换时点前后均保持 Pro 价。
 	proBefore, err := bs.getModelPricingAt("deepseek-v4-pro", time.Date(2026, 9, 14, 3, 59, 59, 0, time.UTC))
 	require.NoError(t, err)
-	require.InDelta(t, 6.6e-7, proBefore.InputPricePerToken, 1e-15)
-	require.InDelta(t, 1.98e-6, proBefore.OutputPricePerToken, 1e-15)
-	require.InDelta(t, 2.2e-8, proBefore.CacheReadPricePerToken, 1e-15)
+	require.InDelta(t, 4.5e-6, proBefore.InputPricePerToken, 1e-15)
+	require.InDelta(t, 13.5e-6, proBefore.OutputPricePerToken, 1e-15)
+	require.InDelta(t, 0.15e-6, proBefore.CacheReadPricePerToken, 1e-15)
 	proAtCutoff, err := bs.getModelPricingAt("deepseek-v4-pro", time.Date(2026, 9, 14, 4, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
-	require.InDelta(t, 6.6e-7, proAtCutoff.InputPricePerToken, 1e-15)
-	require.InDelta(t, 1.98e-6, proAtCutoff.OutputPricePerToken, 1e-15)
-	require.InDelta(t, 2.2e-8, proAtCutoff.CacheReadPricePerToken, 1e-15)
-
-	// 版本化名称（不在 JSON / fallbackPrices 精确表中）：按子串归档计价。
-	// flash-0731 归 flash 档，GetModelPricing 断言稳定。
-	versioned := []struct {
-		model                    string
-		input, output, cacheRead float64
-	}{
-		{"deepseek-v4-flash-0731", 1.5e-7, 6e-7, 3e-9},
-	}
-	for _, tt := range versioned {
-		t.Run(tt.model, func(t *testing.T) {
-			pricing, err := bs.GetModelPricing(tt.model)
-			require.NoError(t, err)
-			require.InDelta(t, tt.input, pricing.InputPricePerToken, 1e-15)
-			require.InDelta(t, tt.output, pricing.OutputPricePerToken, 1e-15)
-			require.InDelta(t, tt.cacheRead, pricing.CacheReadPricePerToken, 1e-15)
-		})
-	}
+	require.InDelta(t, 4.5e-6, proAtCutoff.InputPricePerToken, 1e-15)
+	require.InDelta(t, 13.5e-6, proAtCutoff.OutputPricePerToken, 1e-15)
+	require.InDelta(t, 0.15e-6, proAtCutoff.CacheReadPricePerToken, 1e-15)
 }
 
-func TestGetModelPricing_UnknownDeepseekMapsToFlash(t *testing.T) {
-	// JSON 含 $0 占位条目（如旧 deepseek-v3-2-251201）：未知 deepseek-* 不再
-	// fail-closed，统一按 flash 价兜底（1.5e-7/6e-7/3e-9），不得按 $0 计费。
-	pricingSvc := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
-		"deepseek-v3-2-251201": {InputCostPerToken: 0, OutputCostPerToken: 0},
-	}}
-	bs := NewBillingService(&config.Config{}, pricingSvc)
+func TestGetModelPricing_UnknownDeepseekFailsClosed(t *testing.T) {
+	// 未收录的 deepseek-* 型号（含已停服与未知日期后缀）必须返回 ErrModelPricingUnavailable，
+	// 而不是静默回退到旧 USD flash 兜底价。
+	bs := NewBillingService(&config.Config{}, &PricingService{pricingData: map[string]*LiteLLMModelPricing{}})
 
-	for _, m := range []string{"deepseek-v3-2-251201", "deepseek-chat", "deepseek-reasoner", "deepseek-foo"} {
+	for _, m := range []string{"deepseek-v3-2-251201", "deepseek-v3.2", "deepseek-chat", "deepseek-reasoner", "deepseek-foo", "deepseek-v4.1-flash-9999"} {
 		t.Run(m, func(t *testing.T) {
-			pricing, err := bs.GetModelPricing(m)
-			require.NoError(t, err)
-			require.InDelta(t, 1.5e-7, pricing.InputPricePerToken, 1e-15)
-			require.InDelta(t, 6e-7, pricing.OutputPricePerToken, 1e-15)
-			require.InDelta(t, 3e-9, pricing.CacheReadPricePerToken, 1e-15)
+			_, err := bs.GetModelPricing(m)
+			require.ErrorIs(t, err, ErrModelPricingUnavailable)
 		})
 	}
 }

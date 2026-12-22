@@ -44,7 +44,7 @@
 
 来源与边界：
 
-- [DeepSeek 国内价目表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)：Flash 收录 `deepseek-flash`、`deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017`、旧名 `deepseek-v4-flash` 和 `deepseek-v4-flash-vision-exp`。沿用工作日北京时间 09:00–12:00、14:00–18:00 ×2 的既有计费规则；该规则尚不识别中国法定节假日，不能声称完全复现官方节假日优惠。历史供应商 `deepseek-r1*` 等配置不作为新的官方别名导入。
+- [DeepSeek 国内价目表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)：Flash 收录 `deepseek-flash`、`deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017`、`deepseek-v4.1-flash-1214`、`deepseek-v4-1-flash-1017`、`deepseek-v4-1-flash-1214`、旧名 `deepseek-v4-flash`、`deepseek-v4-flash-0731` 和 `deepseek-v4-flash-vision-exp`。未收录的 `deepseek-*` 型号不再回退到旧 USD 兜底价，而是返回 `ErrModelPricingUnavailable` 并在出站前拒绝（HTTP 400）。沿用工作日北京时间 09:00–12:00、14:00–18:00 ×2 的既有计费规则；该规则尚不识别中国法定节假日，不能声称完全复现官方节假日优惠。历史供应商 `deepseek-r1*` 等配置不作为新的官方别名导入。
 - [智谱官方价目表](https://docs.bigmodel.cn/cn/guide/start/pricing)：区分 Flash 与 FlashX，缓存存储当前限时免费，未推测免费期结束后的价格。未将老型号的输入/输出双条件阶梯压成一个平面价。
 - [MiniMax 国内价目表](https://platform.minimax.cn/docs/pricing/overview)：M3 包含永久五折；>512,000 输入 Token 整单升档，输出不计入阈值，缓存输入计入。Priority 为标准价 ×1.5，和长上下文倍率独立。M4、Flash 不继承 M3 的阶梯。
 - [Kimi 官方定价](https://platform.kimi.com/docs/pricing/chat)及[缓存说明](https://platform.kimi.com/docs/guide/context-caching)：K3 系列区分 5m/1h 写入；需上游回执提供相应 TTL 用量才可分桶，缺明细时沿用总写入的 5m 价。K2 系列官方计划于 2026 年 12 月底下线，保留定价不表示模型可用。`kimi-k2.8` 未获原厂同名报价，未纳入。

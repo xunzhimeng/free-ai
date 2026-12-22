@@ -229,3 +229,72 @@ func TestOllamaCloudPricingPreflight_AnthropicNativePathRejectsUnpriced(t *testi
 	assertPricingPreflightRejected(t, c, upstream, rec, err, "totally-unpriced-model")
 	require.Equal(t, "error", gjson.Get(rec.Body.String(), "type").String(), "/v1/messages 入站必须使用 Anthropic 错误信封")
 }
+
+// TestDeepSeekPricingPreflight_RejectsUnpricedBeforeUpstream 覆盖 DeepSeek 平台账号与
+// 非 DeepSeek 平台透传 deepseek-* 模型的出站预检：未定价模型在发送前返回 400、上游零调用；
+// 已收录的 deepseek-v4.1-flash-1214 以及分组自定义配价模型正常放行。
+func TestDeepSeekPricingPreflight_RejectsUnpricedBeforeUpstream(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	newDSAccount := func(id int64, platform string, baseURL string) *Account {
+		return &Account{
+			ID:          id,
+			Name:        "ds-preflight",
+			Platform:    platform,
+			Type:        AccountTypeAPIKey,
+			Concurrency: 1,
+			Credentials: map[string]any{
+				"api_key":      "sk-test",
+				"api_protocol": APIProtocolChatCompletions,
+				"base_url":     baseURL,
+			},
+		}
+	}
+
+	t.Run("deepseek platform unpriced rejected", func(t *testing.T) {
+		upstream := &httpUpstreamRecorder{err: errors.New("must not reach upstream")}
+		svc := newPricingPreflightTestService(upstream, 0, nil)
+		body := []byte(`{"model":"deepseek-v4.1-flash-9999","messages":[{"role":"user","content":"hi"}],"stream":false}`)
+		c, rec, ctx := pricingPreflightContext("/v1/chat/completions", body, nil)
+		_, err := svc.forwardAsRawChatCompletions(ctx, c, newDSAccount(911, PlatformDeepseek, "https://api.deepseek.com"), body, "")
+		assertPricingPreflightRejected(t, c, upstream, rec, err, "deepseek-v4.1-flash-9999")
+	})
+
+	t.Run("openai platform unpriced deepseek rejected", func(t *testing.T) {
+		upstream := &httpUpstreamRecorder{err: errors.New("must not reach upstream")}
+		svc := newPricingPreflightTestService(upstream, 0, nil)
+		body := []byte(`{"model":"deepseek-v4.1-flash-9999","messages":[{"role":"user","content":"hi"}],"stream":false}`)
+		c, rec, ctx := pricingPreflightContext("/v1/chat/completions", body, nil)
+		_, err := svc.forwardAsRawChatCompletions(ctx, c, newDSAccount(912, PlatformOpenAI, "https://api.openai.com"), body, "")
+		assertPricingPreflightRejected(t, c, upstream, rec, err, "deepseek-v4.1-flash-9999")
+	})
+
+	t.Run("deepseek-v4.1-flash-1214 passes", func(t *testing.T) {
+		upstream := &httpUpstreamRecorder{err: errors.New("stop after capture")}
+		svc := newPricingPreflightTestService(upstream, 0, nil)
+		body := []byte(`{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"hi"}],"stream":false}`)
+		c, rec, ctx := pricingPreflightContext("/v1/chat/completions", body, nil)
+		_, err := svc.forwardAsRawChatCompletions(ctx, c, newDSAccount(913, PlatformDeepseek, "https://api.deepseek.com"), body, "")
+		require.NotNil(t, upstream.lastReq, "已收录模型不得被预检拦截")
+		require.NotEqual(t, http.StatusBadRequest, rec.Code)
+		require.Error(t, err)
+	})
+
+	t.Run("group-priced custom deepseek passes", func(t *testing.T) {
+		upstream := &httpUpstreamRecorder{err: errors.New("stop after capture")}
+		svc := newPricingPreflightTestService(upstream, 0, nil)
+		group := &Group{
+			ID:           914,
+			Platform:     PlatformDeepseek,
+			Status:       StatusActive,
+			Hydrated:     true,
+			ModelPricing: []ChannelModelPricing{tokenPricingForModels([]string{"deepseek-custom-1222"}, 1.5)},
+		}
+		body := []byte(`{"model":"deepseek-custom-1222","messages":[{"role":"user","content":"hi"}],"stream":false}`)
+		c, rec, ctx := pricingPreflightContext("/v1/chat/completions", body, group)
+		_, err := svc.forwardAsRawChatCompletions(ctx, c, newDSAccount(914, PlatformDeepseek, "https://api.deepseek.com"), body, "")
+		require.NotNil(t, upstream.lastReq, "分组已配价模型不得被预检误拒")
+		require.NotEqual(t, http.StatusBadRequest, rec.Code)
+		require.Error(t, err)
+	})
+}

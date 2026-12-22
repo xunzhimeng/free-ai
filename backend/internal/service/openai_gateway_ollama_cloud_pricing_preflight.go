@@ -174,6 +174,10 @@ func (s *OpenAIGatewayService) ollamaCloudModelUnpricedForBilling(ctx context.Co
 
 // ollamaCloudModelUnpricedForBilling 是 OpenAI 网关与 generic 网关共用的无价判定。
 func ollamaCloudModelUnpricedForBilling(ctx context.Context, resolver *ModelPricingResolver, model string) bool {
+	return modelUnpricedForBilling(ctx, resolver, model, true)
+}
+
+func modelUnpricedForBilling(ctx context.Context, resolver *ModelPricingResolver, model string, isOllamaCloud bool) bool {
 	if resolver == nil {
 		return false
 	}
@@ -189,7 +193,8 @@ func ollamaCloudModelUnpricedForBilling(ctx context.Context, resolver *ModelPric
 	}
 	// 与 RecordUsage 的 dropUnpricedClaudeBillingCandidates 对齐：ollama_cloud 上游不按全局
 	// Claude 价卡对 claude-* 出站名计费，仅分组/渠道显式配置了单价卡（排除纯倍率卡）时放行。
-	if strings.Contains(strings.ToLower(strings.TrimSpace(model)), "claude") &&
+	if isOllamaCloud &&
+		strings.Contains(strings.ToLower(strings.TrimSpace(model)), "claude") &&
 		!hasExplicitChannelOrGroupRate(resolved) {
 		return true
 	}
@@ -205,25 +210,30 @@ func ollamaCloudModelUnpricedForBilling(ctx context.Context, resolver *ModelPric
 	return resolver.GetIntervalPricing(resolved, 1) == nil
 }
 
-// enforceOllamaCloudRequestPricingPreflight 在上游 I/O 之前对 ollama_cloud 出站做
-// 定价预检。未定价时写出 400 并返回类型化错误，调用方原样 `return nil, err` 即可
-// 终止本次出站（构造的请求不会发出，上游零调用）。非 ollama_cloud 账号、出站
-// body 缺模型名（无法判定，交由计费侧零成本告警观测）一律放行。
+// enforceOllamaCloudRequestPricingPreflight 在上游 I/O 之前对 ollama_cloud、
+// DeepSeek 平台账号以及任意 DeepSeek 模型出站做定价预检。未定价时写出 400 并返回
+// 类型化错误，调用方原样 `return nil, err` 即可终止本次出站（构造的请求不会发出，
+// 上游零调用）。
 func (s *OpenAIGatewayService) enforceOllamaCloudRequestPricingPreflight(ctx context.Context, c *gin.Context, account *Account, body []byte) error {
-	if account == nil || !account.IsOllamaCloud() {
+	if account == nil {
 		return nil
 	}
+	isOllamaCloud := account.IsOllamaCloud()
+	isDeepSeekAccount := account.Platform == PlatformDeepseek
 	modelField := gjson.GetBytes(body, "model")
 	if !modelField.Exists() {
 		return nil
 	}
 	model := strings.TrimSpace(modelField.String())
+	if !isOllamaCloud && !isDeepSeekAccount && !isDeepSeekModel(model) {
+		return nil
+	}
 	if model == "" {
 		err := &openAIOllamaCloudUnpricedModelError{model: ""}
 		respondOpenAIOllamaCloudUnpricedModelError(c, err)
 		return err
 	}
-	if !s.ollamaCloudModelUnpricedForBilling(ctx, model) {
+	if !modelUnpricedForBilling(ctx, s.resolver, model, isOllamaCloud) {
 		return nil
 	}
 	err := &openAIOllamaCloudUnpricedModelError{model: model}
@@ -232,16 +242,22 @@ func (s *OpenAIGatewayService) enforceOllamaCloudRequestPricingPreflight(ctx con
 }
 
 // enforceOllamaCloudRequestPricingPreflight 是 generic 网关（composite 跨族账号池经
-// Anthropic 协议链服务 ollama_cloud 账号）的同一预检：在上游 I/O 之前拒绝无价出站模型，
-// 与 OpenAI 网关共用 respondOpenAIOllamaCloudUnpricedModelError（信封按入站协议选择）。
+// Anthropic 协议链服务 ollama_cloud 或 DeepSeek 流量）的同一预检：在上游 I/O 之前
+// 拒绝无价出站模型，与 OpenAI 网关共用 respondOpenAIOllamaCloudUnpricedModelError
+// （信封按入站协议选择）。
 func (s *GatewayService) enforceOllamaCloudRequestPricingPreflight(ctx context.Context, c *gin.Context, account *Account, body []byte, fallbackModel string) error {
-	if s == nil || account == nil || !account.IsOllamaCloud() {
+	if s == nil || account == nil {
 		return nil
 	}
+	isOllamaCloud := account.IsOllamaCloud()
+	isDeepSeekAccount := account.Platform == PlatformDeepseek
 	modelField := gjson.GetBytes(body, "model")
 	model := strings.TrimSpace(modelField.String())
 	if model == "" {
 		model = strings.TrimSpace(fallbackModel)
+	}
+	if !isOllamaCloud && !isDeepSeekAccount && !isDeepSeekModel(model) {
+		return nil
 	}
 	if model == "" {
 		if !modelField.Exists() {
@@ -251,7 +267,7 @@ func (s *GatewayService) enforceOllamaCloudRequestPricingPreflight(ctx context.C
 		respondOpenAIOllamaCloudUnpricedModelError(c, err)
 		return err
 	}
-	if !ollamaCloudModelUnpricedForBilling(ctx, s.resolver, model) {
+	if !modelUnpricedForBilling(ctx, s.resolver, model, isOllamaCloud) {
 		return nil
 	}
 	err := &openAIOllamaCloudUnpricedModelError{model: model}

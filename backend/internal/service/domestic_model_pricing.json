@@ -25,6 +25,45 @@
     "pricing_basis": "CNY list-price numeric amounts in the fork ledger; not FX-converted USD",
     "notes": "Off-peak list price; existing weekday peak policy multiplies by 2. Statutory holidays are not recognized by that policy."
   },
+  "deepseek-v4-flash-0731": {
+    "input_cost_per_token": 1e-06,
+    "output_cost_per_token": 4e-06,
+    "cache_read_input_token_cost": 2e-08,
+    "litellm_provider": "deepseek",
+    "mode": "chat",
+    "supports_prompt_caching": true,
+    "source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+    "source_currency": "CNY",
+    "verified_at": "2026-12-22",
+    "pricing_basis": "CNY list-price numeric amounts in the fork ledger; not FX-converted USD",
+    "notes": "Off-peak list price; existing weekday peak policy multiplies by 2. Statutory holidays are not recognized by that policy."
+  },
+  "deepseek-v4-1-flash-1017": {
+    "input_cost_per_token": 1e-06,
+    "output_cost_per_token": 4e-06,
+    "cache_read_input_token_cost": 2e-08,
+    "litellm_provider": "deepseek",
+    "mode": "chat",
+    "supports_prompt_caching": true,
+    "source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+    "source_currency": "CNY",
+    "verified_at": "2026-12-22",
+    "pricing_basis": "CNY list-price numeric amounts in the fork ledger; not FX-converted USD",
+    "notes": "Off-peak list price; existing weekday peak policy multiplies by 2. Statutory holidays are not recognized by that policy."
+  },
+  "deepseek-v4-1-flash-1214": {
+    "input_cost_per_token": 1e-06,
+    "output_cost_per_token": 4e-06,
+    "cache_read_input_token_cost": 2e-08,
+    "litellm_provider": "deepseek",
+    "mode": "chat",
+    "supports_prompt_caching": true,
+    "source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+    "source_currency": "CNY",
+    "verified_at": "2026-12-22",
+    "pricing_basis": "CNY list-price numeric amounts in the fork ledger; not FX-converted USD",
+    "notes": "Off-peak list price; existing weekday peak policy multiplies by 2. Statutory holidays are not recognized by that policy."
+  },
   "deepseek-v4-flash-vision-exp": {
     "input_cost_per_token": 1e-06,
     "output_cost_per_token": 4e-06,
@@ -87,6 +126,19 @@
     "source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
     "source_currency": "CNY",
     "verified_at": "2026-12-08",
+    "pricing_basis": "CNY list-price numeric amounts in the fork ledger; not FX-converted USD",
+    "notes": "Off-peak list price; existing weekday peak policy multiplies by 2. Statutory holidays are not recognized by that policy."
+  },
+  "deepseek-v4.1-flash-1214": {
+    "input_cost_per_token": 1e-06,
+    "output_cost_per_token": 4e-06,
+    "cache_read_input_token_cost": 2e-08,
+    "litellm_provider": "deepseek",
+    "mode": "chat",
+    "supports_prompt_caching": true,
+    "source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+    "source_currency": "CNY",
+    "verified_at": "2026-12-22",
     "pricing_basis": "CNY list-price numeric amounts in the fork ledger; not FX-converted USD",
     "notes": "Off-peak list price; existing weekday peak policy multiplies by 2. Statutory holidays are not recognized by that policy."
   },

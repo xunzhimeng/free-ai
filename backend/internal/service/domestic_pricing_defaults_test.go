@@ -47,6 +47,10 @@ func TestDomesticPricingOfficialBaselineAndOfflineFallback(t *testing.T) {
 		{"Hy4", 6e-6, 18e-6, 0.3e-6},
 		{"qwen3.8-flash", 0.8e-6, 2.7e-6, 0.1e-6},
 		{"deepseek-flash", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4.1-flash-1214", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-1-flash-1017", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-1-flash-1214", 1e-6, 4e-6, 0.02e-6},
+		{"deepseek-v4-flash-0731", 1e-6, 4e-6, 0.02e-6},
 	}
 	for _, tc := range checks {
 		t.Run(tc.model, func(t *testing.T) {
@@ -181,6 +185,6 @@ func TestDomesticPricingSnapshotSources(t *testing.T) {
 	for model, entry := range entries {
 		require.Contains(t, entry.Source, "https://", model)
 		require.Equal(t, "CNY", entry.Currency, model)
-		require.Equal(t, "2026-12-08", entry.Date, model)
+		require.Contains(t, []string{"2026-12-08", "2026-12-22"}, entry.Date, model)
 	}
 }

@@ -1,19 +1,19 @@
 <template>
   <article
-    class="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-dark-800/95"
+    class="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white/95 p-4 shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-dark-800/95"
     :class="cardBorderClass"
     data-testid="monitor-v3-component"
     :data-status="component.status"
   >
-    <!-- Subtle top accent bar matching platform or outage severity -->
-    <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5" :class="topAccentClass" />
+    <!-- Subtle left status rail -->
+    <div class="pointer-events-none absolute inset-y-3 left-0 w-[3px] rounded-r-full" :class="railColorClass" />
 
-    <div class="space-y-3">
-      <!-- Row 1: Platform Icon + Name + Status Pill + Tags -->
+    <div class="space-y-3.5 pl-1">
+      <!-- Header: Platform mark + Title + Status badge + Inline metadata chips -->
       <div class="flex items-start justify-between gap-2.5">
         <div class="flex min-w-0 items-start gap-2.5">
           <div
-            class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+            class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
             :class="iconBoxClass"
           >
             <PlatformIcon v-if="component.platform" :platform="component.platform as GroupPlatform" size="md" />
@@ -21,7 +21,7 @@
           </div>
           <div class="min-w-0">
             <h3
-              class="truncate text-[15px] font-bold leading-snug text-gray-900 dark:text-white"
+              class="line-clamp-1 text-[15px] font-bold leading-snug text-gray-900 dark:text-white"
               :title="component.description || component.name"
             >
               {{ component.name }}
@@ -35,8 +35,14 @@
                 {{ platformLabel(component.platform) }}
               </span>
               <span
+                class="inline-flex items-center rounded-md bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+                data-testid="monitor-v3-card-multiplier"
+              >
+                {{ multiplierText || '—' }}
+              </span>
+              <span
                 v-if="groupTag"
-                class="max-w-[150px] truncate rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium leading-none text-gray-600 dark:bg-dark-700/90 dark:text-gray-300"
+                class="max-w-[180px] truncate rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] leading-none text-gray-500 dark:bg-dark-700/80 dark:text-gray-300"
                 :title="groupTag"
               >
                 {{ groupTag }}
@@ -46,7 +52,7 @@
         </div>
 
         <span
-          class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none"
           :class="statusBadgeClass"
           data-testid="monitor-v3-status-dot"
           :data-status="component.status"
@@ -56,148 +62,145 @@
         </span>
       </div>
 
-      <!-- Row 2: Latest Real TTFT & Observed Output Speed -->
-      <div class="grid grid-cols-2 gap-2">
-        <div class="rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2.5 dark:border-dark-700/80 dark:bg-dark-900/50">
-          <div class="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-            <Icon name="bolt" size="xs" class="shrink-0 text-amber-500/80" />
-            <span class="truncate">{{ t('channelMonitorV3.card.latestTtft') }}</span>
+      <!-- Unified 3-column Key Telemetry Strip -->
+      <div class="grid grid-cols-3 divide-x divide-gray-200/75 rounded-xl border border-gray-100 bg-gray-50/75 py-2.5 dark:divide-dark-700/80 dark:border-dark-700/80 dark:bg-dark-900/45">
+        <!-- 1. Availability -->
+        <div class="px-2.5">
+          <div class="truncate text-[10px] font-medium text-gray-500 dark:text-gray-400">
+            {{ t(`channelMonitorV3.card.availabilityRange.r${availabilityRange}`) }}
           </div>
-          <div class="mt-1.5 flex items-baseline gap-1 tabular-nums">
-            <span class="text-lg font-bold tracking-tight" :class="ttftValueClass" data-testid="monitor-v3-card-ttft">
+          <div class="mt-1 text-lg font-extrabold tabular-nums tracking-tight" :class="availabilityClass" data-testid="monitor-v3-card-availability">
+            {{ formatMonitorV3Availability(component.availability) }}
+          </div>
+        </div>
+
+        <!-- 2. Real TTFT & Output TPS -->
+        <div class="px-2.5">
+          <div class="truncate text-[10px] font-medium text-gray-500 dark:text-gray-400">
+            {{ t('channelMonitorV3.card.latestTtft') }}
+          </div>
+          <div class="mt-1 flex items-baseline gap-0.5 tabular-nums">
+            <span class="text-base font-bold tracking-tight" :class="ttftValueClass" data-testid="monitor-v3-card-ttft">
               {{ formatMonitorV3Ms(component.latest_ttft_ms) }}
             </span>
-            <span class="text-[11px] font-medium text-gray-400 dark:text-gray-500">ms</span>
+            <span class="text-[10px] text-gray-400 dark:text-gray-500">ms</span>
           </div>
-        </div>
-
-        <div class="rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2.5 dark:border-dark-700/80 dark:bg-dark-900/50">
-          <div class="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-            <Icon name="bolt" size="xs" class="shrink-0 text-sky-500/80" />
-            <span class="truncate">{{ t('channelMonitorV3.card.observedTps') }}</span>
-          </div>
-          <div class="mt-1.5 flex items-baseline gap-1 tabular-nums">
-            <span class="text-lg font-bold tracking-tight text-gray-900 dark:text-white" data-testid="monitor-v3-card-tps">
+          <div class="mt-0.5 flex items-baseline gap-0.5 text-[10px] tabular-nums text-gray-500 dark:text-gray-400">
+            <span class="font-semibold text-gray-700 dark:text-gray-200" data-testid="monitor-v3-card-tps">
               {{ formatMonitorV3TPS(component.observed_tps) }}
             </span>
-            <span class="text-[11px] font-medium text-gray-400 dark:text-gray-500">tok/s</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Row 3: Effective Multiplier & 30m Gateway Cache Hit Rate -->
-      <div class="grid grid-cols-2 gap-2">
-        <div
-          class="flex flex-col justify-between rounded-xl border border-sky-200/70 bg-sky-50/70 px-3 py-2.5 dark:border-sky-500/20 dark:bg-sky-500/10"
-        >
-          <span class="text-[11px] font-medium text-sky-700/80 dark:text-sky-300/80">
-            {{ t('channelMonitorV3.card.multiplier') }}
-          </span>
-          <div
-            class="mt-1.5 font-mono text-base font-bold tabular-nums tracking-tight text-sky-700 dark:text-sky-300"
-            data-testid="monitor-v3-card-multiplier"
-          >
-            {{ multiplierText || '—' }}
+            <span>tok/s</span>
           </div>
         </div>
 
-        <div class="rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2 dark:border-dark-700/80 dark:bg-dark-900/50">
-          <div class="flex items-center justify-between gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+        <!-- 3. 30m Gateway Cache Bar -->
+        <div class="px-2.5">
+          <div class="flex items-center justify-between gap-1 text-[10px] font-medium text-gray-500 dark:text-gray-400">
             <span class="truncate">{{ t('channelMonitorV3.card.cacheRate') }}</span>
-            <span class="shrink-0 text-[10px] text-gray-400 dark:text-gray-500">{{ t('channelMonitorV3.card.window30m') }}</span>
+            <span class="shrink-0 text-[9px] text-gray-400">{{ t('channelMonitorV3.card.window30m') }}</span>
           </div>
-          <div class="mt-1.5 flex items-center gap-2">
-            <svg class="h-7 w-7 shrink-0 -rotate-90" viewBox="0 0 32 32" aria-hidden="true">
-              <circle
-                cx="16"
-                cy="16"
-                r="12"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
-                class="text-gray-200 dark:text-dark-600"
-                :stroke-dasharray="hasCacheRate ? undefined : '3 3'"
-              />
-              <circle
-                v-if="hasCacheRate"
-                cx="16"
-                cy="16"
-                r="12"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-linecap="round"
-                :class="cacheRingClass"
-                :stroke-dasharray="RING_CIRCUMFERENCE"
-                :stroke-dashoffset="cacheRingOffset"
-              />
-            </svg>
-            <div class="min-w-0 leading-tight">
-              <div class="text-xs font-bold tabular-nums text-gray-900 dark:text-white" data-testid="monitor-v3-card-cache">
-                {{ formatMonitorV3CacheRate(component.cache_hit_rate) }}
-              </div>
-              <div class="mt-0.5 truncate text-[10px] text-gray-400 dark:text-gray-500">
-                {{
-                  hasCacheRate && component.cache_sample_count
-                    ? t('channelMonitorV3.card.cacheSamples', { count: component.cache_sample_count })
-                    : t('channelMonitorV3.card.noCacheSamples')
-                }}
-              </div>
-            </div>
+          <div class="mt-1 flex items-baseline justify-between gap-1 tabular-nums">
+            <span class="text-base font-bold text-gray-900 dark:text-white" data-testid="monitor-v3-card-cache">
+              {{ formatMonitorV3CacheRate(component.cache_hit_rate) }}
+            </span>
+            <span v-if="hasCacheRate && component.cache_sample_count" class="truncate text-[10px] text-gray-400 dark:text-gray-500">
+              {{ component.cache_sample_count }}
+            </span>
+          </div>
+          <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-200/80 dark:bg-dark-700">
+            <div
+              v-if="hasCacheRate"
+              class="h-full rounded-full transition-all duration-300"
+              :class="cacheBarClass"
+              :style="{ width: `${cachePercent}%` }"
+            />
           </div>
         </div>
       </div>
 
-      <!-- Row 4: Recent 30 Real-Request TTFT Mini Bar Chart -->
-      <div class="pt-0.5">
+      <!-- Recent 30 Real-Request TTFT Sparkline Area Chart -->
+      <div class="rounded-xl border border-gray-100/90 bg-gradient-to-b from-gray-50/40 to-white px-3 py-2 dark:border-dark-700/70 dark:from-dark-900/35 dark:to-dark-800/30">
         <div class="flex items-center justify-between gap-2 text-[11px]">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('channelMonitorV3.card.recentTtft') }}</span>
-          <span class="text-gray-400 dark:text-gray-500">{{ t('channelMonitorV3.card.sampleLimit', { count: SAMPLE_SLOTS }) }}</span>
-        </div>
-        <div class="mt-1 flex items-baseline gap-1.5 tabular-nums">
-          <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+            <span class="font-medium">{{ t('channelMonitorV3.card.recentTtft') }}</span>
+            <span class="rounded bg-gray-100 px-1 py-px text-[10px] tabular-nums text-gray-500 dark:bg-dark-700 dark:text-gray-400">
+              {{ samples.length }}/{{ SAMPLE_SLOTS }}
+            </span>
+          </div>
+          <span class="tabular-nums text-[11px] font-semibold text-gray-700 dark:text-gray-200">
             {{ formatMonitorV3TTFTSeconds(component.latest_ttft_ms) }}
+            <span class="font-normal text-gray-400 dark:text-gray-500">{{ t('channelMonitorV3.card.latestRequest') }}</span>
           </span>
-          <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ t('channelMonitorV3.card.latestRequest') }}</span>
         </div>
-        <div
-          class="mt-1.5 flex h-7 w-full items-end gap-[2px]"
-          :aria-label="t('channelMonitorV3.card.recentTtft')"
-          data-testid="monitor-v3-card-ttft-bars"
-        >
-          <template v-for="(slot, idx) in ttftSlots" :key="idx">
-            <span
-              v-if="slot"
-              class="min-w-0 flex-1 rounded-[2px] transition-all"
-              :class="MONITOR_V3_COLORS[slot.status]"
-              :style="{ height: `${slot.height}%` }"
-              :title="`${Math.round(slot.ttft_ms)} ms · ${formatMonitorV3Full(slot.created_at)}`"
+
+        <div class="relative mt-1.5 h-11 w-full" data-testid="monitor-v3-card-ttft-bars">
+          <svg
+            v-if="sparkPoints.length"
+            class="h-full w-full overflow-visible"
+            :viewBox="`0 0 ${SPARK_W} ${SPARK_H}`"
+            preserveAspectRatio="none"
+            role="img"
+            :aria-label="t('channelMonitorV3.card.recentTtft')"
+          >
+            <defs>
+              <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" :stop-color="sparkStrokeColor" stop-opacity="0.28" />
+                <stop offset="100%" :stop-color="sparkStrokeColor" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <!-- Subtle mid-guide line -->
+            <line
+              x1="0"
+              :y1="SPARK_H / 2"
+              :x2="SPARK_W"
+              :y2="SPARK_H / 2"
+              stroke="currentColor"
+              stroke-dasharray="2 3"
+              stroke-width="0.75"
+              class="text-gray-200 dark:text-dark-600"
+            />
+            <!-- Area fill -->
+            <path v-if="sparkAreaPath" :d="sparkAreaPath" :fill="`url(#${gradientId})`" />
+            <!-- Smooth trend line -->
+            <path
+              v-if="sparkLinePath"
+              :d="sparkLinePath"
+              fill="none"
+              :stroke="sparkStrokeColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+            />
+            <!-- Interactive sample nodes -->
+            <circle
+              v-for="(pt, idx) in sparkPoints"
+              :key="idx"
+              :cx="pt.x"
+              :cy="pt.y"
+              :r="pt.status !== 'operational' || idx === sparkPoints.length - 1 ? 2.6 : 1.7"
+              :fill="pt.color"
+              class="cursor-pointer transition-opacity hover:opacity-80"
               data-testid="monitor-v3-ttft-sample"
-            />
-            <span
-              v-else
-              class="h-1.5 min-w-0 flex-1 rounded-full bg-gray-200/90 dark:bg-dark-600/80"
-              aria-hidden="true"
-            />
-          </template>
+            >
+              <title>{{ `${Math.round(pt.ttft_ms)} ms · ${formatMonitorV3Full(pt.created_at)}` }}</title>
+            </circle>
+          </svg>
+          <div v-else class="flex h-full items-center justify-center text-[11px] text-gray-400 dark:text-gray-500">
+            {{ t('channelMonitorV3.report.noTtftSamples') }}
+          </div>
         </div>
       </div>
 
-      <!-- Row 5: Availability -->
-      <div class="flex items-baseline justify-between gap-2 border-t border-gray-100 pt-2.5 dark:border-dark-700/80">
-        <span class="text-xs text-gray-500 dark:text-gray-400">
-          {{ t(`channelMonitorV3.card.availabilityRange.r${availabilityRange}`) }}
-        </span>
-        <span class="text-2xl font-bold tabular-nums tracking-tight" :class="availabilityClass" data-testid="monitor-v3-card-availability">
-          {{ formatMonitorV3Availability(component.availability) }}
-        </span>
-      </div>
-
-      <!-- Row 6: Recent Slot Records (StatusBar) -->
+      <!-- High-Contrast Segmented Uptime Ribbon -->
       <div>
-        <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-gray-400 dark:text-gray-500">
-          <span>{{ t('channelMonitorV3.card.recentRecords', { count: component.cells.length }) }}</span>
-          <span>{{ t('channelMonitorV3.card.slotInterval', { count: intervalMinutes }) }}</span>
+        <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-medium text-gray-600 dark:text-gray-300">
+            {{ t('channelMonitorV3.card.recentRecords', { count: component.cells.length }) }}
+          </span>
+          <span class="text-[10px] text-gray-400 dark:text-gray-500">
+            {{ t('channelMonitorV3.card.slotInterval', { count: intervalMinutes }) }}
+          </span>
         </div>
         <StatusBar
           :cells="component.cells"
@@ -215,8 +218,8 @@
       </div>
     </div>
 
-    <!-- Row 7: Footer Report Action -->
-    <div class="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5 dark:border-dark-700/80">
+    <!-- Compact Footer -->
+    <div class="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5 pl-1 dark:border-dark-700/80">
       <span
         v-if="componentModels(component).length"
         class="min-w-0 truncate text-[11px] text-gray-400 dark:text-gray-500"
@@ -224,12 +227,12 @@
       >
         {{ componentModels(component).join(', ') }}
       </span>
-      <span v-else class="text-[11px] text-gray-400 dark:text-gray-500">
+      <span v-else class="truncate text-[11px] text-gray-400 dark:text-gray-500">
         {{ categoryName }}
       </span>
       <button
         type="button"
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:border-gray-300 hover:bg-gray-100 dark:border-dark-600 dark:bg-dark-700/70 dark:text-gray-200 dark:hover:bg-dark-600"
+        class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gray-100/90 px-2.5 py-1 text-xs font-medium text-gray-700 transition hover:bg-gray-200/80 dark:bg-dark-700/80 dark:text-gray-200 dark:hover:bg-dark-600"
         data-testid="monitor-v3-card-report"
         @click="emit('open-report')"
       >
@@ -241,13 +244,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import type { GroupPlatform } from '@/types'
 import {
-  platformAccentBarClass,
   platformBadgeLightClass,
   platformBorderClass,
   platformIconClass,
@@ -269,7 +271,8 @@ import {
 } from './monitorV3'
 
 const SAMPLE_SLOTS = 30
-const RING_CIRCUMFERENCE = 2 * Math.PI * 12
+const SPARK_W = 240
+const SPARK_H = 44
 
 const props = defineProps<{
   component: MonitorV3ComponentStatus
@@ -288,6 +291,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const gradientId = `ttft-spark-${useId()}`
 
 const multiplierText = computed(() => formatMonitorV3Multiplier(props.component.multiplier))
 
@@ -301,21 +305,17 @@ const groupTag = computed(() => {
 const effectiveThreshold = computed(() => props.component.degraded_ttft_ms || props.degradedTtftMs || 10000)
 
 const cardBorderClass = computed(() => {
-  if (props.component.status === 'down') {
-    return 'border-red-300/80 dark:border-red-500/40'
-  }
-  if (props.component.status === 'degraded') {
-    return 'border-amber-300/80 dark:border-amber-500/40'
-  }
+  if (props.component.status === 'down') return 'border-red-300/80 dark:border-red-500/40'
+  if (props.component.status === 'degraded') return 'border-amber-300/80 dark:border-amber-500/40'
   return 'border-gray-200/85 dark:border-dark-700'
 })
 
-const topAccentClass = computed(() => {
-  if (props.component.status === 'down') return 'bg-gradient-to-r from-[#f2715a] to-red-500'
-  if (props.component.status === 'degraded') return 'bg-gradient-to-r from-[#f6b928] to-amber-500'
-  if (props.component.platform) return platformAccentBarClass(props.component.platform)
-  return 'bg-gradient-to-r from-[#22c39b] to-emerald-500'
-})
+const railColorClass = computed(() => ({
+  operational: 'bg-[#22c39b]',
+  degraded: 'bg-[#f6b928]',
+  down: 'bg-[#f2715a]',
+  unknown: 'bg-gray-300 dark:bg-dark-500',
+}[props.component.status]))
 
 const iconBoxClass = computed(() => {
   if (props.component.platform) {
@@ -340,18 +340,13 @@ const ttftValueClass = computed(() => {
 })
 
 const hasCacheRate = computed(() => props.component.cache_hit_rate != null && Number.isFinite(props.component.cache_hit_rate))
+const cachePercent = computed(() => (hasCacheRate.value ? Math.min(100, Math.max(0, Number(props.component.cache_hit_rate))) : 0))
 
-const cacheRingOffset = computed(() => {
-  if (!hasCacheRate.value) return RING_CIRCUMFERENCE
-  const pct = Math.min(100, Math.max(0, Number(props.component.cache_hit_rate)))
-  return RING_CIRCUMFERENCE * (1 - pct / 100)
-})
-
-const cacheRingClass = computed(() => {
-  const rate = Number(props.component.cache_hit_rate ?? 0)
-  if (rate >= 70) return 'text-[#22c39b]'
-  if (rate >= 30) return 'text-[#f6b928]'
-  return 'text-sky-400'
+const cacheBarClass = computed(() => {
+  const rate = cachePercent.value
+  if (rate >= 70) return 'bg-[#22c39b]'
+  if (rate >= 30) return 'bg-[#f6b928]'
+  return 'bg-sky-400'
 })
 
 const availabilityClass = computed(() => {
@@ -362,15 +357,57 @@ const availabilityClass = computed(() => {
   return 'text-[#e2553f] dark:text-[#f2715a]'
 })
 
-const ttftSlots = computed(() => {
-  const raw = (props.component.recent_ttft_samples || []).slice(-SAMPLE_SLOTS)
-  const maxMs = Math.max(effectiveThreshold.value, ...raw.map((s) => s.ttft_ms), 1000)
-  const padCount = Math.max(0, SAMPLE_SLOTS - raw.length)
-  const leading = Array.from({ length: padCount }, () => null)
-  const filled = raw.map((sample) => ({
-    ...sample,
-    height: Math.max(24, Math.min(100, Math.round((sample.ttft_ms / maxMs) * 100))),
-  }))
-  return [...leading, ...filled]
+const samples = computed(() => (props.component.recent_ttft_samples || []).slice(-SAMPLE_SLOTS))
+
+const STATUS_HEX: Record<string, string> = {
+  operational: '#22c39b',
+  degraded: '#f59e0b',
+  down: '#f2715a',
+  unknown: '#94a3b8',
+}
+
+const sparkStrokeColor = computed(() => {
+  const latest = samples.value[samples.value.length - 1]
+  if (latest && latest.status !== 'operational') return STATUS_HEX[latest.status] || '#22c39b'
+  return '#22c39b'
+})
+
+const sparkPoints = computed(() => {
+  const raw = samples.value
+  if (!raw.length) return []
+  const padX = 4
+  const padY = 5
+  const usableW = SPARK_W - padX * 2
+  const usableH = SPARK_H - padY * 2
+  // Use a soft ceiling so one outlier spike does not flatten the entire curve.
+  const sorted = [...raw.map((s) => s.ttft_ms)].sort((a, b) => a - b)
+  const p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))]
+  const ceiling = Math.max(p90 * 1.35, 1200)
+  const step = raw.length > 1 ? usableW / (raw.length - 1) : 0
+  return raw.map((sample, i) => {
+    const ratio = Math.min(1, Math.max(0.05, sample.ttft_ms / ceiling))
+    const x = raw.length === 1 ? SPARK_W - padX : padX + i * step
+    const y = SPARK_H - padY - ratio * usableH
+    return {
+      ...sample,
+      x: Number(x.toFixed(1)),
+      y: Number(y.toFixed(1)),
+      color: STATUS_HEX[sample.status] || '#22c39b',
+    }
+  })
+})
+
+const sparkLinePath = computed(() => {
+  const pts = sparkPoints.value
+  if (pts.length < 2) return ''
+  return pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x},${pt.y}`).join(' ')
+})
+
+const sparkAreaPath = computed(() => {
+  const pts = sparkPoints.value
+  if (pts.length < 2) return ''
+  const first = pts[0]
+  const last = pts[pts.length - 1]
+  return `${sparkLinePath.value} L${last.x},${SPARK_H} L${first.x},${SPARK_H} Z`
 })
 </script>

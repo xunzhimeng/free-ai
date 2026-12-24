@@ -3,8 +3,8 @@
     <!-- Loading skeleton -->
     <div v-if="!status && loading" class="space-y-4" aria-busy="true">
       <div class="h-14 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        <div v-for="i in 8" :key="i" class="h-80 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4">
+        <div v-for="i in 6" :key="i" class="h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
       </div>
     </div>
 
@@ -260,7 +260,7 @@
         </div>
         <div
           v-else
-          class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+          class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4"
           data-testid="monitor-v3-grid"
         >
           <ChannelStatusCard

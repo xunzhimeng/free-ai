@@ -160,11 +160,40 @@ type ChannelMonitorV3Settings struct {
 
 // Passive facts read from the V2 aggregates. Slot is zero for range totals.
 type ChannelMonitorV3Fact struct {
-	GroupID int64
-	Model   string
-	Slot    time.Time
-	Success int64
-	Errors  int64
+	GroupID             int64
+	Model               string
+	Slot                time.Time
+	Success             int64
+	Errors              int64
+	InputTokens         int64
+	OutputTokens        int64
+	CacheCreationTokens int64
+	CacheReadTokens     int64
+	TTFTSumMs           int64
+	TTFTCount           int64
+	DurationSumMs       int64
+	DurationCount       int64
+}
+
+// ChannelMonitorV3RecentSample is one recent real request from usage_logs,
+// used to render the latest TTFT, recent 30 TTFT bars, observed output speed,
+// and 30-minute gateway cache rate fallback.
+type ChannelMonitorV3RecentSample struct {
+	GroupID             int64
+	Model               string
+	CreatedAt           time.Time
+	FirstTokenMs        int64
+	DurationMs          *int64
+	OutputTokens        int64
+	InputTokens         int64
+	CacheCreationTokens int64
+	CacheReadTokens     int64
+}
+
+type ChannelMonitorV3RecentTTFT struct {
+	TTFTMs    int64     `json:"ttft_ms"`
+	CreatedAt time.Time `json:"created_at"`
+	Status    string    `json:"status"`
 }
 
 type ChannelMonitorV3ErrorFact struct {
@@ -213,6 +242,8 @@ type ChannelMonitorV3ComponentStatus struct {
 	ID          int64    `json:"id"`
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
+	Platform    string   `json:"platform,omitempty"`
+	GroupName   string   `json:"group_name,omitempty"`
 	Model       string   `json:"model,omitempty"`
 	Models      []string `json:"models,omitempty"`
 	Multiplier  *float64 `json:"multiplier,omitempty"`
@@ -227,6 +258,14 @@ type ChannelMonitorV3ComponentStatus struct {
 	LastDataAt *time.Time              `json:"last_data_at"`
 	Cells      []*ChannelMonitorV3Cell `json:"cells"`
 	GroupID    int64                   `json:"group_id,omitempty"`
+
+	// Live card telemetry derived from recent real traffic and 1-minute aggregates.
+	DegradedTTFTMs    int                          `json:"degraded_ttft_ms,omitempty"`
+	LatestTTFTMs      *int64                       `json:"latest_ttft_ms,omitempty"`
+	ObservedTPS       *float64                     `json:"observed_tps,omitempty"`
+	CacheHitRate      *float64                     `json:"cache_hit_rate,omitempty"`
+	CacheSampleCount  int64                        `json:"cache_sample_count,omitempty"`
+	RecentTTFTSamples []ChannelMonitorV3RecentTTFT `json:"recent_ttft_samples,omitempty"`
 }
 
 type ChannelMonitorV3CategoryStatus struct {
@@ -353,6 +392,10 @@ type ChannelMonitorV3Repository interface {
 	// ProbeStats summarises each group's finished probes started since then.
 	ProbeStats(ctx context.Context, since time.Time) ([]ChannelMonitorV3IdleProbeStat, error)
 	PruneProbes(ctx context.Context, before time.Time) error
+}
+
+type channelMonitorV3RecentSampleReader interface {
+	RecentRealSamples(ctx context.Context, groupIDs []int64, from, to time.Time, perGroupLimit int) ([]ChannelMonitorV3RecentSample, error)
 }
 
 type channelMonitorV3Groups interface {
@@ -713,12 +756,23 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 	if err := s.attachProbes(ctx, totals, probed, rangeFrom, now, 0); err != nil {
 		return nil, err
 	}
+	var recentSamples []ChannelMonitorV3RecentSample
+	if reader, ok := s.repo.(channelMonitorV3RecentSampleReader); ok {
+		sampleFrom := window.End.Add(-24 * time.Hour)
+		if first.Before(sampleFrom) {
+			sampleFrom = first
+		}
+		if recentSamples, err = reader.RecentRealSamples(ctx, groupIDs, sampleFrom, window.End, 60); err != nil {
+			return nil, err
+		}
+	}
 	var latestFacts *ChannelMonitorV3Facts
+	var latestSamples []ChannelMonitorV3RecentSample
 	latestFirst := current.Add(-time.Duration(cfg.Cells-1) * interval)
 
 	byCategory := map[int64][]ChannelMonitorV3ComponentStatus{}
 	for _, component := range visible {
-		item := s.componentStatus(*cfg, component, facts, totals, first, interval, viewer)
+		item := s.componentStatus(*cfg, component, facts, totals, recentSamples, first, interval, viewer)
 		if cfg.FeaturedComponentID != nil && *cfg.FeaturedComponentID == component.ID {
 			featured := item
 			if !window.Latest {
@@ -730,8 +784,18 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 					if err := s.attachProbes(ctx, latestFacts, cfg.IdleProbe.probedGroups([]int64{component.GroupID}), latestFirst, current.Add(interval), interval); err != nil {
 						return nil, err
 					}
+					if reader, ok := s.repo.(channelMonitorV3RecentSampleReader); ok {
+						latestEnd := current.Add(interval)
+						latestFrom := latestEnd.Add(-24 * time.Hour)
+						if latestFirst.Before(latestFrom) {
+							latestFrom = latestFirst
+						}
+						if latestSamples, err = reader.RecentRealSamples(ctx, []int64{component.GroupID}, latestFrom, latestEnd, 60); err != nil {
+							return nil, err
+						}
+					}
 				}
-				featured = s.componentStatus(*cfg, component, latestFacts, totals, latestFirst, interval, viewer)
+				featured = s.componentStatus(*cfg, component, latestFacts, totals, latestSamples, latestFirst, interval, viewer)
 			}
 			status.Featured = &featured
 		}
@@ -757,11 +821,22 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 	return status, nil
 }
 
-func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, component ChannelMonitorV3Component, facts, totals *ChannelMonitorV3Facts, first time.Time, interval time.Duration, viewer ChannelMonitorV3Viewer) ChannelMonitorV3ComponentStatus {
+func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, component ChannelMonitorV3Component, facts, totals *ChannelMonitorV3Facts, recentSamples []ChannelMonitorV3RecentSample, first time.Time, interval time.Duration, viewer ChannelMonitorV3Viewer) ChannelMonitorV3ComponentStatus {
+	threshold := component.DegradedTTFTMs
+	if threshold <= 0 {
+		threshold = cfg.DegradedTTFTMs
+	}
 	item := ChannelMonitorV3ComponentStatus{
-		ID: component.ID, Name: component.Name, Description: component.Description, Model: component.Model, Models: component.Models,
-		Status: ChannelMonitorV3StatusUnknown,
-		Cells:  channelMonitorV3Cells(cfg, component, facts, first, cfg.Cells, interval, viewer.Admin),
+		ID: component.ID, Name: component.Name, Description: component.Description,
+		Platform: component.GroupPlatform, GroupName: component.GroupName,
+		Model: component.Model, Models: component.Models,
+		Status:         ChannelMonitorV3StatusUnknown,
+		Cells:          channelMonitorV3Cells(cfg, component, facts, first, cfg.Cells, interval, viewer.Admin),
+		DegradedTTFTMs: threshold,
+	}
+	windowEnd := first.Add(time.Duration(cfg.Cells) * interval)
+	if now := s.now().UTC(); now.Before(windowEnd) {
+		windowEnd = now
 	}
 	for i := len(item.Cells) - 1; i >= 0; i-- {
 		cell := item.Cells[i]
@@ -775,10 +850,6 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 		if cell.Status != ChannelMonitorV3StatusInsufficient {
 			// Quiet traffic is unknown, not evidence that an old outage persists.
 			// Use the viewed window so historical pages have the same semantics.
-			windowEnd := first.Add(time.Duration(cfg.Cells) * interval)
-			if now := s.now().UTC(); now.Before(windowEnd) {
-				windowEnd = now
-			}
 			freshness := 15 * time.Minute
 			if interval > freshness {
 				freshness = interval
@@ -789,6 +860,7 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 			break
 		}
 	}
+	channelMonitorV3AttachTelemetry(&item, component, facts, recentSamples, windowEnd, threshold)
 	total := channelMonitorV3Accumulate(cfg, component, totals, time.Time{}, 0)[0]
 	if counted, probes := total.counted(), total.probeCounted(); counted+probes > 0 {
 		availability := float64(total.success+total.probeOK) * 100 / float64(counted+probes)
@@ -808,6 +880,263 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 		item.GroupID = component.GroupID
 	}
 	return item
+}
+
+const (
+	channelMonitorV3RecentTTFTLimit = 30
+	channelMonitorV3TelemetryWindow = 30 * time.Minute
+)
+
+func channelMonitorV3TTFTStatus(ttftMs int64, thresholdMs int) string {
+	if thresholdMs <= 0 {
+		return ChannelMonitorV3StatusOperational
+	}
+	if ttftMs > int64(thresholdMs)*2 {
+		return ChannelMonitorV3StatusDown
+	}
+	if ttftMs > int64(thresholdMs) {
+		return ChannelMonitorV3StatusDegraded
+	}
+	return ChannelMonitorV3StatusOperational
+}
+
+// channelMonitorV3AttachTelemetry computes latest TTFT, recent 30 TTFT samples,
+// observed output speed (tok/s), and 30-minute gateway cache rate for one card.
+func channelMonitorV3AttachTelemetry(
+	item *ChannelMonitorV3ComponentStatus,
+	component ChannelMonitorV3Component,
+	facts *ChannelMonitorV3Facts,
+	recentSamples []ChannelMonitorV3RecentSample,
+	windowEnd time.Time,
+	thresholdMs int,
+) {
+	cutoff30m := windowEnd.Add(-channelMonitorV3TelemetryWindow)
+
+	// 1. Real per-request samples (newest first from repo; filter to this component).
+	matched := make([]ChannelMonitorV3RecentSample, 0, channelMonitorV3RecentTTFTLimit)
+	for _, sample := range recentSamples {
+		if sample.GroupID != component.GroupID || !component.includesModel(sample.Model) {
+			continue
+		}
+		if sample.FirstTokenMs <= 0 {
+			continue
+		}
+		matched = append(matched, sample)
+		if len(matched) >= channelMonitorV3RecentTTFTLimit {
+			break
+		}
+	}
+	if len(matched) > 0 {
+		latest := matched[0].FirstTokenMs
+		item.LatestTTFTMs = &latest
+		series := make([]ChannelMonitorV3RecentTTFT, len(matched))
+		for i := range matched {
+			s := matched[len(matched)-1-i]
+			series[i] = ChannelMonitorV3RecentTTFT{
+				TTFTMs:    s.FirstTokenMs,
+				CreatedAt: s.CreatedAt,
+				Status:    channelMonitorV3TTFTStatus(s.FirstTokenMs, thresholdMs),
+			}
+		}
+		item.RecentTTFTSamples = series
+
+		// Observed output speed from recent real requests (prefer last 30m, fall back to matched window).
+		computeSampleTPS := func(only30m bool) *float64 {
+			var totalOut, totalGenMs int64
+			for _, s := range matched {
+				if only30m && s.CreatedAt.Before(cutoff30m) {
+					continue
+				}
+				if s.OutputTokens < 10 || s.DurationMs == nil || *s.DurationMs <= 0 {
+					continue
+				}
+				genMs := *s.DurationMs - s.FirstTokenMs
+				if genMs < 100 {
+					genMs = *s.DurationMs
+				}
+				totalOut += s.OutputTokens
+				totalGenMs += genMs
+			}
+			if totalOut > 0 && totalGenMs >= 200 {
+				tps := float64(totalOut) / (float64(totalGenMs) / 1000.0)
+				return &tps
+			}
+			return nil
+		}
+		if tps := computeSampleTPS(true); tps != nil {
+			item.ObservedTPS = tps
+		} else if tps := computeSampleTPS(false); tps != nil {
+			item.ObservedTPS = tps
+		}
+	}
+
+	// 2. Aggregate metrics from 1-minute facts (30m cache hit rate, plus TPS & TTFT fallbacks).
+	var (
+		cacheIn30m, cacheCreate30m, cacheRead30m, cacheSamples30m int64
+		tpsOut30m, tpsDur30m, tpsDurCnt30m, tpsTTFT30m, tpsTTFTCnt30m int64
+		tpsOutAll, tpsDurAll, tpsDurCntAll, tpsTTFTAll, tpsTTFTCntAll int64
+		latestSlotAt time.Time
+		latestSlotTTFT *int64
+	)
+	type slotTTFT struct {
+		slot time.Time
+		sum  int64
+		cnt  int64
+	}
+	slotTTFTByTime := map[time.Time]*slotTTFT{}
+	if facts != nil {
+		for _, f := range facts.Metrics {
+			if f.GroupID != component.GroupID || !component.includesModel(f.Model) {
+				continue
+			}
+			tpsOutAll += f.OutputTokens
+			tpsDurAll += f.DurationSumMs
+			tpsDurCntAll += f.DurationCount
+			tpsTTFTAll += f.TTFTSumMs
+			tpsTTFTCntAll += f.TTFTCount
+
+			if !f.Slot.Before(cutoff30m) {
+				cacheIn30m += f.InputTokens
+				cacheCreate30m += f.CacheCreationTokens
+				cacheRead30m += f.CacheReadTokens
+				if f.CacheReadTokens > 0 || f.CacheCreationTokens > 0 {
+					cacheSamples30m += f.Success
+				}
+				tpsOut30m += f.OutputTokens
+				tpsDur30m += f.DurationSumMs
+				tpsDurCnt30m += f.DurationCount
+				tpsTTFT30m += f.TTFTSumMs
+				tpsTTFTCnt30m += f.TTFTCount
+			}
+			if f.TTFTCount > 0 {
+				entry := slotTTFTByTime[f.Slot]
+				if entry == nil {
+					entry = &slotTTFT{slot: f.Slot}
+					slotTTFTByTime[f.Slot] = entry
+				}
+				entry.sum += f.TTFTSumMs
+				entry.cnt += f.TTFTCount
+			}
+		}
+	}
+
+	// Cache hit rate (30m): prefer 1m aggregate (covers full 30m traffic), fallback to recent samples.
+	if cacheRead30m+cacheCreate30m > 0 {
+		denom := cacheIn30m + cacheCreate30m + cacheRead30m
+		if denom > 0 {
+			rate := float64(cacheRead30m) * 100.0 / float64(denom)
+			item.CacheHitRate = &rate
+			item.CacheSampleCount = cacheSamples30m
+		}
+	} else if len(matched) > 0 {
+		var sIn, sCreate, sRead, sCnt int64
+		for _, s := range matched {
+			if s.CreatedAt.Before(cutoff30m) {
+				continue
+			}
+			sIn += s.InputTokens
+			sCreate += s.CacheCreationTokens
+			sRead += s.CacheReadTokens
+			if s.CacheReadTokens > 0 || s.CacheCreationTokens > 0 {
+				sCnt++
+			}
+		}
+		if sCnt > 0 {
+			denom := sIn + sCreate + sRead
+			if denom > 0 {
+				rate := float64(sRead) * 100.0 / float64(denom)
+				item.CacheHitRate = &rate
+				item.CacheSampleCount = sCnt
+			}
+		}
+	}
+
+	// Observed TPS fallback from 1m facts when per-request samples didn't produce a value.
+	if item.ObservedTPS == nil {
+		computeAggTPS := func(out, durSum, durCnt, ttftSum, ttftCnt int64) *float64 {
+			if out <= 0 || durSum < 200 {
+				return nil
+			}
+			genMs := durSum
+			if ttftCnt > 0 && durCnt > 0 && ttftSum > 0 {
+				estTTFT := int64(float64(ttftSum) * float64(durCnt) / float64(ttftCnt))
+				if durSum > estTTFT && durSum-estTTFT >= 200 {
+					genMs = durSum - estTTFT
+				}
+			}
+			tps := float64(out) / (float64(genMs) / 1000.0)
+			return &tps
+		}
+		if tps := computeAggTPS(tpsOut30m, tpsDur30m, tpsDurCnt30m, tpsTTFT30m, tpsTTFTCnt30m); tps != nil {
+			item.ObservedTPS = tps
+		} else if tps := computeAggTPS(tpsOutAll, tpsDurAll, tpsDurCntAll, tpsTTFTAll, tpsTTFTCntAll); tps != nil {
+			item.ObservedTPS = tps
+		}
+	}
+
+	// TTFT fallback when per-request samples are absent (e.g. older windows or test fixtures).
+	if len(item.RecentTTFTSamples) == 0 && len(slotTTFTByTime) > 0 {
+		slots := make([]*slotTTFT, 0, len(slotTTFTByTime))
+		for _, entry := range slotTTFTByTime {
+			slots = append(slots, entry)
+		}
+		sort.Slice(slots, func(i, j int) bool { return slots[i].slot.Before(slots[j].slot) })
+		if len(slots) > channelMonitorV3RecentTTFTLimit {
+			slots = slots[len(slots)-channelMonitorV3RecentTTFTLimit:]
+		}
+		series := make([]ChannelMonitorV3RecentTTFT, 0, len(slots))
+		for _, entry := range slots {
+			avg := entry.sum / entry.cnt
+			if avg <= 0 {
+				continue
+			}
+			series = append(series, ChannelMonitorV3RecentTTFT{
+				TTFTMs:    avg,
+				CreatedAt: entry.slot,
+				Status:    channelMonitorV3TTFTStatus(avg, thresholdMs),
+			})
+			if !entry.slot.Before(latestSlotAt) {
+				latestSlotAt = entry.slot
+				v := avg
+				latestSlotTTFT = &v
+			}
+		}
+		if len(series) > 0 {
+			item.RecentTTFTSamples = series
+		}
+		if item.LatestTTFTMs == nil && latestSlotTTFT != nil {
+			item.LatestTTFTMs = latestSlotTTFT
+		}
+	}
+	if item.LatestTTFTMs == nil {
+		for i := len(item.Cells) - 1; i >= 0; i-- {
+			cell := item.Cells[i]
+			if cell != nil && !cell.Probed && cell.TTFTP50Ms != nil && *cell.TTFTP50Ms > 0 {
+				v := *cell.TTFTP50Ms
+				item.LatestTTFTMs = &v
+				break
+			}
+		}
+	}
+	if len(item.RecentTTFTSamples) == 0 {
+		series := make([]ChannelMonitorV3RecentTTFT, 0, channelMonitorV3RecentTTFTLimit)
+		for _, cell := range item.Cells {
+			if cell == nil || cell.Probed || cell.TTFTP50Ms == nil || *cell.TTFTP50Ms <= 0 {
+				continue
+			}
+			series = append(series, ChannelMonitorV3RecentTTFT{
+				TTFTMs:    *cell.TTFTP50Ms,
+				CreatedAt: cell.Start,
+				Status:    channelMonitorV3TTFTStatus(*cell.TTFTP50Ms, thresholdMs),
+			})
+		}
+		if len(series) > channelMonitorV3RecentTTFTLimit {
+			series = series[len(series)-channelMonitorV3RecentTTFTLimit:]
+		}
+		if len(series) > 0 {
+			item.RecentTTFTSamples = series
+		}
+	}
 }
 
 type channelMonitorV3Acc struct {
@@ -1008,7 +1337,8 @@ func channelMonitorV3MeanAvailability(items []ChannelMonitorV3ComponentStatus) *
 
 // Incidents lists outages over the history V2 keeps, ongoing ones first; see
 // channelMonitorV3RunsFromCells for how down slots become incidents.
-func (s *ChannelMonitorV3Service) Incidents(ctx context.Context, viewer ChannelMonitorV3Viewer, page, pageSize int) (*ChannelMonitorV3IncidentPage, error) {
+// An optional componentID narrows the result to a single visible component.
+func (s *ChannelMonitorV3Service) Incidents(ctx context.Context, viewer ChannelMonitorV3Viewer, page, pageSize int, componentID ...int64) (*ChannelMonitorV3IncidentPage, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -1022,6 +1352,20 @@ func (s *ChannelMonitorV3Service) Incidents(ctx context.Context, viewer ChannelM
 	visible, groupIDs, err := s.visibleComponents(ctx, viewer)
 	if err != nil {
 		return nil, err
+	}
+	if len(componentID) > 0 && componentID[0] > 0 {
+		target := componentID[0]
+		filtered := make([]ChannelMonitorV3Component, 0, 1)
+		filteredGroups := make([]int64, 0, 1)
+		for _, c := range visible {
+			if c.ID == target {
+				filtered = append(filtered, c)
+				filteredGroups = append(filteredGroups, c.GroupID)
+				break
+			}
+		}
+		visible = filtered
+		groupIDs = filteredGroups
 	}
 	now := s.now().UTC()
 	interval := time.Duration(cfg.IntervalMinutes) * time.Minute

@@ -200,7 +200,7 @@
           </router-link>
         </div>
         <div class="bg-gray-50/80 p-4 dark:bg-dark-900/40 sm:p-5">
-          <StatusPage :status="preview" :loading="previewLoading" @refresh="loadPreview(previewEnd)" @navigate="loadPreview" @open-incidents="showIncidents = true" />
+          <StatusPage :status="preview" :loading="previewLoading" admin @refresh="loadPreview(previewEnd)" @navigate="loadPreview" @open-incidents="showIncidents = true" />
         </div>
       </div>
     </template>

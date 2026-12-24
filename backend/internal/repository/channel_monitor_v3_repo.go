@@ -259,7 +259,12 @@ func (r *channelMonitorV3Repository) SlotFacts(ctx context.Context, groupIDs []i
 	}
 	args := []any{pq.Array(groupIDs), from, to, fmt.Sprintf("%d seconds", int(interval.Seconds()))}
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.group_id, m.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "m")+`, SUM(m.success_requests), SUM(m.error_requests)
+		SELECT m.group_id, m.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "m")+`,
+		       SUM(m.success_requests), SUM(m.error_requests),
+		       COALESCE(SUM(m.input_tokens), 0), COALESCE(SUM(m.output_tokens), 0),
+		       COALESCE(SUM(m.cache_creation_tokens), 0), COALESCE(SUM(m.cache_read_tokens), 0),
+		       COALESCE(SUM(m.ttft_sum_ms), 0), COALESCE(SUM(m.ttft_count), 0),
+		       COALESCE(SUM(m.duration_sum_ms), 0), COALESCE(SUM(m.duration_count), 0)
 		FROM channel_monitor_v2_metrics_1m m
 		WHERE m.group_id = ANY($1) AND m.bucket_start >= $2 AND m.bucket_start < $3
 		GROUP BY 1, 2, 3`, args...)
@@ -268,7 +273,14 @@ func (r *channelMonitorV3Repository) SlotFacts(ctx context.Context, groupIDs []i
 	}
 	if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
 		var f service.ChannelMonitorV3Fact
-		if err := rows.Scan(&f.GroupID, &f.Model, &f.Slot, &f.Success, &f.Errors); err != nil {
+		if err := rows.Scan(
+			&f.GroupID, &f.Model, &f.Slot,
+			&f.Success, &f.Errors,
+			&f.InputTokens, &f.OutputTokens,
+			&f.CacheCreationTokens, &f.CacheReadTokens,
+			&f.TTFTSumMs, &f.TTFTCount,
+			&f.DurationSumMs, &f.DurationCount,
+		); err != nil {
 			return err
 		}
 		facts.Metrics = append(facts.Metrics, f)
@@ -364,6 +376,68 @@ func (r *channelMonitorV3Repository) RangeFacts(ctx context.Context, groupIDs []
 		return nil, err
 	}
 	return facts, nil
+}
+
+// RecentRealSamples loads the most recent real requests per group via an
+// indexed LATERAL scan over usage_logs (group_id, created_at).
+func (r *channelMonitorV3Repository) RecentRealSamples(ctx context.Context, groupIDs []int64, from, to time.Time, perGroupLimit int) ([]service.ChannelMonitorV3RecentSample, error) {
+	if len(groupIDs) == 0 || perGroupLimit <= 0 {
+		return nil, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT g.group_id,
+		       COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown') AS model,
+		       ul.created_at,
+		       ul.first_token_ms,
+		       ul.duration_ms,
+		       COALESCE(ul.output_tokens, 0),
+		       COALESCE(ul.input_tokens, 0),
+		       COALESCE(ul.cache_creation_tokens, 0),
+		       COALESCE(ul.cache_read_tokens, 0)
+		FROM unnest($1::bigint[]) AS g(group_id)
+		CROSS JOIN LATERAL (
+			SELECT ul.requested_model, ul.model, ul.created_at,
+			       ul.first_token_ms, ul.duration_ms,
+			       ul.output_tokens, ul.input_tokens,
+			       ul.cache_creation_tokens, ul.cache_read_tokens
+			FROM usage_logs ul
+			WHERE ul.group_id = g.group_id
+			  AND ul.created_at >= $2
+			  AND ul.created_at < $3
+			  AND ul.first_token_ms IS NOT NULL
+			  AND ul.first_token_ms > 0
+			  AND COALESCE(ul.request_type, 0) NOT IN (4, 6)
+			ORDER BY ul.created_at DESC
+			LIMIT $4
+		) ul`,
+		pq.Array(groupIDs), from, to, perGroupLimit)
+	if err != nil {
+		return nil, fmt.Errorf("load channel monitor v3 recent samples: %w", err)
+	}
+	out := make([]service.ChannelMonitorV3RecentSample, 0, len(groupIDs)*min(perGroupLimit, 30))
+	if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+		var (
+			s          service.ChannelMonitorV3RecentSample
+			durationMs sql.NullInt64
+		)
+		if err := rows.Scan(
+			&s.GroupID, &s.Model, &s.CreatedAt,
+			&s.FirstTokenMs, &durationMs,
+			&s.OutputTokens, &s.InputTokens,
+			&s.CacheCreationTokens, &s.CacheReadTokens,
+		); err != nil {
+			return err
+		}
+		if durationMs.Valid && durationMs.Int64 > 0 {
+			v := durationMs.Int64
+			s.DurationMs = &v
+		}
+		out = append(out, s)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (r *channelMonitorV3Repository) DataThrough(ctx context.Context) (*time.Time, error) {

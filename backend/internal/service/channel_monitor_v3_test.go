@@ -19,9 +19,10 @@ type monitorV3RepoFake struct {
 	config     ChannelMonitorV3Config
 	categories []ChannelMonitorV3Category
 	components []ChannelMonitorV3Component
-	slotFacts  ChannelMonitorV3Facts
-	totals     ChannelMonitorV3Facts
-	through    *time.Time
+	slotFacts     ChannelMonitorV3Facts
+	totals        ChannelMonitorV3Facts
+	recentSamples []ChannelMonitorV3RecentSample
+	through       *time.Time
 	slotCalls  []monitorV3SlotCall
 	nextID     int64
 
@@ -174,6 +175,23 @@ func (r *monitorV3RepoFake) SlotFacts(_ context.Context, groups []int64, from, t
 func (r *monitorV3RepoFake) RangeFacts(context.Context, []int64, time.Time, time.Time) (*ChannelMonitorV3Facts, error) {
 	totals := r.totals
 	return &totals, nil
+}
+func (r *monitorV3RepoFake) RecentRealSamples(_ context.Context, groups []int64, from, to time.Time, perGroupLimit int) ([]ChannelMonitorV3RecentSample, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := []ChannelMonitorV3RecentSample{}
+	counts := map[int64]int{}
+	for _, s := range r.recentSamples {
+		if !slices.Contains(groups, s.GroupID) || s.CreatedAt.Before(from) || !s.CreatedAt.Before(to) {
+			continue
+		}
+		if perGroupLimit > 0 && counts[s.GroupID] >= perGroupLimit {
+			continue
+		}
+		counts[s.GroupID]++
+		out = append(out, s)
+	}
+	return out, nil
 }
 func (r *monitorV3RepoFake) DataThrough(context.Context) (*time.Time, error) { return r.through, nil }
 func (r *monitorV3RepoFake) UpdateIdleProbe(_ context.Context, probe ChannelMonitorV3IdleProbe) error {
@@ -427,6 +445,67 @@ func TestChannelMonitorV3StatusForUserScopesAndRedacts(t *testing.T) {
 	status, err = s.Status(context.Background(), viewer, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, status.OpenIncidents, "ten minutes of red open an incident")
+}
+
+func TestChannelMonitorV3TelemetryAndScopedIncidents(t *testing.T) {
+	repo := monitorV3StatusFixture()
+	repo.components[0].GroupPlatform = "anthropic"
+	repo.components[0].GroupName = "Claude-0注入"
+	repo.slotFacts.Metrics = append(repo.slotFacts.Metrics, ChannelMonitorV3Fact{
+		GroupID: 4, Model: "gpt", Slot: monitorV3Slot(2),
+		Success: 41, InputTokens: 700, CacheCreationTokens: 0, CacheReadTokens: 99300,
+		OutputTokens: 1000, DurationSumMs: 15000, DurationCount: 10, TTFTSumMs: 3000, TTFTCount: 10,
+	})
+	dur1 := int64(12846)
+	dur2 := int64(9500)
+	repo.recentSamples = []ChannelMonitorV3RecentSample{
+		{GroupID: 4, Model: "gpt", CreatedAt: monitorV3Now.Add(-2 * time.Minute), FirstTokenMs: 2846, DurationMs: &dur1, OutputTokens: 894},
+		{GroupID: 4, Model: "gpt", CreatedAt: monitorV3Now.Add(-5 * time.Minute), FirstTokenMs: 12500, DurationMs: &dur2, OutputTokens: 450},
+	}
+
+	s := monitorV3Service(repo)
+	viewer := ChannelMonitorV3Viewer{AllowedGroups: map[int64]bool{4: true}}
+	status, err := s.Status(context.Background(), viewer, nil)
+	require.NoError(t, err)
+	codex := status.Categories[0].Components[0]
+	require.Equal(t, "anthropic", codex.Platform)
+	require.Equal(t, "Claude-0注入", codex.GroupName)
+	require.NotNil(t, codex.LatestTTFTMs)
+	require.Equal(t, int64(2846), *codex.LatestTTFTMs)
+	require.NotNil(t, codex.ObservedTPS)
+	require.Greater(t, *codex.ObservedTPS, 50.0)
+	require.NotNil(t, codex.CacheHitRate)
+	require.InDelta(t, 99.3, *codex.CacheHitRate, 0.05)
+	require.Equal(t, int64(41), codex.CacheSampleCount)
+	require.Len(t, codex.RecentTTFTSamples, 2)
+	// Chronological order: older first, newest last
+	require.Equal(t, int64(12500), codex.RecentTTFTSamples[0].TTFTMs)
+	require.Equal(t, ChannelMonitorV3StatusDegraded, codex.RecentTTFTSamples[0].Status)
+	require.Equal(t, int64(2846), codex.RecentTTFTSamples[1].TTFTMs)
+	require.Equal(t, ChannelMonitorV3StatusOperational, codex.RecentTTFTSamples[1].Status)
+
+	// Scoped incidents only include the requested visible component.
+	repo.slotFacts.Metrics = []ChannelMonitorV3Fact{
+		{GroupID: 4, Model: "gpt", Slot: monitorV3Slot(0), Errors: 10},
+		{GroupID: 4, Model: "gpt", Slot: monitorV3Slot(1), Errors: 10},
+		{GroupID: 4, Model: "gpt", Slot: monitorV3Slot(2), Errors: 10},
+		{GroupID: 5, Model: "claude", Slot: monitorV3Slot(0), Errors: 10},
+		{GroupID: 5, Model: "claude", Slot: monitorV3Slot(1), Errors: 10},
+		{GroupID: 5, Model: "claude", Slot: monitorV3Slot(2), Errors: 10},
+	}
+	allIncidents, err := s.Incidents(context.Background(), viewer, 1, 20)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, allIncidents.Total, 2)
+
+	scoped, err := s.Incidents(context.Background(), viewer, 1, 20, 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, scoped.Total)
+	require.Equal(t, int64(10), scoped.Items[0].ComponentID)
+
+	// Inaccessible component returns empty list.
+	hidden, err := s.Incidents(context.Background(), viewer, 1, 20, 12)
+	require.NoError(t, err)
+	require.Equal(t, 0, hidden.Total)
 }
 
 func TestChannelMonitorV3StatusOlderWindowAndHistoryLimit(t *testing.T) {

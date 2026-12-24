@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   formatMonitorV3Availability,
   formatMonitorV3Bucket,
+  formatMonitorV3CacheRate,
+  formatMonitorV3Ms,
   formatMonitorV3Seconds,
   formatMonitorV3Multiplier,
   formatMonitorV3Offset,
   formatMonitorV3Rate,
   formatMonitorV3Slot,
+  formatMonitorV3TPS,
+  formatMonitorV3TTFTSeconds,
   monitorV3CategoryLayout,
   monitorV3WindowRange,
 } from '../monitorV3'
@@ -71,5 +75,17 @@ describe('monitor V3 formatting', () => {
     expect(formatMonitorV3Slot(start.toISOString(), 5)).toBe('10/4 15:35 - 15:40')
     const late = new Date(2026, 9, 4, 23, 30)
     expect(formatMonitorV3Slot(late.toISOString(), 60)).toBe('10/4 23:30 - 10/5 00:30')
+  })
+
+  it('formats live card telemetry values', () => {
+    expect(formatMonitorV3Ms(2846.4)).toBe('2846')
+    expect(formatMonitorV3Ms(null)).toBe('—')
+    expect(formatMonitorV3TTFTSeconds(2846)).toBe('2.85s')
+    expect(formatMonitorV3TTFTSeconds(null)).toBe('—')
+    expect(formatMonitorV3TPS(89.42)).toBe('89.4')
+    expect(formatMonitorV3TPS(125.6)).toBe('126')
+    expect(formatMonitorV3TPS(null)).toBe('—')
+    expect(formatMonitorV3CacheRate(99.34)).toBe('99.3%')
+    expect(formatMonitorV3CacheRate(null)).toBe('—')
   })
 })

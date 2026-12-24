@@ -35,10 +35,18 @@ export interface MonitorV3Cell {
   probe_errors?: number
 }
 
+export interface MonitorV3RecentTTFT {
+  ttft_ms: number
+  created_at: string
+  status: MonitorV3Status
+}
+
 export interface MonitorV3ComponentStatus {
   id: number
   name: string
   description?: string
+  platform?: string
+  group_name?: string
   model?: string
   models?: string[]
   multiplier?: number | null
@@ -53,6 +61,12 @@ export interface MonitorV3ComponentStatus {
   /** One entry per slot of the window, oldest first; null without traffic. */
   cells: Array<MonitorV3Cell | null>
   group_id?: number
+  degraded_ttft_ms?: number
+  latest_ttft_ms?: number | null
+  observed_tps?: number | null
+  cache_hit_rate?: number | null
+  cache_sample_count?: number
+  recent_ttft_samples?: MonitorV3RecentTTFT[]
 }
 
 export interface MonitorV3CategoryStatus {
@@ -221,9 +235,17 @@ export async function getStatus(end: number | null, admin = false, signal?: Abor
   return data
 }
 
-export async function getIncidents(page: number, pageSize: number, admin = false, signal?: AbortSignal) {
+export async function getIncidents(
+  page: number,
+  pageSize: number,
+  admin = false,
+  signal?: AbortSignal,
+  componentId?: number,
+) {
+  const params: Record<string, number> = { page, page_size: pageSize }
+  if (componentId && componentId > 0) params.component_id = componentId
   const { data } = await apiClient.get<MonitorV3IncidentPage>(`${base(admin)}/incidents`, {
-    params: { page, page_size: pageSize },
+    params,
     signal,
   })
   return data

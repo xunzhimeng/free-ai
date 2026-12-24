@@ -183,6 +183,10 @@ func TestChannelMonitorV3StatusRejectsBadInput(t *testing.T) {
 	h.Status(c)
 	require.NotEqual(t, http.StatusOK, recorder.Code, "no scope means no data")
 
+	c, recorder = monitorV3Request("/channel-monitor-v3/incidents?component_id=bad", service.RoleUser, "")
+	h.Incidents(c)
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+
 	c, recorder = monitorV3Request("/channel-monitor-v3/status", "", "")
 	c.Keys = nil
 	h.Status(c)

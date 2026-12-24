@@ -1,7 +1,28 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StatusPage from '../StatusPage.vue'
 import type { MonitorV3Cell, MonitorV3ComponentStatus, MonitorV3StatusPage } from '@/api/channelMonitorV3'
+
+const getIncidentsMock = vi.fn().mockResolvedValue({
+  items: [
+    {
+      component_id: 2,
+      component_name: 'Codex',
+      started_at: '2026-10-04T08:00:00Z',
+      ended_at: '2026-10-04T08:15:00Z',
+      down_slots: 3,
+      top_error: 'upstream_5xx',
+    },
+  ],
+  total: 1,
+  page: 1,
+  page_size: 10,
+  since: '2026-09-27T09:00:00Z',
+})
+
+vi.mock('@/api/channelMonitorV3', () => ({
+  getIncidents: (...args: unknown[]) => getIncidentsMock(...args),
+}))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -17,7 +38,22 @@ const cell = (status: MonitorV3Cell['status'], extra: Partial<MonitorV3Cell> = {
 
 function component(id: number, name: string, extra: Partial<MonitorV3ComponentStatus> = {}): MonitorV3ComponentStatus {
   return {
-    id, name, multiplier: 0.2, status: 'operational', availability: 97.46, last_data_at: '2026-10-04T09:30:00Z',
+    id,
+    name,
+    platform: 'openai',
+    group_name: `${name}-group`,
+    multiplier: 0.2,
+    status: 'operational',
+    availability: 97.46,
+    last_data_at: '2026-10-04T09:30:00Z',
+    latest_ttft_ms: 2846,
+    observed_tps: 89.4,
+    cache_hit_rate: 99.3,
+    cache_sample_count: 41,
+    recent_ttft_samples: [
+      { ttft_ms: 2100, created_at: '2026-10-04T09:20:00Z', status: 'operational' },
+      { ttft_ms: 2846, created_at: '2026-10-04T09:29:00Z', status: 'operational' },
+    ],
     cells: [cell('operational'), null, cell('degraded', { ttft_p50_ms: 15000 }), cell('down', { top_error: 'upstream_5xx' })],
     ...extra,
   }
@@ -29,11 +65,30 @@ function page(extra: Partial<MonitorV3StatusPage> = {}): MonitorV3StatusPage {
     availability_since: '2026-09-27T09:00:00Z', down_error_rate: 0.2, degraded_error_rate: 0.05, degraded_ttft_ms: 10000,
     min_requests: 3, data_through: '2026-10-04T09:30:00Z', footer_note: '',
     window: { start: '2026-10-04T09:15:00Z', end: '2026-10-04T09:35:00Z', latest: true, has_older: true },
-    featured: component(1, 'Claude Max', { multiplier: 0.9, models: ['claude-opus-5-5', 'claude-sonnet-5-5'] }),
+    featured: component(1, 'Claude Max', { platform: 'anthropic', multiplier: 0.9, models: ['claude-opus-5-5', 'claude-sonnet-5-5'] }),
     categories: [
-      { id: 1, name: 'GPT', description: 'OpenAI groups', availability: 88.6, components: [component(2, 'Codex'), component(3, 'Codex Plus', { multiplier: null, status: 'down' })] },
-      { id: 2, name: 'Claude', availability: 80.66, components: [component(4, 'Kiro', { model: 'claude-opus-5-5' })] },
-      { id: 3, name: 'Grok', availability: 85.37, components: [component(5, 'Grok heavy')] },
+      {
+        id: 1,
+        name: 'GPT',
+        description: 'OpenAI groups',
+        availability: 88.6,
+        components: [
+          component(2, 'Codex', { platform: 'openai', latest_ttft_ms: 1200 }),
+          component(3, 'Codex Plus', { platform: 'openai', multiplier: null, status: 'down', latest_ttft_ms: null, observed_tps: null, cache_hit_rate: null }),
+        ],
+      },
+      {
+        id: 2,
+        name: 'Claude',
+        availability: 80.66,
+        components: [component(4, 'Kiro', { platform: 'anthropic', model: 'claude-opus-5-5', latest_ttft_ms: 2846 })],
+      },
+      {
+        id: 3,
+        name: 'Grok',
+        availability: 85.37,
+        components: [component(5, 'Grok heavy', { platform: 'grok', status: 'degraded', latest_ttft_ms: 7343 })],
+      },
     ],
     open_incidents: 2,
     ...extra,
@@ -41,8 +96,12 @@ function page(extra: Partial<MonitorV3StatusPage> = {}): MonitorV3StatusPage {
 }
 
 const mounted: Array<ReturnType<typeof mount>> = []
-function render(status: MonitorV3StatusPage | null, loading = false) {
-  const wrapper = mount(StatusPage, { props: { status, loading }, attachTo: document.body, global: { stubs: { Icon: true } } })
+function render(status: MonitorV3StatusPage | null, loading = false, admin = false) {
+  const wrapper = mount(StatusPage, {
+    props: { status, loading, admin },
+    attachTo: document.body,
+    global: { stubs: { Icon: true, PlatformIcon: true } },
+  })
   mounted.push(wrapper)
   return wrapper
 }
@@ -51,15 +110,15 @@ const tooltip = () => document.body.querySelector('[data-testid="monitor-v3-tool
 afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount()
   document.body.innerHTML = ''
+  getIncidentsMock.mockClear()
   vi.useRealTimers()
 })
 
-describe('V3 status page', () => {
-  it('renders the featured card, categories, components and aligned bars', () => {
+describe('V3 status page (flat 4-column card wall)', () => {
+  it('renders featured banner, flat card wall with rich metrics, and aligned bars', () => {
     const wrapper = render(page())
     const featured = wrapper.get('[data-testid="monitor-v3-featured"]')
     expect(featured.text()).toContain('Claude Max')
-    expect(featured.text()).not.toContain('claude-opus-5-5')
     expect(featured.text()).toContain('×0.9')
     expect(featured.text()).toContain('channelMonitorV3.page.availabilityRange.r7d')
     expect(featured.get('[data-testid="monitor-v3-featured-availability"]').text()).toBe('97.46%')
@@ -67,43 +126,91 @@ describe('V3 status page', () => {
     expect(featured.get('[data-testid="monitor-v3-data-through"]').text()).toContain('channelMonitorV3.page.dataThrough')
     expect(featured.text()).not.toContain('channelMonitorV3.page.requestCount')
 
-    const categories = wrapper.findAll('[data-testid="monitor-v3-category"]')
-    expect(categories).toHaveLength(3)
-    expect(categories[2].classes()).toContain('xl:col-span-2')
-    expect(categories[0].classes()).not.toContain('xl:col-span-2')
-    expect(categories[0].text()).toContain('channelMonitorV3.page.componentCount:{"count":2}')
-    expect(categories[0].text()).toContain('88.6%')
+    const cards = wrapper.findAll('[data-testid="monitor-v3-component"]')
+    expect(cards).toHaveLength(4)
+    expect(cards[0].get('[data-testid="monitor-v3-card-ttft"]').text()).toBe('1200')
+    expect(cards[0].get('[data-testid="monitor-v3-card-tps"]').text()).toBe('89.4')
+    expect(cards[0].get('[data-testid="monitor-v3-card-multiplier"]').text()).toBe('×0.2')
+    expect(cards[0].get('[data-testid="monitor-v3-card-cache"]').text()).toBe('99.3%')
+    expect(cards[0].findAll('[data-testid="monitor-v3-ttft-sample"]')).toHaveLength(2)
 
-    const rows = wrapper.findAll('[data-testid="monitor-v3-component"]')
-    expect(rows).toHaveLength(4)
-    expect(rows[2].text()).not.toContain('claude-opus-5-5')
-    expect(rows[0].text()).toContain('×0.2')
-    expect(rows[1].text()).not.toContain('×')
-    expect(rows[1].get('[data-testid="monitor-v3-status-dot"]').attributes('data-status')).toBe('down')
-    const bar = rows[0].get('[data-testid="monitor-v3-bar"]')
+    expect(cards[1].get('[data-testid="monitor-v3-card-multiplier"]').text()).toBe('—')
+    expect(cards[1].get('[data-testid="monitor-v3-card-cache"]').text()).toBe('—')
+    expect(cards[1].get('[data-testid="monitor-v3-status-dot"]').attributes('data-status')).toBe('down')
+
+    const bar = cards[0].get('[data-testid="monitor-v3-bar"]')
     expect(bar.findAll('[data-testid="monitor-v3-cell"]').map((item) => item.attributes('data-status'))).toEqual(['operational', 'degraded', 'down'])
     expect(bar.findAll('[data-testid="monitor-v3-cell-empty"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="monitor-v3-rules"]').attributes('title')).toContain('"down":"20%"')
   })
 
-  it('can sort channel groups by availability while keeping ties stable and missing values last', async () => {
+  it('filters by status, category, platform, and search query, and can reset filters', async () => {
+    const wrapper = render(page())
+
+    await wrapper.get('[data-testid="monitor-v3-status-filter-down"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')[0].text()).toContain('Codex Plus')
+
+    await wrapper.get('[data-testid="monitor-v3-status-filter-all"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')).toHaveLength(4)
+
+    await wrapper.get('[data-testid="monitor-v3-category-filter-2"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')[0].text()).toContain('Kiro')
+
+    await wrapper.get('[data-testid="monitor-v3-category-filter-all"]').trigger('click')
+    await wrapper.get('[data-testid="monitor-v3-platform-filter-grok"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')[0].text()).toContain('Grok heavy')
+
+    await wrapper.get('[data-testid="monitor-v3-search"]').setValue('nonexistent-channel-xyz')
+    expect(wrapper.find('[data-testid="monitor-v3-filter-empty"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="monitor-v3-reset-filters"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="monitor-v3-component"]')).toHaveLength(4)
+  })
+
+  it('sorts cards by availability, fastest TTFT, and issue severity', async () => {
     const status = page()
-    status.categories[0].components = [
-      component(2, 'Lower', { availability: 83.4 }),
-      component(3, 'Unknown', { availability: null }),
-      component(6, 'Highest', { availability: 99.2 }),
-      component(7, 'Tied', { availability: 99.2 }),
+    status.categories = [
+      {
+        id: 1,
+        name: 'All',
+        availability: 90,
+        components: [
+          component(2, 'Lower', { availability: 83.4, latest_ttft_ms: 4000, status: 'operational' }),
+          component(3, 'Unknown', { availability: null, latest_ttft_ms: null, status: 'down' }),
+          component(6, 'Highest', { availability: 99.2, latest_ttft_ms: 800, status: 'degraded' }),
+          component(7, 'Tied', { availability: 99.2, latest_ttft_ms: 1500, status: 'operational' }),
+        ],
+      },
     ]
     const wrapper = render(status)
-    const labels = () => wrapper.findAll('[data-testid="monitor-v3-category"]')[0]
-      .findAll('[data-testid="monitor-v3-component"]')
-      .map((row) => row.text())
+    const names = () =>
+      wrapper.findAll('[data-testid="monitor-v3-component"]').map((card) => card.find('h3').text())
 
-    expect(labels().map((text) => ['Lower', 'Unknown', 'Highest', 'Tied'].find((name) => text.includes(name)))).toEqual(['Lower', 'Unknown', 'Highest', 'Tied'])
+    expect(names()).toEqual(['Lower', 'Unknown', 'Highest', 'Tied'])
+
     await wrapper.get('[data-testid="monitor-v3-sort"]').setValue('availability')
-    expect(labels().map((text) => ['Lower', 'Unknown', 'Highest', 'Tied'].find((name) => text.includes(name)))).toEqual(['Highest', 'Tied', 'Lower', 'Unknown'])
+    expect(names()).toEqual(['Highest', 'Tied', 'Lower', 'Unknown'])
+
+    await wrapper.get('[data-testid="monitor-v3-sort"]').setValue('ttft')
+    expect(names()).toEqual(['Highest', 'Tied', 'Lower', 'Unknown'])
+
+    await wrapper.get('[data-testid="monitor-v3-sort"]').setValue('status')
+    expect(names()).toEqual(['Unknown', 'Highest', 'Lower', 'Tied'])
+
     await wrapper.get('[data-testid="monitor-v3-sort"]').setValue('default')
-    expect(labels().map((text) => ['Lower', 'Unknown', 'Highest', 'Tied'].find((name) => text.includes(name)))).toEqual(['Lower', 'Unknown', 'Highest', 'Tied'])
+    expect(names()).toEqual(['Lower', 'Unknown', 'Highest', 'Tied'])
+  })
+
+  it('opens per-channel report modal and loads scoped incidents', async () => {
+    const wrapper = render(page(), false, false)
+    await wrapper.findAll('[data-testid="monitor-v3-card-report"]')[0].trigger('click')
+    await flushPromises()
+    expect(getIncidentsMock).toHaveBeenCalledWith(1, 10, false, expect.any(AbortSignal), 2)
+    expect(document.body.querySelector('[data-testid="monitor-v3-report-dialog"]')).not.toBeNull()
+    expect(document.body.querySelectorAll('[data-testid="monitor-v3-report-incident"]')).toHaveLength(1)
   })
 
   it('explains a slot from its traffic and shows volumes only when the server sent them', async () => {
@@ -204,14 +311,6 @@ describe('V3 status page', () => {
     expect(empty[0].classes()).not.toContain('animate-pulse')
   })
 
-  it('collapses a category and keeps its header', async () => {
-    const wrapper = render(page())
-    const first = wrapper.findAll('[data-testid="monitor-v3-category"]')[0]
-    await first.get('[data-testid="monitor-v3-category-toggle"]').trigger('click')
-    expect(first.get('[data-testid="monitor-v3-category-toggle"]').attributes('aria-expanded')).toBe('false')
-    expect(first.findAll('[data-testid="monitor-v3-component"]').every((row) => !row.isVisible())).toBe(true)
-  })
-
   it('renders the footer, incident badge and empty states', async () => {
     const wrapper = render(page({ footer_note: 'Measured by us', featured: null, categories: [], data_through: null }))
     expect(wrapper.find('[data-testid="monitor-v3-featured"]').exists()).toBe(false)
@@ -224,7 +323,7 @@ describe('V3 status page', () => {
     await wrapper.get('[data-testid="monitor-v3-refresh"]').trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
 
-    const admin = render(page({ featured: component(1, 'Claude Max', { requests: 12345 }) }))
+    const admin = render(page({ featured: component(1, 'Claude Max', { requests: 12345 }) }), false, true)
     expect(admin.get('[data-testid="monitor-v3-featured"]').text()).toContain('channelMonitorV3.page.requestCount:{"count":12345}')
     expect(admin.get('[data-testid="monitor-v3-footer-note"]').text()).toBe('channelMonitorV3.page.defaultFooter')
   })

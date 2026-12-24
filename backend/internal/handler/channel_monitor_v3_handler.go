@@ -128,11 +128,20 @@ func (h *ChannelMonitorV3Handler) Status(c *gin.Context) {
 func (h *ChannelMonitorV3Handler) Incidents(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	var componentID int64
+	if raw := c.Query("component_id"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed <= 0 {
+			response.BadRequest(c, "invalid component_id")
+			return
+		}
+		componentID = parsed
+	}
 	viewer, ok := h.viewer(c)
 	if !ok {
 		return
 	}
-	result, err := h.service.Incidents(c.Request.Context(), viewer, page, pageSize)
+	result, err := h.service.Incidents(c.Request.Context(), viewer, page, pageSize, componentID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

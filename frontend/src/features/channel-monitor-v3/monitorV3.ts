@@ -124,3 +124,90 @@ export function formatMonitorV3Slot(start: string, intervalMinutes: number): str
   const end = sameDay ? `${pad(to.getHours())}:${pad(to.getMinutes())}` : formatMonitorV3Short(to)
   return `${formatMonitorV3Short(from)} - ${end}`
 }
+
+export interface MonitorV3FlatCard {
+  component: MonitorV3ComponentStatus
+  categoryId: number
+  categoryName: string
+  categoryDescription?: string
+}
+
+export type MonitorV3SortMode = 'default' | 'availability' | 'ttft' | 'status'
+
+export function flattenMonitorV3Components(categories: MonitorV3CategoryStatus[]): MonitorV3FlatCard[] {
+  const out: MonitorV3FlatCard[] = []
+  for (const category of categories) {
+    for (const component of category.components) {
+      out.push({
+        component,
+        categoryId: category.id,
+        categoryName: category.name,
+        categoryDescription: category.description,
+      })
+    }
+  }
+  return out
+}
+
+const STATUS_SEVERITY_ORDER: Record<MonitorV3Status, number> = {
+  down: 0,
+  degraded: 1,
+  operational: 2,
+  unknown: 3,
+}
+
+export function sortMonitorV3Cards(cards: MonitorV3FlatCard[], mode: MonitorV3SortMode): MonitorV3FlatCard[] {
+  if (mode === 'default') return cards
+  return cards
+    .map((card, index) => ({ card, index }))
+    .sort((a, b) => {
+      if (mode === 'availability') {
+        const av = a.card.component.availability
+        const bv = b.card.component.availability
+        const aMissing = av == null || !Number.isFinite(av)
+        const bMissing = bv == null || !Number.isFinite(bv)
+        if (aMissing !== bMissing) return aMissing ? 1 : -1
+        if (!aMissing && !bMissing && av !== bv) return Number(bv) - Number(av)
+        return a.index - b.index
+      }
+      if (mode === 'ttft') {
+        const av = a.card.component.latest_ttft_ms
+        const bv = b.card.component.latest_ttft_ms
+        const aMissing = av == null || !Number.isFinite(av) || av <= 0
+        const bMissing = bv == null || !Number.isFinite(bv) || bv <= 0
+        if (aMissing !== bMissing) return aMissing ? 1 : -1
+        if (!aMissing && !bMissing && av !== bv) return Number(av) - Number(bv)
+        return a.index - b.index
+      }
+      const sa = STATUS_SEVERITY_ORDER[a.card.component.status] ?? 9
+      const sb = STATUS_SEVERITY_ORDER[b.card.component.status] ?? 9
+      if (sa !== sb) return sa - sb
+      return a.index - b.index
+    })
+    .map(({ card }) => card)
+}
+
+/** 2846 → "2846", null → "—". */
+export function formatMonitorV3Ms(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return '—'
+  return String(Math.round(ms))
+}
+
+/** 2846 → "2.85s", 7343 → "7.34s", null → "—". */
+export function formatMonitorV3TTFTSeconds(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return '—'
+  return `${(ms / 1000).toFixed(2)}s`
+}
+
+/** 89.42 → "89.4", null → "—". */
+export function formatMonitorV3TPS(tps: number | null | undefined): string {
+  if (tps == null || !Number.isFinite(tps) || tps <= 0) return '—'
+  return tps >= 100 ? String(Math.round(tps)) : tps.toFixed(1)
+}
+
+/** 99.34 → "99.3%", null → "—". */
+export function formatMonitorV3CacheRate(rate: number | null | undefined): string {
+  if (rate == null || !Number.isFinite(rate)) return '—'
+  const clamped = Math.min(100, Math.max(0, rate))
+  return `${clamped.toFixed(1)}%`
+}

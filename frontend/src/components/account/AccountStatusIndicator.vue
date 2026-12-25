@@ -8,8 +8,11 @@
       :title="t('admin.accounts.openai.excelBPS')"
     >bps</span>
     <div class="flex items-center gap-2">
+      <span v-if="hasError" :class="['badge !bg-transparent !px-0 !py-0 !text-xs font-semibold', statusClass, statusDotTextClass]">
+        <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ statusText }}
+      </span>
       <!-- OpenAI OAuth RPM Display - keep the pause reason explicit -->
-      <div v-if="isRPMPaused" class="flex flex-col items-start gap-0.5">
+      <div v-else-if="isRPMPaused" class="flex flex-col items-start gap-0.5">
         <span class="badge badge-warning !bg-transparent !px-0 !py-0 !text-xs font-semibold !text-[#B45309] dark:!text-[#FCD34D]">
           <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />{{ t('admin.accounts.status.rpmPaused') }}
         </span>

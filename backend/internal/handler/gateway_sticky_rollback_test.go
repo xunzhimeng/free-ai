@@ -44,6 +44,16 @@ func (c *stickyRollbackTestCache) CompareAndRollbackSessionAccountID(ctx context
 	return true, nil
 }
 
+type stickyRollbackSettingRepo struct{ service.SettingRepository }
+
+func (*stickyRollbackSettingRepo) GetValue(context.Context, string) (string, error) {
+	return "", service.ErrSettingNotFound
+}
+
+func (*stickyRollbackSettingRepo) GetMultiple(context.Context, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
 func TestGatewayMessagesStickyRollbackOnFailure(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -57,7 +67,8 @@ func TestGatewayMessagesStickyRollbackOnFailure(t *testing.T) {
 
 	newAccount := func(id int64, priority int, extra map[string]any) *service.Account {
 		rate := 0.1
-		merged := map[string]any{"anthropic_passthrough": true}
+		// Use the compatibility route that permits account switching before output.
+		merged := map[string]any{}
 		for k, v := range extra {
 			merged[k] = v
 		}
@@ -123,10 +134,11 @@ func TestGatewayMessagesStickyRollbackOnFailure(t *testing.T) {
 		cfg.Gateway.Scheduling.LoadBatchEnabled = true
 		snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: accounts}, nil, nil, nil, nil)
 		concSvc := service.NewConcurrencyService(&fakeConcurrencyCache{})
+		settings := service.NewSettingService(&stickyRollbackSettingRepo{}, nil)
 		gw := service.NewGatewayService(
 			nil, &fakeGroupRepo{group: group}, nil, nil, nil, nil, nil, cache, cfg,
-			snapshot, concSvc, service.NewBillingService(cfg, nil), nil, nil, nil, upstream,
-			&service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+			snapshot, concSvc, service.NewBillingService(cfg, nil), service.NewRateLimitService(nil, nil, cfg, nil, nil), nil, nil, upstream,
+			&service.DeferredService{}, nil, nil, nil, nil, settings, nil, nil, nil, nil, nil, nil,
 		)
 		billingCache := service.NewBillingCacheService(nil, nil, nil, nil, nil, nil, cfg, nil)
 		t.Cleanup(billingCache.Stop)

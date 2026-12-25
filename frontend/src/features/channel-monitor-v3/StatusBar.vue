@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex w-full items-stretch overflow-hidden rounded-lg bg-gray-100/80 p-[2px] ring-1 ring-inset ring-gray-200/70 dark:bg-dark-900/70 dark:ring-dark-700/80"
+    class="flex w-full items-stretch"
     :class="[heightClass, gapClass]"
     role="group"
     :aria-label="label"
@@ -10,11 +10,11 @@
       <button
         v-if="cell"
         type="button"
-        class="min-w-0 flex-1 cursor-pointer transition-all hover:brightness-110 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-400"
+        class="min-w-0 flex-1 cursor-pointer transition-transform duration-100 hover:scale-y-110 hover:brightness-105 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-400"
         :class="[
           cellRadiusClass,
           MONITOR_V3_COLORS[cell.status],
-          active === index ? 'z-10 ring-2 ring-gray-900/50 dark:ring-white/60' : '',
+          active === index ? 'z-10 scale-y-110 ring-2 ring-gray-900/40 dark:ring-white/50' : '',
           collecting(cell, index) ? 'animate-pulse' : '',
         ]"
         :aria-label="cellLabel(cell)"
@@ -63,22 +63,17 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 
-const heightClass = computed(() => (props.size === 'lg' ? 'h-7 sm:h-8' : 'h-6'))
+const heightClass = computed(() => (props.size === 'lg' ? 'h-6 sm:h-7' : 'h-[18px]'))
 
-// Adapt spacing to slot density so 60–90 cell bars stay thick and readable instead of 1px hairlines.
+// Keep a crisp visible gap at all densities while avoiding 2px gaps crushing 90-cell bars into 1px slivers.
 const gapClass = computed(() => {
   const count = props.cells.length
-  if (count > 60) return 'gap-0'
-  if (count > 36) return 'gap-px'
+  if (count > 60) return 'gap-[1px]'
+  if (count > 36) return 'gap-[1.5px]'
   return 'gap-[2px]'
 })
 
-const cellRadiusClass = computed(() => {
-  const count = props.cells.length
-  if (count > 60) return 'first:rounded-l-[5px] last:rounded-r-[5px]'
-  if (count > 36) return 'rounded-[1.5px]'
-  return 'rounded-[3px]'
-})
+const cellRadiusClass = computed(() => (props.cells.length > 60 ? 'rounded-[1px]' : 'rounded-[2px]'))
 
 // The slot still filling up has not reached the minimum yet: it is counting, not quiet.
 function collecting(cell: MonitorV3Cell, index: number) {

@@ -1,48 +1,48 @@
 <template>
   <article
-    class="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white/95 p-4 shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-dark-800/95"
+    class="group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-white/95 p-3.5 shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-dark-800/95"
     :class="cardBorderClass"
     data-testid="monitor-v3-component"
     :data-status="component.status"
   >
     <!-- Subtle left status rail -->
-    <div class="pointer-events-none absolute inset-y-3 left-0 w-[3px] rounded-r-full" :class="railColorClass" />
+    <div class="pointer-events-none absolute inset-y-2.5 left-0 w-[3px] rounded-r-full" :class="railColorClass" />
 
-    <div class="space-y-3.5 pl-1">
-      <!-- Header: Platform mark + Title + Status badge + Inline metadata chips -->
-      <div class="flex items-start justify-between gap-2.5">
-        <div class="flex min-w-0 items-start gap-2.5">
+    <div class="space-y-2.5 pl-1">
+      <!-- Compact Fixed-Height Header: Icon + Single-line Title & Chips + Status Pill -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-2">
           <div
-            class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
             :class="iconBoxClass"
           >
-            <PlatformIcon v-if="component.platform" :platform="component.platform as GroupPlatform" size="md" />
+            <PlatformIcon v-if="component.platform" :platform="component.platform as GroupPlatform" size="sm" />
             <StatusDot v-else size="md" :status="component.status" :label="t(`channelMonitorV3.status.${component.status}`)" />
           </div>
           <div class="min-w-0">
             <h3
-              class="line-clamp-1 text-[15px] font-bold leading-snug text-gray-900 dark:text-white"
+              class="truncate text-[13.5px] font-bold leading-tight text-gray-900 dark:text-white"
               :title="component.description || component.name"
             >
               {{ component.name }}
             </h3>
-            <div class="mt-1 flex flex-wrap items-center gap-1.5">
+            <div class="mt-1 flex flex-nowrap items-center gap-1 overflow-hidden">
               <span
                 v-if="component.platform"
-                class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-none"
+                class="inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-medium leading-none"
                 :class="platformBadgeLightClass(component.platform)"
               >
                 {{ platformLabel(component.platform) }}
               </span>
               <span
-                class="inline-flex items-center rounded-md bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+                class="inline-flex shrink-0 items-center rounded bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
                 data-testid="monitor-v3-card-multiplier"
               >
                 {{ multiplierText || '—' }}
               </span>
               <span
                 v-if="groupTag"
-                class="max-w-[180px] truncate rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] leading-none text-gray-500 dark:bg-dark-700/80 dark:text-gray-300"
+                class="min-w-0 truncate rounded bg-gray-100 px-1.5 py-0.5 text-[10px] leading-none text-gray-500 dark:bg-dark-700/80 dark:text-gray-300"
                 :title="groupTag"
               >
                 {{ groupTag }}
@@ -52,7 +52,7 @@
         </div>
 
         <span
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none"
+          class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none"
           :class="statusBadgeClass"
           data-testid="monitor-v3-status-dot"
           :data-status="component.status"
@@ -62,52 +62,52 @@
         </span>
       </div>
 
-      <!-- Unified 3-column Key Telemetry Strip -->
-      <div class="grid grid-cols-3 divide-x divide-gray-200/75 rounded-xl border border-gray-100 bg-gray-50/75 py-2.5 dark:divide-dark-700/80 dark:border-dark-700/80 dark:bg-dark-900/45">
+      <!-- Compact 3-Column Unified Telemetry Strip -->
+      <div class="grid grid-cols-3 divide-x divide-gray-200/75 rounded-lg border border-gray-100 bg-gray-50/75 py-2 dark:divide-dark-700/80 dark:border-dark-700/80 dark:bg-dark-900/45">
         <!-- 1. Availability -->
-        <div class="px-2.5">
-          <div class="truncate text-[10px] font-medium text-gray-500 dark:text-gray-400">
+        <div class="px-2">
+          <div class="truncate text-[10px] text-gray-500 dark:text-gray-400">
             {{ t(`channelMonitorV3.card.availabilityRange.r${availabilityRange}`) }}
           </div>
-          <div class="mt-1 text-lg font-extrabold tabular-nums tracking-tight" :class="availabilityClass" data-testid="monitor-v3-card-availability">
+          <div class="mt-0.5 text-[15px] font-extrabold tabular-nums tracking-tight" :class="availabilityClass" data-testid="monitor-v3-card-availability">
             {{ formatMonitorV3Availability(component.availability) }}
           </div>
         </div>
 
         <!-- 2. Real TTFT & Output TPS -->
-        <div class="px-2.5">
-          <div class="truncate text-[10px] font-medium text-gray-500 dark:text-gray-400">
+        <div class="px-2">
+          <div class="truncate text-[10px] text-gray-500 dark:text-gray-400">
             {{ t('channelMonitorV3.card.latestTtft') }}
           </div>
-          <div class="mt-1 flex items-baseline gap-0.5 tabular-nums">
-            <span class="text-base font-bold tracking-tight" :class="ttftValueClass" data-testid="monitor-v3-card-ttft">
+          <div class="mt-0.5 flex items-baseline gap-0.5 tabular-nums leading-tight">
+            <span class="text-[14px] font-bold tracking-tight" :class="ttftValueClass" data-testid="monitor-v3-card-ttft">
               {{ formatMonitorV3Ms(component.latest_ttft_ms) }}
             </span>
-            <span class="text-[10px] text-gray-400 dark:text-gray-500">ms</span>
+            <span class="text-[9px] text-gray-400 dark:text-gray-500">ms</span>
           </div>
-          <div class="mt-0.5 flex items-baseline gap-0.5 text-[10px] tabular-nums text-gray-500 dark:text-gray-400">
+          <div class="flex items-baseline gap-0.5 text-[10px] tabular-nums leading-tight text-gray-500 dark:text-gray-400">
             <span class="font-semibold text-gray-700 dark:text-gray-200" data-testid="monitor-v3-card-tps">
               {{ formatMonitorV3TPS(component.observed_tps) }}
             </span>
-            <span>tok/s</span>
+            <span class="text-[9px]">tok/s</span>
           </div>
         </div>
 
         <!-- 3. 30m Gateway Cache Bar -->
-        <div class="px-2.5">
-          <div class="flex items-center justify-between gap-1 text-[10px] font-medium text-gray-500 dark:text-gray-400">
+        <div class="px-2">
+          <div class="flex items-center justify-between gap-0.5 text-[10px] text-gray-500 dark:text-gray-400">
             <span class="truncate">{{ t('channelMonitorV3.card.cacheRate') }}</span>
             <span class="shrink-0 text-[9px] text-gray-400">{{ t('channelMonitorV3.card.window30m') }}</span>
           </div>
-          <div class="mt-1 flex items-baseline justify-between gap-1 tabular-nums">
-            <span class="text-base font-bold text-gray-900 dark:text-white" data-testid="monitor-v3-card-cache">
+          <div class="mt-0.5 flex items-baseline justify-between gap-1 tabular-nums leading-tight">
+            <span class="text-[14px] font-bold text-gray-900 dark:text-white" data-testid="monitor-v3-card-cache">
               {{ formatMonitorV3CacheRate(component.cache_hit_rate) }}
             </span>
-            <span v-if="hasCacheRate && component.cache_sample_count" class="truncate text-[10px] text-gray-400 dark:text-gray-500">
+            <span v-if="hasCacheRate && component.cache_sample_count" class="truncate text-[9px] text-gray-400 dark:text-gray-500">
               {{ component.cache_sample_count }}
             </span>
           </div>
-          <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-200/80 dark:bg-dark-700">
+          <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-gray-200/80 dark:bg-dark-700">
             <div
               v-if="hasCacheRate"
               class="h-full rounded-full transition-all duration-300"
@@ -118,22 +118,20 @@
         </div>
       </div>
 
-      <!-- Recent 30 Real-Request TTFT Sparkline Area Chart -->
-      <div class="rounded-xl border border-gray-100/90 bg-gradient-to-b from-gray-50/40 to-white px-3 py-2 dark:border-dark-700/70 dark:from-dark-900/35 dark:to-dark-800/30">
-        <div class="flex items-center justify-between gap-2 text-[11px]">
-          <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-            <span class="font-medium">{{ t('channelMonitorV3.card.recentTtft') }}</span>
-            <span class="rounded bg-gray-100 px-1 py-px text-[10px] tabular-nums text-gray-500 dark:bg-dark-700 dark:text-gray-400">
-              {{ samples.length }}/{{ SAMPLE_SLOTS }}
-            </span>
+      <!-- Compact TTFT Sparkline (no nested card box) -->
+      <div>
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <div class="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+            <span>{{ t('channelMonitorV3.card.recentTtft') }}</span>
+            <span class="tabular-nums text-gray-400 dark:text-gray-500">({{ samples.length }}/{{ SAMPLE_SLOTS }})</span>
           </div>
-          <span class="tabular-nums text-[11px] font-semibold text-gray-700 dark:text-gray-200">
+          <span class="tabular-nums font-semibold text-gray-700 dark:text-gray-200">
             {{ formatMonitorV3TTFTSeconds(component.latest_ttft_ms) }}
             <span class="font-normal text-gray-400 dark:text-gray-500">{{ t('channelMonitorV3.card.latestRequest') }}</span>
           </span>
         </div>
 
-        <div class="relative mt-1.5 h-11 w-full" data-testid="monitor-v3-card-ttft-bars">
+        <div class="relative mt-1 h-8 w-full" data-testid="monitor-v3-card-ttft-bars">
           <svg
             v-if="sparkPoints.length"
             class="h-full w-full overflow-visible"
@@ -144,11 +142,10 @@
           >
             <defs>
               <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" :stop-color="sparkStrokeColor" stop-opacity="0.28" />
+                <stop offset="0%" :stop-color="sparkStrokeColor" stop-opacity="0.24" />
                 <stop offset="100%" :stop-color="sparkStrokeColor" stop-opacity="0.02" />
               </linearGradient>
             </defs>
-            <!-- Subtle mid-guide line -->
             <line
               x1="0"
               :y1="SPARK_H / 2"
@@ -157,28 +154,25 @@
               stroke="currentColor"
               stroke-dasharray="2 3"
               stroke-width="0.75"
-              class="text-gray-200 dark:text-dark-600"
+              class="text-gray-200/80 dark:text-dark-600/80"
             />
-            <!-- Area fill -->
             <path v-if="sparkAreaPath" :d="sparkAreaPath" :fill="`url(#${gradientId})`" />
-            <!-- Smooth trend line -->
             <path
               v-if="sparkLinePath"
               :d="sparkLinePath"
               fill="none"
               :stroke="sparkStrokeColor"
-              stroke-width="1.75"
+              stroke-width="1.6"
               stroke-linecap="round"
               stroke-linejoin="round"
               vector-effect="non-scaling-stroke"
             />
-            <!-- Interactive sample nodes -->
             <circle
               v-for="(pt, idx) in sparkPoints"
               :key="idx"
               :cx="pt.x"
               :cy="pt.y"
-              :r="pt.status !== 'operational' || idx === sparkPoints.length - 1 ? 2.6 : 1.7"
+              :r="pt.status !== 'operational' || idx === sparkPoints.length - 1 ? 2.4 : 1.5"
               :fill="pt.color"
               class="cursor-pointer transition-opacity hover:opacity-80"
               data-testid="monitor-v3-ttft-sample"
@@ -186,19 +180,19 @@
               <title>{{ `${Math.round(pt.ttft_ms)} ms · ${formatMonitorV3Full(pt.created_at)}` }}</title>
             </circle>
           </svg>
-          <div v-else class="flex h-full items-center justify-center text-[11px] text-gray-400 dark:text-gray-500">
+          <div v-else class="flex h-full items-center justify-center text-[10px] text-gray-400 dark:text-gray-500">
             {{ t('channelMonitorV3.report.noTtftSamples') }}
           </div>
         </div>
       </div>
 
-      <!-- High-Contrast Segmented Uptime Ribbon -->
+      <!-- Segmented Status Timeline with Crisp 1px Gaps -->
       <div>
-        <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-          <span class="font-medium text-gray-600 dark:text-gray-300">
+        <div class="mb-1 flex items-center justify-between gap-2 text-[10px]">
+          <span class="font-medium text-gray-500 dark:text-gray-400">
             {{ t('channelMonitorV3.card.recentRecords', { count: component.cells.length }) }}
           </span>
-          <span class="text-[10px] text-gray-400 dark:text-gray-500">
+          <span class="text-gray-400 dark:text-gray-500">
             {{ t('channelMonitorV3.card.slotInterval', { count: intervalMinutes }) }}
           </span>
         </div>
@@ -211,28 +205,28 @@
           @inspect="(event, cell, index) => emit('inspect', event, cell, index)"
           @leave="emit('leave')"
         />
-        <div class="mt-1 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:text-gray-500">
+        <div class="mt-0.5 flex items-center justify-between text-[9px] font-medium uppercase tracking-wider text-gray-400 dark:text-gray-500">
           <span>PAST</span>
           <span>NOW</span>
         </div>
       </div>
     </div>
 
-    <!-- Compact Footer -->
-    <div class="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5 pl-1 dark:border-dark-700/80">
+    <!-- Slim Footer -->
+    <div class="mt-2 flex items-center justify-between gap-2 border-t border-gray-100 pt-2 pl-1 dark:border-dark-700/80">
       <span
         v-if="componentModels(component).length"
-        class="min-w-0 truncate text-[11px] text-gray-400 dark:text-gray-500"
+        class="min-w-0 truncate text-[10px] text-gray-400 dark:text-gray-500"
         :title="componentModels(component).join(', ')"
       >
         {{ componentModels(component).join(', ') }}
       </span>
-      <span v-else class="truncate text-[11px] text-gray-400 dark:text-gray-500">
+      <span v-else class="truncate text-[10px] text-gray-400 dark:text-gray-500">
         {{ categoryName }}
       </span>
       <button
         type="button"
-        class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gray-100/90 px-2.5 py-1 text-xs font-medium text-gray-700 transition hover:bg-gray-200/80 dark:bg-dark-700/80 dark:text-gray-200 dark:hover:bg-dark-600"
+        class="inline-flex shrink-0 items-center gap-1 rounded-md bg-gray-100/90 px-2 py-1 text-[11px] font-medium text-gray-700 transition hover:bg-gray-200/80 dark:bg-dark-700/80 dark:text-gray-200 dark:hover:bg-dark-600"
         data-testid="monitor-v3-card-report"
         @click="emit('open-report')"
       >
@@ -272,7 +266,7 @@ import {
 
 const SAMPLE_SLOTS = 30
 const SPARK_W = 240
-const SPARK_H = 44
+const SPARK_H = 34
 
 const props = defineProps<{
   component: MonitorV3ComponentStatus
@@ -376,7 +370,7 @@ const sparkPoints = computed(() => {
   const raw = samples.value
   if (!raw.length) return []
   const padX = 4
-  const padY = 5
+  const padY = 4
   const usableW = SPARK_W - padX * 2
   const usableH = SPARK_H - padY * 2
   // Use a soft ceiling so one outlier spike does not flatten the entire curve.
@@ -385,7 +379,7 @@ const sparkPoints = computed(() => {
   const ceiling = Math.max(p90 * 1.35, 1200)
   const step = raw.length > 1 ? usableW / (raw.length - 1) : 0
   return raw.map((sample, i) => {
-    const ratio = Math.min(1, Math.max(0.05, sample.ttft_ms / ceiling))
+    const ratio = Math.min(1, Math.max(0.06, sample.ttft_ms / ceiling))
     const x = raw.length === 1 ? SPARK_W - padX : padX + i * step
     const y = SPARK_H - padY - ratio * usableH
     return {

@@ -3,8 +3,8 @@
     <!-- Loading skeleton -->
     <div v-if="!status && loading" class="space-y-4" aria-busy="true">
       <div class="h-14 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4">
-        <div v-for="i in 6" :key="i" class="h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800" />
+      <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div v-for="i in 8" :key="i" class="h-56 animate-pulse rounded-xl bg-gray-100 dark:bg-dark-800" />
       </div>
     </div>
 
@@ -62,7 +62,7 @@
       </section>
 
       <!-- Top Filter, Search, Status Summary & Window Controls -->
-      <section class="space-y-3 rounded-2xl border border-gray-200/80 bg-white p-3.5 shadow-sm dark:border-dark-700 dark:bg-dark-800 sm:p-4">
+      <section class="space-y-2.5 rounded-2xl border border-gray-200/80 bg-white p-3 shadow-sm dark:border-dark-700 dark:bg-dark-800 sm:p-3.5">
         <!-- Row 1: Status quick filters + Search + Sort + Refresh -->
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex flex-wrap items-center gap-1.5" role="tablist" :aria-label="t('channelMonitorV3.filters.statusLabel')" data-testid="monitor-v3-status-filters">
@@ -260,7 +260,7 @@
         </div>
         <div
           v-else
-          class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4"
+          class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           data-testid="monitor-v3-grid"
         >
           <ChannelStatusCard

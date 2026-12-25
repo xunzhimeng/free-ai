@@ -74,8 +74,21 @@ func TestNewAlipayQRValidation(t *testing.T) {
 		"qrCodeUrl":  "https://qr.alipay.com/fkx141322vvv1p8dpagib78",
 	})
 	require.NoError(t, err)
+	require.Equal(t, alipayQROffsetModeExact, p.offsetMode)
 	require.Equal(t, payment.TypeAlipayQR, p.ProviderKey())
 	require.Equal(t, []payment.PaymentType{payment.TypeAlipay}, p.SupportedTypes())
+
+	for _, mode := range []string{"exact", "decrement", "increment"} {
+		pm, modeErr := NewAlipayQR("1", map[string]string{
+			"appId":            "2017032006310835",
+			"privateKey":       priv,
+			"publicKey":        pub,
+			"qrCodeUrl":        "https://qr.alipay.com/fkx141322vvv1p8dpagib78",
+			"amountOffsetMode": mode,
+		})
+		require.NoError(t, modeErr)
+		require.Equal(t, mode, pm.offsetMode)
+	}
 
 	createResp, err := p.CreatePayment(context.Background(), payment.CreatePaymentRequest{
 		OrderID: "ORDER-1",

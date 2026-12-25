@@ -386,4 +386,41 @@ describe('PaymentStatusPanel', () => {
 
     wrapper.unmount()
   })
+
+  it('uses clean integer guidance and copies integer amount when alipay_qr has no cent offset', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 100,
+        amount: 10,
+        payAmount: 10,
+        basePayAmount: 10,
+        manualAmountRequired: true,
+        qrCode: 'https://qr.alipay.com/fkx141322vvv1p8dpagib78',
+        expiresAt: '2099-01-01T12:30:00Z',
+        paymentType: 'alipay',
+        orderType: 'balance',
+        currency: 'CNY',
+        outTradeNo: 'sub2_qr_100',
+      },
+      global: { stubs: { Icon: true } },
+    })
+
+    await flushPromises()
+    expect(wrapper.find('[data-test="manual-amount-box"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('payment.qr.manualAmountExactLabel')
+    expect(wrapper.text()).toContain('payment.qr.manualAmountExactHint')
+    expect(wrapper.text()).not.toContain('payment.qr.manualAmountWarning')
+
+    await wrapper.get('[data-test="copy-exact-amount"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('10')
+
+    wrapper.unmount()
+  })
 })

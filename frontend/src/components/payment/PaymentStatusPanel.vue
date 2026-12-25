@@ -178,15 +178,37 @@
           <div
             v-if="props.manualAmountRequired"
             data-test="manual-amount-box"
-            class="w-full max-w-sm rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-center dark:border-amber-500/40 dark:bg-amber-950/30"
+            :class="[
+              'w-full max-w-sm rounded-xl border px-4 py-3 text-center',
+              hasManualAmountOffset
+                ? 'border-amber-300 bg-amber-50/90 dark:border-amber-500/40 dark:bg-amber-950/30'
+                : 'border-sky-300 bg-sky-50/90 dark:border-sky-500/40 dark:bg-sky-950/30',
+            ]"
           >
-            <p class="text-xs font-medium text-amber-800 dark:text-amber-200">{{ t('payment.qr.manualAmountLabel') }}</p>
+            <p
+              :class="[
+                'text-xs font-medium',
+                hasManualAmountOffset ? 'text-amber-800 dark:text-amber-200' : 'text-sky-800 dark:text-sky-200',
+              ]"
+            >
+              {{ hasManualAmountOffset ? t('payment.qr.manualAmountLabel') : t('payment.qr.manualAmountExactLabel') }}
+            </p>
             <div class="mt-1.5 flex items-center justify-center gap-2.5">
-              <span class="text-3xl font-bold tracking-tight tabular-nums text-amber-950 dark:text-amber-100">{{ displayPaymentAmount }}</span>
+              <span
+                :class="[
+                  'text-3xl font-bold tracking-tight tabular-nums',
+                  hasManualAmountOffset ? 'text-amber-950 dark:text-amber-100' : 'text-sky-950 dark:text-sky-100',
+                ]"
+              >{{ displayPaymentAmount }}</span>
               <button
                 type="button"
                 data-test="copy-exact-amount"
-                class="rounded-md border border-amber-400/70 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:bg-dark-800 dark:text-amber-100 dark:hover:bg-amber-900/40"
+                :class="[
+                  'rounded-md border bg-white px-2.5 py-1 text-xs font-medium transition-colors dark:bg-dark-800',
+                  hasManualAmountOffset
+                    ? 'border-amber-400/70 text-amber-900 hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-100 dark:hover:bg-amber-900/40'
+                    : 'border-sky-400/70 text-sky-900 hover:bg-sky-100 dark:border-sky-500/50 dark:text-sky-100 dark:hover:bg-sky-900/40',
+                ]"
                 @click="copyExactAmount"
               >
                 {{ copiedAmount ? t('common.copied') : t('payment.qr.copyAmount') }}
@@ -195,8 +217,13 @@
             <p v-if="manualAmountDiscountText" class="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
               {{ manualAmountDiscountText }}
             </p>
-            <p class="mt-1.5 text-xs font-medium leading-relaxed text-red-600 dark:text-red-300">
-              {{ t('payment.qr.manualAmountWarning') }}
+            <p
+              :class="[
+                'mt-1.5 text-xs font-medium leading-relaxed',
+                hasManualAmountOffset ? 'text-red-600 dark:text-red-300' : 'text-sky-700 dark:text-sky-300',
+              ]"
+            >
+              {{ hasManualAmountOffset ? t('payment.qr.manualAmountWarning') : t('payment.qr.manualAmountExactHint') }}
             </p>
           </div>
           <div :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
@@ -368,7 +395,20 @@ const countdownDisplay = computed(() => {
 })
 
 const displayPaymentAmount = computed(() => formatGatewayAmount(props.payAmount || props.amount || 0))
-const exactNumericAmount = computed(() => (props.payAmount || props.amount || 0).toFixed(2))
+const exactNumericAmount = computed(() => {
+  const val = props.payAmount || props.amount || 0
+  const cents = Math.round(val * 100)
+  return cents % 100 === 0 ? String(cents / 100) : val.toFixed(2)
+})
+const hasManualAmountOffset = computed(() => {
+  if (!props.manualAmountRequired) return false
+  const pay = props.payAmount || props.amount || 0
+  if (pay <= 0) return false
+  if (props.basePayAmount && Math.abs(props.basePayAmount - pay) >= 0.005) {
+    return true
+  }
+  return Math.round(pay * 100) % 100 !== 0
+})
 const manualAmountDiscountText = computed(() => {
   if (!props.manualAmountRequired || !props.basePayAmount || !props.payAmount) return ''
   const diff = Number((props.basePayAmount - props.payAmount).toFixed(2))

@@ -19,6 +19,8 @@ const (
 	alipayQRDefaultTimeoutMin    = 10
 	alipayQRSlotCooldownDuration = 15 * time.Minute
 	alipayQRClockSkewAllowance   = 10 * time.Second
+	alipayQRPostPaidReleaseDelay = 2 * time.Second
+	alipayQRReserveSafetyGap     = alipayQRClockSkewAllowance + 5*time.Second
 	alipayQRRecoveryLookback     = 3 * time.Hour
 	alipayQRMaxOffsetCents       = 99
 )
@@ -165,34 +167,45 @@ func (s *PaymentConfigService) deleteAlipayQRProviderInstance(ctx context.Contex
 	return tx.Commit()
 }
 
-// buildAlipayQRCandidateCents produces candidate payable amounts (in CNY cents)
-// with a mandatory non-zero cent offset so inattentive integer payments never
-// collide with active online orders.
+// buildAlipayQRCandidateCents produces candidate payable amounts (in CNY cents).
+//   - "exact" (default): tries baseCents first so single-user orders pay the exact
+//     original integer amount (e.g. ¥10.00), stepping down (-0.01, -0.02, ...)
+//     only when a concurrent order holds that slot in its active/cooldown window.
+//   - "decrement": always applies a negative cent offset (-0.01, -0.02, ...).
+//   - "increment": always applies a positive cent offset (+0.01, +0.02, ...).
 func buildAlipayQRCandidateCents(baseCents int64, offsetMode string) []int64 {
 	if baseCents <= 0 {
 		return nil
 	}
 	mode := strings.ToLower(strings.TrimSpace(offsetMode))
 	if mode == "" {
-		mode = "decrement"
+		mode = "exact"
 	}
-	candidates := make([]int64, 0, alipayQRMaxOffsetCents)
 	if mode == "increment" {
+		candidates := make([]int64, 0, alipayQRMaxOffsetCents)
 		for d := int64(1); d <= alipayQRMaxOffsetCents; d++ {
 			candidates = append(candidates, baseCents+d)
 		}
 		return candidates
 	}
-	// Default: decrement (-0.01, -0.02, ..., down to 0.01 CNY), falling back
-	// to increment only if baseCents is too small (e.g. 0.01 CNY test order)
-	// or every decrement slot is occupied.
+	targetCount := alipayQRMaxOffsetCents
+	if mode == "exact" {
+		targetCount = alipayQRMaxOffsetCents + 1
+	}
+	candidates := make([]int64, 0, targetCount)
+	if mode == "exact" {
+		candidates = append(candidates, baseCents)
+	}
+	// Step down (-0.01, -0.02, ..., down to 0.01 CNY), falling back to increment
+	// only if baseCents is too small (e.g. 0.01 CNY test order) or all decrement
+	// slots are occupied.
 	for d := int64(1); d <= alipayQRMaxOffsetCents; d++ {
 		if baseCents-d >= 1 {
 			candidates = append(candidates, baseCents-d)
 		}
 	}
-	if len(candidates) < alipayQRMaxOffsetCents {
-		for d := int64(1); d <= alipayQRMaxOffsetCents && len(candidates) < alipayQRMaxOffsetCents; d++ {
+	if len(candidates) < targetCount {
+		for d := int64(1); d <= alipayQRMaxOffsetCents && len(candidates) < targetCount; d++ {
 			candidates = append(candidates, baseCents+d)
 		}
 	}
@@ -200,9 +213,9 @@ func buildAlipayQRCandidateCents(baseCents int64, offsetMode string) []int64 {
 }
 
 // reserveAlipayQRPaymentAmount locks the receiving Alipay appId, reserves a
-// unique non-zero-offset cent slot in alipay_qr_allocations (held through
-// cooldown_until even if the order is cancelled), and updates order.PayAmount
-// and ProviderSnapshot with the exact payable amount.
+// unique cent slot in alipay_qr_allocations (held through cooldown_until while
+// unpaid, and released shortly after successful settlement), and updates
+// order.PayAmount and ProviderSnapshot with the exact payable amount.
 func reserveAlipayQRPaymentAmount(ctx context.Context, tx *dbent.Tx, order *dbent.PaymentOrder, cfg map[string]string) (*dbent.PaymentOrder, error) {
 	appID := strings.TrimSpace(cfg["appId"])
 	if appID == "" {
@@ -214,8 +227,10 @@ func reserveAlipayQRPaymentAmount(ctx context.Context, tx *dbent.Tx, order *dben
 		return nil, fmt.Errorf("invalid alipay_qr order amount: %s", baseStr)
 	}
 	offsetMode := strings.ToLower(strings.TrimSpace(cfg["amountOffsetMode"]))
-	if offsetMode != "increment" {
-		offsetMode = "decrement"
+	switch offsetMode {
+	case "exact", "decrement", "increment":
+	default:
+		offsetMode = "exact"
 	}
 	candidates := buildAlipayQRCandidateCents(baseCents, offsetMode)
 	if len(candidates) == 0 {
@@ -226,8 +241,11 @@ func reserveAlipayQRPaymentAmount(ctx context.Context, tx *dbent.Tx, order *dben
 		return nil, err
 	}
 
-	now := time.Now()
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT amount_cents FROM alipay_qr_allocations WHERE app_id=$1 AND cooldown_until>$2`, appID, now)
+	// Keep a safety gap beyond cooldown_until (> clock-skew allowance) so a
+	// newly created order can never overlap a recently released paid order's
+	// receipt timestamp even under ±10s clock skew.
+	occupiedCutoff := time.Now().Add(-alipayQRReserveSafetyGap)
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT amount_cents FROM alipay_qr_allocations WHERE app_id=$1 AND cooldown_until>$2`, appID, occupiedCutoff)
 	if err != nil {
 		return nil, err
 	}
@@ -402,6 +420,21 @@ func (s *PaymentService) claimAlipayQRReceiptWithMetadata(ctx context.Context, o
 	if receiptOwner != order.ID {
 		return fmt.Errorf("alipay_qr receipt already belongs to another order")
 	}
+	// Release the reserved amount slot shortly after settlement so subsequent
+	// orders in exact mode can reuse the clean integer amount without waiting
+	// for the full 15-minute unpaid cooldown window.
+	releaseAt := at
+	if now := time.Now(); now.After(releaseAt) {
+		releaseAt = now
+	}
+	releaseAt = releaseAt.Add(alipayQRPostPaidReleaseDelay).Truncate(time.Millisecond)
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE alipay_qr_allocations SET cooldown_until = LEAST(cooldown_until, $2) WHERE order_id = $1`,
+		order.ID, releaseAt,
+	); err != nil {
+		return fmt.Errorf("release alipay_qr allocation cooldown: %w", err)
+	}
 	return tx.Commit()
 }
 
@@ -481,5 +514,10 @@ func (s *PaymentService) AdminManualConfirmAlipayQROrder(ctx context.Context, or
 		slog.Error("admin manual confirm alipay_qr failed", "orderID", order.ID, "error", err)
 		return nil, err
 	}
+	_, _ = s.entClient.ExecContext(
+		ctx,
+		`UPDATE alipay_qr_allocations SET cooldown_until = LEAST(cooldown_until, $2) WHERE order_id = $1`,
+		order.ID, time.Now().Add(alipayQRPostPaidReleaseDelay).Truncate(time.Millisecond),
+	)
 	return s.entClient.PaymentOrder.Get(ctx, order.ID)
 }

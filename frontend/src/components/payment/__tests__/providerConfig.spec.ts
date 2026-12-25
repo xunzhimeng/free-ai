@@ -48,6 +48,15 @@ describe('PROVIDER_CONFIG_FIELDS.airwallex', () => {
   })
 })
 
+describe('PROVIDER_CONFIG_FIELDS.alipay_qr', () => {
+  it('defaults amountOffsetMode to exact with concurrent fallback options', () => {
+    const mode = findField('alipay_qr', 'amountOffsetMode')
+
+    expect(mode?.defaultValue).toBe('exact')
+    expect(mode?.options?.map(option => option.value)).toEqual(['exact', 'decrement', 'increment'])
+  })
+})
+
 describe('PROVIDER_CONFIG_FIELDS.stripe', () => {
   it('adds currency config with CNY as the default', () => {
     const currency = findField('stripe', 'currency')

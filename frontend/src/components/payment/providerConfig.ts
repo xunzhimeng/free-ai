@@ -212,9 +212,10 @@ export const PROVIDER_CONFIG_FIELDS: Record<string, ConfigFieldDef[]> = {
       key: 'amountOffsetMode',
       label: '',
       sensitive: false,
-      defaultValue: 'decrement',
+      defaultValue: 'exact',
       hintKey: 'admin.settings.payment.alipayQROffsetModeHint',
       options: [
+        { value: 'exact', label: 'exact (0 -> -0.01)' },
         { value: 'decrement', label: 'decrement (-0.01)' },
         { value: 'increment', label: 'increment (+0.01)' },
       ],

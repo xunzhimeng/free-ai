@@ -18,6 +18,7 @@ const (
 	alipayQRMinTimeoutMinutes     = 2
 	alipayQRMaxTimeoutMinutes     = 30
 
+	alipayQROffsetModeExact     = "exact"
 	alipayQROffsetModeDecrement = "decrement"
 	alipayQROffsetModeIncrement = "increment"
 
@@ -75,7 +76,7 @@ type AlipayQR struct {
 
 // NewAlipayQR creates a new Alipay static merchant QR provider instance.
 // Required config keys: appId, privateKey, publicKey (or alipayPublicKey), qrCodeUrl.
-// Optional keys: amountOffsetMode ("decrement"|"increment"), orderTimeoutMinutes ("2".."30").
+// Optional keys: amountOffsetMode ("exact"|"decrement"|"increment"), orderTimeoutMinutes ("2".."30").
 func NewAlipayQR(instanceID string, config map[string]string) (*AlipayQR, error) {
 	appID := strings.TrimSpace(config["appId"])
 	if appID == "" {
@@ -97,10 +98,10 @@ func NewAlipayQR(instanceID string, config map[string]string) (*AlipayQR, error)
 	}
 	offsetMode := strings.ToLower(strings.TrimSpace(config["amountOffsetMode"]))
 	if offsetMode == "" {
-		offsetMode = alipayQROffsetModeDecrement
+		offsetMode = alipayQROffsetModeExact
 	}
-	if offsetMode != alipayQROffsetModeDecrement && offsetMode != alipayQROffsetModeIncrement {
-		return nil, fmt.Errorf("alipay_qr amountOffsetMode must be decrement or increment")
+	if offsetMode != alipayQROffsetModeExact && offsetMode != alipayQROffsetModeDecrement && offsetMode != alipayQROffsetModeIncrement {
+		return nil, fmt.Errorf("alipay_qr amountOffsetMode must be exact, decrement, or increment")
 	}
 	timeoutMinutes := alipayQRDefaultTimeoutMinutes
 	if raw := strings.TrimSpace(config["orderTimeoutMinutes"]); raw != "" {

@@ -11,7 +11,27 @@ import (
 )
 
 func TestBuildAlipayQRCandidateCents(t *testing.T) {
-	// Default decrement starts at -1 cent and never includes 0 offset.
+	// Default ("") and explicit "exact" prioritize the exact base amount first,
+	// then step down (-1..-99 cents) only for concurrent collisions.
+	for _, mode := range []string{"", "exact"} {
+		exact := buildAlipayQRCandidateCents(1000, mode)
+		require.Len(t, exact, 100)
+		require.Equal(t, int64(1000), exact[0])
+		require.Equal(t, int64(999), exact[1])
+		require.Equal(t, int64(901), exact[len(exact)-1])
+	}
+
+	// Exact mode for tiny amounts (0.01 / 0.05 CNY) still starts at baseCents,
+	// then exhausts available decrements before falling back to increments.
+	exactSmall := buildAlipayQRCandidateCents(1, "exact")
+	require.Len(t, exactSmall, 100)
+	require.Equal(t, []int64{1, 2, 3}, exactSmall[:3])
+
+	exactFive := buildAlipayQRCandidateCents(5, "exact")
+	require.Len(t, exactFive, 100)
+	require.Equal(t, []int64{5, 4, 3, 2, 1, 6}, exactFive[:6])
+
+	// Explicit decrement starts at -1 cent and never includes 0 offset.
 	dec := buildAlipayQRCandidateCents(1000, "decrement")
 	require.Len(t, dec, 99)
 	require.Equal(t, int64(999), dec[0])

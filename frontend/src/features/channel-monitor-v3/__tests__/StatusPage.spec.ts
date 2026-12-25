@@ -21,6 +21,7 @@ const getIncidentsMock = vi.fn().mockResolvedValue({
 })
 
 vi.mock('@/api/channelMonitorV3', () => ({
+  MONITOR_V3_CACHE_WINDOWS: ['30m', '1h', '2h'] as const,
   getIncidents: (...args: unknown[]) => getIncidentsMock(...args),
 }))
 
@@ -50,6 +51,11 @@ function component(id: number, name: string, extra: Partial<MonitorV3ComponentSt
     observed_tps: 89.4,
     cache_hit_rate: 99.3,
     cache_sample_count: 41,
+    cache_windows: {
+      '30m': { hit_rate: 99.3, sample_count: 41 },
+      '1h': { hit_rate: 94.2, sample_count: 88 },
+      '2h': { hit_rate: 88.5, sample_count: 150 },
+    },
     recent_ttft_samples: [
       { ttft_ms: 2100, created_at: '2026-10-04T09:20:00Z', status: 'operational' },
       { ttft_ms: 2846, created_at: '2026-10-04T09:29:00Z', status: 'operational' },
@@ -74,7 +80,7 @@ function page(extra: Partial<MonitorV3StatusPage> = {}): MonitorV3StatusPage {
         availability: 88.6,
         components: [
           component(2, 'Codex', { platform: 'openai', latest_ttft_ms: 1200 }),
-          component(3, 'Codex Plus', { platform: 'openai', multiplier: null, status: 'down', latest_ttft_ms: null, observed_tps: null, cache_hit_rate: null }),
+          component(3, 'Codex Plus', { platform: 'openai', multiplier: null, status: 'down', latest_ttft_ms: null, observed_tps: null, cache_hit_rate: null, cache_windows: undefined }),
         ],
       },
       {
@@ -110,6 +116,7 @@ const tooltip = () => document.body.querySelector('[data-testid="monitor-v3-tool
 afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount()
   document.body.innerHTML = ''
+  window.localStorage.clear()
   getIncidentsMock.mockClear()
   vi.useRealTimers()
 })
@@ -131,7 +138,7 @@ describe('V3 status page (flat 4-column card wall)', () => {
     expect(cards[0].get('[data-testid="monitor-v3-card-ttft"]').text()).toBe('1200')
     expect(cards[0].get('[data-testid="monitor-v3-card-tps"]').text()).toBe('89.4')
     expect(cards[0].get('[data-testid="monitor-v3-card-multiplier"]').text()).toBe('×0.2')
-    expect(cards[0].get('[data-testid="monitor-v3-card-cache"]').text()).toBe('99.3%')
+    expect(cards[0].get('[data-testid="monitor-v3-card-cache"]').text()).toBe('94.2%')
     expect(cards[0].findAll('[data-testid="monitor-v3-ttft-sample"]')).toHaveLength(2)
 
     expect(cards[1].get('[data-testid="monitor-v3-card-multiplier"]').text()).toBe('—')
@@ -211,6 +218,20 @@ describe('V3 status page (flat 4-column card wall)', () => {
     expect(getIncidentsMock).toHaveBeenCalledWith(1, 10, false, expect.any(AbortSignal), 2)
     expect(document.body.querySelector('[data-testid="monitor-v3-report-dialog"]')).not.toBeNull()
     expect(document.body.querySelectorAll('[data-testid="monitor-v3-report-incident"]')).toHaveLength(1)
+  })
+
+  it('switches cache hit rate between 30m, 1h, and 2h windows', async () => {
+    const wrapper = render(page())
+    const cacheEl = () => wrapper.findAll('[data-testid="monitor-v3-component"]')[0].get('[data-testid="monitor-v3-card-cache"]')
+    // Default is 1h
+    expect(cacheEl().text()).toBe('94.2%')
+    await wrapper.get('[data-testid="monitor-v3-cache-window-2h"]').trigger('click')
+    expect(cacheEl().text()).toBe('88.5%')
+    await wrapper.get('[data-testid="monitor-v3-cache-window-30m"]').trigger('click')
+    expect(cacheEl().text()).toBe('99.3%')
+    // Clicking card badge cycles 30m -> 1h -> 2h
+    await wrapper.findAll('[data-testid="monitor-v3-card-cache-window"]')[0].trigger('click')
+    expect(cacheEl().text()).toBe('94.2%')
   })
 
   it('explains a slot from its traffic and shows volumes only when the server sent them', async () => {

@@ -93,18 +93,26 @@
           </div>
         </div>
 
-        <!-- 3. 30m Gateway Cache Bar -->
+        <!-- 3. Switchable Gateway Cache Bar (30m / 1h / 2h) -->
         <div class="px-2">
           <div class="flex items-center justify-between gap-0.5 text-[10px] text-gray-500 dark:text-gray-400">
             <span class="truncate">{{ t('channelMonitorV3.card.cacheRate') }}</span>
-            <span class="shrink-0 text-[9px] text-gray-400">{{ t('channelMonitorV3.card.window30m') }}</span>
+            <button
+              type="button"
+              class="shrink-0 rounded bg-gray-200/70 px-1 py-px text-[9px] font-medium text-gray-600 transition hover:bg-primary-500/15 hover:text-primary-700 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-primary-500/20 dark:hover:text-primary-300"
+              :title="t('channelMonitorV3.card.switchCacheWindowHint')"
+              data-testid="monitor-v3-card-cache-window"
+              @click="emit('cycle-cache-window')"
+            >
+              {{ t(`channelMonitorV3.card.window.${cacheWindow}`) }}
+            </button>
           </div>
           <div class="mt-0.5 flex items-baseline justify-between gap-1 tabular-nums leading-tight">
             <span class="text-[14px] font-bold text-gray-900 dark:text-white" data-testid="monitor-v3-card-cache">
-              {{ formatMonitorV3CacheRate(component.cache_hit_rate) }}
+              {{ formatMonitorV3CacheRate(cacheStats.hitRate) }}
             </span>
-            <span v-if="hasCacheRate && component.cache_sample_count" class="truncate text-[9px] text-gray-400 dark:text-gray-500">
-              {{ component.cache_sample_count }}
+            <span v-if="hasCacheRate && cacheStats.sampleCount" class="truncate text-[9px] text-gray-400 dark:text-gray-500">
+              {{ cacheStats.sampleCount }}
             </span>
           </div>
           <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-gray-200/80 dark:bg-dark-700">
@@ -249,7 +257,12 @@ import {
   platformIconClass,
   platformLabel,
 } from '@/utils/platformColors'
-import type { MonitorV3Cell, MonitorV3ComponentStatus, MonitorV3Range } from '@/api/channelMonitorV3'
+import type {
+  MonitorV3CacheWindowKey,
+  MonitorV3Cell,
+  MonitorV3ComponentStatus,
+  MonitorV3Range,
+} from '@/api/channelMonitorV3'
 import StatusBar from './StatusBar.vue'
 import StatusDot from './StatusDot.vue'
 import {
@@ -262,6 +275,7 @@ import {
   formatMonitorV3Multiplier,
   formatMonitorV3TPS,
   formatMonitorV3TTFTSeconds,
+  resolveMonitorV3CacheWindow,
 } from './monitorV3'
 
 const SAMPLE_SLOTS = 30
@@ -273,6 +287,7 @@ const props = defineProps<{
   component: MonitorV3ComponentStatus
   categoryName: string
   availabilityRange: MonitorV3Range
+  cacheWindow: MonitorV3CacheWindowKey
   intervalMinutes: number
   degradedTtftMs: number
   activeIndex: number | null
@@ -283,6 +298,7 @@ const emit = defineEmits<{
   (e: 'inspect', event: Event, cell: MonitorV3Cell, index: number): void
   (e: 'leave'): void
   (e: 'open-report'): void
+  (e: 'cycle-cache-window'): void
 }>()
 
 const { t } = useI18n()
@@ -342,8 +358,9 @@ const ttftValueClass = computed(() => {
   return 'text-gray-900 dark:text-white'
 })
 
-const hasCacheRate = computed(() => props.component.cache_hit_rate != null && Number.isFinite(props.component.cache_hit_rate))
-const cachePercent = computed(() => (hasCacheRate.value ? Math.min(100, Math.max(0, Number(props.component.cache_hit_rate))) : 0))
+const cacheStats = computed(() => resolveMonitorV3CacheWindow(props.component, props.cacheWindow))
+const hasCacheRate = computed(() => cacheStats.value.hitRate != null && Number.isFinite(cacheStats.value.hitRate))
+const cachePercent = computed(() => (hasCacheRate.value ? Math.min(100, Math.max(0, Number(cacheStats.value.hitRate))) : 0))
 
 const cacheBarClass = computed(() => {
   const rate = cachePercent.value

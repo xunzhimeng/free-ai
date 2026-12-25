@@ -1,4 +1,10 @@
-import type { MonitorV3CategoryStatus, MonitorV3CellStatus, MonitorV3ComponentStatus, MonitorV3Status } from '@/api/channelMonitorV3'
+import type {
+  MonitorV3CacheWindowKey,
+  MonitorV3CategoryStatus,
+  MonitorV3CellStatus,
+  MonitorV3ComponentStatus,
+  MonitorV3Status,
+} from '@/api/channelMonitorV3'
 
 /** Cell and dot colors sampled to match the status-page reference. */
 export const MONITOR_V3_COLORS: Record<MonitorV3Status | MonitorV3CellStatus, string> = {
@@ -210,4 +216,24 @@ export function formatMonitorV3CacheRate(rate: number | null | undefined): strin
   if (rate == null || !Number.isFinite(rate)) return '—'
   const clamped = Math.min(100, Math.max(0, rate))
   return `${clamped.toFixed(1)}%`
+}
+
+/** Reads the requested cache window (30m/1h/2h), falling back to legacy single-window fields. */
+export function resolveMonitorV3CacheWindow(
+  component: Pick<MonitorV3ComponentStatus, 'cache_hit_rate' | 'cache_sample_count' | 'cache_windows'>,
+  windowKey: MonitorV3CacheWindowKey,
+): { hitRate: number | null; sampleCount: number } {
+  if (component.cache_windows && Object.prototype.hasOwnProperty.call(component.cache_windows, windowKey)) {
+    const entry = component.cache_windows[windowKey]
+    const rate = entry?.hit_rate
+    return {
+      hitRate: rate != null && Number.isFinite(rate) ? rate : null,
+      sampleCount: entry?.sample_count ?? 0,
+    }
+  }
+  const rate = component.cache_hit_rate
+  return {
+    hitRate: rate != null && Number.isFinite(rate) ? rate : null,
+    sampleCount: component.cache_sample_count ?? 0,
+  }
 }

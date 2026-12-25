@@ -196,6 +196,11 @@ type ChannelMonitorV3RecentTTFT struct {
 	Status    string    `json:"status"`
 }
 
+type ChannelMonitorV3CacheWindow struct {
+	HitRate     *float64 `json:"hit_rate,omitempty"`
+	SampleCount int64    `json:"sample_count,omitempty"`
+}
+
 type ChannelMonitorV3ErrorFact struct {
 	GroupID  int64
 	Model    string
@@ -260,12 +265,13 @@ type ChannelMonitorV3ComponentStatus struct {
 	GroupID    int64                   `json:"group_id,omitempty"`
 
 	// Live card telemetry derived from recent real traffic and 1-minute aggregates.
-	DegradedTTFTMs    int                          `json:"degraded_ttft_ms,omitempty"`
-	LatestTTFTMs      *int64                       `json:"latest_ttft_ms,omitempty"`
-	ObservedTPS       *float64                     `json:"observed_tps,omitempty"`
-	CacheHitRate      *float64                     `json:"cache_hit_rate,omitempty"`
-	CacheSampleCount  int64                        `json:"cache_sample_count,omitempty"`
-	RecentTTFTSamples []ChannelMonitorV3RecentTTFT `json:"recent_ttft_samples,omitempty"`
+	DegradedTTFTMs    int                                    `json:"degraded_ttft_ms,omitempty"`
+	LatestTTFTMs      *int64                                 `json:"latest_ttft_ms,omitempty"`
+	ObservedTPS       *float64                               `json:"observed_tps,omitempty"`
+	CacheHitRate      *float64                               `json:"cache_hit_rate,omitempty"`
+	CacheSampleCount  int64                                  `json:"cache_sample_count,omitempty"`
+	CacheWindows      map[string]ChannelMonitorV3CacheWindow `json:"cache_windows,omitempty"`
+	RecentTTFTSamples []ChannelMonitorV3RecentTTFT           `json:"recent_ttft_samples,omitempty"`
 }
 
 type ChannelMonitorV3CategoryStatus struct {
@@ -740,7 +746,11 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 		return status, nil
 	}
 
-	facts, err := s.repo.SlotFacts(ctx, groupIDs, first, window.End, interval, true)
+	factsFrom := first
+	if minCacheFrom := window.End.Add(-channelMonitorV3MaxCacheWindow); minCacheFrom.Before(factsFrom) {
+		factsFrom = minCacheFrom
+	}
+	facts, err := s.repo.SlotFacts(ctx, groupIDs, factsFrom, window.End, interval, true)
 	if err != nil {
 		return nil, err
 	}
@@ -778,14 +788,18 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 			if !window.Latest {
 				// The featured card always shows the current window.
 				if latestFacts == nil {
-					if latestFacts, err = s.repo.SlotFacts(ctx, []int64{component.GroupID}, latestFirst, current.Add(interval), interval, true); err != nil {
+					latestEnd := current.Add(interval)
+					latestFactsFrom := latestFirst
+					if minCacheFrom := latestEnd.Add(-channelMonitorV3MaxCacheWindow); minCacheFrom.Before(latestFactsFrom) {
+						latestFactsFrom = minCacheFrom
+					}
+					if latestFacts, err = s.repo.SlotFacts(ctx, []int64{component.GroupID}, latestFactsFrom, latestEnd, interval, true); err != nil {
 						return nil, err
 					}
-					if err := s.attachProbes(ctx, latestFacts, cfg.IdleProbe.probedGroups([]int64{component.GroupID}), latestFirst, current.Add(interval), interval); err != nil {
+					if err := s.attachProbes(ctx, latestFacts, cfg.IdleProbe.probedGroups([]int64{component.GroupID}), latestFirst, latestEnd, interval); err != nil {
 						return nil, err
 					}
 					if reader, ok := s.repo.(channelMonitorV3RecentSampleReader); ok {
-						latestEnd := current.Add(interval)
 						latestFrom := latestEnd.Add(-24 * time.Hour)
 						if latestFirst.Before(latestFrom) {
 							latestFrom = latestFirst
@@ -885,7 +899,17 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 const (
 	channelMonitorV3RecentTTFTLimit = 30
 	channelMonitorV3TelemetryWindow = 30 * time.Minute
+	channelMonitorV3MaxCacheWindow  = 2 * time.Hour
 )
+
+var channelMonitorV3CacheWindowDefs = []struct {
+	key      string
+	duration time.Duration
+}{
+	{key: "30m", duration: 30 * time.Minute},
+	{key: "1h", duration: time.Hour},
+	{key: "2h", duration: 2 * time.Hour},
+}
 
 func channelMonitorV3TTFTStatus(ttftMs int64, thresholdMs int) string {
 	if thresholdMs <= 0 {
@@ -970,13 +994,21 @@ func channelMonitorV3AttachTelemetry(
 		}
 	}
 
-	// 2. Aggregate metrics from 1-minute facts (30m cache hit rate, plus TPS & TTFT fallbacks).
+	// 2. Aggregate metrics from 1-minute facts (30m/1h/2h cache hit rate, plus TPS & TTFT fallbacks).
+	type cacheAcc struct {
+		in, create, read, samples int64
+	}
+	cacheAccs := make([]cacheAcc, len(channelMonitorV3CacheWindowDefs))
+	cacheCutoffs := make([]time.Time, len(channelMonitorV3CacheWindowDefs))
+	for i, def := range channelMonitorV3CacheWindowDefs {
+		cacheCutoffs[i] = windowEnd.Add(-def.duration)
+	}
+
 	var (
-		cacheIn30m, cacheCreate30m, cacheRead30m, cacheSamples30m int64
 		tpsOut30m, tpsDur30m, tpsDurCnt30m, tpsTTFT30m, tpsTTFTCnt30m int64
 		tpsOutAll, tpsDurAll, tpsDurCntAll, tpsTTFTAll, tpsTTFTCntAll int64
-		latestSlotAt time.Time
-		latestSlotTTFT *int64
+		latestSlotAt                                                  time.Time
+		latestSlotTTFT                                                *int64
 	)
 	type slotTTFT struct {
 		slot time.Time
@@ -995,13 +1027,18 @@ func channelMonitorV3AttachTelemetry(
 			tpsTTFTAll += f.TTFTSumMs
 			tpsTTFTCntAll += f.TTFTCount
 
-			if !f.Slot.Before(cutoff30m) {
-				cacheIn30m += f.InputTokens
-				cacheCreate30m += f.CacheCreationTokens
-				cacheRead30m += f.CacheReadTokens
-				if f.CacheReadTokens > 0 || f.CacheCreationTokens > 0 {
-					cacheSamples30m += f.Success
+			for i, cutoff := range cacheCutoffs {
+				if !f.Slot.Before(cutoff) {
+					cacheAccs[i].in += f.InputTokens
+					cacheAccs[i].create += f.CacheCreationTokens
+					cacheAccs[i].read += f.CacheReadTokens
+					if f.CacheReadTokens > 0 || f.CacheCreationTokens > 0 {
+						cacheAccs[i].samples += f.Success
+					}
 				}
+			}
+
+			if !f.Slot.Before(cutoff30m) {
 				tpsOut30m += f.OutputTokens
 				tpsDur30m += f.DurationSumMs
 				tpsDurCnt30m += f.DurationCount
@@ -1020,34 +1057,53 @@ func channelMonitorV3AttachTelemetry(
 		}
 	}
 
-	// Cache hit rate (30m): prefer 1m aggregate (covers full 30m traffic), fallback to recent samples.
-	if cacheRead30m+cacheCreate30m > 0 {
-		denom := cacheIn30m + cacheCreate30m + cacheRead30m
-		if denom > 0 {
-			rate := float64(cacheRead30m) * 100.0 / float64(denom)
-			item.CacheHitRate = &rate
-			item.CacheSampleCount = cacheSamples30m
+	// Cache hit rate per window (30m / 1h / 2h): prefer 1m aggregate, fallback to recent real samples.
+	windows := make(map[string]ChannelMonitorV3CacheWindow, len(channelMonitorV3CacheWindowDefs))
+	hasAnyCacheWindow := false
+	for i, def := range channelMonitorV3CacheWindowDefs {
+		acc := cacheAccs[i]
+		var w ChannelMonitorV3CacheWindow
+		if acc.read+acc.create > 0 {
+			if denom := acc.in + acc.create + acc.read; denom > 0 {
+				rate := float64(acc.read) * 100.0 / float64(denom)
+				w.HitRate = &rate
+				w.SampleCount = acc.samples
+			}
+		} else if len(matched) > 0 {
+			var sIn, sCreate, sRead, sCnt int64
+			cutoff := cacheCutoffs[i]
+			for _, s := range matched {
+				if s.CreatedAt.Before(cutoff) {
+					continue
+				}
+				sIn += s.InputTokens
+				sCreate += s.CacheCreationTokens
+				sRead += s.CacheReadTokens
+				if s.CacheReadTokens > 0 || s.CacheCreationTokens > 0 {
+					sCnt++
+				}
+			}
+			if sCnt > 0 {
+				if denom := sIn + sCreate + sRead; denom > 0 {
+					rate := float64(sRead) * 100.0 / float64(denom)
+					w.HitRate = &rate
+					w.SampleCount = sCnt
+				}
+			}
 		}
-	} else if len(matched) > 0 {
-		var sIn, sCreate, sRead, sCnt int64
-		for _, s := range matched {
-			if s.CreatedAt.Before(cutoff30m) {
-				continue
-			}
-			sIn += s.InputTokens
-			sCreate += s.CacheCreationTokens
-			sRead += s.CacheReadTokens
-			if s.CacheReadTokens > 0 || s.CacheCreationTokens > 0 {
-				sCnt++
-			}
+		if w.HitRate != nil {
+			hasAnyCacheWindow = true
 		}
-		if sCnt > 0 {
-			denom := sIn + sCreate + sRead
-			if denom > 0 {
-				rate := float64(sRead) * 100.0 / float64(denom)
-				item.CacheHitRate = &rate
-				item.CacheSampleCount = sCnt
-			}
+		windows[def.key] = w
+	}
+	if hasAnyCacheWindow {
+		item.CacheWindows = windows
+		if w1h := windows["1h"]; w1h.HitRate != nil {
+			item.CacheHitRate = w1h.HitRate
+			item.CacheSampleCount = w1h.SampleCount
+		} else if w2h := windows["2h"]; w2h.HitRate != nil {
+			item.CacheHitRate = w2h.HitRate
+			item.CacheSampleCount = w2h.SampleCount
 		}
 	}
 

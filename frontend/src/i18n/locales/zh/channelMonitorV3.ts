@@ -61,6 +61,7 @@ export default {
     },
     filters: {
       statusLabel: '按状态筛选',
+      cacheWindowLabel: '缓存统计周期',
       all: '全部',
       allCategories: '全部分类',
       searchPlaceholder: '搜索渠道、分组、平台或模型...',
@@ -79,6 +80,12 @@ export default {
       multiplier: '当前有效倍率',
       cacheRate: '缓存率',
       window30m: '30分钟',
+      window: {
+        '30m': '30m',
+        '1h': '1h',
+        '2h': '2h',
+      },
+      switchCacheWindowHint: '点击切换缓存统计周期（30m / 1h / 2h）',
       cacheSamples: '{count} 条有效样本',
       noCacheSamples: '暂无有效缓存样本',
       recentTtft: '最近真实请求首字',

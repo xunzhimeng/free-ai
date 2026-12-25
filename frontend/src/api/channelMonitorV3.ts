@@ -35,6 +35,15 @@ export interface MonitorV3Cell {
   probe_errors?: number
 }
 
+export type MonitorV3CacheWindowKey = '30m' | '1h' | '2h'
+
+export const MONITOR_V3_CACHE_WINDOWS: readonly MonitorV3CacheWindowKey[] = ['30m', '1h', '2h'] as const
+
+export interface MonitorV3CacheWindow {
+  hit_rate?: number | null
+  sample_count?: number
+}
+
 export interface MonitorV3RecentTTFT {
   ttft_ms: number
   created_at: string
@@ -66,6 +75,7 @@ export interface MonitorV3ComponentStatus {
   observed_tps?: number | null
   cache_hit_rate?: number | null
   cache_sample_count?: number
+  cache_windows?: Partial<Record<MonitorV3CacheWindowKey, MonitorV3CacheWindow>>
   recent_ttft_samples?: MonitorV3RecentTTFT[]
 }
 

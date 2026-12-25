@@ -61,6 +61,7 @@ export default {
     },
     filters: {
       statusLabel: 'Filter by status',
+      cacheWindowLabel: 'Cache window',
       all: 'All',
       allCategories: 'All categories',
       searchPlaceholder: 'Search channel, group, platform or model...',
@@ -79,6 +80,12 @@ export default {
       multiplier: 'Effective multiplier',
       cacheRate: 'Cache rate',
       window30m: '30m',
+      window: {
+        '30m': '30m',
+        '1h': '1h',
+        '2h': '2h',
+      },
+      switchCacheWindowHint: 'Click to switch cache window (30m / 1h / 2h)',
       cacheSamples: '{count} valid samples',
       noCacheSamples: 'No valid cache samples',
       recentTtft: 'Recent real-request TTFT',

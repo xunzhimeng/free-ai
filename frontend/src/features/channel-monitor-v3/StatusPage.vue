@@ -107,6 +107,29 @@
               />
             </div>
 
+            <!-- Cache hit rate window selector (30m / 1h / 2h) -->
+            <div
+              class="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50/80 p-0.5 dark:border-dark-600 dark:bg-dark-900/60"
+              role="group"
+              :aria-label="t('channelMonitorV3.filters.cacheWindowLabel')"
+              data-testid="monitor-v3-cache-window-group"
+            >
+              <span class="px-1.5 text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV3.card.cacheRate') }}</span>
+              <button
+                v-for="win in MONITOR_V3_CACHE_WINDOWS"
+                :key="win"
+                type="button"
+                class="rounded-md px-2 py-1 text-[11px] font-semibold transition"
+                :class="cacheWindow === win
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
+                  : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+                :data-testid="`monitor-v3-cache-window-${win}`"
+                @click="setCacheWindow(win)"
+              >
+                {{ t(`channelMonitorV3.card.window.${win}`) }}
+              </button>
+            </div>
+
             <label class="sr-only" for="monitor-v3-sort">{{ t('channelMonitorV3.page.sortLabel') }}</label>
             <select
               id="monitor-v3-sort"
@@ -269,6 +292,7 @@
             :component="card.component"
             :category-name="card.categoryName"
             :availability-range="status.availability_range"
+            :cache-window="cacheWindow"
             :interval-minutes="status.interval_minutes"
             :degraded-ttft-ms="status.degraded_ttft_ms"
             :active-index="activeIndex(card.component)"
@@ -276,6 +300,7 @@
             @inspect="(event, cell, index) => openDetail(event, card.component, cell, index)"
             @leave="scheduleClose"
             @open-report="openReport(card.component)"
+            @cycle-cache-window="cycleCacheWindow"
           />
         </div>
       </section>
@@ -310,9 +335,11 @@
       :component="reportComponent"
       :admin="admin"
       :availability-range="status.availability_range"
+      :cache-window="cacheWindow"
       :interval-minutes="status.interval_minutes"
       :degraded-ttft-ms="status.degraded_ttft_ms"
       :live="status.window.latest"
+      @update:cache-window="setCacheWindow"
       @close="reportComponent = null"
     />
 
@@ -371,7 +398,14 @@ import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import type { GroupPlatform } from '@/types'
 import { platformBadgeClass, platformLabel } from '@/utils/platformColors'
 import { useAppStore } from '@/stores/app'
-import type { MonitorV3Cell, MonitorV3ComponentStatus, MonitorV3Status, MonitorV3StatusPage } from '@/api/channelMonitorV3'
+import {
+  MONITOR_V3_CACHE_WINDOWS,
+  type MonitorV3CacheWindowKey,
+  type MonitorV3Cell,
+  type MonitorV3ComponentStatus,
+  type MonitorV3Status,
+  type MonitorV3StatusPage,
+} from '@/api/channelMonitorV3'
 import ChannelReportDialog from './ChannelReportDialog.vue'
 import ChannelStatusCard from './ChannelStatusCard.vue'
 import StatusBar from './StatusBar.vue'
@@ -415,13 +449,40 @@ const appStore = useAppStore()
 const legend = ['operational', 'degraded', 'down', 'empty'] as const
 const siteName = computed(() => appStore.siteName || 'Sub2API')
 
+const CACHE_WINDOW_STORAGE_KEY = 'monitor_v3_cache_window'
+function loadInitialCacheWindow(): MonitorV3CacheWindowKey {
+  try {
+    const saved = window.localStorage.getItem(CACHE_WINDOW_STORAGE_KEY)
+    if (saved === '30m' || saved === '1h' || saved === '2h') return saved
+  } catch {
+    // Ignore storage access failures in restricted environments.
+  }
+  return '1h'
+}
+
 // Quick filter & sort state
 const sortMode = ref<MonitorV3SortMode>('default')
+const cacheWindow = ref<MonitorV3CacheWindowKey>(loadInitialCacheWindow())
 const statusFilter = ref<'all' | MonitorV3Status>('all')
 const selectedCategoryId = ref<number | null>(null)
 const selectedPlatform = ref<string | null>(null)
 const searchQuery = ref('')
 const reportComponent = shallowRef<MonitorV3ComponentStatus | null>(null)
+
+function setCacheWindow(next: MonitorV3CacheWindowKey) {
+  cacheWindow.value = next
+  try {
+    window.localStorage.setItem(CACHE_WINDOW_STORAGE_KEY, next)
+  } catch {
+    // Ignore storage access failures.
+  }
+}
+
+function cycleCacheWindow() {
+  const idx = MONITOR_V3_CACHE_WINDOWS.indexOf(cacheWindow.value)
+  const next = MONITOR_V3_CACHE_WINDOWS[(idx + 1) % MONITOR_V3_CACHE_WINDOWS.length]
+  setCacheWindow(next)
+}
 
 const allCards = computed(() => flattenMonitorV3Components(props.status?.categories || []))
 

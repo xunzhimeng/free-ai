@@ -451,11 +451,21 @@ func TestChannelMonitorV3TelemetryAndScopedIncidents(t *testing.T) {
 	repo := monitorV3StatusFixture()
 	repo.components[0].GroupPlatform = "anthropic"
 	repo.components[0].GroupName = "Claude-0注入"
-	repo.slotFacts.Metrics = append(repo.slotFacts.Metrics, ChannelMonitorV3Fact{
-		GroupID: 4, Model: "gpt", Slot: monitorV3Slot(2),
-		Success: 41, InputTokens: 700, CacheCreationTokens: 0, CacheReadTokens: 99300,
-		OutputTokens: 1000, DurationSumMs: 15000, DurationCount: 10, TTFTSumMs: 3000, TTFTCount: 10,
-	})
+	repo.slotFacts.Metrics = append(repo.slotFacts.Metrics,
+		ChannelMonitorV3Fact{
+			GroupID: 4, Model: "gpt", Slot: monitorV3Slot(2), // 10m ago: in 30m, 1h, 2h
+			Success: 41, InputTokens: 700, CacheCreationTokens: 0, CacheReadTokens: 99300,
+			OutputTokens: 1000, DurationSumMs: 15000, DurationCount: 10, TTFTSumMs: 3000, TTFTCount: 10,
+		},
+		ChannelMonitorV3Fact{
+			GroupID: 4, Model: "gpt", Slot: monitorV3Slot(9), // 45m ago: in 1h & 2h, outside 30m
+			Success: 10, InputTokens: 50000, CacheCreationTokens: 0, CacheReadTokens: 50000,
+		},
+		ChannelMonitorV3Fact{
+			GroupID: 4, Model: "gpt", Slot: monitorV3Slot(18), // 90m ago: in 2h only
+			Success: 20, InputTokens: 100000, CacheCreationTokens: 0, CacheReadTokens: 0,
+		},
+	)
 	dur1 := int64(12846)
 	dur2 := int64(9500)
 	repo.recentSamples = []ChannelMonitorV3RecentSample{
@@ -475,8 +485,20 @@ func TestChannelMonitorV3TelemetryAndScopedIncidents(t *testing.T) {
 	require.NotNil(t, codex.ObservedTPS)
 	require.Greater(t, *codex.ObservedTPS, 50.0)
 	require.NotNil(t, codex.CacheHitRate)
-	require.InDelta(t, 99.3, *codex.CacheHitRate, 0.05)
-	require.Equal(t, int64(41), codex.CacheSampleCount)
+	// Default CacheHitRate uses 1h: (99300+50000)/(100000+100000) = 74.65%, samples=51
+	require.InDelta(t, 74.65, *codex.CacheHitRate, 0.05)
+	require.Equal(t, int64(51), codex.CacheSampleCount)
+	require.NotNil(t, codex.CacheWindows)
+	require.NotNil(t, codex.CacheWindows["30m"].HitRate)
+	require.InDelta(t, 99.3, *codex.CacheWindows["30m"].HitRate, 0.05)
+	require.Equal(t, int64(41), codex.CacheWindows["30m"].SampleCount)
+	require.NotNil(t, codex.CacheWindows["1h"].HitRate)
+	require.InDelta(t, 74.65, *codex.CacheWindows["1h"].HitRate, 0.05)
+	require.Equal(t, int64(51), codex.CacheWindows["1h"].SampleCount)
+	require.NotNil(t, codex.CacheWindows["2h"].HitRate)
+	// 2h includes 90m-ago row with 0 cache tokens: (99300+50000)/(300000) = 49.77%, cache samples still 51
+	require.InDelta(t, 49.77, *codex.CacheWindows["2h"].HitRate, 0.05)
+	require.Equal(t, int64(51), codex.CacheWindows["2h"].SampleCount)
 	require.Len(t, codex.RecentTTFTSamples, 2)
 	// Chronological order: older first, newest last
 	require.Equal(t, int64(12500), codex.RecentTTFTSamples[0].TTFTMs)

@@ -75,14 +75,30 @@
           </div>
         </div>
         <div class="rounded-xl border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-800/80">
-          <div class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV3.card.cacheRate') }} ({{ t('channelMonitorV3.card.window30m') }})</div>
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV3.card.cacheRate') }}</span>
+            <div class="inline-flex items-center rounded-md bg-gray-100 p-0.5 dark:bg-dark-700">
+              <button
+                v-for="win in MONITOR_V3_CACHE_WINDOWS"
+                :key="win"
+                type="button"
+                class="rounded px-1.5 py-0.5 text-[10px] font-medium transition"
+                :class="cacheWindow === win
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-600 dark:text-white'
+                  : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+                @click="emit('update:cache-window', win)"
+              >
+                {{ t(`channelMonitorV3.card.window.${win}`) }}
+              </button>
+            </div>
+          </div>
           <div class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-white">
-            {{ formatMonitorV3CacheRate(component.cache_hit_rate) }}
+            {{ formatMonitorV3CacheRate(cacheStats.hitRate) }}
           </div>
           <div class="mt-0.5 text-[10px] text-gray-400 dark:text-gray-500">
             {{
-              component.cache_hit_rate != null && component.cache_sample_count
-                ? t('channelMonitorV3.card.cacheSamples', { count: component.cache_sample_count })
+              cacheStats.hitRate != null && cacheStats.sampleCount
+                ? t('channelMonitorV3.card.cacheSamples', { count: cacheStats.sampleCount })
                 : t('channelMonitorV3.card.noCacheSamples')
             }}
           </div>
@@ -190,7 +206,9 @@ import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import type { GroupPlatform } from '@/types'
 import { platformBadgeLightClass, platformLabel } from '@/utils/platformColors'
 import {
+  MONITOR_V3_CACHE_WINDOWS,
   getIncidents,
+  type MonitorV3CacheWindowKey,
   type MonitorV3ComponentStatus,
   type MonitorV3Incident,
   type MonitorV3Range,
@@ -206,6 +224,7 @@ import {
   formatMonitorV3Full,
   formatMonitorV3Multiplier,
   formatMonitorV3TPS,
+  resolveMonitorV3CacheWindow,
 } from './monitorV3'
 
 const PAGE_SIZE = 10
@@ -215,12 +234,16 @@ const props = defineProps<{
   component: MonitorV3ComponentStatus | null
   admin: boolean
   availabilityRange: MonitorV3Range
+  cacheWindow: MonitorV3CacheWindowKey
   intervalMinutes: number
   degradedTtftMs: number
   live: boolean
 }>()
 
-const emit = defineEmits<{ (e: 'close'): void }>()
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'update:cache-window', value: MonitorV3CacheWindowKey): void
+}>()
 const { t, te } = useI18n()
 
 const items = ref<MonitorV3Incident[]>([])
@@ -234,6 +257,11 @@ let controller: AbortController | undefined
 
 const models = computed(() => (props.component ? componentModels(props.component) : []))
 const multiplierText = computed(() => (props.component ? formatMonitorV3Multiplier(props.component.multiplier) : ''))
+const cacheStats = computed(() =>
+  props.component
+    ? resolveMonitorV3CacheWindow(props.component, props.cacheWindow)
+    : { hitRate: null, sampleCount: 0 },
+)
 const effectiveThreshold = computed(() => props.component?.degraded_ttft_ms || props.degradedTtftMs || 10000)
 
 const statusPillClass = computed(() => {

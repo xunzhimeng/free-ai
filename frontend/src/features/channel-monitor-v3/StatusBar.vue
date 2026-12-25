@@ -63,17 +63,17 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 
-const heightClass = computed(() => (props.size === 'lg' ? 'h-6 sm:h-7' : 'h-[18px]'))
+const heightClass = computed(() => (props.size === 'lg' ? 'h-6 sm:h-7' : 'h-4'))
 
-// Keep a crisp visible gap at all densities while avoiding 2px gaps crushing 90-cell bars into 1px slivers.
+// Keep comfortable pill proportions with crisp gaps across densities.
 const gapClass = computed(() => {
   const count = props.cells.length
-  if (count > 60) return 'gap-[1px]'
-  if (count > 36) return 'gap-[1.5px]'
-  return 'gap-[2px]'
+  if (count > 60) return 'gap-[1.5px]'
+  if (count > 40) return 'gap-[2px]'
+  return 'gap-[3px]'
 })
 
-const cellRadiusClass = computed(() => (props.cells.length > 60 ? 'rounded-[1px]' : 'rounded-[2px]'))
+const cellRadiusClass = computed(() => (props.cells.length > 60 ? 'rounded-[1.5px]' : 'rounded-[3px]'))
 
 // The slot still filling up has not reached the minimum yet: it is counting, not quiet.
 function collecting(cell: MonitorV3Cell, index: number) {

@@ -186,26 +186,26 @@
         </div>
       </div>
 
-      <!-- Segmented Status Timeline with Crisp 1px Gaps -->
+      <!-- Segmented Status Timeline (capped to 36 crisp pills on compact cards; full history in Report) -->
       <div>
-        <div class="mb-1 flex items-center justify-between gap-2 text-[10px]">
+        <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
           <span class="font-medium text-gray-500 dark:text-gray-400">
-            {{ t('channelMonitorV3.card.recentRecords', { count: component.cells.length }) }}
+            {{ t('channelMonitorV3.card.recentRecords', { count: cardCells.length }) }}
           </span>
           <span class="text-gray-400 dark:text-gray-500">
             {{ t('channelMonitorV3.card.slotInterval', { count: intervalMinutes }) }}
           </span>
         </div>
         <StatusBar
-          :cells="component.cells"
+          :cells="cardCells"
           :interval-minutes="intervalMinutes"
           :label="t('channelMonitorV3.page.historyOf', { name: component.name })"
-          :active="activeIndex"
+          :active="cardActiveIndex"
           :live="live"
-          @inspect="(event, cell, index) => emit('inspect', event, cell, index)"
+          @inspect="(event, cell, index) => emit('inspect', event, cell, index + cardCellOffset)"
           @leave="emit('leave')"
         />
-        <div class="mt-0.5 flex items-center justify-between text-[9px] font-medium uppercase tracking-wider text-gray-400 dark:text-gray-500">
+        <div class="mt-1 flex items-center justify-between text-[9px] font-medium uppercase tracking-wider text-gray-400 dark:text-gray-500">
           <span>PAST</span>
           <span>NOW</span>
         </div>
@@ -265,6 +265,7 @@ import {
 } from './monitorV3'
 
 const SAMPLE_SLOTS = 30
+const CARD_MAX_CELLS = 36
 const SPARK_W = 240
 const SPARK_H = 34
 
@@ -288,6 +289,14 @@ const { t } = useI18n()
 const gradientId = `ttft-spark-${useId()}`
 
 const multiplierText = computed(() => formatMonitorV3Multiplier(props.component.multiplier))
+
+const cardCellOffset = computed(() => Math.max(0, props.component.cells.length - CARD_MAX_CELLS))
+const cardCells = computed(() => props.component.cells.slice(cardCellOffset.value))
+const cardActiveIndex = computed(() => {
+  if (props.activeIndex == null) return null
+  const shifted = props.activeIndex - cardCellOffset.value
+  return shifted >= 0 && shifted < cardCells.value.length ? shifted : null
+})
 
 const groupTag = computed(() => {
   if (props.component.group_name && props.component.group_name !== props.component.name) {

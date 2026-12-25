@@ -93,8 +93,11 @@
           </div>
         </div>
 
-        <!-- 3. Switchable Gateway Cache Bar (30m / 1h / 2h) -->
-        <div class="px-2">
+        <!-- 3. Switchable Gateway Cache Bar (30m / 1h / 2h / 6h / 24h) -->
+        <div
+          class="px-2"
+          :title="isLowCacheSample ? t('channelMonitorV3.card.lowSampleHint', { count: cacheStats.sampleCount, min: MONITOR_V3_CACHE_LOW_SAMPLE_THRESHOLD }) : undefined"
+        >
           <div class="flex items-center justify-between gap-0.5 text-[10px] text-gray-500 dark:text-gray-400">
             <span class="truncate">{{ t('channelMonitorV3.card.cacheRate') }}</span>
             <button
@@ -108,11 +111,21 @@
             </button>
           </div>
           <div class="mt-0.5 flex items-baseline justify-between gap-1 tabular-nums leading-tight">
-            <span class="text-[14px] font-bold text-gray-900 dark:text-white" data-testid="monitor-v3-card-cache">
+            <span
+              class="text-[14px] font-bold"
+              :class="cacheValueClass"
+              :data-low-sample="isLowCacheSample ? 'true' : undefined"
+              data-testid="monitor-v3-card-cache"
+            >
               {{ formatMonitorV3CacheRate(cacheStats.hitRate) }}
             </span>
-            <span v-if="hasCacheRate && cacheStats.sampleCount" class="truncate text-[9px] text-gray-400 dark:text-gray-500">
-              {{ cacheStats.sampleCount }}
+            <span
+              v-if="hasCacheRate"
+              class="truncate text-[9px]"
+              :class="isLowCacheSample ? 'rounded bg-amber-500/15 px-1 font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' : 'text-gray-400 dark:text-gray-500'"
+              data-testid="monitor-v3-card-cache-samples"
+            >
+              {{ isLowCacheSample ? `⚠ ${cacheStats.sampleCount}` : cacheStats.sampleCount || '' }}
             </span>
           </div>
           <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-gray-200/80 dark:bg-dark-700">
@@ -122,6 +135,13 @@
               :class="cacheBarClass"
               :style="{ width: `${cachePercent}%` }"
             />
+          </div>
+          <div
+            v-if="isLowCacheSample"
+            class="mt-0.5 truncate text-[9px] font-medium leading-tight text-amber-600 dark:text-amber-400"
+            data-testid="monitor-v3-card-cache-warning"
+          >
+            {{ t('channelMonitorV3.card.lowSampleShort') }}
           </div>
         </div>
       </div>
@@ -266,6 +286,7 @@ import type {
 import StatusBar from './StatusBar.vue'
 import StatusDot from './StatusDot.vue'
 import {
+  MONITOR_V3_CACHE_LOW_SAMPLE_THRESHOLD,
   MONITOR_V3_COLORS,
   componentModels,
   formatMonitorV3Availability,
@@ -275,6 +296,7 @@ import {
   formatMonitorV3Multiplier,
   formatMonitorV3TPS,
   formatMonitorV3TTFTSeconds,
+  isMonitorV3CacheLowSample,
   resolveMonitorV3CacheWindow,
 } from './monitorV3'
 
@@ -360,9 +382,17 @@ const ttftValueClass = computed(() => {
 
 const cacheStats = computed(() => resolveMonitorV3CacheWindow(props.component, props.cacheWindow))
 const hasCacheRate = computed(() => cacheStats.value.hitRate != null && Number.isFinite(cacheStats.value.hitRate))
+const isLowCacheSample = computed(() => isMonitorV3CacheLowSample(cacheStats.value.hitRate, cacheStats.value.sampleCount))
 const cachePercent = computed(() => (hasCacheRate.value ? Math.min(100, Math.max(0, Number(cacheStats.value.hitRate))) : 0))
 
+const cacheValueClass = computed(() => {
+  if (!hasCacheRate.value) return 'text-gray-400 dark:text-gray-500'
+  if (isLowCacheSample.value) return 'text-amber-600 dark:text-amber-400'
+  return 'text-gray-900 dark:text-white'
+})
+
 const cacheBarClass = computed(() => {
+  if (isLowCacheSample.value) return 'bg-amber-400/75'
   const rate = cachePercent.value
   if (rate >= 70) return 'bg-[#22c39b]'
   if (rate >= 30) return 'bg-[#f6b928]'

@@ -74,8 +74,8 @@
             {{ component.observed_tps ? `${formatMonitorV3TPS(component.observed_tps)} tok/s` : '—' }}
           </div>
         </div>
-        <div class="rounded-xl border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-800/80">
-          <div class="flex items-center justify-between gap-1">
+        <div class="rounded-xl border p-3 dark:bg-dark-800/80" :class="isLowCacheSample ? 'border-amber-200 bg-amber-50/40 dark:border-amber-500/30 dark:bg-amber-500/5' : 'border-gray-100 bg-white dark:border-dark-700'">
+          <div class="flex flex-wrap items-center justify-between gap-1">
             <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV3.card.cacheRate') }}</span>
             <div class="inline-flex items-center rounded-md bg-gray-100 p-0.5 dark:bg-dark-700">
               <button
@@ -92,14 +92,22 @@
               </button>
             </div>
           </div>
-          <div class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-white">
+          <div
+            class="mt-1 text-xl font-bold tabular-nums"
+            :class="isLowCacheSample ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'"
+          >
             {{ formatMonitorV3CacheRate(cacheStats.hitRate) }}
           </div>
-          <div class="mt-0.5 text-[10px] text-gray-400 dark:text-gray-500">
+          <div
+            class="mt-0.5 text-[10px]"
+            :class="isLowCacheSample ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'"
+          >
             {{
-              cacheStats.hitRate != null && cacheStats.sampleCount
-                ? t('channelMonitorV3.card.cacheSamples', { count: cacheStats.sampleCount })
-                : t('channelMonitorV3.card.noCacheSamples')
+              isLowCacheSample
+                ? t('channelMonitorV3.card.lowSampleHint', { count: cacheStats.sampleCount, min: MONITOR_V3_CACHE_LOW_SAMPLE_THRESHOLD })
+                : cacheStats.hitRate != null && cacheStats.sampleCount
+                  ? t('channelMonitorV3.card.cacheSamples', { count: cacheStats.sampleCount })
+                  : t('channelMonitorV3.card.noCacheSamples')
             }}
           </div>
         </div>
@@ -217,6 +225,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import StatusBar from './StatusBar.vue'
 import StatusDot from './StatusDot.vue'
 import {
+  MONITOR_V3_CACHE_LOW_SAMPLE_THRESHOLD,
   MONITOR_V3_COLORS,
   componentModels,
   formatMonitorV3Availability,
@@ -224,6 +233,7 @@ import {
   formatMonitorV3Full,
   formatMonitorV3Multiplier,
   formatMonitorV3TPS,
+  isMonitorV3CacheLowSample,
   resolveMonitorV3CacheWindow,
 } from './monitorV3'
 
@@ -262,6 +272,7 @@ const cacheStats = computed(() =>
     ? resolveMonitorV3CacheWindow(props.component, props.cacheWindow)
     : { hitRate: null, sampleCount: 0 },
 )
+const isLowCacheSample = computed(() => isMonitorV3CacheLowSample(cacheStats.value.hitRate, cacheStats.value.sampleCount))
 const effectiveThreshold = computed(() => props.component?.degraded_ttft_ms || props.degradedTtftMs || 10000)
 
 const statusPillClass = computed(() => {

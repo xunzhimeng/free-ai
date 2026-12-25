@@ -35,9 +35,9 @@ export interface MonitorV3Cell {
   probe_errors?: number
 }
 
-export type MonitorV3CacheWindowKey = '30m' | '1h' | '2h'
+export type MonitorV3CacheWindowKey = '30m' | '1h' | '2h' | '6h' | '24h'
 
-export const MONITOR_V3_CACHE_WINDOWS: readonly MonitorV3CacheWindowKey[] = ['30m', '1h', '2h'] as const
+export const MONITOR_V3_CACHE_WINDOWS: readonly MonitorV3CacheWindowKey[] = ['30m', '1h', '2h', '6h', '24h'] as const
 
 export interface MonitorV3CacheWindow {
   hit_rate?: number | null

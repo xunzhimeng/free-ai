@@ -218,7 +218,14 @@ export function formatMonitorV3CacheRate(rate: number | null | undefined): strin
   return `${clamped.toFixed(1)}%`
 }
 
-/** Reads the requested cache window (30m/1h/2h), falling back to legacy single-window fields. */
+export const MONITOR_V3_CACHE_LOW_SAMPLE_THRESHOLD = 10
+
+/** True when a cache hit rate exists but has too few samples to be statistically reliable. */
+export function isMonitorV3CacheLowSample(hitRate: number | null | undefined, sampleCount: number): boolean {
+  return hitRate != null && Number.isFinite(hitRate) && sampleCount < MONITOR_V3_CACHE_LOW_SAMPLE_THRESHOLD
+}
+
+/** Reads the requested cache window (30m/1h/2h/6h/24h), falling back to legacy single-window fields. */
 export function resolveMonitorV3CacheWindow(
   component: Pick<MonitorV3ComponentStatus, 'cache_hit_rate' | 'cache_sample_count' | 'cache_windows'>,
   windowKey: MonitorV3CacheWindowKey,

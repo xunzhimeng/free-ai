@@ -21,7 +21,7 @@ const getIncidentsMock = vi.fn().mockResolvedValue({
 })
 
 vi.mock('@/api/channelMonitorV3', () => ({
-  MONITOR_V3_CACHE_WINDOWS: ['30m', '1h', '2h'] as const,
+  MONITOR_V3_CACHE_WINDOWS: ['30m', '1h', '2h', '6h', '24h'] as const,
   getIncidents: (...args: unknown[]) => getIncidentsMock(...args),
 }))
 
@@ -52,9 +52,11 @@ function component(id: number, name: string, extra: Partial<MonitorV3ComponentSt
     cache_hit_rate: 99.3,
     cache_sample_count: 41,
     cache_windows: {
-      '30m': { hit_rate: 99.3, sample_count: 41 },
+      '30m': { hit_rate: 99.3, sample_count: 4 },
       '1h': { hit_rate: 94.2, sample_count: 88 },
       '2h': { hit_rate: 88.5, sample_count: 150 },
+      '6h': { hit_rate: 82.1, sample_count: 420 },
+      '24h': { hit_rate: 79.6, sample_count: 1200 },
     },
     recent_ttft_samples: [
       { ttft_ms: 2100, created_at: '2026-10-04T09:20:00Z', status: 'operational' },
@@ -220,18 +222,35 @@ describe('V3 status page (flat 4-column card wall)', () => {
     expect(document.body.querySelectorAll('[data-testid="monitor-v3-report-incident"]')).toHaveLength(1)
   })
 
-  it('switches cache hit rate between 30m, 1h, and 2h windows', async () => {
+  it('switches cache hit rate across 30m/1h/2h/6h/24h and warns when sample count is too low', async () => {
     const wrapper = render(page())
-    const cacheEl = () => wrapper.findAll('[data-testid="monitor-v3-component"]')[0].get('[data-testid="monitor-v3-card-cache"]')
-    // Default is 1h
+    const card = () => wrapper.findAll('[data-testid="monitor-v3-component"]')[0]
+    const cacheEl = () => card().get('[data-testid="monitor-v3-card-cache"]')
+
+    // Default is 1h (88 samples -> normal, no warning)
     expect(cacheEl().text()).toBe('94.2%')
+    expect(cacheEl().attributes('data-low-sample')).toBeUndefined()
+    expect(card().find('[data-testid="monitor-v3-card-cache-warning"]').exists()).toBe(false)
+
     await wrapper.get('[data-testid="monitor-v3-cache-window-2h"]').trigger('click')
     expect(cacheEl().text()).toBe('88.5%')
+
+    await wrapper.get('[data-testid="monitor-v3-cache-window-6h"]').trigger('click')
+    expect(cacheEl().text()).toBe('82.1%')
+
+    await wrapper.get('[data-testid="monitor-v3-cache-window-24h"]').trigger('click')
+    expect(cacheEl().text()).toBe('79.6%')
+
+    // 30m has only 4 samples -> amber low-sample warning shown
     await wrapper.get('[data-testid="monitor-v3-cache-window-30m"]').trigger('click')
     expect(cacheEl().text()).toBe('99.3%')
-    // Clicking card badge cycles 30m -> 1h -> 2h
+    expect(cacheEl().attributes('data-low-sample')).toBe('true')
+    expect(card().find('[data-testid="monitor-v3-card-cache-warning"]').exists()).toBe(true)
+
+    // Clicking card badge cycles 30m -> 1h
     await wrapper.findAll('[data-testid="monitor-v3-card-cache-window"]')[0].trigger('click')
     expect(cacheEl().text()).toBe('94.2%')
+    expect(card().find('[data-testid="monitor-v3-card-cache-warning"]').exists()).toBe(false)
   })
 
   it('explains a slot from its traffic and shows volumes only when the server sent them', async () => {

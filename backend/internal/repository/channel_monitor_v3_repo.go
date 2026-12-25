@@ -378,6 +378,68 @@ func (r *channelMonitorV3Repository) RangeFacts(ctx context.Context, groupIDs []
 	return facts, nil
 }
 
+// CacheWindowFacts computes 30m/1h/2h/6h/24h cache token & sample totals in a
+// single indexed scan over channel_monitor_v2_metrics_1m.
+func (r *channelMonitorV3Repository) CacheWindowFacts(ctx context.Context, groupIDs []int64, end time.Time) ([]service.ChannelMonitorV3CacheFact, error) {
+	if len(groupIDs) == 0 {
+		return nil, nil
+	}
+	cut30m := end.Add(-30 * time.Minute)
+	cut1h := end.Add(-time.Hour)
+	cut2h := end.Add(-2 * time.Hour)
+	cut6h := end.Add(-6 * time.Hour)
+	cut24h := end.Add(-24 * time.Hour)
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT m.group_id, m.model,
+		       COALESCE(SUM(m.input_tokens) FILTER (WHERE m.bucket_start >= $2), 0),
+		       COALESCE(SUM(m.cache_creation_tokens) FILTER (WHERE m.bucket_start >= $2), 0),
+		       COALESCE(SUM(m.cache_read_tokens) FILTER (WHERE m.bucket_start >= $2), 0),
+		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.bucket_start >= $2 AND (m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0)), 0),
+		       COALESCE(SUM(m.input_tokens) FILTER (WHERE m.bucket_start >= $3), 0),
+		       COALESCE(SUM(m.cache_creation_tokens) FILTER (WHERE m.bucket_start >= $3), 0),
+		       COALESCE(SUM(m.cache_read_tokens) FILTER (WHERE m.bucket_start >= $3), 0),
+		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.bucket_start >= $3 AND (m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0)), 0),
+		       COALESCE(SUM(m.input_tokens) FILTER (WHERE m.bucket_start >= $4), 0),
+		       COALESCE(SUM(m.cache_creation_tokens) FILTER (WHERE m.bucket_start >= $4), 0),
+		       COALESCE(SUM(m.cache_read_tokens) FILTER (WHERE m.bucket_start >= $4), 0),
+		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.bucket_start >= $4 AND (m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0)), 0),
+		       COALESCE(SUM(m.input_tokens) FILTER (WHERE m.bucket_start >= $5), 0),
+		       COALESCE(SUM(m.cache_creation_tokens) FILTER (WHERE m.bucket_start >= $5), 0),
+		       COALESCE(SUM(m.cache_read_tokens) FILTER (WHERE m.bucket_start >= $5), 0),
+		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.bucket_start >= $5 AND (m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0)), 0),
+		       COALESCE(SUM(m.input_tokens), 0),
+		       COALESCE(SUM(m.cache_creation_tokens), 0),
+		       COALESCE(SUM(m.cache_read_tokens), 0),
+		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0), 0)
+		FROM channel_monitor_v2_metrics_1m m
+		WHERE m.group_id = ANY($1) AND m.bucket_start >= $6 AND m.bucket_start < $7
+		GROUP BY 1, 2`,
+		pq.Array(groupIDs), cut30m, cut1h, cut2h, cut6h, cut24h, end)
+	if err != nil {
+		return nil, fmt.Errorf("load channel monitor v3 cache windows: %w", err)
+	}
+	var out []service.ChannelMonitorV3CacheFact
+	if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+		var f service.ChannelMonitorV3CacheFact
+		if err := rows.Scan(
+			&f.GroupID, &f.Model,
+			&f.Windows[0].InputTokens, &f.Windows[0].CacheCreationTokens, &f.Windows[0].CacheReadTokens, &f.Windows[0].CacheSamples,
+			&f.Windows[1].InputTokens, &f.Windows[1].CacheCreationTokens, &f.Windows[1].CacheReadTokens, &f.Windows[1].CacheSamples,
+			&f.Windows[2].InputTokens, &f.Windows[2].CacheCreationTokens, &f.Windows[2].CacheReadTokens, &f.Windows[2].CacheSamples,
+			&f.Windows[3].InputTokens, &f.Windows[3].CacheCreationTokens, &f.Windows[3].CacheReadTokens, &f.Windows[3].CacheSamples,
+			&f.Windows[4].InputTokens, &f.Windows[4].CacheCreationTokens, &f.Windows[4].CacheReadTokens, &f.Windows[4].CacheSamples,
+		); err != nil {
+			return err
+		}
+		out = append(out, f)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RecentRealSamples loads the most recent real requests per group via an
 // indexed LATERAL scan over usage_logs (group_id, created_at).
 func (r *channelMonitorV3Repository) RecentRealSamples(ctx context.Context, groupIDs []int64, from, to time.Time, perGroupLimit int) ([]service.ChannelMonitorV3RecentSample, error) {

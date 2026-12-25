@@ -201,6 +201,21 @@ type ChannelMonitorV3CacheWindow struct {
 	SampleCount int64    `json:"sample_count,omitempty"`
 }
 
+// ChannelMonitorV3CacheFact holds 1-minute aggregated token & cache-bearing
+// success totals per group/model for each supported cache window (30m..24h).
+type ChannelMonitorV3CacheFact struct {
+	GroupID int64
+	Model   string
+	Windows [5]ChannelMonitorV3CacheWindowRaw
+}
+
+type ChannelMonitorV3CacheWindowRaw struct {
+	InputTokens         int64
+	CacheCreationTokens int64
+	CacheReadTokens     int64
+	CacheSamples        int64
+}
+
 type ChannelMonitorV3ErrorFact struct {
 	GroupID  int64
 	Model    string
@@ -402,6 +417,10 @@ type ChannelMonitorV3Repository interface {
 
 type channelMonitorV3RecentSampleReader interface {
 	RecentRealSamples(ctx context.Context, groupIDs []int64, from, to time.Time, perGroupLimit int) ([]ChannelMonitorV3RecentSample, error)
+}
+
+type channelMonitorV3CacheWindowReader interface {
+	CacheWindowFacts(ctx context.Context, groupIDs []int64, end time.Time) ([]ChannelMonitorV3CacheFact, error)
 }
 
 type channelMonitorV3Groups interface {
@@ -746,11 +765,7 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 		return status, nil
 	}
 
-	factsFrom := first
-	if minCacheFrom := window.End.Add(-channelMonitorV3MaxCacheWindow); minCacheFrom.Before(factsFrom) {
-		factsFrom = minCacheFrom
-	}
-	facts, err := s.repo.SlotFacts(ctx, groupIDs, factsFrom, window.End, interval, true)
+	facts, err := s.repo.SlotFacts(ctx, groupIDs, first, window.End, interval, true)
 	if err != nil {
 		return nil, err
 	}
@@ -766,6 +781,16 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 	if err := s.attachProbes(ctx, totals, probed, rangeFrom, now, 0); err != nil {
 		return nil, err
 	}
+	var cacheFacts []ChannelMonitorV3CacheFact
+	if reader, ok := s.repo.(channelMonitorV3CacheWindowReader); ok {
+		cacheEnd := window.End
+		if now.Before(cacheEnd) {
+			cacheEnd = now
+		}
+		if cacheFacts, err = reader.CacheWindowFacts(ctx, groupIDs, cacheEnd); err != nil {
+			return nil, err
+		}
+	}
 	var recentSamples []ChannelMonitorV3RecentSample
 	if reader, ok := s.repo.(channelMonitorV3RecentSampleReader); ok {
 		sampleFrom := window.End.Add(-24 * time.Hour)
@@ -777,27 +802,33 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 		}
 	}
 	var latestFacts *ChannelMonitorV3Facts
+	var latestCacheFacts []ChannelMonitorV3CacheFact
 	var latestSamples []ChannelMonitorV3RecentSample
 	latestFirst := current.Add(-time.Duration(cfg.Cells-1) * interval)
 
 	byCategory := map[int64][]ChannelMonitorV3ComponentStatus{}
 	for _, component := range visible {
-		item := s.componentStatus(*cfg, component, facts, totals, recentSamples, first, interval, viewer)
+		item := s.componentStatus(*cfg, component, facts, totals, cacheFacts, recentSamples, first, interval, viewer)
 		if cfg.FeaturedComponentID != nil && *cfg.FeaturedComponentID == component.ID {
 			featured := item
 			if !window.Latest {
 				// The featured card always shows the current window.
 				if latestFacts == nil {
 					latestEnd := current.Add(interval)
-					latestFactsFrom := latestFirst
-					if minCacheFrom := latestEnd.Add(-channelMonitorV3MaxCacheWindow); minCacheFrom.Before(latestFactsFrom) {
-						latestFactsFrom = minCacheFrom
-					}
-					if latestFacts, err = s.repo.SlotFacts(ctx, []int64{component.GroupID}, latestFactsFrom, latestEnd, interval, true); err != nil {
+					if latestFacts, err = s.repo.SlotFacts(ctx, []int64{component.GroupID}, latestFirst, latestEnd, interval, true); err != nil {
 						return nil, err
 					}
 					if err := s.attachProbes(ctx, latestFacts, cfg.IdleProbe.probedGroups([]int64{component.GroupID}), latestFirst, latestEnd, interval); err != nil {
 						return nil, err
+					}
+					if reader, ok := s.repo.(channelMonitorV3CacheWindowReader); ok {
+						latestCacheEnd := latestEnd
+						if now.Before(latestCacheEnd) {
+							latestCacheEnd = now
+						}
+						if latestCacheFacts, err = reader.CacheWindowFacts(ctx, []int64{component.GroupID}, latestCacheEnd); err != nil {
+							return nil, err
+						}
 					}
 					if reader, ok := s.repo.(channelMonitorV3RecentSampleReader); ok {
 						latestFrom := latestEnd.Add(-24 * time.Hour)
@@ -809,7 +840,7 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 						}
 					}
 				}
-				featured = s.componentStatus(*cfg, component, latestFacts, totals, latestSamples, latestFirst, interval, viewer)
+				featured = s.componentStatus(*cfg, component, latestFacts, totals, latestCacheFacts, latestSamples, latestFirst, interval, viewer)
 			}
 			status.Featured = &featured
 		}
@@ -835,7 +866,7 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 	return status, nil
 }
 
-func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, component ChannelMonitorV3Component, facts, totals *ChannelMonitorV3Facts, recentSamples []ChannelMonitorV3RecentSample, first time.Time, interval time.Duration, viewer ChannelMonitorV3Viewer) ChannelMonitorV3ComponentStatus {
+func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, component ChannelMonitorV3Component, facts, totals *ChannelMonitorV3Facts, cacheFacts []ChannelMonitorV3CacheFact, recentSamples []ChannelMonitorV3RecentSample, first time.Time, interval time.Duration, viewer ChannelMonitorV3Viewer) ChannelMonitorV3ComponentStatus {
 	threshold := component.DegradedTTFTMs
 	if threshold <= 0 {
 		threshold = cfg.DegradedTTFTMs
@@ -874,7 +905,7 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 			break
 		}
 	}
-	channelMonitorV3AttachTelemetry(&item, component, facts, recentSamples, windowEnd, threshold)
+	channelMonitorV3AttachTelemetry(&item, component, facts, cacheFacts, recentSamples, windowEnd, threshold)
 	total := channelMonitorV3Accumulate(cfg, component, totals, time.Time{}, 0)[0]
 	if counted, probes := total.counted(), total.probeCounted(); counted+probes > 0 {
 		availability := float64(total.success+total.probeOK) * 100 / float64(counted+probes)
@@ -899,16 +930,18 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 const (
 	channelMonitorV3RecentTTFTLimit = 30
 	channelMonitorV3TelemetryWindow = 30 * time.Minute
-	channelMonitorV3MaxCacheWindow  = 2 * time.Hour
 )
 
-var channelMonitorV3CacheWindowDefs = []struct {
+// Keep order in lockstep with ChannelMonitorV3CacheFact.Windows [0..4] and repo SQL.
+var channelMonitorV3CacheWindowDefs = [5]struct {
 	key      string
 	duration time.Duration
 }{
 	{key: "30m", duration: 30 * time.Minute},
 	{key: "1h", duration: time.Hour},
 	{key: "2h", duration: 2 * time.Hour},
+	{key: "6h", duration: 6 * time.Hour},
+	{key: "24h", duration: 24 * time.Hour},
 }
 
 func channelMonitorV3TTFTStatus(ttftMs int64, thresholdMs int) string {
@@ -930,6 +963,7 @@ func channelMonitorV3AttachTelemetry(
 	item *ChannelMonitorV3ComponentStatus,
 	component ChannelMonitorV3Component,
 	facts *ChannelMonitorV3Facts,
+	cacheFacts []ChannelMonitorV3CacheFact,
 	recentSamples []ChannelMonitorV3RecentSample,
 	windowEnd time.Time,
 	thresholdMs int,
@@ -994,14 +1028,23 @@ func channelMonitorV3AttachTelemetry(
 		}
 	}
 
-	// 2. Aggregate metrics from 1-minute facts (30m/1h/2h cache hit rate, plus TPS & TTFT fallbacks).
-	type cacheAcc struct {
-		in, create, read, samples int64
-	}
-	cacheAccs := make([]cacheAcc, len(channelMonitorV3CacheWindowDefs))
-	cacheCutoffs := make([]time.Time, len(channelMonitorV3CacheWindowDefs))
+	// 2. Aggregate metrics from dedicated 24h cache facts (preferred) or 1m slot facts.
+	var cacheAccs [5]ChannelMonitorV3CacheWindowRaw
+	var cacheCutoffs [5]time.Time
 	for i, def := range channelMonitorV3CacheWindowDefs {
 		cacheCutoffs[i] = windowEnd.Add(-def.duration)
+	}
+	hasDedicatedCacheFacts := len(cacheFacts) > 0
+	for _, cf := range cacheFacts {
+		if cf.GroupID != component.GroupID || !component.includesModel(cf.Model) {
+			continue
+		}
+		for i := range cacheAccs {
+			cacheAccs[i].InputTokens += cf.Windows[i].InputTokens
+			cacheAccs[i].CacheCreationTokens += cf.Windows[i].CacheCreationTokens
+			cacheAccs[i].CacheReadTokens += cf.Windows[i].CacheReadTokens
+			cacheAccs[i].CacheSamples += cf.Windows[i].CacheSamples
+		}
 	}
 
 	var (
@@ -1027,13 +1070,15 @@ func channelMonitorV3AttachTelemetry(
 			tpsTTFTAll += f.TTFTSumMs
 			tpsTTFTCntAll += f.TTFTCount
 
-			for i, cutoff := range cacheCutoffs {
-				if !f.Slot.Before(cutoff) {
-					cacheAccs[i].in += f.InputTokens
-					cacheAccs[i].create += f.CacheCreationTokens
-					cacheAccs[i].read += f.CacheReadTokens
-					if f.CacheReadTokens > 0 || f.CacheCreationTokens > 0 {
-						cacheAccs[i].samples += f.Success
+			if !hasDedicatedCacheFacts {
+				for i, cutoff := range cacheCutoffs {
+					if !f.Slot.Before(cutoff) {
+						cacheAccs[i].InputTokens += f.InputTokens
+						cacheAccs[i].CacheCreationTokens += f.CacheCreationTokens
+						cacheAccs[i].CacheReadTokens += f.CacheReadTokens
+						if f.CacheReadTokens > 0 || f.CacheCreationTokens > 0 {
+							cacheAccs[i].CacheSamples += f.Success
+						}
 					}
 				}
 			}
@@ -1057,17 +1102,17 @@ func channelMonitorV3AttachTelemetry(
 		}
 	}
 
-	// Cache hit rate per window (30m / 1h / 2h): prefer 1m aggregate, fallback to recent real samples.
+	// Cache hit rate per window (30m / 1h / 2h / 6h / 24h): prefer 1m aggregate, fallback to recent real samples.
 	windows := make(map[string]ChannelMonitorV3CacheWindow, len(channelMonitorV3CacheWindowDefs))
 	hasAnyCacheWindow := false
 	for i, def := range channelMonitorV3CacheWindowDefs {
 		acc := cacheAccs[i]
 		var w ChannelMonitorV3CacheWindow
-		if acc.read+acc.create > 0 {
-			if denom := acc.in + acc.create + acc.read; denom > 0 {
-				rate := float64(acc.read) * 100.0 / float64(denom)
+		if acc.CacheReadTokens+acc.CacheCreationTokens > 0 {
+			if denom := acc.InputTokens + acc.CacheCreationTokens + acc.CacheReadTokens; denom > 0 {
+				rate := float64(acc.CacheReadTokens) * 100.0 / float64(denom)
 				w.HitRate = &rate
-				w.SampleCount = acc.samples
+				w.SampleCount = acc.CacheSamples
 			}
 		} else if len(matched) > 0 {
 			var sIn, sCreate, sRead, sCnt int64
@@ -1098,12 +1143,12 @@ func channelMonitorV3AttachTelemetry(
 	}
 	if hasAnyCacheWindow {
 		item.CacheWindows = windows
-		if w1h := windows["1h"]; w1h.HitRate != nil {
-			item.CacheHitRate = w1h.HitRate
-			item.CacheSampleCount = w1h.SampleCount
-		} else if w2h := windows["2h"]; w2h.HitRate != nil {
-			item.CacheHitRate = w2h.HitRate
-			item.CacheSampleCount = w2h.SampleCount
+		for _, fallbackKey := range []string{"1h", "2h", "6h", "24h", "30m"} {
+			if w := windows[fallbackKey]; w.HitRate != nil {
+				item.CacheHitRate = w.HitRate
+				item.CacheSampleCount = w.SampleCount
+				break
+			}
 		}
 	}
 

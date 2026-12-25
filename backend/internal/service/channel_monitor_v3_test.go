@@ -21,6 +21,7 @@ type monitorV3RepoFake struct {
 	components []ChannelMonitorV3Component
 	slotFacts     ChannelMonitorV3Facts
 	totals        ChannelMonitorV3Facts
+	cacheFacts    []ChannelMonitorV3CacheFact
 	recentSamples []ChannelMonitorV3RecentSample
 	through       *time.Time
 	slotCalls  []monitorV3SlotCall
@@ -176,6 +177,21 @@ func (r *monitorV3RepoFake) RangeFacts(context.Context, []int64, time.Time, time
 	totals := r.totals
 	return &totals, nil
 }
+func (r *monitorV3RepoFake) CacheWindowFacts(_ context.Context, groups []int64, _ time.Time) ([]ChannelMonitorV3CacheFact, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.cacheFacts) == 0 {
+		return nil, nil
+	}
+	out := make([]ChannelMonitorV3CacheFact, 0, len(r.cacheFacts))
+	for _, f := range r.cacheFacts {
+		if slices.Contains(groups, f.GroupID) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
 func (r *monitorV3RepoFake) RecentRealSamples(_ context.Context, groups []int64, from, to time.Time, perGroupLimit int) ([]ChannelMonitorV3RecentSample, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -499,6 +515,32 @@ func TestChannelMonitorV3TelemetryAndScopedIncidents(t *testing.T) {
 	// 2h includes 90m-ago row with 0 cache tokens: (99300+50000)/(300000) = 49.77%, cache samples still 51
 	require.InDelta(t, 49.77, *codex.CacheWindows["2h"].HitRate, 0.05)
 	require.Equal(t, int64(51), codex.CacheWindows["2h"].SampleCount)
+	require.NotNil(t, codex.CacheWindows["6h"].HitRate)
+	require.NotNil(t, codex.CacheWindows["24h"].HitRate)
+
+	// Dedicated 24h cache facts override slot window cutoff for 6h and 24h windows.
+	repo.cacheFacts = []ChannelMonitorV3CacheFact{
+		{
+			GroupID: 4, Model: "gpt",
+			Windows: [5]ChannelMonitorV3CacheWindowRaw{
+				{InputTokens: 100, CacheReadTokens: 900, CacheSamples: 3},     // 30m: 90%
+				{InputTokens: 200, CacheReadTokens: 800, CacheSamples: 12},    // 1h: 80%
+				{InputTokens: 300, CacheReadTokens: 700, CacheSamples: 25},    // 2h: 70%
+				{InputTokens: 400, CacheReadTokens: 600, CacheSamples: 80},    // 6h: 60%
+				{InputTokens: 500, CacheReadTokens: 500, CacheSamples: 240},   // 24h: 50%
+			},
+		},
+	}
+	status2, err := s.Status(context.Background(), viewer, nil)
+	require.NoError(t, err)
+	codex2 := status2.Categories[0].Components[0]
+	require.InDelta(t, 90.0, *codex2.CacheWindows["30m"].HitRate, 0.01)
+	require.InDelta(t, 80.0, *codex2.CacheWindows["1h"].HitRate, 0.01)
+	require.InDelta(t, 70.0, *codex2.CacheWindows["2h"].HitRate, 0.01)
+	require.InDelta(t, 60.0, *codex2.CacheWindows["6h"].HitRate, 0.01)
+	require.Equal(t, int64(80), codex2.CacheWindows["6h"].SampleCount)
+	require.InDelta(t, 50.0, *codex2.CacheWindows["24h"].HitRate, 0.01)
+	require.Equal(t, int64(240), codex2.CacheWindows["24h"].SampleCount)
 	require.Len(t, codex.RecentTTFTSamples, 2)
 	// Chronological order: older first, newest last
 	require.Equal(t, int64(12500), codex.RecentTTFTSamples[0].TTFTMs)

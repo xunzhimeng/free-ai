@@ -453,7 +453,9 @@ const CACHE_WINDOW_STORAGE_KEY = 'monitor_v3_cache_window'
 function loadInitialCacheWindow(): MonitorV3CacheWindowKey {
   try {
     const saved = window.localStorage.getItem(CACHE_WINDOW_STORAGE_KEY)
-    if (saved === '30m' || saved === '1h' || saved === '2h') return saved
+    if (saved && (MONITOR_V3_CACHE_WINDOWS as readonly string[]).includes(saved)) {
+      return saved as MonitorV3CacheWindowKey
+    }
   } catch {
     // Ignore storage access failures in restricted environments.
   }

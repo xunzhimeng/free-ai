@@ -435,6 +435,7 @@ GET	/api/v1/admin/payment/dashboard	read	admin	none	false	true	payment.read
 GET	/api/v1/admin/payment/orders	read	admin	none	false	true	payment.read
 GET	/api/v1/admin/payment/orders/:id	read	admin	none	false	true	payment.read
 POST	/api/v1/admin/payment/orders/:id/cancel	write	admin	none	false	true	payment.cancel
+POST	/api/v1/admin/payment/orders/:id/manual-confirm	write	admin	none	false	true	payment.fulfill
 POST	/api/v1/admin/payment/orders/:id/refund	write	admin	none	false	true	payment.refund
 POST	/api/v1/admin/payment/orders/:id/refund/query	write	admin	none	false	true	payment.refund
 POST	/api/v1/admin/payment/orders/:id/retry	write	admin	none	false	true	payment.fulfill

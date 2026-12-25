@@ -130,6 +130,38 @@ func (h *PaymentHandler) RetryFulfillment(c *gin.Context) {
 	response.Success(c, gin.H{"message": "fulfillment retried"})
 }
 
+// ManualConfirmOrder manually confirms and fulfills an unpaid Alipay Merchant QR order.
+// POST /api/v1/admin/payment/orders/:id/manual-confirm
+func (h *PaymentHandler) ManualConfirmOrder(c *gin.Context) {
+	orderID, ok := parseIDParam(c, "id")
+	if !ok {
+		return
+	}
+	var input struct {
+		Confirm bool   `json:"confirm"`
+		TradeNo string `json:"trade_no"`
+		Note    string `json:"note"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+	decoder := json.NewDecoder(c.Request.Body)
+	decoder.DisallowUnknownFields()
+	err := decoder.Decode(&input)
+	if (err != nil && err != io.EOF) || (err == nil && decoder.Decode(new(any)) != io.EOF) {
+		response.Error(c, http.StatusBadRequest, "Invalid confirmation request")
+		return
+	}
+	if !input.Confirm {
+		response.Error(c, http.StatusBadRequest, "Explicit confirmation is required")
+		return
+	}
+	order, err := h.paymentService.AdminManualConfirmAlipayQROrder(c.Request.Context(), orderID, input.TradeNo, input.Note)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, sanitizeAdminPaymentOrderForResponse(order))
+}
+
 type AdminPaymentOrderResult struct {
 	BinancePay          *service.BinancePaymentDetails `json:"binance_pay,omitempty"`
 	OKXPay              *service.OKXPaymentDetails     `json:"okx_pay,omitempty"`

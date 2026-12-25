@@ -69,6 +69,7 @@ export const PROVIDER_SUPPORTED_TYPES: Record<string, string[]> = {
   bepusdt: BEPUSDT_TRADE_TYPES.map(method => method.value),
   easypay: ['alipay', 'wxpay'],
   alipay: ['alipay'],
+  alipay_qr: ['alipay'],
   wxpay: ['wxpay'],
   stripe: ['card', 'alipay', 'wxpay', 'link'],
   airwallex: ['airwallex'],
@@ -201,6 +202,24 @@ export const PROVIDER_CONFIG_FIELDS: Record<string, ConfigFieldDef[]> = {
     { key: 'appId', label: 'App ID', sensitive: false },
     { key: 'privateKey', label: '', sensitive: true },
     { key: 'publicKey', label: '', sensitive: true },
+  ],
+  alipay_qr: [
+    { key: 'appId', label: 'App ID', sensitive: false },
+    { key: 'privateKey', label: '', sensitive: true },
+    { key: 'publicKey', label: '', sensitive: true, hintKey: 'admin.settings.payment.alipayQRPublicKeyHint' },
+    { key: 'qrCodeUrl', label: '', sensitive: false, hintKey: 'admin.settings.payment.alipayQRCodeUrlHint' },
+    {
+      key: 'amountOffsetMode',
+      label: '',
+      sensitive: false,
+      defaultValue: 'decrement',
+      hintKey: 'admin.settings.payment.alipayQROffsetModeHint',
+      options: [
+        { value: 'decrement', label: 'decrement (-0.01)' },
+        { value: 'increment', label: 'increment (+0.01)' },
+      ],
+    },
+    { key: 'orderTimeoutMinutes', label: '', sensitive: false, defaultValue: '10', hintKey: 'admin.settings.payment.alipayQRTimeoutHint' },
   ],
   wxpay: [
     { key: 'appId', label: 'App ID', sensitive: false },

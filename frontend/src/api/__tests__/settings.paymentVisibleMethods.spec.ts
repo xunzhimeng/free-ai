@@ -9,6 +9,7 @@ describe('admin settings payment visible method helpers', () => {
   it('normalizes aliases into canonical source keys per visible method', () => {
     expect(normalizePaymentVisibleMethodSource('alipay', 'official')).toBe('official_alipay')
     expect(normalizePaymentVisibleMethodSource('alipay', 'alipay_direct')).toBe('official_alipay')
+    expect(normalizePaymentVisibleMethodSource('alipay', 'alipay_qr')).toBe('alipay_qr')
     expect(normalizePaymentVisibleMethodSource('alipay', 'easypay')).toBe('easypay_alipay')
 
     expect(normalizePaymentVisibleMethodSource('wxpay', 'official')).toBe('official_wxpay')
@@ -34,6 +35,11 @@ describe('admin settings payment visible method helpers', () => {
         value: 'official_alipay',
         labelZh: '支付宝官方',
         labelEn: 'Official Alipay',
+      },
+      {
+        value: 'alipay_qr',
+        labelZh: '支付宝商家码（账单查账）',
+        labelEn: 'Alipay Merchant QR (Bill Poll)',
       },
       {
         value: 'easypay_alipay',

@@ -283,7 +283,7 @@ func (s *PaymentService) checkPaidWithOptions(ctx context.Context, o *dbent.Paym
 		}
 		if err := s.HandlePaymentNotification(ctx, &payment.PaymentNotification{TradeNo: notificationTradeNo, OrderID: o.OutTradeNo, Amount: resp.Amount, Status: payment.ProviderStatusSuccess, Metadata: resp.Metadata}, prov.ProviderKey()); err != nil {
 			slog.Error("fulfillment failed during checkPaid", "orderID", o.ID, "error", err)
-			if isEasyPay || prov.ProviderKey() == payment.TypeBinancePay || prov.ProviderKey() == payment.TypeOKXPay {
+			if isEasyPay || prov.ProviderKey() == payment.TypeBinancePay || prov.ProviderKey() == payment.TypeOKXPay || prov.ProviderKey() == payment.TypeAlipayQR {
 				// Invalid identity/amount and failed local persistence must remain
 				// eligible for reconciliation, never count as a recovered payment.
 				return ""
@@ -390,7 +390,7 @@ func (s *PaymentService) VerifyOrderByOutTradeNo(ctx context.Context, outTradeNo
 		return nil, infraerrors.Forbidden("FORBIDDEN", "no permission for this order")
 	}
 	// Only verify orders that are still pending or recently expired
-	if o.Status == OrderStatusPending || o.Status == OrderStatusExpired || ((psStringValue(o.ProviderKey) == payment.TypeBinancePay || psStringValue(o.ProviderKey) == payment.TypeOKXPay) && o.Status == OrderStatusCancelled) {
+	if o.Status == OrderStatusPending || o.Status == OrderStatusExpired || ((psStringValue(o.ProviderKey) == payment.TypeBinancePay || psStringValue(o.ProviderKey) == payment.TypeOKXPay || psStringValue(o.ProviderKey) == payment.TypeAlipayQR) && o.Status == OrderStatusCancelled) {
 		result := s.reconcilePaid(ctx, o)
 		if result == checkPaidResultAlreadyPaid {
 			// Reload order to get updated status

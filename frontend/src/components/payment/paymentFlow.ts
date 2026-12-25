@@ -50,6 +50,8 @@ export interface PaymentRecoverySnapshot {
   paymentMode: string
   resumeToken: string
   alipayMobilePrecreateDeepLink?: boolean
+  manualAmountRequired?: boolean
+  basePayAmount?: number
   createdAt: number
 }
 
@@ -178,6 +180,8 @@ export function decidePaymentLaunch(
     paymentMode: (result.payment_mode || '').trim(),
     resumeToken: result.resume_token || '',
     alipayMobilePrecreateDeepLink: result.alipay_mobile_precreate_deep_link === true,
+    manualAmountRequired: result.manual_amount_required === true,
+    basePayAmount: typeof result.base_pay_amount === 'number' ? result.base_pay_amount : undefined,
   }, context.now)
 
   if (visibleMethod === 'airwallex' && baseState.clientSecret && baseState.intentId) {
@@ -305,6 +309,8 @@ export function readPaymentRecoverySnapshot(
       || typeof parsed.paymentMode !== 'string'
       || typeof parsed.resumeToken !== 'string'
       || (parsed.alipayMobilePrecreateDeepLink != null && typeof parsed.alipayMobilePrecreateDeepLink !== 'boolean')
+      || (parsed.manualAmountRequired != null && typeof parsed.manualAmountRequired !== 'boolean')
+      || (parsed.basePayAmount != null && typeof parsed.basePayAmount !== 'number')
       || typeof parsed.createdAt !== 'number'
     ) {
       return null
@@ -337,6 +343,8 @@ export function readPaymentRecoverySnapshot(
       paymentMode: parsed.paymentMode,
       resumeToken: parsed.resumeToken,
       alipayMobilePrecreateDeepLink: parsed.alipayMobilePrecreateDeepLink === true,
+      manualAmountRequired: parsed.manualAmountRequired === true,
+      basePayAmount: typeof parsed.basePayAmount === 'number' ? parsed.basePayAmount : undefined,
       createdAt: parsed.createdAt,
     }
   } catch {

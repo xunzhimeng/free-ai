@@ -155,6 +155,7 @@ var providerSensitiveConfigFields = map[string]map[string]struct{}{
 	payment.TypeBEpusdt:    {"apitoken": {}},
 	payment.TypeEasyPay:    {"pkey": {}},
 	payment.TypeAlipay:     {"privatekey": {}, "publickey": {}, "alipaypublickey": {}},
+	payment.TypeAlipayQR:   {"privatekey": {}, "publickey": {}, "alipaypublickey": {}},
 	payment.TypeWxpay:      {"privatekey": {}, "apiv3key": {}, "publickey": {}},
 	payment.TypeStripe:     {"secretkey": {}, "webhooksecret": {}},
 	payment.TypeAirwallex:  {"apikey": {}, "webhooksecret": {}},
@@ -170,6 +171,7 @@ var providerPendingOrderProtectedConfigFields = map[string]map[string]struct{}{
 	payment.TypeBEpusdt:    {"apitoken": {}, "apibase": {}, "currency": {}, "mode": {}},
 	payment.TypeEasyPay:    {"pkey": {}, "pid": {}},
 	payment.TypeAlipay:     {"privatekey": {}, "publickey": {}, "alipaypublickey": {}, "appid": {}},
+	payment.TypeAlipayQR:   {"privatekey": {}, "publickey": {}, "alipaypublickey": {}, "appid": {}, "qrcodeurl": {}},
 	payment.TypeWxpay:      {"privatekey": {}, "apiv3key": {}, "publickey": {}, "appid": {}, "mpappid": {}, "mchid": {}, "publickeyid": {}, "certserial": {}},
 	payment.TypeStripe:     {"secretkey": {}, "webhooksecret": {}, "currency": {}},
 	payment.TypeAirwallex:  {"clientid": {}, "apikey": {}, "webhooksecret": {}, "apibase": {}, "accountid": {}, "currency": {}},
@@ -224,6 +226,11 @@ func (s *PaymentConfigService) countPendingOrders(ctx context.Context, providerI
 					paymentorder.StatusIn(OrderStatusExpired, OrderStatusCancelled),
 					paymentorder.CreatedAtGTE(time.Now().Add(-23*time.Hour)),
 				),
+				paymentorder.And(
+					paymentorder.ProviderKeyEQ(payment.TypeAlipayQR),
+					paymentorder.StatusIn(OrderStatusExpired, OrderStatusCancelled),
+					paymentorder.CreatedAtGTE(time.Now().Add(-alipayQRRecoveryLookback)),
+				),
 				// Keep the original EasyPay instance while confirmation is
 				// recoverable; deleting it would strand a paid expired order.
 				paymentorder.And(
@@ -258,11 +265,11 @@ var validProviderKeys = map[string]bool{
 	payment.TypeBinancePay: true,
 	payment.TypeOKXPay:     true,
 	payment.TypeBEpusdt:    true,
-	payment.TypeEasyPay:    true, payment.TypeAlipay: true, payment.TypeWxpay: true, payment.TypeStripe: true, payment.TypeAirwallex: true,
+	payment.TypeEasyPay:    true, payment.TypeAlipay: true, payment.TypeAlipayQR: true, payment.TypeWxpay: true, payment.TypeStripe: true, payment.TypeAirwallex: true,
 }
 
 func (s *PaymentConfigService) CreateProviderInstance(ctx context.Context, req CreateProviderInstanceRequest) (*dbent.PaymentProviderInstance, error) {
-	if req.ProviderKey == payment.TypeBinancePay || req.ProviderKey == payment.TypeOKXPay {
+	if req.ProviderKey == payment.TypeBinancePay || req.ProviderKey == payment.TypeOKXPay || req.ProviderKey == payment.TypeAlipayQR {
 		req.RefundEnabled, req.AllowUserRefund = false, false
 	}
 	if req.ProviderKey == payment.TypeBEpusdt && (req.RefundEnabled || req.AllowUserRefund) {
@@ -339,6 +346,13 @@ func validateProviderRequest(providerKey, name, supportedTypes string) error {
 		for _, method := range splitTypes(supportedTypes) {
 			if method != payment.TypeOKXPay {
 				return infraerrors.BadRequest("VALIDATION_ERROR", "OKX UID only supports okx_pay")
+			}
+		}
+	}
+	if providerKey == payment.TypeAlipayQR {
+		for _, method := range splitTypes(supportedTypes) {
+			if method != payment.TypeAlipay {
+				return infraerrors.BadRequest("VALIDATION_ERROR", "Alipay Merchant QR only supports alipay")
 			}
 		}
 	}
@@ -419,6 +433,9 @@ func (s *PaymentConfigService) UpdateProviderInstance(ctx context.Context, id in
 	if current.ProviderKey == payment.TypeOKXPay {
 		return s.updateOKXProviderInstance(ctx, id, req)
 	}
+	if current.ProviderKey == payment.TypeAlipayQR {
+		return s.updateAlipayQRProviderInstance(ctx, id, req)
+	}
 	if current.ProviderKey != payment.TypeBinancePay {
 		return s.updateProviderInstance(ctx, id, req, current)
 	}
@@ -479,7 +496,7 @@ func (s *PaymentConfigService) updateProviderInstance(ctx context.Context, id in
 			return nil, err
 		}
 	}
-	if current.ProviderKey == payment.TypeBinancePay || current.ProviderKey == payment.TypeOKXPay {
+	if current.ProviderKey == payment.TypeBinancePay || current.ProviderKey == payment.TypeOKXPay || current.ProviderKey == payment.TypeAlipayQR {
 		disabled := false
 		req.RefundEnabled, req.AllowUserRefund = &disabled, &disabled
 		if err := validateProviderRequest(current.ProviderKey, current.Name, nextSupportedTypes); err != nil {
@@ -733,6 +750,9 @@ func (s *PaymentConfigService) DeleteProviderInstance(ctx context.Context, id in
 	}
 	if current.ProviderKey == payment.TypeOKXPay {
 		return s.deleteOKXProviderInstance(ctx, id)
+	}
+	if current.ProviderKey == payment.TypeAlipayQR {
+		return s.deleteAlipayQRProviderInstance(ctx, id)
 	}
 	if current.ProviderKey != payment.TypeBinancePay {
 		return s.deleteProviderInstance(ctx, id)

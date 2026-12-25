@@ -30,6 +30,10 @@
               <Icon name="x" size="sm" />
               {{ t('payment.orders.cancel') }}
             </button>
+            <button v-if="row.provider_key === 'alipay_qr' && !row.paid_at && ['PENDING', 'EXPIRED', 'CANCELLED'].includes(row.status)" @click="handleManualConfirmOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20">
+              <Icon name="check" size="sm" />
+              {{ t('payment.admin.manualConfirm') }}
+            </button>
             <button v-if="row.status === 'FAILED' || (row.paid_at && row.coupon?.review_required && ['CANCELLED', 'EXPIRED'].includes(row.status))" @click="handleRetryOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20">
               <Icon name="refresh" size="sm" />
               {{ t('payment.admin.retry') }}
@@ -245,6 +249,17 @@ async function handleRetryOrder(order: PaymentOrder) {
   if (confirmedReview && !window.confirm(t(confirmationKey))) return
   try { await adminPaymentAPI.retryRecharge(order.id, confirmedReview); appStore.showSuccess(t('payment.admin.retrySuccess')); loadOrders() }
   catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
+}
+
+async function handleManualConfirmOrder(order: PaymentOrder) {
+  if (!window.confirm(t('payment.admin.manualConfirmPrompt', { outTradeNo: order.out_trade_no, amount: order.pay_amount.toFixed(2) }))) return
+  try {
+    await adminPaymentAPI.manualConfirmOrder(order.id, { confirm: true })
+    appStore.showSuccess(t('payment.admin.manualConfirmSuccess'))
+    loadOrders()
+  } catch (err: unknown) {
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  }
 }
 
 function openRefundDialog(order: PaymentOrder) {

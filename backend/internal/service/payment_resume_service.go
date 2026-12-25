@@ -30,6 +30,7 @@ const (
 	SettingPaymentVisibleMethodWxpayEnabled  = "payment_visible_method_wxpay_enabled"
 
 	VisibleMethodSourceOfficialAlipay = "official_alipay"
+	VisibleMethodSourceAlipayQR       = "alipay_qr"
 	VisibleMethodSourceEasyPayAlipay  = "easypay_alipay"
 	VisibleMethodSourceOfficialWechat = "official_wxpay"
 	VisibleMethodSourceEasyPayWechat  = "easypay_wxpay"
@@ -156,6 +157,8 @@ func NormalizeVisibleMethodSource(method, source string) string {
 		switch strings.TrimSpace(strings.ToLower(source)) {
 		case VisibleMethodSourceOfficialAlipay, payment.TypeAlipay, payment.TypeAlipayDirect, "official":
 			return VisibleMethodSourceOfficialAlipay
+		case VisibleMethodSourceAlipayQR:
+			return VisibleMethodSourceAlipayQR
 		case VisibleMethodSourceEasyPayAlipay, payment.TypeEasyPay:
 			return VisibleMethodSourceEasyPayAlipay
 		}
@@ -174,6 +177,8 @@ func VisibleMethodProviderKeyForSource(method, source string) (string, bool) {
 	switch NormalizeVisibleMethodSource(method, source) {
 	case VisibleMethodSourceOfficialAlipay:
 		return payment.TypeAlipay, NormalizeVisibleMethod(method) == payment.TypeAlipay
+	case VisibleMethodSourceAlipayQR:
+		return payment.TypeAlipayQR, NormalizeVisibleMethod(method) == payment.TypeAlipay
 	case VisibleMethodSourceEasyPayAlipay:
 		return payment.TypeEasyPay, NormalizeVisibleMethod(method) == payment.TypeAlipay
 	case VisibleMethodSourceOfficialWechat:

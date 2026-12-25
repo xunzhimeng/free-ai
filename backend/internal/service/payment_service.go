@@ -116,6 +116,8 @@ type CreateOrderResponse struct {
 	PaymentMode                   string                          `json:"payment_mode,omitempty"`
 	ResumeToken                   string                          `json:"resume_token,omitempty"`
 	AlipayMobilePrecreateDeepLink bool                            `json:"alipay_mobile_precreate_deep_link,omitempty"`
+	ManualAmountRequired          bool                            `json:"manual_amount_required,omitempty"`
+	BasePayAmount                 float64                         `json:"base_pay_amount,omitempty"`
 }
 
 type OrderListParams struct {

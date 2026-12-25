@@ -130,6 +130,14 @@ func (s *PaymentOrderExpiryService) runOnce() {
 	if okxErr != nil {
 		slog.Warn("[PaymentOrderExpiry] failed to reconcile OKX UID orders", "error", okxErr)
 	}
+	alipayQRCtx, alipayQRCancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
+	alipayQRRecovered, alipayQRErr := s.paymentSvc.ReconcileAlipayQRPaymentOrders(alipayQRCtx)
+	alipayQRCancel()
+	if alipayQRErr != nil {
+		slog.Warn("[PaymentOrderExpiry] failed to reconcile Alipay QR orders", "error", alipayQRErr)
+	} else if alipayQRRecovered > 0 {
+		slog.Info("[PaymentOrderExpiry] reconciled Alipay QR orders", "count", alipayQRRecovered)
+	}
 
 	expireCtx, cancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
 	defer cancel()

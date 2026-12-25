@@ -13720,6 +13720,7 @@ const allPaymentTypes = computed(() => [
   { value: "bepusdt", label: t("admin.settings.payment.providerBEpusdt") },
   { value: "easypay", label: t("payment.methods.easypay") },
   { value: "alipay", label: t("payment.methods.alipay") },
+  { value: "alipay_qr", label: t("admin.settings.payment.providerAlipayQR") },
   { value: "wxpay", label: t("payment.methods.wxpay") },
   { value: "stripe", label: t("payment.methods.stripe") },
   { value: "airwallex", label: t("payment.methods.airwallex") },
@@ -13782,6 +13783,7 @@ const providerKeyOptions = computed(() => [
   { value: "bepusdt", label: t("admin.settings.payment.providerBEpusdt") },
   { value: "easypay", label: t("admin.settings.payment.providerEasypay") },
   { value: "alipay", label: t("admin.settings.payment.providerAlipay") },
+  { value: "alipay_qr", label: t("admin.settings.payment.providerAlipayQR") },
   { value: "wxpay", label: t("admin.settings.payment.providerWxpay") },
   { value: "stripe", label: t("admin.settings.payment.providerStripe") },
   { value: "airwallex", label: t("admin.settings.payment.providerAirwallex") },
@@ -13846,7 +13848,7 @@ function getProviderVisibleMethods(
     }
   };
 
-  if (provider.provider_key === "alipay") {
+  if (provider.provider_key === "alipay" || provider.provider_key === "alipay_qr") {
     if (supportedTypes.length === 0) {
       methods.add("alipay");
     } else {

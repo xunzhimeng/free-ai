@@ -136,6 +136,7 @@ export interface PaymentOrder {
   plan_id?: number
   renewal_mode?: SubscriptionRenewalMode
   provider_instance_id?: string
+  provider_key?: string
 }
 
 // ==================== Plans & Channels ====================
@@ -258,6 +259,8 @@ export interface CreateOrderResult {
   payment_mode?: string
   resume_token?: string
   alipay_mobile_precreate_deep_link?: boolean
+  manual_amount_required?: boolean
+  base_pay_amount?: number
   oauth?: WechatOAuthInfo
   jsapi?: WechatJSAPIPayload
   jsapi_payload?: WechatJSAPIPayload

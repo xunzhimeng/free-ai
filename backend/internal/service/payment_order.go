@@ -207,6 +207,10 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if req.PaymentType == payment.TypeOKXPay && order.PayURL != nil && *order.PayURL != "" {
 		return resumedOKXOrder(order), nil
 	}
+	if sel != nil && sel.ProviderKey == payment.TypeAlipayQR {
+		payAmount = order.PayAmount
+		payAmountStr = payment.FormatAmountForCurrency(order.PayAmount, selectedCurrency)
+	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)
 	if err != nil {
 		if req.CouponID > 0 {
@@ -316,6 +320,11 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 			return nil, err
 		}
 	}
+	if sel != nil && sel.ProviderKey == payment.TypeAlipayQR {
+		if err := s.validateAlipayQRSelectionInTx(ctx, tx, req, sel); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.checkPendingLimit(ctx, tx, req.UserID, cfg.MaxPendingOrders); err != nil {
 		return nil, err
 	}
@@ -346,6 +355,16 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 			value, err := strconv.Atoi(raw)
 			if err != nil || value < 1 || value > 60 {
 				return nil, infraerrors.BadRequest("OKX_TIMEOUT_INVALID", "OKX order timeout must be 1–60 minutes")
+			}
+			tm = value
+		}
+	}
+	if sel != nil && sel.ProviderKey == payment.TypeAlipayQR {
+		tm = alipayQRDefaultTimeoutMin
+		if raw := strings.TrimSpace(sel.Config["orderTimeoutMinutes"]); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil || value < 2 || value > 30 {
+				return nil, infraerrors.BadRequest("ALIPAY_QR_TIMEOUT_INVALID", "Alipay QR order timeout must be 2–30 minutes")
 			}
 			tm = value
 		}
@@ -422,6 +441,12 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 	}
 	if sel != nil && sel.ProviderKey == payment.TypeOKXPay {
 		order, err = reserveOKXPaymentAmount(ctx, tx, order, sel.Config)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if sel != nil && sel.ProviderKey == payment.TypeAlipayQR {
+		order, err = reserveAlipayQRPaymentAmount(ctx, tx, order, sel.Config)
 		if err != nil {
 			return nil, err
 		}
@@ -532,6 +557,12 @@ func buildPaymentOrderProviderSnapshot(sel *payment.InstanceSelection, req Creat
 		if merchantAppID := strings.TrimSpace(sel.Config["appId"]); merchantAppID != "" {
 			snapshot["merchant_app_id"] = merchantAppID
 		}
+	}
+	if providerKey == payment.TypeAlipayQR {
+		if merchantAppID := strings.TrimSpace(sel.Config["appId"]); merchantAppID != "" {
+			snapshot["merchant_app_id"] = merchantAppID
+		}
+		snapshot["currency"] = payment.DefaultPaymentCurrency
 	}
 	if providerKey == payment.TypeEasyPay {
 		if merchantID := strings.TrimSpace(sel.Config["pid"]); merchantID != "" {
@@ -991,29 +1022,40 @@ func classifyCreatePaymentError(req CreateOrderRequest, providerKey string, err 
 }
 
 func buildCreateOrderResponse(order *dbent.PaymentOrder, req CreateOrderRequest, payAmount float64, sel *payment.InstanceSelection, pr *payment.CreatePaymentResponse, resultType payment.CreatePaymentResultType) *CreateOrderResponse {
+	paymentMode := sel.PaymentMode
+	manualAmountRequired := isAlipayQRManualAmountOrder(order)
+	var basePayAmount float64
+	if d := PaymentOrderAlipayQRDetails(order); d != nil {
+		basePayAmount = d.BasePayAmount
+		if strings.TrimSpace(paymentMode) == "" {
+			paymentMode = "qrcode"
+		}
+	}
 	return &CreateOrderResponse{
-		PaymentSubtype: PaymentOrderSubtype(order),
-		OrderID:        order.ID,
-		Amount:         order.Amount,
-		PayAmount:      payAmount,
-		FeeRate:        order.FeeRate,
-		BonusAmount:    order.BonusAmount,
-		Status:         OrderStatusPending,
-		ResultType:     resultType,
-		PaymentType:    req.PaymentType,
-		OutTradeNo:     order.OutTradeNo,
-		PayURL:         pr.PayURL,
-		QRCode:         pr.QRCode,
-		ClientSecret:   pr.ClientSecret,
-		IntentID:       pr.IntentID,
-		Currency:       pr.Currency,
-		CountryCode:    pr.CountryCode,
-		PaymentEnv:     pr.PaymentEnv,
-		OAuth:          pr.OAuth,
-		JSAPI:          pr.JSAPI,
-		JSAPIPayload:   pr.JSAPI,
-		ExpiresAt:      order.ExpiresAt,
-		PaymentMode:    sel.PaymentMode,
+		PaymentSubtype:       PaymentOrderSubtype(order),
+		OrderID:              order.ID,
+		Amount:               order.Amount,
+		PayAmount:            payAmount,
+		FeeRate:              order.FeeRate,
+		BonusAmount:          order.BonusAmount,
+		Status:               OrderStatusPending,
+		ResultType:           resultType,
+		PaymentType:          req.PaymentType,
+		OutTradeNo:           order.OutTradeNo,
+		PayURL:               pr.PayURL,
+		QRCode:               pr.QRCode,
+		ClientSecret:         pr.ClientSecret,
+		IntentID:             pr.IntentID,
+		Currency:             pr.Currency,
+		CountryCode:          pr.CountryCode,
+		PaymentEnv:           pr.PaymentEnv,
+		OAuth:                pr.OAuth,
+		JSAPI:                pr.JSAPI,
+		JSAPIPayload:         pr.JSAPI,
+		ExpiresAt:            order.ExpiresAt,
+		PaymentMode:          paymentMode,
+		ManualAmountRequired: manualAmountRequired,
+		BasePayAmount:        basePayAmount,
 	}
 }
 

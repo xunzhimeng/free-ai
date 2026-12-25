@@ -340,4 +340,50 @@ describe('PaymentStatusPanel', () => {
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })
     if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden)
   })
+
+  it('displays the exact manual-input amount banner and polls verifyOrder every 5 seconds for alipay_qr orders', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    pollOrderStatus.mockResolvedValue({ id: 99, out_trade_no: 'sub2_qr_99', status: 'PENDING' })
+    verifyOrder.mockResolvedValue({ data: { id: 99, out_trade_no: 'sub2_qr_99', status: 'PENDING' } })
+
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 99,
+        amount: 10,
+        payAmount: 9.99,
+        basePayAmount: 10,
+        manualAmountRequired: true,
+        qrCode: 'https://qr.alipay.com/fkx141322vvv1p8dpagib78',
+        expiresAt: '2099-01-01T12:30:00Z',
+        paymentType: 'alipay',
+        orderType: 'balance',
+        currency: 'CNY',
+        outTradeNo: 'sub2_qr_99',
+      },
+      global: { stubs: { Icon: true } },
+    })
+
+    await flushPromises()
+    expect(wrapper.find('[data-test="manual-amount-box"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('9.99')
+    expect(wrapper.text()).toContain('payment.qr.manualAmountWarning')
+
+    await wrapper.get('[data-test="copy-exact-amount"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('9.99')
+
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(verifyOrder).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(verifyOrder).toHaveBeenCalledTimes(2)
+
+    wrapper.unmount()
+  })
 })

@@ -32,7 +32,7 @@
       <!-- Toggles + Payment mode + Supported types (single row) -->
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ToggleSwitch :label="t('common.enabled')" :checked="form.enabled" @toggle="form.enabled = !form.enabled" />
-        <ToggleSwitch v-if="!['bepusdt', 'binance_pay', 'okx_pay'].includes(form.provider_key)" :label="t('admin.settings.payment.refundEnabled')" :checked="form.refund_enabled" @toggle="form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false" />
+        <ToggleSwitch v-if="!['bepusdt', 'binance_pay', 'okx_pay', 'alipay_qr'].includes(form.provider_key)" :label="t('admin.settings.payment.refundEnabled')" :checked="form.refund_enabled" @toggle="form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false" />
         <ToggleSwitch v-if="form.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="form.allow_user_refund" @toggle="form.allow_user_refund = !form.allow_user_refund" />
         <div v-if="supportsPaymentMode" class="flex items-center gap-2">
           <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.paymentMode') }}</span>
@@ -145,6 +145,10 @@
           <NewFeatureBadge v-if="userId != null" :notice-id="NEW_FEATURE_NOTICES.okxUIDPayment" :user-id="userId" />
         </div>
         <p class="text-sm leading-relaxed">{{ t('admin.settings.payment.okxPayHint') }}</p>
+      </div>
+      <div v-if="form.provider_key === 'alipay_qr'" class="space-y-2 rounded-lg bg-blue-50 p-4 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+        <span class="text-sm font-medium">{{ t('admin.settings.payment.providerAlipayQR') }}</span>
+        <p class="text-sm leading-relaxed">{{ t('admin.settings.payment.alipayQRHint') }}</p>
       </div>
 
       <!-- Config fields -->
@@ -499,6 +503,7 @@ const feeTypes = computed(() => {
   // Stripe sub-methods have separate fees even though their limits are shared.
   let configuredTypes = form.provider_key === 'airwallex' ? ['airwallex'] : form.supported_types
   if (configuredTypes.length === 0 && ['alipay', 'wxpay'].includes(form.provider_key)) configuredTypes = [form.provider_key]
+  if (configuredTypes.length === 0 && form.provider_key === 'alipay_qr') configuredTypes = ['alipay']
   const types = new Set(configuredTypes.map(type => type === 'alipay_direct' ? 'alipay' : type === 'wxpay_direct' ? 'wxpay' : type))
   if (form.provider_key === 'easypay') {
     const customTypes = normalizedEasyPayCustomMethods().filter(method => method.type && method.upstreamType)

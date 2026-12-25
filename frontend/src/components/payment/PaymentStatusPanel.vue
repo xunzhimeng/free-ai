@@ -175,6 +175,30 @@
       <div class="card p-6">
         <div class="flex flex-col items-center space-y-4">
           <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ scanTitle }}</p>
+          <div
+            v-if="props.manualAmountRequired"
+            data-test="manual-amount-box"
+            class="w-full max-w-sm rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-center dark:border-amber-500/40 dark:bg-amber-950/30"
+          >
+            <p class="text-xs font-medium text-amber-800 dark:text-amber-200">{{ t('payment.qr.manualAmountLabel') }}</p>
+            <div class="mt-1.5 flex items-center justify-center gap-2.5">
+              <span class="text-3xl font-bold tracking-tight tabular-nums text-amber-950 dark:text-amber-100">{{ displayPaymentAmount }}</span>
+              <button
+                type="button"
+                data-test="copy-exact-amount"
+                class="rounded-md border border-amber-400/70 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:bg-dark-800 dark:text-amber-100 dark:hover:bg-amber-900/40"
+                @click="copyExactAmount"
+              >
+                {{ copiedAmount ? t('common.copied') : t('payment.qr.copyAmount') }}
+              </button>
+            </div>
+            <p v-if="manualAmountDiscountText" class="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              {{ manualAmountDiscountText }}
+            </p>
+            <p class="mt-1.5 text-xs font-medium leading-relaxed text-red-600 dark:text-red-300">
+              {{ t('payment.qr.manualAmountWarning') }}
+            </p>
+          </div>
           <div :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
             <canvas ref="qrCanvas" class="mx-auto"></canvas>
             <!-- Brand logo overlay -->
@@ -255,6 +279,8 @@ const props = defineProps<{
   currency?: string
   outTradeNo?: string
   mobileAlipayDeepLink?: boolean
+  manualAmountRequired?: boolean
+  basePayAmount?: number
 }>()
 
 type PaymentOutcome = 'success' | 'cancelled' | 'expired'
@@ -271,6 +297,8 @@ const qrUrl = ref('')
 const remainingSeconds = ref(0)
 const cancelling = ref(false)
 const paidOrder = ref<PaymentOrder | null>(null)
+const copiedAmount = ref(false)
+let copiedAmountTimer: ReturnType<typeof setTimeout> | null = null
 const deepLinkState = ref<AlipayDeepLinkState>('idle')
 const deepLinkFallbackVisible = ref(false)
 const paymentCurrency = computed(() => normalizePaymentCurrency(props.currency))
@@ -295,6 +323,8 @@ let alipayLauncher: AlipayDeepLinkLauncher | null = null
 
 const VERIFY_RETRY_INTERVAL_MS = 15000
 const VERIFY_RETRY_MAX_ATTEMPTS = 6
+const MANUAL_QR_VERIFY_RETRY_INTERVAL_MS = 5000
+const MANUAL_QR_VERIFY_RETRY_MAX_ATTEMPTS = 120
 
 const isAlipay = computed(() => isBuiltInAlipayMethod(props.paymentType))
 const isWxpay = computed(() => isBuiltInWxpayMethod(props.paymentType))
@@ -338,7 +368,40 @@ const countdownDisplay = computed(() => {
 })
 
 const displayPaymentAmount = computed(() => formatGatewayAmount(props.payAmount || props.amount || 0))
+const exactNumericAmount = computed(() => (props.payAmount || props.amount || 0).toFixed(2))
+const manualAmountDiscountText = computed(() => {
+  if (!props.manualAmountRequired || !props.basePayAmount || !props.payAmount) return ''
+  const diff = Number((props.basePayAmount - props.payAmount).toFixed(2))
+  if (diff <= 0) return ''
+  return t('payment.qr.manualAmountDiscountHint', {
+    original: formatGatewayAmount(props.basePayAmount),
+    discount: formatGatewayAmount(diff),
+  })
+})
 const displayOrderNumber = computed(() => props.outTradeNo || `#${props.orderId}`)
+
+async function copyExactAmount() {
+  const value = exactNumericAmount.value
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = value
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      textarea.remove()
+    }
+    copiedAmount.value = true
+    if (copiedAmountTimer) clearTimeout(copiedAmountTimer)
+    copiedAmountTimer = setTimeout(() => { copiedAmount.value = false }, 2000)
+  } catch {
+    appStore.showError(t('common.copyFailed'))
+  }
+}
 
 function formatGatewayAmount(value: number, currency?: string | null): string {
   return formatPaymentAmount(value, currency || paymentCurrency.value, localeCode.value)
@@ -404,7 +467,9 @@ async function tryRecoverPendingOrder(order: PaymentOrder): Promise<PaymentOrder
   const normalizedStatus = String(order.status || '').trim().toUpperCase()
   if (normalizedStatus !== 'PENDING') return order
   const now = Date.now()
-  if (verifyAttempts >= VERIFY_RETRY_MAX_ATTEMPTS || now - lastVerifyAt < VERIFY_RETRY_INTERVAL_MS) {
+  const retryIntervalMs = props.manualAmountRequired ? MANUAL_QR_VERIFY_RETRY_INTERVAL_MS : VERIFY_RETRY_INTERVAL_MS
+  const retryMaxAttempts = props.manualAmountRequired ? MANUAL_QR_VERIFY_RETRY_MAX_ATTEMPTS : VERIFY_RETRY_MAX_ATTEMPTS
+  if (verifyAttempts >= retryMaxAttempts || now - lastVerifyAt < retryIntervalMs) {
     return order
   }
 
@@ -477,6 +542,7 @@ function handleDone() { cleanup(); emit('done') }
 function cleanup() {
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
+  if (copiedAmountTimer) { clearTimeout(copiedAmountTimer); copiedAmountTimer = null }
   alipayLauncher?.dispose()
   alipayLauncher = null
 }

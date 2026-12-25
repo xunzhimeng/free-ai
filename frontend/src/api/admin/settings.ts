@@ -162,6 +162,7 @@ export type PaymentVisibleMethod = "alipay" | "wxpay";
 export type PaymentVisibleMethodSource =
   | ""
   | "official_alipay"
+  | "alipay_qr"
   | "easypay_alipay"
   | "official_wxpay"
   | "easypay_wxpay";
@@ -202,6 +203,11 @@ const PAYMENT_VISIBLE_METHOD_SOURCE_OPTIONS: Record<
       labelEn: "Official Alipay",
     },
     {
+      value: "alipay_qr",
+      labelZh: "支付宝商家码（账单查账）",
+      labelEn: "Alipay Merchant QR (Bill Poll)",
+    },
+    {
       value: "easypay_alipay",
       labelZh: "易支付支付宝",
       labelEn: "EasyPay Alipay",
@@ -230,6 +236,7 @@ const PAYMENT_VISIBLE_METHOD_SOURCE_ALIASES: Record<
     alipay: "official_alipay",
     alipay_direct: "official_alipay",
     official: "official_alipay",
+    alipay_qr: "alipay_qr",
     easypay_alipay: "easypay_alipay",
     easypay: "easypay_alipay",
   },

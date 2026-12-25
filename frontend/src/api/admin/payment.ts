@@ -115,6 +115,11 @@ export const adminPaymentAPI = {
     return apiClient.post(`/admin/payment/orders/${id}/retry`, { confirm })
   },
 
+  /** Manually confirm and fulfill an unpaid Alipay Merchant QR order */
+  manualConfirmOrder(id: number, data: { confirm: boolean; trade_no?: string; note?: string }) {
+    return apiClient.post(`/admin/payment/orders/${id}/manual-confirm`, data)
+  },
+
   /** Process a refund */
   refundOrder(id: number, data: { amount: number; reason: string; deduct_balance?: boolean; force?: boolean }) {
     return apiClient.post<RefundResult>(`/admin/payment/orders/${id}/refund`, data)

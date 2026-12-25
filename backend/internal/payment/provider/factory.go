@@ -25,6 +25,8 @@ func CreateProvider(providerKey string, instanceID string, config map[string]str
 		return NewEasyPay(instanceID, config)
 	case payment.TypeAlipay:
 		return NewAlipay(instanceID, config)
+	case payment.TypeAlipayQR:
+		return NewAlipayQR(instanceID, config)
 	case payment.TypeWxpay:
 		return NewWxpay(instanceID, config)
 	case payment.TypeStripe:

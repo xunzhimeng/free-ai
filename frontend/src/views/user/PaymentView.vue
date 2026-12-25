@@ -26,6 +26,8 @@
             :currency="paymentState.currency || selectedCurrency"
             :out-trade-no="paymentState.outTradeNo"
             :mobile-alipay-deep-link="paymentState.alipayMobilePrecreateDeepLink"
+            :manual-amount-required="paymentState.manualAmountRequired"
+            :base-pay-amount="paymentState.basePayAmount"
             @done="onPaymentDone"
             @success="onPaymentSuccess"
             @settled="onPaymentSettled"
@@ -462,6 +464,8 @@ function emptyPaymentState(): PaymentRecoverySnapshot {
     paymentMode: '',
     resumeToken: '',
     alipayMobilePrecreateDeepLink: false,
+    manualAmountRequired: false,
+    basePayAmount: undefined,
     createdAt: 0,
   }
 }

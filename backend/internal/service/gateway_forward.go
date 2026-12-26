@@ -215,7 +215,8 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 	}
 	prepared, err := prepareClaudeMessagesRequest(account, parsed, validationModel)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"type": "error", "error": gin.H{"type": "invalid_request_error", "message": err.Error()}})
+		MarkResponseCommitted(c)
+		writeGatewayErrorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
 	}
 	parsed = prepared

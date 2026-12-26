@@ -1816,7 +1816,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			}
 			if retryBody, fallbackModel, retry := s.prepareOpenAICompactFallbackRetry(
 				c, account, requestedModel, body, resp.StatusCode, upstreamMsg, respBody, compactModelFallbackRetried,
-			); retry && !isControlledExperiment(ctx) {
+			); retry && toolDecision == "" && !isControlledExperiment(ctx) {
 				s.appendOpenAICompactFallbackRetryOps(c, account, resp, respBody, upstreamMsg, false)
 				fromModel := requestView.Model
 				body = retryBody
@@ -1878,13 +1878,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				)
 				failover.QuotaRejectedBeforeExecution = quotaRejected
 				if toolDecision != "" {
-					failover.Reason = toolDecision
-					failover.RetryableOnSameAccount = false
-					failover.NextAccountAction = NextAccountStop
-					if toolDecision == OpenAIToolResultPoolRejected {
-						failover.NextAccountAction = NextAccountRetry
-						failover.Scope = GatewayFailureScopeAccount
-					}
+					s.applyOpenAIToolResultHTTPDecision(ctx, c, account, upstreamModel, failover, toolDecision)
 				}
 				return nil, failover
 			}

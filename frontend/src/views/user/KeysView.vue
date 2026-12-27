@@ -540,7 +540,7 @@
               <button
                 type="button"
                 @click="importToMagpie(row)"
-                :disabled="publicSettingsLoading"
+                :disabled="publicSettingsLoading || ((row.group_ids?.length ?? 0) > 1 && groupPricingLoading)"
                 data-testid="magpie-import-button"
                 class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-blue-600/20 bg-blue-500/[0.06] text-blue-600 transition-colors hover:border-blue-500/50 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/20 dark:hover:text-blue-200"
                 :title="t('keys.magpieImport.preview')"
@@ -2486,6 +2486,7 @@ const importToMagpie = (row: ApiKey) => {
     dashboardOrigin: window.location.origin,
     baseUrl: settings.api_base_url,
     siteName: settings.site_name,
+    groups: groups.value,
     row
   })
   if ('error' in result) {

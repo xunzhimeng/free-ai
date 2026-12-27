@@ -278,7 +278,7 @@ func groupCodexModelMetadata(
 }
 
 func accountCodexModelSupportsAudioInput(account *Account, modelID string, modalities []string) bool {
-	if account == nil || !account.IsOpenAI() {
+	if account == nil || !account.IsOpenAI() || account.IsSIWCEnabled() {
 		return false
 	}
 	if resolveUpstreamProtocol(account, APIProtocolResponses, modelID, nil) != APIProtocolResponses {

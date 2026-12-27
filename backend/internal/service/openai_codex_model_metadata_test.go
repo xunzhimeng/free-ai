@@ -22,6 +22,8 @@ func TestCodexCatalogAudioInput(t *testing.T) {
 		require.Equal(t, []string{"text", "image"}, metadata[astra].InputModalities)
 	})
 	subscription := Account{ID: 1, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+	siwc := Account{ID: 6, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Extra: map[string]any{OpenAISIWCEnabledKey: true}}
+	siwc.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: metadata})
 	synced := Account{ID: 2, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
 	synced.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: metadata})
 	key := Account{ID: 3, Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
@@ -38,6 +40,9 @@ func TestCodexCatalogAudioInput(t *testing.T) {
 		want     []any
 	}{
 		{"Codex subscription", sol, []Account{subscription}, []any{"text", "image", "audio"}},
+		{"SIWC excludes audio", sol, []Account{siwc}, []any{"text", "image"}},
+		{"SIWC excludes gpt-6.3-astra audio", "gpt-6.3-astra", []Account{siwc}, []any{"text", "image"}},
+		{"Codex subscription supports gpt-6.3-astra audio", "gpt-6.3-astra", []Account{subscription}, []any{"text", "image", "audio"}},
 		{"synced Codex subscription", sol, []Account{synced}, []any{"text", "image", "audio"}},
 		{"Astra excludes audio", astra, []Account{synced}, []any{"text", "image"}},
 		{"public API key excludes subscription-only audio", sol, []Account{key}, []any{"text", "image"}},

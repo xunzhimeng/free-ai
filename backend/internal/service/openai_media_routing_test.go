@@ -37,6 +37,19 @@ func TestOpenAIMediaCapabilityIsolation(t *testing.T) {
 	s.mediaCapabilities.remember(account, "", mediaUpload)
 	require.False(t, mediaRouteAllows(s.WithOpenAIFileUpload(ctx), account, ""))
 	require.True(t, mediaRouteAllows(ctx, account, ""))
+
+	siwc := &Account{ID: 2, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Extra: map[string]any{OpenAISIWCEnabledKey: true}}
+	siwcAudioRoute := s.WithOpenAIMediaRequest(ctx, audio)
+	require.False(t, mediaRouteAllows(siwcAudioRoute, siwc, "gpt-6.3-astra"))
+	require.True(t, openAIMediaRouteExcluded(siwcAudioRoute))
+	require.True(t, mediaRouteAllows(s.WithOpenAIMediaRequest(ctx, input(`{"type":"input_text","text":"hello"}`)), siwc, "gpt-6.3-astra"))
+}
+
+func TestOpenAIMediaRejectionRecognizesSIWCUnsupportedAudioCapability(t *testing.T) {
+	payload := []byte(`{"error":{"message":"User subscription sharing supports text, image, and file input. Remove unsupported content or use an API key instead.","type":"invalid_request_error","param":"input","code":"subscription_sharing_unsupported_capability"}}`)
+	require.Equal(t, mediaAudio, mediaRejection(400, payload, mediaAudio))
+	require.Equal(t, mediaAudio, mediaRejection(400, payload, mediaAudio|mediaClientVideo))
+	require.Equal(t, openAIMediaCapability(0), mediaRejection(400, payload, mediaClientVideo))
 }
 
 func TestOpenAIMediaRejectionRequiresProviderAndMatchingRequest(t *testing.T) {

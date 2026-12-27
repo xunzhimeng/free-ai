@@ -92,8 +92,9 @@ func (route *mediaRoute) allows(a *Account, model string) bool {
 	if route == nil || route.required == 0 || !route.replayable {
 		return true
 	}
-	// SIWC validates its hosted-tool list locally before sending.
-	if a.IsSIWCEnabled() && route.required&(mediaClientVideo|mediaHostedVideo) != 0 {
+	// SIWC validates its hosted-tool list locally and rejects audio input
+	// ("User subscription sharing supports text, image, and file input").
+	if a.IsSIWCEnabled() && route.required&(mediaAudio|mediaClientVideo|mediaHostedVideo) != 0 {
 		route.skipped.Store(true)
 		return false
 	}
@@ -189,7 +190,7 @@ func mediaRejection(status int, payload []byte, required openAIMediaCapability) 
 		e = gjson.GetBytes(payload, "response.error")
 	}
 	switch e.Get("code").Str {
-	case "", "invalid_request_error", "unsupported_value", "unsupported_tool", "unsupported_tool_type", "unsupported_content_type":
+	case "", "invalid_request_error", "unsupported_value", "unsupported_tool", "unsupported_tool_type", "unsupported_content_type", "subscription_sharing_unsupported_capability":
 	case "invalid_value":
 		// Codex may reject a valid input_audio part using the same generic code
 		// as a malformed recording. Only learn the explicit model-level refusal.
@@ -218,9 +219,7 @@ func mediaRejection(status int, payload []byte, required openAIMediaCapability) 
 	case "unsupported content type: input_audio", "this route does not support input_audio":
 		return required & mediaAudio
 	case "user subscription sharing supports text, image, and file input. remove unsupported content or use an api key instead":
-		if required == mediaAudio {
-			return mediaAudio
-		}
+		return required & mediaAudio
 	case "this route does not support video audio", "video audio is not supported":
 		return required & mediaSoundtrack
 	}

@@ -55,6 +55,7 @@ type OpenAIGatewayHandler struct {
 	opsService                 *service.OpsService
 	concurrencyHelper          *ConcurrencyHelper
 	imageLimiter               *imageConcurrencyLimiter
+	responsesForwardBudget     *responsesForwardBudget
 	maxAccountSwitches         int
 	cfg                        *config.Config
 }
@@ -748,6 +749,7 @@ func NewOpenAIGatewayHandler(
 		opsService:               opsService,
 		concurrencyHelper:        NewConcurrencyHelper(concurrencyService, SSEPingFormatComment, pingInterval),
 		imageLimiter:             &imageConcurrencyLimiter{},
+		responsesForwardBudget:   newResponsesForwardBudget(cfg),
 		maxAccountSwitches:       maxAccountSwitches,
 		cfg:                      cfg,
 	}
@@ -1065,6 +1067,16 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 
 	service.SetOpsLatencyMs(c, service.OpsAuthLatencyMsKey, time.Since(requestStart).Milliseconds())
 	routingStart := time.Now()
+
+	// Charge the prepared body once across all account attempts. Do this after
+	// optional history reduction and before entering user/account queues.
+	releaseForward, admitted := h.admitResponsesForward(c, len(forwardBody))
+	if !admitted {
+		return
+	}
+	if releaseForward != nil {
+		defer releaseForward()
+	}
 
 	userReleaseFunc, acquired := h.acquireResponsesUserSlot(c, subject.UserID, subject.Concurrency, apiKey.ID, apiKey.ConcurrencyLimit, reqStream, &streamStarted, reqLog)
 	if !acquired {

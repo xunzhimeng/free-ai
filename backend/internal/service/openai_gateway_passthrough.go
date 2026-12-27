@@ -2167,6 +2167,10 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 	case http.StatusUnauthorized, http.StatusTooManyRequests, 529:
 		return true
 	}
+	switch openAIStreamUpstreamErrorStatus(payload) {
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
 	if isOpenAITransientProcessingError(http.StatusBadRequest, message, payload) {
 		return true
 	}
@@ -2178,7 +2182,8 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 		gjson.GetBytes(payload, "response.error.message").String()))
 	return strings.Contains(combined, "temporary") ||
 		strings.Contains(combined, "try again") ||
-		strings.Contains(combined, "please retry")
+		strings.Contains(combined, "please retry") ||
+		strings.Contains(combined, "稍后重试")
 }
 
 func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffects(

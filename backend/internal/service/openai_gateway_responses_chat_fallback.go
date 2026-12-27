@@ -417,6 +417,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 	state.ToolSearchDeclared = toolSearch
 	state.NamespaceTools = namespaceTools
 	clientDisconnected := false
+	clientOutputStarted := false
 
 	writeEvents := func(events []apicompat.ResponsesStreamEvent) {
 		// Cache the original completed reasoning items before this write boundary;
@@ -428,6 +429,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 			return
 		}
 		writeStreamHeaders()
+		clientOutputStarted = true
 		for _, event := range events {
 			sse, err := apicompat.ResponsesEventToSSE(event)
 			if err != nil {
@@ -460,6 +462,11 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 
 	if scan.Err != nil {
 		if len(scan.SemanticFailure) > 0 {
+			message := extractOpenAISSEErrorMessage(scan.SemanticFailure)
+			if !clientOutputStarted && openAIStreamErrorEventShouldFailover(scan.SemanticFailure, message) {
+				return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, scan.SemanticFailure, message, upstreamModel, resp.Header)
+			}
+			s.handleOpenAIStreamTerminalAccountSideEffects(c, account, scan.SemanticFailure, message, resp.Header, upstreamModel)
 			scan.Err = writeNativeAnthropicSemanticFailure(c, scan.SemanticFailure, originalModel)
 		}
 		return &OpenAIForwardResult{

@@ -220,6 +220,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 
 	anthropicState := apicompat.NewChatCompletionsToAnthropicStreamState(compositeClientModel(c.Request.Context(), originalModel))
 	clientDisconnected := false
+	clientOutputStarted := false
 
 	// 与 responses 兄弟不同：客户端断开后仍继续做事件转换（喂 anthropicState），
 	// 仅跳过写出，保证 finalize 阶段的 usage 汇总不受断开影响。
@@ -235,6 +236,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 				continue
 			}
 			writeStreamHeaders()
+			clientOutputStarted = true
 			if _, err := fmt.Fprint(c.Writer, sse); err != nil {
 				clientDisconnected = true
 				break
@@ -250,6 +252,11 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 
 	if scan.Err != nil {
 		if len(scan.SemanticFailure) > 0 {
+			message := extractOpenAISSEErrorMessage(scan.SemanticFailure)
+			if !clientOutputStarted && openAIStreamErrorEventShouldFailover(scan.SemanticFailure, message) {
+				return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, scan.SemanticFailure, message, upstreamModel, resp.Header)
+			}
+			s.handleOpenAIStreamTerminalAccountSideEffects(c, account, scan.SemanticFailure, message, resp.Header, upstreamModel)
 			scan.Err = writeNativeAnthropicSemanticFailure(c, scan.SemanticFailure, originalModel)
 		}
 		// Broken upstream read: skip finalization so no synthetic message_stop

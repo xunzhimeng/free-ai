@@ -1553,3 +1553,268 @@ func TestForwardAsRawChatCompletions_StreamIdleTimeoutResetsOnData(t *testing.T)
 	require.Contains(t, w.Body.String(), "data: [DONE]")
 	require.GreaterOrEqual(t, w.flushes, 4, "each event must be flushed before waiting for the next upstream read")
 }
+
+type rawCCSSEErrorRateLimitRepo struct {
+	AccountRepository
+	rateLimitedIDs []int64
+}
+
+func (r *rawCCSSEErrorRateLimitRepo) SetRateLimited(_ context.Context, id int64, _ time.Time) error {
+	r.rateLimitedIDs = append(r.rateLimitedIDs, id)
+	return nil
+}
+
+func TestForwardAsRawChatCompletions_PreOutputSSE429ErrorTriggersFailoverAndCooldown(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"hello"}],"stream":true}`)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+
+	sseErr := "event: error\ndata: {\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"当前请求较多，请稍后重试。\",\"type\":\"rate_limit_error\"}}\n\n"
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/event-stream"}, "x-request-id": []string{"rid_sse_429"}},
+		Body:       io.NopCloser(strings.NewReader(sseErr)),
+	}}
+
+	repo := &rawCCSSEErrorRateLimitRepo{}
+	account := &Account{
+		ID:       46,
+		Name:     "DeepSeek 自部署C2",
+		Platform: PlatformDeepseek,
+		Type:     AccountTypeAPIKey,
+		Credentials: map[string]any{
+			"api_key":      "sk-test",
+			"base_url":     "https://api.likeai520.cc",
+			"api_protocol": APIProtocolChatCompletions,
+		},
+	}
+	svc := &OpenAIGatewayService{
+		cfg:              rawChatCompletionsTestConfig(),
+		httpUpstream:     upstream,
+		rateLimitService: NewRateLimitService(repo, nil, rawChatCompletionsTestConfig(), nil, nil),
+	}
+
+	result, err := svc.forwardAsRawChatCompletions(context.Background(), c, account, body, "")
+	require.Nil(t, result)
+	var failoverErr *UpstreamFailoverError
+	require.ErrorAs(t, err, &failoverErr)
+	require.Equal(t, http.StatusTooManyRequests, failoverErr.StatusCode)
+	require.True(t, failoverErr.ShouldRetryNextAccount())
+	require.False(t, c.Writer.Written(), "pre-output SSE 429 must not commit 200 headers before failover")
+	require.Empty(t, rec.Body.String())
+	require.Equal(t, []int64{46}, repo.rateLimitedIDs, "account must enter 429 cooldown")
+
+	rawEvents, ok := c.Get(OpsUpstreamErrorsKey)
+	require.True(t, ok)
+	events, ok := rawEvents.([]*OpsUpstreamErrorEvent)
+	require.True(t, ok)
+	require.Len(t, events, 1)
+	require.Equal(t, "failover", events[0].Kind)
+	require.Equal(t, http.StatusTooManyRequests, events[0].UpstreamStatusCode)
+	require.Equal(t, int64(46), events[0].AccountID)
+}
+
+func TestForwardAsRawChatCompletions_PreOutputSSETransient503AndChineseRetryTriggerFailover(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	cases := []struct {
+		name    string
+		payload string
+	}{
+		{
+			name:    "explicit_503_status",
+			payload: "data: {\"error\":{\"status\":503,\"message\":\"Service Unavailable\"}}\n\n",
+		},
+		{
+			name:    "chinese_retry_message_without_rate_limit_code",
+			payload: "event: error\ndata: {\"error\":{\"type\":\"upstream_error\",\"message\":\"当前请求较多，请稍后重试。\"}}\n\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(`{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"hello"}],"stream":true}`)
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+			c.Request.Header.Set("Content-Type", "application/json")
+
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+				Body:       io.NopCloser(strings.NewReader(tc.payload)),
+			}}
+			svc := &OpenAIGatewayService{
+				cfg:          rawChatCompletionsTestConfig(),
+				httpUpstream: upstream,
+			}
+
+			result, err := svc.forwardAsRawChatCompletions(context.Background(), c, rawChatCompletionsTestAccount(), body, "")
+			require.Nil(t, result)
+			var failoverErr *UpstreamFailoverError
+			require.ErrorAs(t, err, &failoverErr)
+			require.True(t, failoverErr.ShouldRetryNextAccount())
+			require.False(t, c.Writer.Written())
+			require.Empty(t, rec.Body.String())
+		})
+	}
+}
+
+func TestForwardAsRawChatCompletions_PreOutputSSENonRetryableClientErrorDoesNotFailover(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"hello"}],"stream":true}`)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+
+	sseErr := "event: error\ndata: {\"error\":{\"type\":\"invalid_request_error\",\"code\":\"context_length_exceeded\",\"message\":\"input exceeds context window\"}}\n\n"
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+		Body:       io.NopCloser(strings.NewReader(sseErr)),
+	}}
+	svc := &OpenAIGatewayService{
+		cfg:          rawChatCompletionsTestConfig(),
+		httpUpstream: upstream,
+	}
+
+	result, err := svc.forwardAsRawChatCompletions(context.Background(), c, rawChatCompletionsTestAccount(), body, "")
+	require.NotNil(t, result)
+	require.Error(t, err)
+	var failoverErr *UpstreamFailoverError
+	require.False(t, errors.As(err, &failoverErr))
+	require.Contains(t, rec.Body.String(), "context_length_exceeded")
+}
+
+func TestForwardAsRawChatCompletions_PostOutputSSE429DoesNotFailoverButAppliesCooldown(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"hello"}],"stream":true}`)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+
+	sse := "data: {\"id\":\"chatcmpl_1\",\"object\":\"chat.completion.chunk\",\"model\":\"deepseek-v4.1-flash-1214\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"partial\"}}]}\n\n" +
+		"event: error\ndata: {\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"当前请求较多，请稍后重试。\",\"type\":\"rate_limit_error\"}}\n\n"
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+		Body:       io.NopCloser(strings.NewReader(sse)),
+	}}
+	repo := &rawCCSSEErrorRateLimitRepo{}
+	account := &Account{
+		ID:       46,
+		Name:     "DeepSeek 自部署C2",
+		Platform: PlatformDeepseek,
+		Type:     AccountTypeAPIKey,
+		Credentials: map[string]any{
+			"api_key":      "sk-test",
+			"base_url":     "https://api.likeai520.cc",
+			"api_protocol": APIProtocolChatCompletions,
+		},
+	}
+	svc := &OpenAIGatewayService{
+		cfg:              rawChatCompletionsTestConfig(),
+		httpUpstream:     upstream,
+		rateLimitService: NewRateLimitService(repo, nil, rawChatCompletionsTestConfig(), nil, nil),
+	}
+
+	result, err := svc.forwardAsRawChatCompletions(context.Background(), c, account, body, "")
+	require.NotNil(t, result)
+	require.Error(t, err)
+	var failoverErr *UpstreamFailoverError
+	require.False(t, errors.As(err, &failoverErr), "must not failover once output has started")
+	require.Contains(t, rec.Body.String(), `"content":"partial"`)
+	require.Contains(t, rec.Body.String(), "rate_limit_exceeded")
+	require.Equal(t, []int64{46}, repo.rateLimitedIDs, "post-output 429 must still cool down the account")
+}
+
+func TestForwardAsRawChatCompletions_NonStreamingHTTP200Wrapped429TriggersFailover(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"hello"}],"stream":false}`)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"error":{"code":"rate_limit_exceeded","message":"当前请求较多，请稍后重试。","type":"rate_limit_error"}}`)),
+	}}
+	repo := &rawCCSSEErrorRateLimitRepo{}
+	account := &Account{
+		ID:       46,
+		Name:     "DeepSeek 自部署C2",
+		Platform: PlatformDeepseek,
+		Type:     AccountTypeAPIKey,
+		Credentials: map[string]any{
+			"api_key":      "sk-test",
+			"base_url":     "https://api.likeai520.cc",
+			"api_protocol": APIProtocolChatCompletions,
+		},
+	}
+	svc := &OpenAIGatewayService{
+		cfg:              rawChatCompletionsTestConfig(),
+		httpUpstream:     upstream,
+		rateLimitService: NewRateLimitService(repo, nil, rawChatCompletionsTestConfig(), nil, nil),
+	}
+
+	result, err := svc.forwardAsRawChatCompletions(context.Background(), c, account, body, "")
+	require.Nil(t, result)
+	var failoverErr *UpstreamFailoverError
+	require.ErrorAs(t, err, &failoverErr)
+	require.Equal(t, http.StatusTooManyRequests, failoverErr.StatusCode)
+	require.False(t, c.Writer.Written())
+	require.Empty(t, rec.Body.String())
+	require.Equal(t, []int64{46}, repo.rateLimitedIDs)
+}
+
+func TestStreamChatCompletionsFallback_PreOutputSSE429TriggersFailover(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	sseErr := "event: error\ndata: {\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"当前请求较多，请稍后重试。\",\"type\":\"rate_limit_error\"}}\n\n"
+
+	for _, mode := range []string{"messages", "responses"} {
+		t.Run(mode, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/"+mode, nil)
+			resp := &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+				Body:       io.NopCloser(strings.NewReader(sseErr)),
+			}
+			repo := &rawCCSSEErrorRateLimitRepo{}
+			account := &Account{ID: 46, Name: "DeepSeek C2", Platform: PlatformDeepseek, Type: AccountTypeAPIKey}
+			svc := &OpenAIGatewayService{
+				cfg:              rawChatCompletionsTestConfig(),
+				rateLimitService: NewRateLimitService(repo, nil, rawChatCompletionsTestConfig(), nil, nil),
+			}
+
+			var (
+				result *OpenAIForwardResult
+				err    error
+			)
+			if mode == "messages" {
+				result, err = svc.streamChatCompletionsAsAnthropic(c, resp, account, "deepseek-v4.1-flash-1214", "deepseek-v4.1-flash-1214", "deepseek-v4.1-flash-1214", nil, nil, time.Now())
+			} else {
+				result, err = svc.streamChatCompletionsAsResponses(c, resp, account, "deepseek-v4.1-flash-1214", nil, nil, false, nil, "deepseek-v4.1-flash-1214", "deepseek-v4.1-flash-1214", nil, nil, false, time.Now(), nil)
+			}
+			require.Nil(t, result)
+			var failoverErr *UpstreamFailoverError
+			require.ErrorAs(t, err, &failoverErr)
+			require.Equal(t, http.StatusTooManyRequests, failoverErr.StatusCode)
+			require.False(t, c.Writer.Written())
+			require.Empty(t, rec.Body.String())
+			require.Equal(t, []int64{46}, repo.rateLimitedIDs)
+		})
+	}
+}

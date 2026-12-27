@@ -377,6 +377,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	var terminal openAIRawStreamTerminalState
 	var regionalUsagePayload []byte
 	var normalizationErr error
+	var streamFailoverErr *UpstreamFailoverError
 	semanticFailure := false
 	var pendingErrorLines []string
 	var pendingErrorData []string
@@ -439,6 +440,13 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 			}
 			payload := strings.Join(pendingErrorData, "\n")
 			if gjson.Valid(payload) && (gjson.Get(payload, "error").IsObject() || gjson.Get(payload, "type").String() == "error") {
+				payloadBytes := []byte(payload)
+				message := extractOpenAISSEErrorMessage(payloadBytes)
+				if !clientOutputStarted && openAIStreamErrorEventShouldFailover(payloadBytes, message) {
+					streamFailoverErr = s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, payloadBytes, message, upstreamModel, resp.Header)
+					return true
+				}
+				s.handleOpenAIStreamTerminalAccountSideEffects(c, account, payloadBytes, message, resp.Header, upstreamModel)
 				writeStreamHeaders()
 				for _, pending := range pendingLines {
 					if _, writeErr := c.Writer.WriteString(pending + "\n"); writeErr != nil {
@@ -574,6 +582,9 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 	}
 
+	if streamFailoverErr != nil {
+		return nil, streamFailoverErr
+	}
 	if normalizationErr != nil {
 		if !clientOutputStarted {
 			return nil, newOpenAIRawStreamTruncatedFailoverError(c, account, requestID, normalizationErr)
@@ -708,6 +719,12 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 			writeChatCompletionsError(c, http.StatusBadGateway, "api_error", "Failed to read upstream response")
 		}
 		return nil, fmt.Errorf("read upstream body: %w", err)
+	}
+	if gjson.ValidBytes(respBody) && gjson.GetBytes(respBody, "error").IsObject() && !gjson.GetBytes(respBody, "choices").Exists() {
+		message := extractOpenAISSEErrorMessage(respBody)
+		if openAIStreamErrorEventShouldFailover(respBody, message) {
+			return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, respBody, message, upstreamModel, resp.Header)
+		}
 	}
 	observer := upstreamResponseModelObserverFromContext(c)
 	if observer == nil {

@@ -24,6 +24,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		v.CustomMenuItems = "[]"
 		v.PurchaseSubscriptionEnabled = false
 		v.PurchaseSubscriptionURL = ""
+		v.PaymentEnabled = false
+		v.PaymentBalanceDisabled = true
 		v.SubscriptionEnabled = false
 		v.BalanceLowNotifyRechargeURL = ""
 		v.CatfkEnabled = false

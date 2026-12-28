@@ -33,6 +33,10 @@ func NewPaymentHandler(paymentService *service.PaymentService, configService *se
 // GetPaymentConfig returns the payment system configuration.
 // GET /api/v1/payment/config
 func (h *PaymentHandler) GetPaymentConfig(c *gin.Context) {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		response.Success(c, gin.H{"enabled": false, "balance_disabled": true})
+		return
+	}
 	cfg, err := h.configService.GetPaymentConfig(c.Request.Context())
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -99,6 +103,10 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 // GET /api/v1/payment/checkout-info
 func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 	ctx := c.Request.Context()
+	if _, isSubsite := service.SubsiteTenantFromContext(ctx); isSubsite {
+		response.Forbidden(c, "Online payment is disabled on this site")
+		return
+	}
 
 	// Fetch limits (methods + global range)
 	limitsResp, err := h.configService.GetAvailableMethodLimits(ctx)
@@ -231,6 +239,10 @@ func parseFeatures(raw string) []string {
 // GetLimits returns per-payment-type limits derived from enabled provider instances.
 // GET /api/v1/payment/limits
 func (h *PaymentHandler) GetLimits(c *gin.Context) {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		response.Forbidden(c, "Online payment is disabled on this site")
+		return
+	}
 	resp, err := h.configService.GetAvailableMethodLimits(c.Request.Context())
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -261,6 +273,10 @@ type CreateOrderRequest struct {
 // CreateOrder creates a new payment order.
 // POST /api/v1/payment/orders
 func (h *PaymentHandler) CreateOrder(c *gin.Context) {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		response.Forbidden(c, "Online payment is disabled on this site")
+		return
+	}
 	subject, ok := requireAuth(c)
 	if !ok {
 		return

@@ -108,6 +108,7 @@ func TestSubsiteBrandingClearsMainSiteLeaksAndOverridesEmailSiteName(t *testing.
 		SettingKeyAPIBaseURL:              "https://main.example.com",
 		SettingKeyCustomEndpoints:         `[{"name":"MainNode","url":"https://node.main.example.com"}]`,
 		SettingKeyCustomMenuItems:         `[{"id":"m1","label":"MainMenu","url":"https://main.example.com/m"}]`,
+		"payment_enabled":                 "true",
 		SettingKeySubscriptionEnabled:     "true",
 		SettingKeyAffiliateEnabled:        "true",
 		SettingKeyAgentResellerEnabled:    "true",
@@ -135,6 +136,8 @@ func TestSubsiteBrandingClearsMainSiteLeaksAndOverridesEmailSiteName(t *testing.
 	require.Equal(t, "", pub.APIBaseURL)
 	require.Equal(t, "[]", pub.CustomEndpoints)
 	require.Equal(t, "[]", pub.CustomMenuItems)
+	require.False(t, pub.PaymentEnabled)
+	require.True(t, pub.PaymentBalanceDisabled)
 	require.False(t, pub.SubscriptionEnabled)
 	require.False(t, pub.AffiliateEnabled)
 	require.False(t, pub.AgentResellerEnabled)

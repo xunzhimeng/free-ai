@@ -2465,6 +2465,33 @@ func normalizeOpenAIServiceTier(raw string) *string {
 	}
 }
 
+// isOpenAICodexRelayServiceTierAccount reports whether the selected account
+// fronts a ChatGPT/Codex OAuth endpoint (directly or via an explicitly marked
+// Codex relay such as openai_oauth_relay_fast_billing or
+// openai_ignore_default_service_tier_downgrade). Those upstreams treat omitted
+// service_tier as standard and may reject OpenAI SDK default markers ("auto" /
+// "default"). Standard official OpenAI API-key accounts keep "auto" / "default"
+// intact.
+func isOpenAICodexRelayServiceTierAccount(account *Account) bool {
+	if account == nil {
+		return false
+	}
+	return account.UsesOpenAICodexProtocol() ||
+		account.IgnoresOpenAIDefaultServiceTierDowngrade() ||
+		(account.IsOpenAIApiKey() && account.Extra[OpenAIOAuthRelayFastBillingKey] == true)
+}
+
+func stripOpenAICodexDefaultServiceTierBody(account *Account, body []byte) ([]byte, error) {
+	if !isOpenAICodexRelayServiceTierAccount(account) || len(body) == 0 {
+		return body, nil
+	}
+	tier := strings.ToLower(strings.TrimSpace(gjson.GetBytes(body, "service_tier").String()))
+	if tier != "auto" && tier != "default" {
+		return body, nil
+	}
+	return sjson.DeleteBytes(body, "service_tier")
+}
+
 // ErrInvalidOpenAIServiceTier indicates a request carried a service_tier value
 // that is not a known OpenAI tier. HTTP handlers translate it into a 400
 // invalid_request_error so malformed values are rejected up front instead of

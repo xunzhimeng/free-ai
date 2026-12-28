@@ -818,19 +818,23 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				}
 				if !outputStarted {
 					shouldFailover := false
+					effectivePayload := dataBytes
+					if eventType == "response.failed" {
+						effectivePayload = mediaFailurePayload(dataBytes, bareErrorPayload)
+					}
 					if !cyberHit && !mediaStreamReplayBlocked(ctx, usage, responsesSemanticOutputSeen) {
 						if eventType == "error" {
-							shouldFailover = openAIStreamErrorEventShouldFailover(dataBytes, failedMessage)
+							shouldFailover = openAIStreamErrorEventShouldFailover(effectivePayload, failedMessage)
 						} else {
-							shouldFailover = openAIStreamFailedEventShouldFailover(dataBytes, failedMessage)
+							shouldFailover = openAIStreamFailedEventShouldFailover(effectivePayload, failedMessage)
 						}
 					}
-					if account != nil && account.IsGrok() && isGrokContentPolicyRejection(http.StatusForbidden, dataBytes) {
+					if account != nil && account.IsGrok() && isGrokContentPolicyRejection(http.StatusForbidden, effectivePayload) {
 						shouldFailover = false
 					}
 					if shouldFailover {
 						sawFailedEvent = true
-						streamEarlyErr = s.newOpenAIStreamFailoverErrorWithModel(c, account, false, upstreamRequestID, dataBytes, failedMessage, mappedModel, resp.Header)
+						streamEarlyErr = s.newOpenAIStreamFailoverErrorWithModel(c, account, false, upstreamRequestID, effectivePayload, failedMessage, mappedModel, resp.Header)
 						return
 					}
 					// Configured cooldowns are independent of replay eligibility.

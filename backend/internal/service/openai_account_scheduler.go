@@ -688,6 +688,9 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		}
 		decision.Layer = openAIAccountScheduleLayerSessionSticky
 		decision.StickySessionHit = true
+		if strings.TrimSpace(req.PreviousResponseID) != "" {
+			decision.StickyPreviousHit = true
+		}
 		decision.SelectedAccountID = selection.Account.ID
 		decision.SelectedAccountType = selection.Account.Type
 		return selection, decision, nil
@@ -778,6 +781,9 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		}
 		decision.Layer = openAIAccountScheduleLayerSessionSticky
 		decision.StickySessionHit = true
+		if strings.TrimSpace(req.PreviousResponseID) != "" {
+			decision.StickyPreviousHit = true
+		}
 		decision.SelectedAccountID = selection.Account.ID
 		decision.SelectedAccountType = selection.Account.Type
 		return selection, decision, nil
@@ -3448,7 +3454,10 @@ func (s *OpenAIGatewayService) ReportOpenAIAccountScheduleResult(account *Accoun
 	if !success && len(observedErr) > 0 {
 		var failure *UpstreamFailoverError
 		if errors.Is(observedErr[0], ErrOpenAIWSModelUnavailable) ||
-			(errors.As(observedErr[0], &failure) && (failure.Reason == OpenAIWSModelUnavailableReason || failure.Reason == OpenAIMediaUnsupportedReason)) {
+			(errors.As(observedErr[0], &failure) && (failure.Reason == OpenAIWSModelUnavailableReason ||
+				failure.Reason == OpenAIMediaUnsupportedReason ||
+				failure.Reason == OpenAISIWCUnsupportedCapabilityReason ||
+				failure.Reason == OpenAISIWCUsageLimitExceededReason)) {
 			return false
 		}
 	}

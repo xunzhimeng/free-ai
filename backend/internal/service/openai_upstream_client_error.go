@@ -260,6 +260,7 @@ func isOpenAIStreamDeterministicClientError(payload []byte, message string) bool
 	if isOpenAITransientProcessingError(http.StatusBadRequest, message, payload) ||
 		isOpenAIUpstreamCapacityShedEvent(payload) ||
 		isOpenAIUpstreamAccessStateError(message, payload) ||
+		isSIWCFailoverBody(payload) ||
 		openAIStreamCredentialAuthFailure(payload) {
 		return false
 	}

@@ -407,7 +407,8 @@ func (s *OpenAIGatewayService) checkOpenAIAgentRecoveryDispatch(ctx context.Cont
 	if err := s.checkOpenAIAgentRecoveryAccount(ctx, account); err != nil {
 		return err
 	}
-	if !openAIAgentRecoveryBound(ctx) {
+	request := openAIAgentRecoveryFromContext(ctx)
+	if request == nil || (request.owner == nil && !request.conflict && !request.mixedOwners && request.lookupErr == nil && !request.preservesHistory()) {
 		return nil
 	}
 	model := gjson.GetBytes(body, "model").String()

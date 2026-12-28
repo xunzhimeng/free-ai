@@ -1263,6 +1263,13 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					}
 				}
 			}
+			if upstreamAttempted && lastFailoverErr != nil && previousResponseID != "" {
+				var recoveryErr *service.OpenAIAgentRecoveryError
+				if errors.As(err, &recoveryErr) && recoveryErr.Reason == "owner_unavailable" {
+					h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
+					return
+				}
+			}
 			if h.handleOpenAIAgentRecoveryError(c, err, streamStarted) {
 				return
 			}
@@ -1372,23 +1379,41 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		// 一律拒绝），不静默剥离 prevID、不把会话状态跨账号携带。pin 账号首跳
 		// 失败被排除后再选到其他账号时同样由此拦下。早退须先释放 selector 已
 		// 持有的槽位（Acquired=true 时 ReleaseFunc 非空，恰一次）。
-		if previousResponseID != "" && compositePoolResponseStateGuardApplies(c, apiKey) && !scheduleDecision.StickyPreviousHit {
-			releaseCompositePoolSelection(selection)
-			// 归属账号本次已失败被排除（如 429）：返回其可重试错误，不能变成永久性的 400。
-			if lastFailoverErr != nil {
-				h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
+		if previousResponseID != "" && !scheduleDecision.StickyPreviousHit {
+			if compositePoolResponseStateGuardApplies(c, apiKey) {
+				releaseCompositePoolSelection(selection)
+				// 归属账号本次已失败被排除（如 429）：返回其可重试错误，不能变成永久性的 400。
+				if lastFailoverErr != nil {
+					h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
+					return
+				}
+				// 绑定仍在但归属账号暂时不可用（限流、过载、临时不可调度等）：可重试。
+				if h.gatewayService.HasPreviousResponseBinding(c.Request.Context(), apiKey.GroupID, previousResponseID) {
+					markOpsRoutingCapacityLimited(c)
+					h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error",
+						"the account that owns previous_response_id is temporarily unavailable; retry later", streamStarted)
+					return
+				}
+				h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error",
+					"previous_response_id belongs to a response owned by a different account; continue on the account that owns this response state or start a new response", streamStarted)
 				return
 			}
-			// 绑定仍在但归属账号暂时不可用（限流、过载、临时不可调度等）：可重试。
-			if h.gatewayService.HasPreviousResponseBinding(c.Request.Context(), apiKey.GroupID, previousResponseID) {
+			// 非 composite OpenAI 分组同样禁止把已归属/已尝试账号的 previous_response_id
+			// 跨账号发往其他 API-key 账号（例如 crs-plus failover 到 crs-plus-2 或兜底账号），
+			// 否则上游必然返回 400/404 previous_response_not_found。首跳无绑定请求与
+			// 同账号重试（StickyPreviousHit=true）不受影响。
+			if requestPlatform == service.PlatformOpenAI &&
+				(upstreamAttempted || h.gatewayService.HasPreviousResponseBinding(c.Request.Context(), apiKey.GroupID, previousResponseID)) {
+				releaseCompositePoolSelection(selection)
+				if lastFailoverErr != nil {
+					h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
+					return
+				}
 				markOpsRoutingCapacityLimited(c)
 				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error",
 					"the account that owns previous_response_id is temporarily unavailable; retry later", streamStarted)
 				return
 			}
-			h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error",
-				"previous_response_id belongs to a response owned by a different account; continue on the account that owns this response state or start a new response", streamStarted)
-			return
 		}
 		// 仅实际 openai 平台账号要求 API-key 才支持 HTTP continuation；
 		// pool 请求的 requestPlatform 归一化恒为 openai，不得作为判据
@@ -5356,6 +5381,16 @@ func (h *OpenAIGatewayHandler) handleFailoverExhausted(c *gin.Context, failoverE
 		h.handleStreamingAwareErrorWithCode(c, failoverErr.ClientStatusCode, "invalid_request_error", string(failoverErr.Reason), failoverErr.ClientMessage, streamStarted, false)
 		return
 	}
+	if failoverErr.Reason == service.OpenAISIWCUnsupportedCapabilityReason {
+		service.SetOpsUpstreamError(c, failoverErr.StatusCode, failoverErr.ClientMessage, "")
+		h.handleStreamingAwareErrorWithCode(c, http.StatusBadRequest, "invalid_request_error", "subscription_sharing_unsupported_capability", failoverErr.ClientMessage, streamStarted, false)
+		return
+	}
+	if failoverErr.Reason == service.OpenAISIWCUsageLimitExceededReason {
+		service.SetOpsUpstreamError(c, failoverErr.StatusCode, failoverErr.ClientMessage, "")
+		h.handleStreamingAwareErrorWithCode(c, http.StatusTooManyRequests, "rate_limit_error", "subscription_sharing_usage_limit_exceeded", failoverErr.ClientMessage, streamStarted, false)
+		return
+	}
 	if failoverErr.Reason == service.OpenAIResponsesToolsUnsupportedReason {
 		// No upstream request was sent for this local capability mismatch. Keep
 		// the original client error without attributing it to upstream health.
@@ -5915,6 +5950,18 @@ func closeOpenAIWSFailoverExhausted(c *gin.Context, conn *coderws.Conn, failover
 			errorType = "invalid_request_error"
 			message = failoverErr.ClientMessage
 			closeStatus = coderws.StatusPolicyViolation
+			writeErrorFrame = true
+		} else if failoverErr.Reason == service.OpenAISIWCUnsupportedCapabilityReason {
+			intendedStatus = http.StatusBadRequest
+			errorType, errorCode = "invalid_request_error", "subscription_sharing_unsupported_capability"
+			message = failoverErr.ClientMessage
+			closeStatus = coderws.StatusPolicyViolation
+			writeErrorFrame = true
+		} else if failoverErr.Reason == service.OpenAISIWCUsageLimitExceededReason {
+			intendedStatus = http.StatusTooManyRequests
+			errorType, errorCode = "rate_limit_error", "subscription_sharing_usage_limit_exceeded"
+			message = failoverErr.ClientMessage
+			closeStatus = coderws.StatusTryAgainLater
 			writeErrorFrame = true
 		} else if failoverErr.Reason == service.OpenAIWSModelUnavailableReason {
 			intendedStatus = failoverErr.StatusCode

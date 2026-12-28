@@ -1043,9 +1043,11 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		// /v1/responses 的规范输出上限字段是 max_output_tokens；部分客户端仍按
 		// Chat Completions 习惯发送 max_tokens，兼容 Responses 上游会拒绝该字段（#4417）。
-		// 仅对 OpenAI 平台归一化：Anthropic 合法使用 max_tokens，其 max_output_tokens
-		// 反向转换已在上方 switch 中处理。
-		if account.Platform == PlatformOpenAI {
+		// 仅对非 Codex OAuth 的 OpenAI 平台归一化：Anthropic 合法使用 max_tokens，
+		// 其 max_output_tokens 反向转换已在上方 switch 中处理；ChatGPT OAuth 上游
+		// （UsesOpenAICodexProtocol）不支持 max_output_tokens，上方 OAuth transform
+		// 已剥离 max_tokens/max_output_tokens，此处不得重新写入。
+		if account.Platform == PlatformOpenAI && !account.UsesOpenAICodexProtocol() {
 			if maxTokens := requestView.MaxTokens; maxTokens.Exists() {
 				if !maxOutputTokens.Exists() {
 					markPatchSet("max_output_tokens", maxTokens.Value())
@@ -1119,7 +1121,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					markPatchSet("service_tier", OpenAIFastTierPriority)
 				}
 			default:
-				if normTier != rawTier {
+				if isOpenAICodexRelayServiceTierAccount(account) && (normTier == "auto" || normTier == "default") {
+					markPatchDelete("service_tier")
+				} else if normTier != rawTier {
 					markPatchSet("service_tier", normTier)
 				}
 			}
@@ -2410,6 +2414,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 			}
 		}
 	}
+	propagateOpenAIAPIKeySessionHeaders(c, account, req.Header)
 	// 客户端回带的 x-codex-turn-state 若已知由其他账号铸造（failover 换号），
 	// 剥离后再出站——异账号 blob 与本账号的（指纹收敛后）出站身份自相矛盾。
 	s.guardOpenAICodexTurnStateEcho(c, account, req.Header)

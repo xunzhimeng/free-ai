@@ -156,6 +156,11 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	ctx = withOpenAITransportMode(ctx, "passthrough")
 	requestedModel := reqModel
 	upstreamPassthroughModel := ""
+	if account != nil && account.IsSIWCEnabled() {
+		if bodyModel := strings.TrimSpace(gjson.GetBytes(body, "model").String()); bodyModel != "" && bodyModel != reqModel {
+			upstreamPassthroughModel = bodyModel
+		}
+	}
 	// Gateway accounts retain explicit portable mappings even though their
 	// transport uses passthrough. Legacy passthrough keeps its original contract.
 	if account != nil && account.gatewayProtocolSource != nil {
@@ -331,7 +336,10 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 		return nil, policyErr
 	}
-	body = updatedBody
+	body, err = stripOpenAICodexDefaultServiceTierBody(account, updatedBody)
+	if err != nil {
+		return nil, err
+	}
 
 	apiKey := getAPIKeyFromContext(c)
 	// 同一 attempt 的最终 model/body 只判定一次，权限检查与后续图片状态设置共用该结果。
@@ -777,6 +785,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 			}
 		}
 	}
+	propagateOpenAIAPIKeySessionHeaders(c, account, req.Header)
 
 	// 客户端回带的 x-codex-turn-state 若已知由其他账号铸造（failover 换号），
 	// 剥离后再出站（openai_codex_turn_state.go）。
@@ -942,6 +951,31 @@ func stripOpenAILegacyResponsesBeta(headers http.Header) {
 	}
 }
 
+// propagateOpenAIAPIKeySessionHeaders normalizes alternative client session and
+// conversation headers (X-Session-Id, X-Session-Affinity, X-OpenCode-Session,
+// X-Conversation-ID) onto canonical session-id / conversation_id headers for
+// OpenAI API-key upstreams (e.g. Codex relays such as cpr) when those canonical
+// headers are absent. Non-standard X-* headers stay out of the shared header
+// whitelists so they never leak to ChatGPT OAuth, SIWC, or strict upstreams.
+func propagateOpenAIAPIKeySessionHeaders(c *gin.Context, account *Account, dst http.Header) {
+	if c == nil || c.Request == nil || account == nil || !account.IsOpenAIApiKey() || dst == nil {
+		return
+	}
+	if strings.TrimSpace(dst.Get("session-id")) == "" && strings.TrimSpace(dst.Get("session_id")) == "" {
+		for _, header := range []string{openCodeSessionIDHeader, openCodeSessionAffinityHeader, openCodeNativeSessionHeader} {
+			if value := sanitizeSessionID(c.GetHeader(header)); value != "" {
+				dst.Set("session-id", value)
+				break
+			}
+		}
+	}
+	if strings.TrimSpace(dst.Get("conversation_id")) == "" {
+		if value := sanitizeSessionID(c.GetHeader(codeBuddyConversationHeader)); value != "" {
+			dst.Set("conversation_id", value)
+		}
+	}
+}
+
 func shouldFailoverOpenAIPassthroughResponse(account *Account, statusCode int, responseBody []byte) bool {
 	if isOpenAIUpstreamSessionBlocked(responseBody) {
 		return false
@@ -954,6 +988,9 @@ func shouldFailoverOpenAIPassthroughResponse(account *Account, statusCode int, r
 	}
 	if isOpenAIContextWindowError("", responseBody) {
 		return false
+	}
+	if isSIWCFailoverResponse(statusCode, responseBody) {
+		return true
 	}
 	if isOpenAIHTTPUpstreamAccessStateError(statusCode, "", responseBody) {
 		return true
@@ -2094,6 +2131,9 @@ func openAIStreamFailedEventShouldFailover(payload []byte, message string) bool 
 	if isOpenAIContextWindowError(message, payload) {
 		return false
 	}
+	if isSIWCFailoverBody(payload) {
+		return true
+	}
 	if isOpenAIUpstreamAccessStateError(message, payload) {
 		return true
 	}
@@ -2155,6 +2195,9 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 	if isOpenAIContextWindowError(message, payload) {
 		return false
 	}
+	if isSIWCFailoverBody(payload) {
+		return true
+	}
 	if isOpenAIUpstreamAccessStateError(message, payload) {
 		return true
 	}
@@ -2206,6 +2249,9 @@ func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffectsWithC
 ) (int, bool) {
 	statusCode := openAIStreamFailureStatus(payload, message)
 	if isOpenAIUpstreamSessionBlocked(payload) {
+		return statusCode, false
+	}
+	if isSIWCFailoverBody(payload) {
 		return statusCode, false
 	}
 	if account != nil && account.IsGrok() {
@@ -2496,7 +2542,7 @@ func (s *OpenAIGatewayService) newOpenAIStreamFailoverErrorWithModel(
 	if len(payload) > 0 && account != nil {
 		failoverErr.StreamFailedFrame = &OpenAIStreamFailedFrame{Platform: account.Platform, Payload: payload, Message: message}
 	}
-	if failoverErr.IsCredentialFailure() || failoverErr.RequestScopedTransient {
+	if failoverErr.IsCredentialFailure() || failoverErr.RequestScopedTransient || failoverErr.Stage == GatewayFailureStageRequestCompatibility {
 		return failoverErr
 	}
 	// Preserve the existing generic envelope for unclassified stream failures;
@@ -2982,16 +3028,20 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthroughWithImage(
 				}
 				if !outputStarted {
 					shouldFailover := false
+					effectivePayload := dataBytes
+					if eventType == "response.failed" {
+						effectivePayload = mediaFailurePayload(dataBytes, bareErrorPayload)
+					}
 					if !cyberHit && !mediaStreamReplayBlocked(ctx, usage, semanticOutputSeen) {
 						if eventType == "error" {
-							shouldFailover = openAIStreamErrorEventShouldFailover(dataBytes, failedMessage)
+							shouldFailover = openAIStreamErrorEventShouldFailover(effectivePayload, failedMessage)
 						} else {
-							shouldFailover = openAIStreamFailedEventShouldFailover(dataBytes, failedMessage)
+							shouldFailover = openAIStreamFailedEventShouldFailover(effectivePayload, failedMessage)
 						}
 					}
 					if shouldFailover {
 						return resultWithUsage(),
-							s.newOpenAIStreamFailoverErrorWithModel(c, account, true, upstreamRequestID, dataBytes, failedMessage, mappedModel, resp.Header)
+							s.newOpenAIStreamFailoverErrorWithModel(c, account, true, upstreamRequestID, effectivePayload, failedMessage, mappedModel, resp.Header)
 					}
 					// Configured cooldowns are independent of replay eligibility.
 					// Preserve request-scoped errors and bare-error/failed deduplication.

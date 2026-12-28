@@ -210,7 +210,8 @@ func mediaRejection(status int, payload []byte, required openAIMediaCapability) 
 	if msg == "" {
 		msg = gjson.GetBytes(payload, "detail").Str
 	}
-	switch strings.TrimSuffix(strings.ToLower(strings.TrimSpace(msg)), ".") {
+	lowerMsg := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(msg)), ".")
+	switch lowerMsg {
 	case "unsupported tool type: video_read", "this route does not support video_read":
 		video := required & (mediaClientVideo | mediaHostedVideo)
 		if video == mediaClientVideo || video == mediaHostedVideo {
@@ -222,6 +223,9 @@ func mediaRejection(status int, payload []byte, required openAIMediaCapability) 
 		return required & mediaAudio
 	case "this route does not support video audio", "video audio is not supported":
 		return required & mediaSoundtrack
+	}
+	if isSIWCUnsupportedCapabilityMessage(lowerMsg) {
+		return required & mediaAudio
 	}
 	return 0
 }

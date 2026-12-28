@@ -506,7 +506,10 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		}
 		return nil, policyErr
 	}
-	responsesBody = updatedBody
+	responsesBody, err = stripOpenAICodexDefaultServiceTierBody(account, updatedBody)
+	if err != nil {
+		return nil, err
+	}
 	responsesReq.ServiceTier = normalizedOpenAIServiceTierValue(gjson.GetBytes(responsesBody, "service_tier").String())
 	if err := s.checkAPIKeyLongContextBeforeSend(ctx, c, responsesBody, upstreamModel); err != nil {
 		return nil, err

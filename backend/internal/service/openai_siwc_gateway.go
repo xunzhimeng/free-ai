@@ -20,7 +20,7 @@ func normalizeSIWCBody(body []byte) ([]byte, error) {
 		return nil, infraerrors.BadRequest("OPENAI_SIWC_INVALID_REQUEST", "Invalid Responses request")
 	}
 	// This route has no server-side conversation storage or hosted tool_search.
-	for _, key := range []string{"background", "conversation", "previous_response_id", "max_output_tokens", "max_completion_tokens", "max_tool_calls", "metadata", "moderation", "multi_agent", "prompt", "prompt_cache_retention", "prompt_cache_options", "safety_identifier", "temperature", "top_logprobs", "top_p", "truncation", "user", "client_metadata"} {
+	for _, key := range []string{"background", "conversation", "previous_response_id", "max_tokens", "max_output_tokens", "max_completion_tokens", "max_tool_calls", "metadata", "moderation", "multi_agent", "prompt", "prompt_cache_retention", "prompt_cache_options", "safety_identifier", "temperature", "top_logprobs", "top_p", "truncation", "user", "client_metadata"} {
 		delete(payload, key)
 	}
 	payload["store"] = false
@@ -151,5 +151,5 @@ func (s *OpenAIGatewayService) forwardSIWC(ctx context.Context, c *gin.Context, 
 	}
 	defer releaseProxy()
 	SetActualOpenAIUpstreamEndpoint(c, openAIResponsesUpstreamEndpoint)
-	return s.forwardOpenAIPassthrough(withOpenAITransportMode(proxyCtx, "siwc"), c, account, body, upstream, reqModel, false, extractOpenAIReasoningEffortFromBody(body, reqModel), gjson.GetBytes(body, "stream").Bool(), start)
+	return s.forwardOpenAIPassthrough(withOpenAITransportMode(proxyCtx, "siwc"), c, account, upstream, body, reqModel, mapped != reqModel, extractOpenAIReasoningEffortFromBody(body, reqModel), gjson.GetBytes(body, "stream").Bool(), start)
 }

@@ -186,6 +186,15 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	if isOpenAIUpstreamSessionBlocked(responseBody) {
 		return false
 	}
+	// SIWC capability and subscription-sharing usage-limit rejections from a
+	// direct SIWC credential or mixed API-key relay (e.g. crs-plus -> cpr) must
+	// fail over cleanly without disabling or cooling down the relay account.
+	if isSIWCFailoverResponse(statusCode, responseBody) {
+		if s != nil && s.rateLimitService != nil {
+			s.rateLimitService.resetOpenAIIPUnauthorizedStreak(account)
+		}
+		return false
+	}
 	// Apply the same exemption before access-state and custom cooldown fast
 	// paths, which can otherwise block the credential before the shared handler.
 	if isOpenAIRequestScoped403(account, statusCode, responseBody) || isOpenAIWrappedConcurrency401(account, statusCode, responseBody) {

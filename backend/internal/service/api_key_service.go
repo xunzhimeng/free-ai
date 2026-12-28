@@ -1472,6 +1472,16 @@ func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID int64) (ma
 	if len(agentRates) > 0 && rates == nil {
 		rates = map[int64]float64{}
 	}
+	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		// On subsite domains, never leak or mix rates for groups outside the subsite catalog.
+		filtered := make(map[int64]float64, len(agentRates))
+		for id := range agentRates {
+			if existing, ok := rates[id]; ok {
+				filtered[id] = existing
+			}
+		}
+		rates = filtered
+	}
 	for id, factor := range agentRates {
 		base, ok := rates[id]
 		if !ok {

@@ -164,3 +164,30 @@ func TestSanitizeAdminSubsiteLogo(t *testing.T) {
 		require.Error(t, err, "expected %q to be rejected", bad)
 	}
 }
+
+func TestChannelMonitorV3Viewer_StrictGroupsBlocksMainSitePublicCards(t *testing.T) {
+	mainPublicCard := ChannelMonitorV3Component{
+		ID: 4, Name: "国模全家桶", GroupID: 25, GroupStatus: StatusActive,
+		Visibility: ChannelMonitorV3VisibilityPublic, Enabled: true,
+	}
+	subsiteCard := ChannelMonitorV3Component{
+		ID: 99, Name: "GPT 0.5x", GroupID: 52, GroupStatus: StatusActive,
+		Visibility: ChannelMonitorV3VisibilityGroup, Enabled: true,
+	}
+
+	// Subsite user (StrictGroups=true) cannot see main-site public components.
+	subsiteViewer := ChannelMonitorV3Viewer{
+		StrictGroups:  true,
+		AllowedGroups: map[int64]bool{52: true},
+	}
+	require.False(t, subsiteViewer.canSee(mainPublicCard))
+	require.True(t, subsiteViewer.canSee(subsiteCard))
+
+	// Main-site user (StrictGroups=false) sees main-site public card, not subsite exclusive card.
+	mainViewer := ChannelMonitorV3Viewer{
+		StrictGroups:  false,
+		AllowedGroups: map[int64]bool{25: true, 33: true},
+	}
+	require.True(t, mainViewer.canSee(mainPublicCard))
+	require.False(t, mainViewer.canSee(subsiteCard))
+}

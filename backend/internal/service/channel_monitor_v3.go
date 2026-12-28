@@ -351,10 +351,16 @@ type ChannelMonitorV3IncidentPage struct {
 // ChannelMonitorV3Viewer is the server-derived scope of one request.
 type ChannelMonitorV3Viewer struct {
 	Admin bool
+	// StrictGroups restricts visibility strictly to AllowedGroups, ignoring
+	// public main-site components (used for multi-tenant subsites and users
+	// with RestrictPublicGroups enabled).
+	StrictGroups bool
 	// AllowedGroups are the groups the user may bind keys to.
 	AllowedGroups map[int64]bool
 	// GroupRates are the user's own multipliers, shown instead of the group's.
 	GroupRates map[int64]float64
+	// GroupDisplayNames overrides GroupName per group (e.g. subsite display names).
+	GroupDisplayNames map[int64]string
 }
 
 // canSee hides components of deleted or disabled groups from users; admins
@@ -365,6 +371,9 @@ func (v ChannelMonitorV3Viewer) canSee(c ChannelMonitorV3Component) bool {
 	}
 	if c.GroupDeleted || (c.GroupStatus != "" && c.GroupStatus != StatusActive) {
 		return false
+	}
+	if v.StrictGroups {
+		return v.AllowedGroups[c.GroupID]
 	}
 	return c.Visibility == ChannelMonitorV3VisibilityPublic || v.AllowedGroups[c.GroupID]
 }
@@ -871,9 +880,13 @@ func (s *ChannelMonitorV3Service) componentStatus(cfg ChannelMonitorV3Config, co
 	if threshold <= 0 {
 		threshold = cfg.DegradedTTFTMs
 	}
+	groupName := component.GroupName
+	if displayName, ok := viewer.GroupDisplayNames[component.GroupID]; ok && displayName != "" {
+		groupName = displayName
+	}
 	item := ChannelMonitorV3ComponentStatus{
 		ID: component.ID, Name: component.Name, Description: component.Description,
-		Platform: component.GroupPlatform, GroupName: component.GroupName,
+		Platform: component.GroupPlatform, GroupName: groupName,
 		Model: component.Model, Models: component.Models,
 		Status:         ChannelMonitorV3StatusUnknown,
 		Cells:          channelMonitorV3Cells(cfg, component, facts, first, cfg.Cells, interval, viewer.Admin),

@@ -55,9 +55,27 @@ func (h *ChannelMonitorV3Handler) viewer(c *gin.Context) (service.ChannelMonitor
 		response.ErrorFrom(c, err)
 		return service.ChannelMonitorV3Viewer{}, false
 	}
-	viewer := service.ChannelMonitorV3Viewer{AllowedGroups: make(map[int64]bool, len(groups))}
+	_, isSubsite := service.SubsiteTenantFromContext(c.Request.Context())
+	strictGroups := isSubsite
+	if !strictGroups {
+		if vis, ok := h.access.(interface {
+			GetUserGroupVisibility(context.Context, int64) (map[int64]struct{}, bool, error)
+		}); ok {
+			if _, restrictPublic, visErr := vis.GetUserGroupVisibility(c.Request.Context(), subject.UserID); visErr == nil && restrictPublic {
+				strictGroups = true
+			}
+		}
+	}
+	viewer := service.ChannelMonitorV3Viewer{
+		StrictGroups:      strictGroups,
+		AllowedGroups:     make(map[int64]bool, len(groups)),
+		GroupDisplayNames: make(map[int64]string, len(groups)),
+	}
 	for i := range groups {
 		viewer.AllowedGroups[groups[i].ID] = true
+		if groups[i].Name != "" {
+			viewer.GroupDisplayNames[groups[i].ID] = groups[i].Name
+		}
 	}
 	if viewer.GroupRates, err = h.access.GetUserGroupRates(c.Request.Context(), subject.UserID); err != nil {
 		response.ErrorFrom(c, err)

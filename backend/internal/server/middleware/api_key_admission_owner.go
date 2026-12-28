@@ -56,7 +56,7 @@ func nextWithAPIKeyAdmissionOwner(c *gin.Context, apiKeyService *service.APIKeyS
 		}
 	}
 	requestCtx := c.Request.Context()
-	nextWithAPIKeyAdmissionLookup(c, lookup, credential, trustedClientIP, key, googleStyle)
+	nextWithAPIKeyAdmissionLookupWithService(c, apiKeyService, lookup, credential, trustedClientIP, key, googleStyle)
 	// Reconsider failed sessions on their next request; update ordered
 	// multi-group health cooldowns and signal the outer failover wrapper when
 	// a group/upstream failure happened before response headers committed.
@@ -131,6 +131,10 @@ func classifyGroupAttemptFailure(c *gin.Context, requestCtx context.Context, sta
 // owner/revalidation lifecycle preserves revocation and key-slot cancellation
 // without introducing the primary-backed API Key middleware.
 func nextWithAPIKeyAdmissionLookup(c *gin.Context, lookup func(context.Context, string) (*service.APIKey, error), credential string, trustedClientIP string, key *service.APIKey, googleStyle bool) {
+	nextWithAPIKeyAdmissionLookupWithService(c, nil, lookup, credential, trustedClientIP, key, googleStyle)
+}
+
+func nextWithAPIKeyAdmissionLookupWithService(c *gin.Context, apiKeyService *service.APIKeyService, lookup func(context.Context, string) (*service.APIKey, error), credential string, trustedClientIP string, key *service.APIKey, googleStyle bool) {
 	c.Request = c.Request.WithContext(service.WithAPIKeyGroupConstraint(c.Request.Context(), key))
 	var writer *apiKeyAdmissionWriter
 	// A WS connection outlives one capacity decision: install the revalidator
@@ -139,7 +143,7 @@ func nextWithAPIKeyAdmissionLookup(c *gin.Context, lookup func(context.Context, 
 	// HTTP non-queue requests keep their existing shape.
 	installRevalidator := key.ConcurrencyLimit > 0 || isResponsesWebSocketRoute(c)
 	if installRevalidator {
-		revalidate := newAPIKeyAuthRevalidator(lookup, credential, trustedClientIP, key)
+		revalidate := newAPIKeyAuthRevalidatorWithService(apiKeyService, lookup, credential, trustedClientIP, key)
 		base := service.WithAPIKeyQueueAuthRevalidator(
 			c.Request.Context(),
 			revalidate,
@@ -164,6 +168,10 @@ func nextWithAPIKeyAdmissionLookup(c *gin.Context, lookup func(context.Context, 
 // Share all identity, permission and expiry gates between cached HTTP queue
 // revalidation and authoritative WS turn revalidation.
 func newAPIKeyAuthRevalidator(lookup func(context.Context, string) (*service.APIKey, error), credential string, trustedClientIP string, initial *service.APIKey) service.APIKeyQueueAuthRevalidator {
+	return newAPIKeyAuthRevalidatorWithService(nil, lookup, credential, trustedClientIP, initial)
+}
+
+func newAPIKeyAuthRevalidatorWithService(apiKeyService *service.APIKeyService, lookup func(context.Context, string) (*service.APIKey, error), credential string, trustedClientIP string, initial *service.APIKey) service.APIKeyQueueAuthRevalidator {
 	identity := captureAPIKeyQueueIdentity(initial)
 	return func(ctx context.Context) (int, error) {
 		if lookup == nil || credential == "" || initial == nil {
@@ -196,10 +204,13 @@ func newAPIKeyAuthRevalidator(lookup func(context.Context, string) (*service.API
 		if latest.User == nil || !latest.User.IsActive() {
 			return 0, service.NewAPIKeyQueueAuthRejected(infraerrors.Unauthorized("USER_INACTIVE", "User account is not active"))
 		}
+		if err := service.CheckSubsiteUser(ctx, latest.User); err != nil {
+			return 0, service.NewAPIKeyQueueAuthRejected(infraerrors.Forbidden("SITE_ACCESS_DENIED", "This API key does not belong to this site"))
+		}
 		if code, message, ok := validateAPIKeyGroupAvailable(latest); !ok {
 			return 0, service.NewAPIKeyQueueAuthRejected(infraerrors.Forbidden(code, message))
 		}
-		if !validateAPIKeyGroupAllowed(latest) {
+		if !validateAPIKeyGroupAllowedWithService(ctx, apiKeyService, latest) {
 			return 0, service.NewAPIKeyQueueAuthRejected(infraerrors.Forbidden("GROUP_NOT_ALLOWED", "API Key 所属专属分组不再允许当前用户使用"))
 		}
 		// IP ACL: re-run the existing rule check with the trusted IP captured at

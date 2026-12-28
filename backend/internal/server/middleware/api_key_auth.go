@@ -241,7 +241,7 @@ func apiKeyAuthWithVideos(apiKeyService *service.APIKeyService, subscriptionServ
 		if !isMultiGroupBillingInfoRequest(c, apiKey) && abortIfAPIKeyGroupUnavailable(c, apiKey) {
 			return
 		}
-		if !isMultiGroupBillingInfoRequest(c, apiKey) && abortIfAPIKeyGroupNotAllowed(c, apiKey) {
+		if !isMultiGroupBillingInfoRequest(c, apiKey) && abortIfAPIKeyGroupNotAllowed(c, apiKeyService, apiKey) {
 			return
 		}
 		ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, apiKey.User.ID)
@@ -472,6 +472,10 @@ func validateAPIKeyPrincipal(c *gin.Context, apiKey *service.APIKey, cfg *config
 		AbortWithError(c, http.StatusUnauthorized, "USER_INACTIVE", "User account is not active")
 		return false
 	}
+	if err := service.CheckSubsiteUser(c.Request.Context(), apiKey.User); err != nil {
+		AbortWithError(c, http.StatusForbidden, "SITE_ACCESS_DENIED", "This API key does not belong to this site")
+		return false
+	}
 	return true
 }
 
@@ -615,8 +619,8 @@ func abortIfAPIKeyGroupUnavailable(c *gin.Context, apiKey *service.APIKey) bool 
 	return true
 }
 
-func abortIfAPIKeyGroupNotAllowed(c *gin.Context, apiKey *service.APIKey) bool {
-	if validateAPIKeyGroupAllowed(apiKey) {
+func abortIfAPIKeyGroupNotAllowed(c *gin.Context, apiKeyService *service.APIKeyService, apiKey *service.APIKey) bool {
+	if validateAPIKeyGroupAllowedWithService(c.Request.Context(), apiKeyService, apiKey) {
 		return false
 	}
 	service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonAPIKeyGroupUnavailable)
@@ -626,10 +630,23 @@ func abortIfAPIKeyGroupNotAllowed(c *gin.Context, apiKey *service.APIKey) bool {
 }
 
 func validateAPIKeyGroupAllowed(apiKey *service.APIKey) bool {
+	return validateAPIKeyGroupAllowedWithService(context.Background(), nil, apiKey)
+}
+
+func validateAPIKeyGroupAllowedWithService(ctx context.Context, apiKeyService *service.APIKeyService, apiKey *service.APIKey) bool {
 	if apiKey == nil || apiKey.GroupID == nil || apiKey.User == nil || apiKey.Group == nil {
 		return true
 	}
 	group := apiKey.Group
+	if apiKey.User.SubsiteID != nil {
+		if group.IsSubscriptionType() {
+			return false
+		}
+		if apiKeyService != nil {
+			return apiKeyService.IsSubsiteGroupAllowed(ctx, apiKey.User, group.ID)
+		}
+		return true
+	}
 	if group.IsSubscriptionType() {
 		return true
 	}

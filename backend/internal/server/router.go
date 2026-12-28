@@ -59,6 +59,11 @@ func SetupRouter(
 	refreshFrameOrigins() // 启动时初始化
 	var nextFrameRefresh atomic.Int64
 
+	// 多域名分站租户识别（必须在内嵌前端 HTML 注入与所有业务路由之前执行）
+	if handlers != nil && handlers.Subsite != nil {
+		r.Use(middleware2.SubsiteTenant(handlers.Subsite.Service()))
+	}
+
 	// 应用中间件
 	r.Use(middleware2.RequestLogger())
 	// 将客户端 IP + UA 注入 request context，供 token 签发/会话绑定/审计日志统一读取。

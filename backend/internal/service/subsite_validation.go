@@ -198,6 +198,35 @@ func SanitizeSubsiteBrandURL(raw string, imageOnly bool) (string, error) {
 
 	return trimmed, nil
 }
+func SanitizeAdminSubsiteLogo(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	if strings.HasPrefix(strings.ToLower(trimmed), "data:image/") {
+		if len(trimmed) > 512*1024 || hasUnsafeSubsiteChars(trimmed) || strings.ContainsAny(trimmed, " \t\r\n") {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		lower := strings.ToLower(trimmed)
+		allowedPrefixes := []string{
+			"data:image/png;base64,",
+			"data:image/jpeg;base64,",
+			"data:image/jpg;base64,",
+			"data:image/webp;base64,",
+			"data:image/gif;base64,",
+			"data:image/x-icon;base64,",
+			"data:image/vnd.microsoft.icon;base64,",
+		}
+		for _, p := range allowedPrefixes {
+			if strings.HasPrefix(lower, p) && len(trimmed) > len(p) {
+				return trimmed, nil
+			}
+		}
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	return SanitizeSubsiteBrandURL(trimmed, true)
+}
+
 func SanitizeSubsitePlainText(raw string, maxRunes int) string {
 	return textsanitize.PlainTextMax(raw, maxRunes)
 }

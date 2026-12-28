@@ -141,6 +141,15 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	var userRates map[int64]float64
 	var agentRates map[int64]float64
 	var deniedModels map[int64][]string
+	var subsiteCatalog map[int64]service.SubsiteGroup
+	if tenant, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		subsiteCatalog, err = h.apiKeyService.GetSubsiteCatalog(c.Request.Context(), tenant.ID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		rt.Description = ""
+	}
 	if authed {
 		allowedGroups, restrictPublicGroups, err = h.apiKeyService.GetUserGroupVisibility(c.Request.Context(), subject.UserID)
 		if err != nil {
@@ -165,9 +174,33 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			slog.Warn("model_plaza_user_denied_models_failed", "error", err, "user_id", subject.UserID)
 			deniedModels = nil
 		}
+	} else if subsiteCatalog != nil {
+		allowedGroups = make(map[int64]struct{}, len(subsiteCatalog))
+		agentRates = make(map[int64]float64, len(subsiteCatalog))
+		userRates = make(map[int64]float64, len(subsiteCatalog))
+		restrictPublicGroups = true
+		for gid, sg := range subsiteCatalog {
+			allowedGroups[gid] = struct{}{}
+			if sg.SellMultiplier > 0 && sg.SellMultiplier != 1 {
+				agentRates[gid] = sg.SellMultiplier
+			}
+		}
+		for i := range groups {
+			if factor, ok := agentRates[groups[i].ID]; ok {
+				userRates[groups[i].ID] = groups[i].RateMultiplier * factor
+			}
+		}
 	}
 
 	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
+	if subsiteCatalog != nil {
+		for i := range visible {
+			if sg, ok := subsiteCatalog[visible[i].ID]; ok && sg.DisplayName != "" {
+				visible[i].Name = sg.DisplayName
+				visible[i].I18n = nil
+			}
+		}
+	}
 
 	// 追加语言缓存维度，保留 CORS 的 Vary: Origin 和用户模型限制。
 	c.Writer.Header().Add("Vary", "Accept-Language")

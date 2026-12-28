@@ -13,6 +13,16 @@ func (s *APIKeyService) subsiteGroupsForUser(ctx context.Context, user *User) (m
 	if err := CheckSubsiteUser(ctx, user); err != nil {
 		return nil, err
 	}
+	return s.GetSubsiteCatalog(ctx, *user.SubsiteID)
+}
+
+// GetSubsiteCatalog returns enabled groups bound to an active subsite.
+// When called inside an HTTP request already resolved by SubsiteTenant middleware,
+// it reuses the tenant in ctx and the service's TTL group cache to avoid DB hits.
+func (s *APIKeyService) GetSubsiteCatalog(ctx context.Context, subsiteID int64) (map[int64]SubsiteGroup, error) {
+	if s == nil || s.subsites == nil {
+		return nil, ErrServiceUnavailable
+	}
 	enabled, err := s.subsites.Enabled(ctx)
 	if err != nil {
 		return nil, err
@@ -20,14 +30,24 @@ func (s *APIKeyService) subsiteGroupsForUser(ctx context.Context, user *User) (m
 	if !enabled {
 		return nil, ErrSubsiteUnavailable
 	}
-	site, err := s.subsites.repo.Get(ctx, *user.SubsiteID)
-	if err != nil {
-		return nil, err
+	var site *Subsite
+	var groups []SubsiteGroup
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant.ID == subsiteID {
+		site = tenant
+		if !site.IsActive() {
+			return nil, ErrSubsiteUnavailable
+		}
+		groups, err = s.subsites.GroupsCached(ctx, site.ID)
+	} else {
+		site, err = s.subsites.repo.Get(ctx, subsiteID)
+		if err != nil {
+			return nil, err
+		}
+		if !site.IsActive() {
+			return nil, ErrSubsiteUnavailable
+		}
+		groups, err = s.subsites.repo.Groups(ctx, site.ID)
 	}
-	if !site.IsActive() {
-		return nil, ErrSubsiteUnavailable
-	}
-	groups, err := s.subsites.repo.Groups(ctx, site.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -38,4 +58,18 @@ func (s *APIKeyService) subsiteGroupsForUser(ctx context.Context, user *User) (m
 		}
 	}
 	return out, nil
+}
+
+// IsSubsiteGroupAllowed verifies that a subsite user is permitted to use groupID
+// under their subsite's active catalog.
+func (s *APIKeyService) IsSubsiteGroupAllowed(ctx context.Context, user *User, groupID int64) bool {
+	if s == nil || user == nil || user.SubsiteID == nil || groupID <= 0 {
+		return false
+	}
+	groups, err := s.subsiteGroupsForUser(ctx, user)
+	if err != nil {
+		return false
+	}
+	_, ok := groups[groupID]
+	return ok
 }

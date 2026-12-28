@@ -24,6 +24,8 @@ func SubsiteTenant(s *service.SubsiteService) gin.HandlerFunc {
 		}
 		if known {
 			c.Request = c.Request.WithContext(service.WithSubsiteTenant(c.Request.Context(), site))
+		} else {
+			c.Request = c.Request.WithContext(service.WithMainSiteTenant(c.Request.Context()))
 		}
 		c.Next()
 	}

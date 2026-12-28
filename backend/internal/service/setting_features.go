@@ -327,6 +327,9 @@ func parseAuditLogRetentionDays(value string) int {
 
 // GetSiteName 获取网站名称
 func (s *SettingService) GetSiteName(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && strings.TrimSpace(tenant.SiteName) != "" {
+		return tenant.SiteName
+	}
 	value, err := s.settingRepo.GetValue(ctx, SettingKeySiteName)
 	if err != nil || value == "" {
 		return "Sub2API"

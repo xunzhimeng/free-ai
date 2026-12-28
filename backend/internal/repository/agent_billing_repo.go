@@ -69,6 +69,9 @@ func insertAgentSettlement(ctx context.Context, tx *sql.Tx, cmd *service.UsageBi
 	if s == nil {
 		return nil
 	}
+	if s.SubsiteID != nil && s.CommissionAmount == 0 && s.PurchaseMultiplier == s.SellMultiplier {
+		return nil
+	}
 	if cmd.BalanceCost != s.CustomerCost || cmd.SubscriptionCost != 0 || s.AgentUserID <= 0 || s.GroupID <= 0 ||
 		!decimal.NewFromFloat(s.PurchaseAmount).Add(decimal.NewFromFloat(s.CommissionAmount)).Equal(decimal.NewFromFloat(s.CustomerCost)) {
 		return service.ErrUsageBillingRequestConflict

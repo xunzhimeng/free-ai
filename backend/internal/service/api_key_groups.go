@@ -217,6 +217,10 @@ func (s *APIKeyService) ModelListingGroups(ctx context.Context, key *APIKey, acc
 			if sub == nil || !sub.IsActive() {
 				continue
 			}
+		} else if key.User.SubsiteID != nil {
+			if !s.IsSubsiteGroupAllowed(ctx, key.User, id) {
+				continue
+			}
 		} else if !key.User.CanBindGroup(id, group.IsExclusive) {
 			continue
 		}
@@ -291,6 +295,10 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 					lastErr = subErr
 					continue
 				}
+			}
+		} else if key.User.SubsiteID != nil {
+			if !s.IsSubsiteGroupAllowed(ctx, key.User, id) {
+				continue
 			}
 		} else {
 			if !key.User.CanBindGroup(id, group.IsExclusive) {

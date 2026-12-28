@@ -20,6 +20,17 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		v.HomeContent = ""
 		v.DocURL = ""
 		v.APIBaseURL = ""
+		v.CustomEndpoints = "[]"
+		v.CustomMenuItems = "[]"
+		v.PurchaseSubscriptionEnabled = false
+		v.PurchaseSubscriptionURL = ""
+		v.SubscriptionEnabled = false
+		v.BalanceLowNotifyRechargeURL = ""
+		v.CatfkEnabled = false
+		v.PelicanShowcaseEnabled = false
+		v.LotteryEnabled = false
+		v.AffiliateEnabled = false
+		v.AgentResellerEnabled = false
 		v.SubsiteID = &tenant.ID
 		// A bound callback broker is required for third-party login on custom domains;
 		// ordinary email/password registration remains tenant-scoped.

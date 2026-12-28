@@ -1064,6 +1064,7 @@ const adminNavItems = computed((): NavItem[] => {
     return filtered
   }
 
+  visible.push({ path: '/admin/subsites', label: t('nav.subsites'), icon: GlobeIcon })
   visible.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
   return visible
 })

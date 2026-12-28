@@ -802,6 +802,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/subsites',
+    name: 'AdminSubsites',
+    component: () => import('@/views/admin/SubsitesView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Multi-Tenant Subsites',
+      titleKey: 'admin.subsites.title',
+      descriptionKey: 'admin.subsites.description'
+    }
+  },
+  {
     path: '/admin/settings',
     name: 'AdminSettings',
     component: () => import('@/views/admin/SettingsView.vue'),

@@ -213,6 +213,7 @@ export default {
     profile: 'Profile',
     users: 'Users',
     groups: 'Groups',
+    subsites: 'Multi-Tenant Sites',
     channels: 'Channels',
     availableChannels: 'Available Channels',
     modelPlaza: 'Model Plaza',

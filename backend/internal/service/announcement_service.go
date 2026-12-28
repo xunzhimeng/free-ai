@@ -229,6 +229,10 @@ func (s *AnnouncementService) ListForUser(ctx context.Context, userID int64, unr
 	if err != nil {
 		return nil, fmt.Errorf("get user: %w", err)
 	}
+	// 主站公告不下发给多域名分站用户，防止跨租户泄露。
+	if user.SubsiteID != nil {
+		return []UserAnnouncement{}, nil
+	}
 
 	activeSubs, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -17,24 +18,38 @@ var ErrSubsiteForbidden = infraerrors.Forbidden("SITE_ACCESS_DENIED", "This acco
 var ErrSubsiteUnavailable = infraerrors.ServiceUnavailable("SITE_UNAVAILABLE", "This site is unavailable")
 
 type Subsite struct {
-	ID           int64     `json:"id"`
-	OwnerUserID  int64     `json:"owner_user_id"`
-	Status       string    `json:"status"`
-	SiteName     string    `json:"site_name"`
-	SiteSubtitle string    `json:"site_subtitle"`
-	LogoURL      string    `json:"logo_url"`
-	ContactURL   string    `json:"contact_url"`
-	FooterText   string    `json:"footer_text"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID            int64           `json:"id"`
+	OwnerUserID   int64           `json:"owner_user_id"`
+	Status        string          `json:"status"`
+	SiteName      string          `json:"site_name"`
+	SiteSubtitle  string          `json:"site_subtitle"`
+	LogoURL       string          `json:"logo_url"`
+	ContactURL    string          `json:"contact_url"`
+	FooterText    string          `json:"footer_text"`
+	CreatedAt     time.Time       `json:"created_at"`
+	Domains       []SubsiteDomain `json:"domains,omitempty"`
+	GroupCount    int             `json:"group_count,omitempty"`
+	CustomerCount int             `json:"customer_count,omitempty"`
 }
 type SubsiteTenant = Subsite
 
 func (s *Subsite) IsActive() bool { return s != nil && s.Status == "active" }
 
 type subsiteContextKey struct{}
+type mainSiteContextKey struct{}
 
 func WithSubsiteTenant(ctx context.Context, site *Subsite) context.Context {
 	return context.WithValue(ctx, subsiteContextKey{}, site)
+}
+func WithMainSiteTenant(ctx context.Context) context.Context {
+	return context.WithValue(ctx, mainSiteContextKey{}, true)
+}
+func IsMainSiteRequest(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, _ := ctx.Value(mainSiteContextKey{}).(bool)
+	return v
 }
 func SubsiteTenantFromContext(ctx context.Context) (*Subsite, bool) {
 	if ctx == nil {
@@ -56,8 +71,11 @@ func CheckSubsiteUser(ctx context.Context, u *User) error {
 	}
 	s, ok := SubsiteTenantFromContext(ctx)
 	if !ok {
+		if IsMainSiteRequest(ctx) && u.SubsiteID != nil {
+			return ErrSubsiteForbidden
+		}
 		return nil
-	} // Main API endpoint remains usable, with the user's immutable site pricing.
+	}
 	if !s.IsActive() || u.SubsiteID == nil || *u.SubsiteID != s.ID {
 		return ErrSubsiteForbidden
 	}
@@ -103,16 +121,69 @@ type SubsiteRepository interface {
 	Customers(context.Context, int64, int, int) ([]SubsiteCustomer, error)
 	SetCustomerStatus(context.Context, int64, int64, int64, string) error
 }
+type SubsiteAdminRepository interface {
+	AdminCreate(context.Context, int64, Subsite) (*Subsite, error)
+	AdminUpdateBrand(context.Context, int64, Subsite) error
+	AdminAddDomain(context.Context, int64, string, string) (*SubsiteDomain, error)
+	AdminDeleteDomain(context.Context, int64, int64) error
+	AdminDeleteGroup(context.Context, int64, int64) error
+	AdminSummary(context.Context, []int64) (map[int64][]SubsiteDomain, map[int64]int, map[int64]int, error)
+}
+
+const (
+	subsiteCacheTTL          = 15 * time.Second
+	subsiteHostCacheMaxItems = 1024
+)
+
+type cachedSubsiteResolve struct {
+	site      *Subsite
+	known     bool
+	err       error
+	expiresAt time.Time
+}
+
+type cachedSubsiteItem struct {
+	site      *Subsite
+	expiresAt time.Time
+}
+
+type cachedSubsiteGroups struct {
+	groups    []SubsiteGroup
+	expiresAt time.Time
+}
+
 type SubsiteService struct {
 	repo        SubsiteRepository
 	settings    *SettingService
 	dnsResolver SubsiteDNSResolver
+
+	cacheMu     sync.RWMutex
+	hostCache   map[string]cachedSubsiteResolve
+	siteCache   map[int64]cachedSubsiteItem
+	groupsCache map[int64]cachedSubsiteGroups
 }
 
 func NewSubsiteService(repo SubsiteRepository, settings *SettingService) *SubsiteService {
-	return &SubsiteService{repo: repo, settings: settings, dnsResolver: NewDefaultSubsiteDNSResolver()}
+	return &SubsiteService{
+		repo:        repo,
+		settings:    settings,
+		dnsResolver: NewDefaultSubsiteDNSResolver(),
+		hostCache:   make(map[string]cachedSubsiteResolve),
+		siteCache:   make(map[int64]cachedSubsiteItem),
+		groupsCache: make(map[int64]cachedSubsiteGroups),
+	}
 }
 func (s *SubsiteService) Repository() SubsiteRepository { return s.repo }
+func (s *SubsiteService) InvalidateCache() {
+	if s == nil {
+		return
+	}
+	s.cacheMu.Lock()
+	s.hostCache = make(map[string]cachedSubsiteResolve)
+	s.siteCache = make(map[int64]cachedSubsiteItem)
+	s.groupsCache = make(map[int64]cachedSubsiteGroups)
+	s.cacheMu.Unlock()
+}
 func (s *SubsiteService) Enabled(ctx context.Context) (bool, error) {
 	return s.settings.IsSubsitesEnabled(ctx)
 }
@@ -121,7 +192,40 @@ func (s *SubsiteService) Resolve(ctx context.Context, host string) (*Subsite, bo
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	site, known, err := s.repo.Resolve(ctx, host)
+	if host == "" {
+		return nil, false, nil
+	}
+	now := time.Now()
+	s.cacheMu.RLock()
+	entry, ok := s.hostCache[host]
+	s.cacheMu.RUnlock()
+
+	var site *Subsite
+	var known bool
+	var err error
+	if ok && now.Before(entry.expiresAt) {
+		site, known, err = entry.site, entry.known, entry.err
+	} else {
+		site, known, err = s.repo.Resolve(ctx, host)
+		if err == nil || err == ErrSubsiteUnavailable {
+			s.cacheMu.Lock()
+			if len(s.hostCache) >= subsiteHostCacheMaxItems {
+				s.hostCache = make(map[string]cachedSubsiteResolve)
+			}
+			var copied *Subsite
+			if site != nil {
+				cp := *site
+				copied = &cp
+			}
+			s.hostCache[host] = cachedSubsiteResolve{
+				site:      copied,
+				known:     known,
+				err:       err,
+				expiresAt: now.Add(subsiteCacheTTL),
+			}
+			s.cacheMu.Unlock()
+		}
+	}
 	if err != nil || !known {
 		return site, known, err
 	}
@@ -132,7 +236,169 @@ func (s *SubsiteService) Resolve(ctx context.Context, host string) (*Subsite, bo
 	if !enabled || !site.IsActive() {
 		return nil, true, ErrSubsiteUnavailable
 	}
-	return site, true, nil
+	cp := *site
+	return &cp, true, nil
+}
+func (s *SubsiteService) GetCached(ctx context.Context, id int64) (*Subsite, error) {
+	now := time.Now()
+	s.cacheMu.RLock()
+	entry, ok := s.siteCache[id]
+	s.cacheMu.RUnlock()
+	if ok && now.Before(entry.expiresAt) && entry.site != nil {
+		cp := *entry.site
+		return &cp, nil
+	}
+	site, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if site != nil {
+		cp := *site
+		s.cacheMu.Lock()
+		s.siteCache[id] = cachedSubsiteItem{site: &cp, expiresAt: now.Add(subsiteCacheTTL)}
+		s.cacheMu.Unlock()
+	}
+	return site, nil
+}
+func (s *SubsiteService) GroupsCached(ctx context.Context, id int64) ([]SubsiteGroup, error) {
+	now := time.Now()
+	s.cacheMu.RLock()
+	entry, ok := s.groupsCache[id]
+	s.cacheMu.RUnlock()
+	if ok && now.Before(entry.expiresAt) {
+		out := make([]SubsiteGroup, len(entry.groups))
+		copy(out, entry.groups)
+		return out, nil
+	}
+	groups, err := s.repo.Groups(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	cp := make([]SubsiteGroup, len(groups))
+	copy(cp, groups)
+	s.cacheMu.Lock()
+	s.groupsCache[id] = cachedSubsiteGroups{groups: cp, expiresAt: now.Add(subsiteCacheTTL)}
+	s.cacheMu.Unlock()
+	return groups, nil
+}
+func (s *SubsiteService) AdminList(ctx context.Context) ([]Subsite, error) {
+	sites, err := s.repo.List(ctx, 0, true)
+	if err != nil || len(sites) == 0 {
+		return sites, err
+	}
+	adminRepo, ok := s.repo.(SubsiteAdminRepository)
+	if !ok {
+		return sites, nil
+	}
+	ids := make([]int64, len(sites))
+	for i := range sites {
+		ids[i] = sites[i].ID
+	}
+	domains, groupCounts, customerCounts, err := adminRepo.AdminSummary(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sites {
+		sites[i].Domains = domains[sites[i].ID]
+		sites[i].GroupCount = groupCounts[sites[i].ID]
+		sites[i].CustomerCount = customerCounts[sites[i].ID]
+	}
+	return sites, nil
+}
+func (s *SubsiteService) AdminCreate(ctx context.Context, ownerUserID int64, brand Subsite) (*Subsite, error) {
+	if err := ValidateAdminSubsiteBrand(brand); err != nil {
+		return nil, err
+	}
+	adminRepo, ok := s.repo.(SubsiteAdminRepository)
+	if !ok {
+		return nil, ErrServiceUnavailable
+	}
+	created, err := adminRepo.AdminCreate(ctx, ownerUserID, brand)
+	if err != nil {
+		return nil, err
+	}
+	s.InvalidateCache()
+	return created, nil
+}
+func (s *SubsiteService) AdminUpdateBrand(ctx context.Context, id int64, brand Subsite) error {
+	if err := ValidateAdminSubsiteBrand(brand); err != nil {
+		return err
+	}
+	adminRepo, ok := s.repo.(SubsiteAdminRepository)
+	if !ok {
+		return ErrServiceUnavailable
+	}
+	if err := adminRepo.AdminUpdateBrand(ctx, id, brand); err != nil {
+		return err
+	}
+	s.InvalidateCache()
+	return nil
+}
+func (s *SubsiteService) AdminSetStatus(ctx context.Context, id int64, status string) error {
+	if err := s.repo.SetStatus(ctx, id, status); err != nil {
+		return err
+	}
+	s.InvalidateCache()
+	return nil
+}
+func (s *SubsiteService) AdminAddDomain(ctx context.Context, id int64, raw string) (*SubsiteDomain, error) {
+	d, err := NormalizeSubsiteDomain(raw)
+	if err != nil {
+		return nil, err
+	}
+	settings, err := s.settings.GetPublicSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if u, e := url.Parse(settings.APIBaseURL); e == nil && strings.EqualFold(u.Hostname(), d) {
+		return nil, teamInvalidInput("main site domain is reserved")
+	}
+	adminRepo, ok := s.repo.(SubsiteAdminRepository)
+	if !ok {
+		return nil, ErrServiceUnavailable
+	}
+	b := make([]byte, 24)
+	if _, err = rand.Read(b); err != nil {
+		return nil, err
+	}
+	dom, err := adminRepo.AdminAddDomain(ctx, id, d, hex.EncodeToString(b))
+	if err != nil {
+		return nil, err
+	}
+	s.InvalidateCache()
+	return dom, nil
+}
+func (s *SubsiteService) AdminDeleteDomain(ctx context.Context, id, domainID int64) error {
+	adminRepo, ok := s.repo.(SubsiteAdminRepository)
+	if !ok {
+		return ErrServiceUnavailable
+	}
+	if err := adminRepo.AdminDeleteDomain(ctx, id, domainID); err != nil {
+		return err
+	}
+	s.InvalidateCache()
+	return nil
+}
+func (s *SubsiteService) AdminSetGroup(ctx context.Context, id int64, g SubsiteGroup) error {
+	if g.PurchaseMultiplier <= 0 || g.PurchaseMultiplier > g.SellMultiplier {
+		g.PurchaseMultiplier = g.SellMultiplier
+	}
+	if err := s.repo.SetGroup(ctx, id, 0, true, g); err != nil {
+		return err
+	}
+	s.InvalidateCache()
+	return nil
+}
+func (s *SubsiteService) AdminDeleteGroup(ctx context.Context, id, groupID int64) error {
+	adminRepo, ok := s.repo.(SubsiteAdminRepository)
+	if !ok {
+		return ErrServiceUnavailable
+	}
+	if err := adminRepo.AdminDeleteGroup(ctx, id, groupID); err != nil {
+		return err
+	}
+	s.InvalidateCache()
+	return nil
 }
 func (s *SubsiteService) Authorize(ctx context.Context, id, user int64, admin bool) (*Subsite, error) {
 	enabled, err := s.Enabled(ctx)
@@ -211,6 +477,21 @@ func ValidateSubsiteBrand(s Subsite) error {
 	return nil
 }
 
+func ValidateAdminSubsiteBrand(s Subsite) error {
+	if strings.TrimSpace(s.SiteName) == "" || len([]rune(s.SiteName)) > 100 || len([]rune(s.SiteSubtitle)) > 200 || len([]rune(s.FooterText)) > 500 || len([]rune(s.ContactURL)) > 200 {
+		return teamInvalidInput("invalid branding text length")
+	}
+	if strings.TrimSpace(s.LogoURL) != "" {
+		if _, err := SanitizeAdminSubsiteLogo(s.LogoURL); err != nil {
+			return teamInvalidInput("logo must be an HTTPS image URL or uploaded PNG/JPEG/WebP/GIF/ICO image")
+		}
+	}
+	if hasUnsafeSubsiteChars(s.ContactURL) {
+		return teamInvalidInput("invalid contact info")
+	}
+	return nil
+}
+
 type CollaborationSettings struct {
 	TeamsEnabled    bool `json:"teams_enabled"`
 	SubsitesEnabled bool `json:"subsites_enabled"`
@@ -227,7 +508,11 @@ func (s *SubsiteService) CollaborationSettings(ctx context.Context) (Collaborati
 	return v, err
 }
 func (s *SubsiteService) SaveCollaborationSettings(ctx context.Context, v CollaborationSettings) error {
-	return s.settings.settingRepo.SetMultiple(ctx, map[string]string{"teams_enabled": fmt.Sprint(v.TeamsEnabled), "subsites_enabled": fmt.Sprint(v.SubsitesEnabled)})
+	if err := s.settings.settingRepo.SetMultiple(ctx, map[string]string{"teams_enabled": fmt.Sprint(v.TeamsEnabled), "subsites_enabled": fmt.Sprint(v.SubsitesEnabled)}); err != nil {
+		return err
+	}
+	s.InvalidateCache()
+	return nil
 }
 
 type SubsiteLedger struct {

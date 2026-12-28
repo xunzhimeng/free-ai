@@ -41,6 +41,22 @@ func RegisterAdminRoutes(
 	admin.Use(h.Admin.Account.ScopedAdminKeyAccounts)
 	admin.Use(h.Admin.Account.InitialOAuthProxyGuard)
 	registerQQBotAdminRoutes(admin, h)
+	if h.Subsite != nil {
+		subsites := admin.Group("/subsites")
+		subsites.GET("/settings", h.Subsite.Settings)
+		subsites.PUT("/settings", h.Subsite.SaveSettings)
+		subsites.GET("", h.Subsite.AdminList)
+		subsites.POST("", h.Subsite.AdminCreate)
+		subsites.PUT("/:id", h.Subsite.AdminUpdateBrand)
+		subsites.PUT("/:id/status", h.Subsite.AdminStatus)
+		subsites.GET("/:id/domains", h.Subsite.AdminDomains)
+		subsites.POST("/:id/domains", h.Subsite.AdminAddDomain)
+		subsites.DELETE("/:id/domains/:domain_id", h.Subsite.AdminDeleteDomain)
+		subsites.GET("/:id/groups", h.Subsite.AdminGroups)
+		subsites.PUT("/:id/groups", h.Subsite.AdminGroups)
+		subsites.DELETE("/:id/groups/:group_id", h.Subsite.AdminDeleteGroup)
+		subsites.GET("/:id/customers", h.Subsite.AdminCustomers)
+	}
 	if h.Lottery != nil {
 		lottery := admin.Group("/lottery")
 		lottery.GET("/settings", h.Lottery.Settings)

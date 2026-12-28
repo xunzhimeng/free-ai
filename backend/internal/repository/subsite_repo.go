@@ -83,6 +83,156 @@ func (r *subsiteRepository) UpdateBrand(ctx context.Context, id, user int64, s s
 	res, err := r.db.ExecContext(ctx, `UPDATE subsites SET site_name=$3,site_subtitle=$4,logo_url=$5,contact_url=$6,footer_text=$7,updated_at=now() WHERE id=$1 AND owner_user_id=$2 AND status<>'closed'`, id, user, s.SiteName, s.SiteSubtitle, s.LogoURL, s.ContactURL, s.FooterText)
 	return subsiteAffected(res, err)
 }
+func (r *subsiteRepository) AdminCreate(ctx context.Context, ownerUserID int64, s service.Subsite) (*service.Subsite, error) {
+	if err := service.ValidateAdminSubsiteBrand(s); err != nil {
+		return nil, err
+	}
+	status := strings.TrimSpace(s.Status)
+	if status == "" {
+		status = "active"
+	}
+	switch status {
+	case "active", "pending", "suspended":
+	default:
+		return nil, service.ErrTeamInvalidInput
+	}
+	var id int64
+	err := r.db.QueryRowContext(ctx, `INSERT INTO subsites(owner_user_id,status,site_name,site_subtitle,logo_url,contact_url,footer_text)
+		SELECT id,$2,$3,$4,$5,$6,$7 FROM users WHERE id=$1 AND deleted_at IS NULL AND subsite_id IS NULL RETURNING id`,
+		ownerUserID, status, strings.TrimSpace(s.SiteName), strings.TrimSpace(s.SiteSubtitle), strings.TrimSpace(s.LogoURL), strings.TrimSpace(s.ContactURL), strings.TrimSpace(s.FooterText)).Scan(&id)
+	if teamUniqueViolation(err) {
+		return nil, service.ErrTeamInvalidInput
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.Get(ctx, id)
+}
+func (r *subsiteRepository) AdminUpdateBrand(ctx context.Context, id int64, s service.Subsite) error {
+	if err := service.ValidateAdminSubsiteBrand(s); err != nil {
+		return err
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE subsites SET site_name=$2,site_subtitle=$3,logo_url=$4,contact_url=$5,footer_text=$6,updated_at=now() WHERE id=$1 AND status<>'closed'`,
+		id, strings.TrimSpace(s.SiteName), strings.TrimSpace(s.SiteSubtitle), strings.TrimSpace(s.LogoURL), strings.TrimSpace(s.ContactURL), strings.TrimSpace(s.FooterText))
+	return subsiteAffected(res, err)
+}
+func (r *subsiteRepository) AdminAddDomain(ctx context.Context, id int64, domain, token string) (*service.SubsiteDomain, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var siteStatus string
+	if err = tx.QueryRowContext(ctx, "SELECT status FROM subsites WHERE id=$1 AND status<>'closed' FOR UPDATE", id).Scan(&siteStatus); err != nil {
+		return nil, service.ErrSubsiteForbidden
+	}
+	var count int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM subsite_domains WHERE subsite_id=$1", id).Scan(&count); err != nil {
+		return nil, err
+	}
+	if count >= 20 {
+		return nil, service.ErrTeamInvalidInput
+	}
+	domStatus := "verified"
+	if siteStatus == "active" {
+		domStatus = "active"
+	}
+	d := &service.SubsiteDomain{SubsiteID: id, Domain: domain, Status: domStatus}
+	err = tx.QueryRowContext(ctx, "INSERT INTO subsite_domains(subsite_id,domain,verification_token,status,verified_at) VALUES($1,$2,$3,$4,now()) RETURNING id",
+		id, domain, token, domStatus).Scan(&d.ID)
+	if teamUniqueViolation(err) {
+		return nil, service.ErrTeamInvalidInput
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+func (r *subsiteRepository) AdminDeleteDomain(ctx context.Context, id, domainID int64) error {
+	res, err := r.db.ExecContext(ctx, "DELETE FROM subsite_domains WHERE subsite_id=$1 AND id=$2", id, domainID)
+	return subsiteAffected(res, err)
+}
+func (r *subsiteRepository) AdminDeleteGroup(ctx context.Context, id, groupID int64) error {
+	res, err := r.db.ExecContext(ctx, "DELETE FROM subsite_groups WHERE subsite_id=$1 AND group_id=$2", id, groupID)
+	return subsiteAffected(res, err)
+}
+func (r *subsiteRepository) AdminSummary(ctx context.Context, ids []int64) (map[int64][]service.SubsiteDomain, map[int64]int, map[int64]int, error) {
+	domains := make(map[int64][]service.SubsiteDomain, len(ids))
+	groupCounts := make(map[int64]int, len(ids))
+	customerCounts := make(map[int64]int, len(ids))
+	if len(ids) == 0 {
+		return domains, groupCounts, customerCounts, nil
+	}
+	inClause, args := int64InClause(ids)
+	rows, err := r.db.QueryContext(ctx, "SELECT id,subsite_id,domain,status FROM subsite_domains WHERE subsite_id IN ("+inClause+") ORDER BY id", args...)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for rows.Next() {
+		var d service.SubsiteDomain
+		if err = rows.Scan(&d.ID, &d.SubsiteID, &d.Domain, &d.Status); err != nil {
+			_ = rows.Close()
+			return nil, nil, nil, err
+		}
+		domains[d.SubsiteID] = append(domains[d.SubsiteID], d)
+	}
+	if err = rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, nil, nil, err
+	}
+	_ = rows.Close()
+
+	gRows, err := r.db.QueryContext(ctx, "SELECT sg.subsite_id,count(*) FROM subsite_groups sg JOIN groups g ON g.id=sg.group_id AND g.deleted_at IS NULL WHERE sg.enabled AND sg.subsite_id IN ("+inClause+") GROUP BY sg.subsite_id", args...)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for gRows.Next() {
+		var sid int64
+		var cnt int
+		if err = gRows.Scan(&sid, &cnt); err != nil {
+			_ = gRows.Close()
+			return nil, nil, nil, err
+		}
+		groupCounts[sid] = cnt
+	}
+	if err = gRows.Err(); err != nil {
+		_ = gRows.Close()
+		return nil, nil, nil, err
+	}
+	_ = gRows.Close()
+
+	cRows, err := r.db.QueryContext(ctx, "SELECT subsite_id,count(*) FROM users WHERE deleted_at IS NULL AND subsite_id IN ("+inClause+") GROUP BY subsite_id", args...)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for cRows.Next() {
+		var sid int64
+		var cnt int
+		if err = cRows.Scan(&sid, &cnt); err != nil {
+			_ = cRows.Close()
+			return nil, nil, nil, err
+		}
+		customerCounts[sid] = cnt
+	}
+	if err = cRows.Err(); err != nil {
+		_ = cRows.Close()
+		return nil, nil, nil, err
+	}
+	_ = cRows.Close()
+	return domains, groupCounts, customerCounts, nil
+}
+func int64InClause(ids []int64) (string, []any) {
+	placeholders := make([]string, len(ids))
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = id
+	}
+	return strings.Join(placeholders, ","), args
+}
 func subsiteAffected(res sql.Result, err error) error {
 	if err != nil {
 		return err
@@ -246,6 +396,12 @@ func (r *userGroupRateRepository) getSubsiteBillingTerms(ctx context.Context, us
 	}
 	if err != nil {
 		return nil, true, fmt.Errorf("subsite pricing: %w", err)
+	}
+	// When no extra multiplier override or reseller spread is configured (1.0 / 1.0),
+	// charge directly from the group's own rate_multiplier and per-model model_pricing
+	// without writing reseller settlement rows.
+	if s.PurchaseMultiplier == 1 && s.SellMultiplier == 1 {
+		return nil, true, nil
 	}
 	return &s, true, nil
 }

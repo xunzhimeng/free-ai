@@ -280,7 +280,9 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 		}
 	}
 	s.postAuthUserBootstrap(ctx, user, "email", true)
-	s.assignSubscriptions(ctx, user.ID, grantPlan.Subscriptions, "auto assigned by signup defaults")
+	if SubsiteIDFromContext(ctx) == nil {
+		s.assignSubscriptions(ctx, user.ID, grantPlan.Subscriptions, "auto assigned by signup defaults")
+	}
 	// snapshot user × platform quota（fail-open）
 	_ = s.snapshotPlatformQuotaDefaults(ctx, user.ID, &grantPlan)
 	if s.affiliateService != nil {
@@ -578,6 +580,11 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 	// 检查用户状态
 	if !user.IsActive() {
 		return "", nil, ErrUserNotActive
+	}
+
+	// 多域名分站双向归属校验（避免返回包装后的 500，直接返回 403 SITE_ACCESS_DENIED）
+	if err := CheckSubsiteUser(ctx, user); err != nil {
+		return "", nil, err
 	}
 
 	// 生成JWT token
@@ -1605,6 +1612,12 @@ func (s *AuthService) preparePasswordReset(ctx context.Context, email, frontendB
 	// Check if user is active
 	if !user.IsActive() {
 		logger.LegacyPrintf("service.auth", "[Auth] Password reset requested for inactive user: %s", email)
+		return "", "", false
+	}
+
+	// Enforce tenant isolation so cross-site password reset emails are never sent
+	if err := CheckSubsiteUser(ctx, user); err != nil {
+		logger.LegacyPrintf("service.auth", "[Auth] Password reset rejected across sites for email: %s", email)
 		return "", "", false
 	}
 

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -554,6 +555,30 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
+	// Cache per-(groupID, platform) gateway model catalogs within this loadGroups
+	// pass so channel validation and account catalog discovery share one snapshot.
+	type gatewayCatalogKey struct {
+		groupID  int64
+		platform string
+	}
+	gatewayCatalogs := make(map[gatewayCatalogKey]gatewayModelCatalog)
+	getGatewayCatalog := func(groupID int64, target string) (gatewayModelCatalog, error) {
+		if s.gatewayService == nil {
+			return gatewayModelCatalog{}, nil
+		}
+		key := gatewayCatalogKey{groupID: groupID, platform: target}
+		if cached, ok := gatewayCatalogs[key]; ok {
+			return cached, nil
+		}
+		gid := groupID
+		catalog, err := s.gatewayService.readGatewayModelCatalog(ctx, &gid, target)
+		if err != nil {
+			return gatewayModelCatalog{}, err
+		}
+		gatewayCatalogs[key] = catalog
+		return catalog, nil
+	}
+
 	for i := range channels {
 		ch := &channels[i]
 		if ch.Status != StatusActive {
@@ -583,7 +608,14 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 					continue
 				}
 				if accounts, checked := accountPolicies[gid]; checked && !plazaChannelModelAllowed(accounts, groupEnt[gid], ch, m) {
-					continue
+					target := channelMappedTargetForPlaza(ch, m.Platform, m.Name)
+					if target == "" {
+						target = m.Name
+					}
+					catalog, catErr := getGatewayCatalog(gid, m.Platform)
+					if catErr != nil || !catalog.allows(m.Name, target) {
+						continue
+					}
 				}
 				key := modelKey{platform: m.Platform, name: m.Name}
 				if at, seen := idx[key]; seen {
@@ -621,6 +653,26 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			idx[key] = len(pg.Models)
 			pg.Models = append(pg.Models, PlazaModel{Name: m.Name, Platform: m.Platform})
+		}
+		// 跨平台 gateway 账号通过独立准入目录发现（与 /v1/models 保持同源），
+		// 不经过常规账号 IsSchedulable() 门禁。
+		gatewayTargets := []string{g.Platform}
+		if g.Platform == PlatformComposite {
+			gatewayTargets = domain.CompositePrecedencePlatformIDs()
+		}
+		for _, target := range gatewayTargets {
+			catalog, catErr := getGatewayCatalog(gid, target)
+			if catErr != nil {
+				continue
+			}
+			for _, id := range catalog.directModels(target) {
+				key := modelKey{platform: target, name: id}
+				if _, seen := idx[key]; seen {
+					continue
+				}
+				idx[key] = len(pg.Models)
+				pg.Models = append(pg.Models, PlazaModel{Name: id, Platform: target})
+			}
 		}
 		// 渠道模型同样遵守分组准入限制；通配模式不能作为可调用模型卡片展示。
 		models := make([]PlazaModel, 0, len(pg.Models))
@@ -660,6 +712,9 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 func plazaAccountModels(g *Group, accounts []Account) []SupportedModel {
 	platforms := make(map[string]struct{})
 	for i := range accounts {
+		if accounts[i].IsGateway() || accounts[i].Platform == PlatformGateway {
+			continue
+		}
 		platform := accounts[i].Platform
 		if g.Platform != PlatformComposite {
 			if platform != g.Platform && !mixedListingAccountAllowed(g.Platform, &accounts[i]) {

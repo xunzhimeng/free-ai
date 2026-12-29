@@ -887,3 +887,66 @@ func TestPlazaCostGuardHoldAndManualPause(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, out, "clearing a policy hold must not override a manual pause")
 }
+
+type plazaGatewayRepoStub struct {
+	modelsListAccountRepoStub
+	gatewayCandidates map[int64][]Account
+	groups            map[int64]*Group
+}
+
+func (s *plazaGatewayRepoStub) ListGatewayRequestCandidates(_ context.Context, groupID int64, _ string) ([]Account, *Group, error) {
+	return s.gatewayCandidates[groupID], s.groups[groupID], nil
+}
+
+func TestPlazaIncludesGatewayAccountModels(t *testing.T) {
+	group := Group{
+		ID:             55,
+		Name:           "Nova-Claude-0.9x",
+		Platform:       PlatformAnthropic,
+		Status:         StatusActive,
+		RateMultiplier: 0.9,
+	}
+	gw := Account{
+		ID:          28,
+		Name:        "claude-gateway",
+		Platform:    PlatformGateway,
+		Type:        AccountTypeGateway,
+		Status:      StatusActive,
+		Schedulable: true,
+		GroupIDs:    []int64{55},
+		Credentials: map[string]any{
+			GatewayUpstreamKindCredentialKey: "sub2api",
+			"base_url":                       "https://upstream.example.com",
+			"api_key":                        "sk-test-gateway",
+			"model_mapping": map[string]any{
+				"claude-opus-4-6":   "claude-opus-4-6",
+				"claude-sonnet-4-6": "claude-sonnet-4-6",
+			},
+		},
+	}
+	repo := &plazaGatewayRepoStub{
+		modelsListAccountRepoStub: modelsListAccountRepoStub{byGroup: map[int64][]Account{55: {gw}}},
+		gatewayCandidates:         map[int64][]Account{55: {gw}},
+		groups:                    map[int64]*Group{55: &group},
+	}
+	svc := newPlazaService(nil, []Group{group}, nil)
+	svc.gatewayService = &GatewayService{accountRepo: repo}
+
+	out, err := svc.ListGroups(t.Context())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, int64(55), out[0].ID)
+	require.Equal(t, 0.9, out[0].RateMultiplier)
+	models := plazaModelsByName(out[0].Models)
+	require.Len(t, models, 2)
+	require.Contains(t, models, "claude-opus-4-6")
+	require.Contains(t, models, "claude-sonnet-4-6")
+
+	// Unschedulable gateway account must be excluded.
+	gwPaused := gw
+	gwPaused.Schedulable = false
+	repo.gatewayCandidates[55] = []Account{gwPaused}
+	out, err = svc.ListGroups(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, out)
+}

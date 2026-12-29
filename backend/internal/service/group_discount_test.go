@@ -123,6 +123,11 @@ func TestValidateGroupDiscountConfig(t *testing.T) {
 	// Valid timed discount accepted (including free 0.0 promo rate)
 	zeroRate := 0.0
 	require.NoError(t, ValidateGroupDiscountConfig(1.0, true, &zeroRate, nil, &future, now, true))
+
+	// Disabled discount does not block unrelated updates on fixtures/groups without baseRate > 0,
+	// while enabling discount on baseRate <= 0 is still rejected.
+	require.NoError(t, ValidateGroupDiscountConfig(0, false, nil, nil, nil, now, false))
+	require.Error(t, ValidateGroupDiscountConfig(0, true, &zeroRate, nil, &future, now, true))
 }
 
 type groupDiscountExpiryRepoStub struct {

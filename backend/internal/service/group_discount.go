@@ -106,9 +106,6 @@ func ValidateGroupDiscountConfig(
 	now time.Time,
 	requireFutureExpiry bool,
 ) error {
-	if math.IsNaN(baseRate) || math.IsInf(baseRate, 0) || baseRate <= 0 {
-		return errors.New("rate_multiplier must be > 0")
-	}
 	if discountRate != nil {
 		v := *discountRate
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
@@ -117,6 +114,9 @@ func ValidateGroupDiscountConfig(
 	}
 	if !enabled {
 		return nil
+	}
+	if math.IsNaN(baseRate) || math.IsInf(baseRate, 0) || baseRate <= 0 {
+		return errors.New("rate_multiplier must be > 0")
 	}
 	if startsAt != nil && expiresAt != nil && !startsAt.Before(*expiresAt) {
 		return errors.New("discount_expires_at must be after discount_starts_at")

@@ -79,7 +79,7 @@
 
         <!-- Refund clawback offset warning if any -->
         <div
-          v-if="showRechargeRebate && rebateDebtAmount > 0"
+          v-if="showRebateWallet && rebateDebtAmount > 0"
           role="status"
           class="rounded-xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/25 dark:text-amber-200"
           data-testid="affiliate-debt-banner"
@@ -271,13 +271,14 @@ const rebateBreakdown = computed(() => ({
   first_recharge: Number(detail.value?.rebate_balance_breakdown?.first_recharge ?? authStore.user?.rebate_balance_breakdown?.first_recharge ?? 0),
 }))
 const showRebateBreakdown = computed(() => rebateBreakdown.value.first_recharge > 0)
+const rebateDebtAmount = computed(() => Number(detail.value?.rebate_debt_amount ?? 0))
 const showRebateWallet = computed(() =>
   showRechargeRebate.value ||
   rebateBalance.value > 0 ||
   rebateFrozenBalance.value > 0 ||
+  rebateDebtAmount.value > 0 ||
   (detail.value?.batches?.length ?? 0) > 0
 )
-const rebateDebtAmount = computed(() => Number(detail.value?.rebate_debt_amount ?? 0))
 const rebateHistoryTotal = computed(() => Number(detail.value?.rebate_history_total ?? detail.value?.aff_history_quota ?? 0))
 const rebateUsedTotal = computed(() => Number(detail.value?.rebate_used_total ?? 0))
 const rebateExpiredTotal = computed(() => Number(detail.value?.rebate_expired_total ?? 0))

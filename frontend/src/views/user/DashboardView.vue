@@ -12,7 +12,7 @@
         <button class="btn btn-secondary" :disabled="loading" @click="refresh(true)">{{ t('dashboard.retryLoad') }}</button>
       </div>
       <FirstRechargePromoBanner
-        v-if="!authStore.isSimpleMode && user?.first_recharge_promo?.eligible"
+        v-if="showFirstRechargeBanner && user?.first_recharge_promo"
         compact
         :eligible="user.first_recharge_promo.eligible"
         :expires-at="user.first_recharge_promo.expires_at"
@@ -67,6 +67,8 @@
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { usageAPI } from '@/api/usage'
 import { getMyPlatformQuotas } from '@/api/user'
 import { useCustomerSummary } from '@/composables/useCustomerSummary'
@@ -82,7 +84,16 @@ import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboard
 
 const { t } = useI18n()
 const authStore = useAuthStore()
+const appStore = useAppStore()
 const user = computed(() => authStore.user)
+const showFirstRechargeBanner = computed(() =>
+  !authStore.isSimpleMode &&
+  isFeatureFlagEnabled(FeatureFlags.payment) &&
+  !appStore.cachedPublicSettings?.payment_balance_disabled &&
+  !appStore.cachedPublicSettings?.subsite_id &&
+  !user.value?.subsite_id &&
+  Boolean(user.value?.first_recharge_promo?.eligible)
+)
 const { stats, loading, error, refresh } = useCustomerSummary()
 const rankExpanded = ref(false)
 const yesterdayRanks = computed(() => (stats.value?.usage_discount_ranks ?? []).filter(rank => Number.isSafeInteger(rank.rank) && rank.rank > 0))

@@ -1164,6 +1164,101 @@ describe('PaymentView first-recharge bonus with coupons', () => {
 
     expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').text()).toContain('payment.firstRecharge.hintCouponReplaced')
+
+    // Stackable coupon where backend computes first-recharge bonus on post-discount pay_base (80 -> 8% = $6.40)
+    picker.vm.$emit('change', 11, {
+      coupon_id: 11,
+      name: 'Stackable20Off',
+      currency: 'CNY',
+      original_amount: 100,
+      pay_base: 80,
+      pay_amount: 80,
+      credited: 100,
+      bonus_amount: 0,
+      discount_amount: 20,
+      coupon_bonus: 0,
+      fee_rate: 0,
+      first_recharge_bonus_amount: 6.4,
+      first_recharge_bonus_validity_days: 30,
+      applied_promo_source: 'first_recharge',
+    }, false, true)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').text()).toContain('+$6.40')
+    expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').text()).toContain('payment.firstRecharge.hintCouponStacked')
+
+    // Stackable coupon where regular tier bonus wins over first-recharge: must NOT falsely show hintCouponReplaced
+    picker.vm.$emit('change', 12, {
+      coupon_id: 12,
+      name: 'StackableWithRegular',
+      currency: 'CNY',
+      original_amount: 100,
+      pay_base: 95,
+      pay_amount: 95,
+      credited: 115,
+      bonus_amount: 15,
+      discount_amount: 5,
+      coupon_bonus: 0,
+      fee_rate: 0,
+      first_recharge_bonus_amount: 0,
+      first_recharge_bonus_validity_days: 0,
+      applied_promo_source: 'regular_bonus',
+    }, false, true)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').text()).toContain('payment.firstRecharge.hintRegularBest')
+    expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').text()).not.toContain('hintCouponReplaced')
     wrapper.unmount()
+  })
+
+  it('flips firstRechargeEligible to false reactively when expires_at elapses', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-29T10:00:00.000Z'))
+    routeState.path = '/purchase'
+    routeState.query = {}
+    appStoreState.setPublicSettings(undefined)
+    window.localStorage.clear()
+    getCheckoutInfo.mockResolvedValue(
+      checkoutInfoFixture({
+        first_recharge_bonus: {
+          enabled: true,
+          eligible: true,
+          expires_at: '2026-12-29T10:00:03.000Z',
+          server_time: '2026-12-29T10:00:00.000Z',
+          window_hours: 72,
+          validity_days: 30,
+          stack_mode: 'best_of',
+          tiers: [
+            { min_amount: 10, bonus_percent: 5 },
+            { min_amount: 100, bonus_percent: 10 },
+          ],
+        },
+      })
+    )
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          Teleport: true,
+          Transition: false,
+        },
+      },
+    })
+    await flushPromises()
+    wrapper.findComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+
+    expect(wrapper.findComponent(AmountInput).props('firstRechargeEligible')).toBe(true)
+    expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').exists()).toBe(true)
+
+    vi.advanceTimersByTime(4000)
+    await flushPromises()
+
+    expect(wrapper.findComponent(AmountInput).props('firstRechargeEligible')).toBe(false)
+    expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').exists()).toBe(false)
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 })

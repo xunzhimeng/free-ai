@@ -197,20 +197,22 @@ func deductUsageBillingWallet(
 		return bal, 0, true, nil
 	}
 
+	// 先锁定 users 行再锁返现批次，与其余扣费/预冻结路径保持统一的全局加锁顺序
+	// （users -> user_affiliate_rebate_grants），杜绝并发扣费下的 AB-BA 死锁。
+	var currentBalance float64
+	if qErr := tx.QueryRowContext(ctx, `SELECT balance FROM users WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`, userID).Scan(&currentBalance); qErr != nil {
+		if errors.Is(qErr, sql.ErrNoRows) {
+			return 0, 0, false, service.ErrUserNotFound
+		}
+		return 0, 0, false, qErr
+	}
+
 	rebateConsumed, _, err := consumeAffiliateRebateGrantsTx(ctx, tx, userID, reqDec)
 	if err != nil {
 		return 0, 0, false, err
 	}
 	cashDec := reqDec.Sub(rebateConsumed)
 	if !cashDec.IsPositive() {
-		var currentBalance float64
-		qErr := tx.QueryRowContext(ctx, `SELECT balance FROM users WHERE id = $1 AND deleted_at IS NULL`, userID).Scan(&currentBalance)
-		if errors.Is(qErr, sql.ErrNoRows) {
-			return 0, 0, false, service.ErrUserNotFound
-		}
-		if qErr != nil {
-			return 0, 0, false, qErr
-		}
 		return currentBalance, rebateConsumed.InexactFloat64(), true, nil
 	}
 

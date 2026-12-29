@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -100,4 +101,83 @@ func TestNormalizeAPIKeyGroupIDsCompatibilityAndValidation(t *testing.T) {
 	key := &APIKey{ID: 1, UserID: 7, GroupID: &id, GroupIDs: []int64{7, 8}, User: &User{ID: 7}}
 	roundtrip := svc.snapshotToAPIKey("unused", svc.snapshotFromAPIKey(context.Background(), key))
 	require.Equal(t, []int64{7, 8}, roundtrip.GroupIDs)
+}
+
+type multiGroupAgentRateStub struct {
+	multiGroupRateStub
+	agentTerms map[int64]*AgentBillingSnapshot
+}
+
+func (s multiGroupAgentRateStub) GetAgentSellingMultipliers(_ context.Context, _ int64) (map[int64]float64, error) {
+	out := make(map[int64]float64, len(s.agentTerms))
+	for gid, term := range s.agentTerms {
+		if term != nil {
+			out[gid] = term.SellMultiplier
+		}
+	}
+	return out, nil
+}
+
+func (s multiGroupAgentRateStub) GetAgentBillingTerms(_ context.Context, _, groupID int64) (*AgentBillingSnapshot, error) {
+	return s.agentTerms[groupID], nil
+}
+
+func TestGroupDiscount_SubsiteAndAgentSuppressTimedDiscount(t *testing.T) {
+	now := time.Now().UTC()
+	starts := now.Add(-time.Hour)
+	expires := now.Add(time.Hour)
+	discRate := 0.2
+
+	// Group 3 is configured first (unavailable), so Group 1 (priority 0.5) and Group 2 (priority 0.0) compete on cost:
+	// Group 1 has base 2.0 with active timed discount 0.2 (cheaper than Group 2's 0.5 on main site -> Group 1 wins).
+	// When timed discount is suppressed (subsite or agent billing), Group 2 (0.5) beats Group 1 (2.0 / 2.4).
+	makeSvc := func(rateRepo UserGroupRateRepository) (*APIKeyService, map[int64]*Group) {
+		groups := map[int64]*Group{
+			3: {ID: 3, Status: StatusActive, RateMultiplier: 1.0},
+			1: {
+				ID: 1, Status: StatusActive, RateMultiplier: 2.0,
+				DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+				DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+			},
+			2: {ID: 2, Status: StatusActive, RateMultiplier: 0.5},
+		}
+		bindings := &routeBindingFake{values: map[string]string{}}
+		src := &fakeRouteQualitySource{snapshot: map[int64]GroupRouteQualitySnapshot{}}
+		svc := &APIKeyService{
+			groupRepo:         multiGroupRepoStub{groups: groups},
+			userGroupRateRepo: rateRepo,
+			groupPolicy:       qualityPolicyStub(true),
+			groupRouter:       qualityRouterStub{multiGroupRouterStub{3: {Available: false}, 1: {Available: true}, 2: {Available: true}}, bindings},
+			groupRouteQuality: NewGroupRouteQualityCache(src),
+		}
+		return svc, groups
+	}
+
+	// 1. Main-site user gets timed discount -> Group 1 (0.2 < 0.5) wins.
+	svcMain, groupsMain := makeSvc(multiGroupRateStub{})
+	primary := int64(3)
+	mainKey := &APIKey{ID: 11, UserID: 7, GroupID: &primary, GroupIDs: []int64{3, 1, 2}, Group: groupsMain[3], User: &User{ID: 7, Balance: 10}}
+	gotMain, err := svcMain.SelectRequestGroup(context.Background(), mainKey, []string{"gpt-5"}, "token", nil, nil, true)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), *gotMain.GroupID, "main-site user must route using active timed discount")
+
+	// 2. Subsite request context suppresses main-site timed discount -> Group 2 (0.5 < 2.0) wins.
+	svcSubCtx, groupsSubCtx := makeSvc(multiGroupRateStub{})
+	subCtxKey := &APIKey{ID: 12, UserID: 7, GroupID: &primary, GroupIDs: []int64{3, 1, 2}, Group: groupsSubCtx[3], User: &User{ID: 7, Balance: 10}}
+	subCtx := WithSubsiteTenant(context.Background(), &Subsite{ID: 77, Status: StatusActive})
+	gotSubCtx, err := svcSubCtx.SelectRequestGroup(subCtx, subCtxKey, []string{"gpt-5"}, "token", nil, nil, true)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), *gotSubCtx.GroupID, "subsite tenant context must suppress main-site timed discount")
+
+	// 3. Agent billing terms on Group 1 suppress main-site timed discount -> Group 2 (0.5 < 2.0*1.2) wins.
+	agentRateRepo := multiGroupAgentRateStub{
+		agentTerms: map[int64]*AgentBillingSnapshot{
+			1: {GroupID: 1, CustomerRateMultiplier: 2.0, SellMultiplier: 1.2, PurchaseMultiplier: 1.0},
+		},
+	}
+	svcAgent, groupsAgent := makeSvc(agentRateRepo)
+	agentKey := &APIKey{ID: 13, UserID: 7, GroupID: &primary, GroupIDs: []int64{3, 1, 2}, Group: groupsAgent[3], User: &User{ID: 7, Balance: 10}}
+	gotAgent, err := svcAgent.SelectRequestGroup(context.Background(), agentKey, []string{"gpt-5"}, "token", nil, nil, true)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), *gotAgent.GroupID, "agent billing terms must suppress main-site timed discount")
 }

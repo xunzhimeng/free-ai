@@ -7,6 +7,7 @@ import { applySiteTheme, DEFAULT_SITE_THEME, setColorModePreference, setThemePre
 
 const preferredMotion = ref('no-preference')
 const canUseBatchImage = ref(false)
+const authSimpleMode = ref(false)
 const push = vi.fn()
 const refreshBatchImageAccess = vi.fn()
 const publicSettings = { usage_show_upstream_response_model_to_users: false }
@@ -19,6 +20,13 @@ vi.mock('@/composables/useBatchImageAccess', () => ({
   useBatchImageAccess: () => ({ canUseBatchImage, refreshBatchImageAccess }),
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ cachedPublicSettings: publicSettings }) }))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({
+    get isSimpleMode() {
+      return authSimpleMode.value
+    },
+  }),
+}))
 vi.mock('vue-chartjs', () => ({
   Doughnut: defineComponent({
     name: 'Doughnut',
@@ -74,6 +82,7 @@ beforeEach(() => {
   applySiteTheme(DEFAULT_SITE_THEME, { colorMode: true })
   preferredMotion.value = 'no-preference'
   canUseBatchImage.value = false
+  authSimpleMode.value = false
   publicSettings.usage_show_upstream_response_model_to_users = false
 })
 
@@ -172,6 +181,11 @@ describe('SIGNAL dashboard accounting and access contracts', () => {
     await flushPromises()
     await wrapper.findAll('button')[3].trigger('click')
     expect(push).toHaveBeenLastCalledWith('/batch-image')
+
+    // Simple mode hides the rankings quick action
+    authSimpleMode.value = true
+    await flushPromises()
+    expect(wrapper.find('[data-testid="quick-action-rankings"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

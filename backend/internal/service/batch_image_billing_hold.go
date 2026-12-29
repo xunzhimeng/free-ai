@@ -13,6 +13,19 @@ const (
 	batchImageReleaseRequestPrefix = "batch_image_release:"
 )
 
+// BatchImageBalanceCacheInvalidator invalidates the cached billing:balance:<userID>
+// entry after BatchImage wallet/rebate holds, captures, or releases commit.
+type BatchImageBalanceCacheInvalidator interface {
+	InvalidateUserBalance(ctx context.Context, userID int64) error
+}
+
+func invalidateBatchImageBalanceCache(ctx context.Context, cache BatchImageBalanceCacheInvalidator, userID int64) {
+	if cache == nil || userID <= 0 {
+		return
+	}
+	_ = cache.InvalidateUserBalance(ctx, userID)
+}
+
 func BatchImageHoldRequestID(batchID string) string {
 	return batchImageHoldRequestPrefix + strings.TrimSpace(batchID)
 }

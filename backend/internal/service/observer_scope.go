@@ -18,6 +18,15 @@ func WithObserverScope(ctx context.Context, groupIDs []int64) context.Context {
 	return context.WithValue(ctx, observerScopeKey{}, slices.Clone(groupIDs))
 }
 
+// WithoutObserverScope strips any caller observer group scope from ctx so shared
+// global caches (e.g. Model Plaza) never populate with an observer-filtered subset.
+func WithoutObserverScope(ctx context.Context) context.Context {
+	if ctx == nil {
+		return context.Background()
+	}
+	return context.WithValue(ctx, observerScopeKey{}, nil)
+}
+
 func ObserverGroupIDs(ctx context.Context) ([]int64, bool) {
 	ids, ok := ctx.Value(observerScopeKey{}).([]int64)
 	return slices.Clone(ids), ok

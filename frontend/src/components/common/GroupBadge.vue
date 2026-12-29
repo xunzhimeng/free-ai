@@ -59,9 +59,11 @@ import {
   formatDiscountFold,
   formatMultiplierValue,
   getDiscountOriginalMultiplier,
-  parseServerOffsetMs,
+  isTimedDiscountAppliedForUser,
+  isUserRateBetterOrEqualToDiscount,
   resolveGroupDiscountState,
 } from '@/utils/group-discount'
+import { getServerNowMs } from '@/utils/serverClock'
 import PlatformIcon from './PlatformIcon.vue'
 
 interface Props {
@@ -113,8 +115,8 @@ const { t, locale } = useI18n()
 const nowMs = ref(Date.now())
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
-const serverOffsetMs = computed(() => parseServerOffsetMs(props.serverTime))
-const adjustedNowMs = computed(() => nowMs.value + serverOffsetMs.value)
+// Uses global server clock offset calibrated once at API arrival time.
+const adjustedNowMs = computed(() => getServerNowMs(nowMs.value))
 
 const discountInput = computed(() => ({
   rate_multiplier: props.rateMultiplier ?? 1,
@@ -128,8 +130,22 @@ const discountInput = computed(() => ({
 }))
 
 const discountState = computed(() => resolveGroupDiscountState(discountInput.value, adjustedNowMs.value))
-const hasTimedDiscount = computed(() => Boolean(props.showRate && props.rateMultiplier !== undefined && discountState.value === 'active'))
-const isDiscountScheduled = computed(() => Boolean(props.showRate && props.rateMultiplier !== undefined && discountState.value === 'scheduled'))
+const userRateSupersedesDiscount = computed(() => isUserRateBetterOrEqualToDiscount(discountInput.value))
+const hasTimedDiscount = computed(() =>
+  Boolean(
+    props.showRate &&
+    props.rateMultiplier !== undefined &&
+    isTimedDiscountAppliedForUser(discountInput.value, adjustedNowMs.value)
+  )
+)
+const isDiscountScheduled = computed(() =>
+  Boolean(
+    props.showRate &&
+    props.rateMultiplier !== undefined &&
+    !userRateSupersedesDiscount.value &&
+    discountState.value === 'scheduled'
+  )
+)
 const discountOriginalRate = computed(() => getDiscountOriginalMultiplier(discountInput.value, adjustedNowMs.value))
 const discountEffectiveRate = computed(() => computeEffectiveMultiplier(discountInput.value, adjustedNowMs.value))
 const discountFoldLabel = computed(() =>
@@ -156,8 +172,12 @@ const discountTooltip = computed(() => {
 })
 
 function syncTimer(): void {
-  const needsTick = props.discountEnabled && (discountState.value === 'active' || discountState.value === 'scheduled')
+  const needsTick =
+    props.discountEnabled &&
+    !userRateSupersedesDiscount.value &&
+    (discountState.value === 'active' || discountState.value === 'scheduled')
   if (needsTick && !countdownTimer) {
+    nowMs.value = Date.now()
     countdownTimer = setInterval(() => {
       nowMs.value = Date.now()
     }, 1000)
@@ -167,7 +187,11 @@ function syncTimer(): void {
   }
 }
 
-watch(() => [props.discountEnabled, props.discountExpiresAt, props.discountStartsAt, discountState.value], syncTimer)
+watch(() => [props.discountEnabled, props.discountExpiresAt, props.discountStartsAt, props.userRateMultiplier, props.discountRateMultiplier], () => {
+  nowMs.value = Date.now()
+  syncTimer()
+})
+watch(discountState, syncTimer)
 onMounted(syncTimer)
 onBeforeUnmount(() => {
   if (countdownTimer) {

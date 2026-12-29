@@ -403,31 +403,55 @@ func couponRechargeQuoteWithFirstRecharge(c coupon.Item, cfg *PaymentConfig, amo
 	firstBonus := 0.0
 	firstValidityDays := 0
 	appliedSource := PromoSourceCoupon
+	digits := int32(payment.CurrencyMaxFractionDigits(currency))
 
 	if !c.Snapshot.Stackable {
 		// 不可叠加券替代阶梯优惠（常规阶梯与新人首充阶梯均不叠加）
 		configCopy.RechargeBonusTiers = nil
 	} else {
 		stackMode := FirstRechargeStackModeBestOf
+		validityDays := FirstRechargeBonusValidityDaysDefault
 		if cfg != nil {
 			stackMode, _ = NormalizeFirstRechargeStackMode(cfg.FirstRechargeStackMode)
+			if cfg.FirstRechargeBonusValidityDays > 0 {
+				validityDays = cfg.FirstRechargeBonusValidityDays
+			}
 		}
-		if firstRechargeEligible && cfg != nil && cfg.FirstRechargeEnabled && stackMode == FirstRechargeStackModeExclusive {
-			// exclusive 模式下具备首充资格时绝不叠加常规满赠阶梯（即使本次金额未达到首充最低档）
-			configCopy.RechargeBonusTiers = nil
-		}
-		tierPromo := resolveBalancePromoWithoutCoupon(cfg, amount, currency, firstRechargeEligible)
-		if tierPromo.AppliedPromoSource == PromoSourceFirstRecharge && tierPromo.FirstRechargeBonus > 0 {
-			// 新人首充阶梯胜出并与可叠加券共存：现金侧不叠加常规阶梯，独立赠金侧保留新人首充赠金
-			configCopy.RechargeBonusTiers = nil
-			firstBonus = tierPromo.FirstRechargeBonus
-			firstValidityDays = tierPromo.FirstRechargeValidityDays
-			appliedSource = PromoSourceFirstRecharge
+		if firstRechargeEligible && cfg != nil && cfg.FirstRechargeEnabled {
+			// 可叠加折扣券（fixed/percent）降低了用户实付基数 payBase，新人首充赠金须基于折后实付 payBase 计算，而非折前原额。
+			noTierCfg := *cfg
+			noTierCfg.RechargeBonusTiers = nil
+			noTierBase := quoteRechargeBonus(&noTierCfg, amount, currency)
+			noTierDiscount, _, calcErr := coupon.Calculate(c.Snapshot, amount, noTierBase.PayBase, noTierBase.Credited, currency, digits)
+			if calcErr != nil {
+				return nil, calcErr
+			}
+			firstRechargePayBase := decimal.NewFromFloat(noTierBase.PayBase).Sub(decimal.NewFromFloat(noTierDiscount)).InexactFloat64()
+			firstCandidate, _ := quoteFirstRechargeBonus(cfg, firstRechargePayBase)
+
+			if stackMode == FirstRechargeStackModeExclusive {
+				// exclusive 模式下具备首充资格时绝不叠加常规满赠阶梯（即使本次金额未达到首充最低档）
+				configCopy.RechargeBonusTiers = nil
+				if firstCandidate > 0 {
+					firstBonus = firstCandidate
+					firstValidityDays = validityDays
+					appliedSource = PromoSourceFirstRecharge
+				}
+			} else {
+				regQuote := quoteRechargeBonus(cfg, amount, currency)
+				if firstCandidate > regQuote.Bonus+rechargeBonusAmountEpsilon {
+					// 新人首充阶梯胜出并与可叠加券共存：现金侧不叠加常规阶梯，独立赠金侧保留新人首充赠金
+					configCopy.RechargeBonusTiers = nil
+					firstBonus = firstCandidate
+					firstValidityDays = validityDays
+					appliedSource = PromoSourceFirstRecharge
+				}
+			}
 		}
 	}
 
 	base := quoteRechargeBonus(&configCopy, amount, currency)
-	discount, bonus, err := coupon.Calculate(c.Snapshot, amount, base.PayBase, base.Credited, currency, int32(payment.CurrencyMaxFractionDigits(currency)))
+	discount, bonus, err := coupon.Calculate(c.Snapshot, amount, base.PayBase, base.Credited, currency, digits)
 	if err != nil {
 		return nil, err
 	}
@@ -510,6 +534,9 @@ func EvaluateFirstRechargeEligibility(ctx context.Context, client *dbent.Client,
 	if cfg == nil || !cfg.FirstRechargeEnabled || len(cfg.FirstRechargeBonusTiers) == 0 || user == nil || user.ID <= 0 {
 		return false, expiresAt, nil
 	}
+	if user.SubsiteID != nil || SubsiteIDFromContext(ctx) != nil {
+		return false, expiresAt, nil
+	}
 	if expiresAt != nil && !expiresAt.After(now) {
 		return false, expiresAt, nil
 	}
@@ -523,13 +550,16 @@ func EvaluateFirstRechargeEligibility(ctx context.Context, client *dbent.Client,
 	return !hasPrior, expiresAt, nil
 }
 
-// GetUserFirstRechargePromoSummary 实现 UserFirstRechargePromoHydrator，仅当活动开启且用户具备未过期资格时返回对象。
+// GetUserFirstRechargePromoSummary 实现 UserFirstRechargePromoHydrator，仅当在线充值与活动均开启、非子站且用户具备未过期资格时返回对象。
 func (s *PaymentConfigService) GetUserFirstRechargePromoSummary(ctx context.Context, user *User) (*FirstRechargePromoSummary, error) {
 	if s == nil || user == nil || user.ID <= 0 {
 		return nil, nil
 	}
+	if user.SubsiteID != nil || SubsiteIDFromContext(ctx) != nil {
+		return nil, nil
+	}
 	cfg, err := s.GetPaymentConfig(ctx)
-	if err != nil || cfg == nil || !cfg.FirstRechargeEnabled || len(cfg.FirstRechargeBonusTiers) == 0 {
+	if err != nil || cfg == nil || !cfg.Enabled || cfg.BalanceDisabled || !cfg.FirstRechargeEnabled || len(cfg.FirstRechargeBonusTiers) == 0 {
 		return nil, err
 	}
 	now := firstRechargeNowFunc().UTC()
@@ -728,7 +758,8 @@ func (s *PaymentService) applyFirstRechargeBonusForOrder(ctx context.Context, o 
 		_ = existingRows.Close()
 
 		if claimedOrderID != o.ID {
-			// 极端并发下用户另一笔订单已先行完成首充认领：跳过首充赠金，不阻断本单现金本金完成
+			// 极端并发下用户另一笔订单已先行完成首充认领：跳过首充赠金，并在事务外兜底评估补发常规满赠（若满足门槛），
+			// 避免用户因并发双单同时命中首充而既拿不到首充赠金又损失常规满赠。
 			_ = createPaymentAuditLogTx(txCtx, txClient, o.ID, "FIRST_RECHARGE_BONUS_SKIPPED_CONCURRENT", map[string]any{
 				"claimedByOrderID":   claimedOrderID,
 				"skippedBonusAmount": o.FirstRechargeBonusAmount,
@@ -737,7 +768,7 @@ func (s *PaymentService) applyFirstRechargeBonusForOrder(ctx context.Context, o 
 				return fmt.Errorf("commit skipped first recharge claim: %w", err)
 			}
 			committed = true
-			return nil
+			return s.applyConcurrentFirstRechargeRegularBonusFallback(ctx, o, claimedOrderID)
 		}
 		if existingGrantID.Valid && existingGrantID.Int64 > 0 {
 			// 同单已成功发放过独立赠金批次，幂等返回
@@ -821,8 +852,102 @@ func (s *PaymentService) applyFirstRechargeBonusForOrder(ctx context.Context, o 
 	return nil
 }
 
-// getProportionalConsumedFirstRechargeBonus 计算该充值订单在按 refundAmount 退款时，已实际消费的首充赠金应抵扣额度。
-// 自然过期的 expired_amount 不在 used_amount 中，因此自然过期绝不惩罚用户。
+func firstRechargeFallbackCode(orderID int64) string {
+	return fmt.Sprintf("FRFB_%d", orderID)
+}
+
+func extractOrderRechargeAmountAndCurrency(o *dbent.PaymentOrder, cfg *PaymentConfig) (float64, string) {
+	currency := PaymentOrderCurrency(o)
+	if o != nil && o.ProviderSnapshot != nil {
+		if rawCur, ok := o.ProviderSnapshot["recharge_currency"].(string); ok && strings.TrimSpace(rawCur) != "" {
+			currency = strings.TrimSpace(rawCur)
+		}
+		if rawAmt, ok := o.ProviderSnapshot["recharge_original_amount"]; ok {
+			switch v := rawAmt.(type) {
+			case float64:
+				if v > 0 && !math.IsNaN(v) && !math.IsInf(v, 0) {
+					return v, currency
+				}
+			case string:
+				if parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && parsed > 0 && !math.IsNaN(parsed) && !math.IsInf(parsed, 0) {
+					return parsed, currency
+				}
+			}
+		}
+	}
+	baseUSD := paymentOrderAmountWithoutBonus(o)
+	if baseUSD <= 0 {
+		return 0, currency
+	}
+	mult := defaultBalanceRechargeMultiplier
+	if cfg != nil && cfg.BalanceRechargeMultiplier > 0 {
+		mult = cfg.BalanceRechargeMultiplier
+	}
+	return decimal.NewFromFloat(baseUSD).Div(decimal.NewFromFloat(mult)).Round(2).InexactFloat64(), currency
+}
+
+// applyConcurrentFirstRechargeRegularBonusFallback 在并发第二单因主键冲突跳过首充赠金时，
+// 按常规充值阶梯补发应得现金赠金（使用确定性兑换码 FRFB_<orderID> 保证重试幂等，且跳过返利/抽奖重复记账）。
+func (s *PaymentService) applyConcurrentFirstRechargeRegularBonusFallback(ctx context.Context, o *dbent.PaymentOrder, claimedOrderID int64) error {
+	if s == nil || o == nil || s.configService == nil || s.redeemService == nil {
+		return nil
+	}
+	cfg, err := s.configService.GetPaymentConfig(ctx)
+	if err != nil {
+		return fmt.Errorf("load payment config for first-recharge fallback: %w", err)
+	}
+	if cfg == nil || len(cfg.RechargeBonusTiers) == 0 {
+		return nil
+	}
+	paymentAmount, currency := extractOrderRechargeAmountAndCurrency(o, cfg)
+	if paymentAmount <= 0 {
+		return nil
+	}
+	regQuote := quoteRechargeBonus(cfg, paymentAmount, currency)
+	if regQuote.Bonus <= 0 {
+		return nil
+	}
+
+	fallbackCode := firstRechargeFallbackCode(o.ID)
+	existing, lookupErr := s.redeemService.GetByCode(ctx, fallbackCode)
+	action, err := resolveRedeemAction(existing, lookupErr)
+	if err != nil {
+		return fmt.Errorf("resolve first-recharge fallback redeem action: %w", err)
+	}
+	switch action {
+	case redeemActionSkipCompleted:
+		return nil
+	case redeemActionCreate:
+		rc := &RedeemCode{
+			Code:   fallbackCode,
+			Type:   RedeemTypeBalance,
+			Value:  regQuote.Bonus,
+			Status: StatusUnused,
+			Notes:  fmt.Sprintf("Regular recharge bonus fallback for concurrent first-recharge order #%d", o.ID),
+		}
+		if err := s.redeemService.CreateCode(ctx, rc); err != nil {
+			return fmt.Errorf("create first-recharge fallback redeem code: %w", err)
+		}
+	case redeemActionRedeem:
+		// Code exists unused from a previous interrupted attempt; proceed to redeem.
+	}
+
+	if _, err := s.redeemService.redeemForPaymentFulfillment(contextSkipLotteryRecharge(ctx), o.UserID, fallbackCode); err != nil {
+		return fmt.Errorf("redeem first-recharge fallback bonus: %w", err)
+	}
+	if !s.hasAuditLog(ctx, o.ID, "FIRST_RECHARGE_BONUS_FALLBACK_REGULAR") {
+		s.writeAuditLog(ctx, o.ID, "FIRST_RECHARGE_BONUS_FALLBACK_REGULAR", "system", map[string]any{
+			"claimedByOrderID":     claimedOrderID,
+			"skippedBonusAmount":   o.FirstRechargeBonusAmount,
+			"fallbackRegularBonus": regQuote.Bonus,
+			"fallbackRedeemCode":   fallbackCode,
+		})
+	}
+	return nil
+}
+
+// getProportionalConsumedFirstRechargeBonus 计算该充值订单在按 refundAmount 退款时，
+// 优先扣回未消费首充赠金批次后，仍需从现金余额补扣的已消费首充赠金差额（绝不双重扣回，且自然过期不惩罚用户）。
 func (s *PaymentService) getProportionalConsumedFirstRechargeBonus(ctx context.Context, o *dbent.PaymentOrder, refundAmount float64) (float64, error) {
 	if s == nil || s.entClient == nil || o == nil || o.OrderType != payment.OrderTypeBalance || o.Amount <= 0 || refundAmount <= 0 {
 		return 0, nil
@@ -831,7 +956,9 @@ func (s *PaymentService) getProportionalConsumedFirstRechargeBonus(ctx context.C
 		return 0, nil
 	}
 	rows, err := s.entClient.QueryContext(ctx, `
-		SELECT COALESCE(used_amount, 0)
+		SELECT COALESCE(used_amount, 0),
+		       CASE WHEN status = 'active' AND expires_at > NOW() THEN COALESCE(remaining_amount, 0) ELSE 0 END,
+		       COALESCE(reversed_amount, 0)
 		FROM user_affiliate_rebate_grants
 		WHERE source_order_id = $1
 		  AND source_type = $2
@@ -844,21 +971,36 @@ func (s *PaymentService) getProportionalConsumedFirstRechargeBonus(ctx context.C
 	if !rows.Next() {
 		return 0, rows.Err()
 	}
-	var usedDec decimal.Decimal
-	if err := rows.Scan(&usedDec); err != nil {
+	var usedDec, liveRemainingDec, reversedDec decimal.Decimal
+	if err := rows.Scan(&usedDec, &liveRemainingDec, &reversedDec); err != nil {
 		return 0, err
 	}
 	if !usedDec.IsPositive() {
 		return 0, nil
 	}
-	ratio := refundAmount / o.Amount
-	if ratio > 1 {
-		ratio = 1
+	ratio := decimal.NewFromFloat(refundAmount).Div(decimal.NewFromFloat(o.Amount))
+	if ratio.GreaterThan(decimal.NewFromInt(1)) {
+		ratio = decimal.NewFromInt(1)
 	}
-	if ratio <= 0 {
+	if !ratio.IsPositive() {
 		return 0, nil
 	}
-	return usedDec.Mul(decimal.NewFromFloat(ratio)).Round(2).InexactFloat64(), nil
+	// 非过期赠金总额 = 已消费 + 当前有效未消费 + 已作废；按退款比例计算本次应回收总额，
+	// 优先由剩余有效批次扣回，仅当剩余批次不足以覆盖应回收额时才从现金补扣差额。
+	nonExpiredTotal := usedDec.Add(liveRemainingDec).Add(reversedDec)
+	targetClawback := nonExpiredTotal.Mul(ratio)
+	needed := targetClawback.Sub(reversedDec)
+	if !needed.IsPositive() {
+		return 0, nil
+	}
+	cashShortfall := needed.Sub(liveRemainingDec)
+	if !cashShortfall.IsPositive() {
+		return 0, nil
+	}
+	if cashShortfall.GreaterThan(usedDec) {
+		cashShortfall = usedDec
+	}
+	return cashShortfall.Round(2).InexactFloat64(), nil
 }
 
 // reverseFirstRechargeBonusForRefund 在网关退款成功后将订单关联的 first_recharge_bonus 批次未用 remaining_amount 划入 reversed_amount 作废。
@@ -900,10 +1042,12 @@ func (s *PaymentService) reverseFirstRechargeBonusForRefundTx(ctx context.Contex
 	txClient := tx.Client()
 
 	rows, err := txClient.QueryContext(txCtx, `
-		SELECT id, initial_amount, remaining_amount, reversed_amount
+		SELECT id, initial_amount, used_amount, remaining_amount, reversed_amount
 		FROM user_affiliate_rebate_grants
 		WHERE source_order_id = $1
 		  AND source_type = $2
+		  AND status = 'active'
+		  AND expires_at > NOW()
 		FOR UPDATE
 	`, p.OrderID, RebateGrantSourceFirstRechargeBonus)
 	if err != nil {
@@ -915,8 +1059,8 @@ func (s *PaymentService) reverseFirstRechargeBonusForRefundTx(ctx context.Contex
 		return 0, rErr
 	}
 	var grantID int64
-	var initialDec, remainingDec, reversedDec decimal.Decimal
-	if err := rows.Scan(&grantID, &initialDec, &remainingDec, &reversedDec); err != nil {
+	var initialDec, usedDec, remainingDec, reversedDec decimal.Decimal
+	if err := rows.Scan(&grantID, &initialDec, &usedDec, &remainingDec, &reversedDec); err != nil {
 		_ = rows.Close()
 		return 0, err
 	}
@@ -931,7 +1075,8 @@ func (s *PaymentService) reverseFirstRechargeBonusForRefundTx(ctx context.Contex
 		toReverse = remainingDec
 	} else {
 		ratio := decimal.NewFromFloat(p.RefundAmount).Div(decimal.NewFromFloat(p.Order.Amount))
-		targetTotalReversed := initialDec.Mul(ratio).Round(UsageBillingMonetaryScale)
+		nonExpiredTotal := usedDec.Add(remainingDec).Add(reversedDec)
+		targetTotalReversed := nonExpiredTotal.Mul(ratio).Round(UsageBillingMonetaryScale)
 		needed := targetTotalReversed.Sub(reversedDec)
 		if !needed.IsPositive() {
 			return 0, nil
@@ -951,7 +1096,11 @@ func (s *PaymentService) reverseFirstRechargeBonusForRefundTx(ctx context.Contex
 		UPDATE user_affiliate_rebate_grants
 		SET remaining_amount = remaining_amount - $1,
 		    reversed_amount  = reversed_amount + $1,
-		    status           = CASE WHEN remaining_amount - $1 <= 0 THEN 'reversed' ELSE status END,
+		    status           = CASE
+		                         WHEN remaining_amount - $1 > 0 THEN status
+		                         WHEN used_amount > 0 OR expired_amount > 0 THEN 'exhausted'
+		                         ELSE 'reversed'
+		                       END,
 		    updated_at       = NOW()
 		WHERE id = $2
 	`, toReverse, grantID); err != nil {

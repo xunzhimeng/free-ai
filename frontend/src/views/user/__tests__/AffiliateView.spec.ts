@@ -171,4 +171,85 @@ describe('AffiliateView', () => {
     expect(wrapper.find('[data-testid="affiliate-batch-table"]').text()).toContain('新人首充赠金')
     expect(wrapper.find('[data-testid="affiliate-tier-progress"]').exists()).toBe(false)
   })
+
+  it('keeps rebate wallet, clawback debt banner, and batch table visible when affiliate_enabled is false and user has rebate debt', async () => {
+    const appStore = useAppStore()
+    appStore.cachedPublicSettings = { affiliate_enabled: false } as any
+    vi.mocked(userAPI.getAffiliateDetail).mockResolvedValue({
+      user_id: 1,
+      aff_code: 'INV123',
+      balance: 10,
+      rebate_balance: 0,
+      rebate_frozen_balance: 0,
+      rebate_debt_amount: 2.5,
+      rebate_validity_days: 60,
+      aff_count: 0,
+      aff_quota: 0,
+      aff_frozen_quota: 0,
+      aff_history_quota: 0,
+      effective_rebate_rate_percent: 3,
+      batches: [],
+      invitees: [],
+    })
+
+    const wrapper = mount(AffiliateView, {
+      global: {
+        plugins: [i18n],
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          Icon: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="affiliate-rebate-balance-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="affiliate-debt-banner"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="affiliate-batch-table"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="affiliate-tier-progress"]').exists()).toBe(false)
+  })
+
+  it('suppresses misleading global current-tier badge when user has a custom rebate rate', async () => {
+    vi.mocked(userAPI.getAffiliateDetail).mockResolvedValue({
+      user_id: 1,
+      aff_code: 'INV123',
+      balance: 25.5,
+      rebate_balance: 12.25,
+      rebate_frozen_balance: 0,
+      rebate_debt_amount: 0,
+      rebate_validity_days: 60,
+      rebate_unlimited: true,
+      rebate_rate_custom: true,
+      aff_count: 8,
+      qualified_invite_count: 6,
+      tier_qualification: 'paid',
+      aff_quota: 12.25,
+      aff_frozen_quota: 0,
+      aff_history_quota: 12.25,
+      effective_rebate_rate_percent: 12,
+      tiers: [
+        { min_invites: 1, max_invites: 5, rate_percent: 3 },
+        { min_invites: 6, max_invites: 20, rate_percent: 5 },
+        { min_invites: 21, max_invites: null, rate_percent: 7 },
+      ],
+      next_tier: null,
+      batches: [],
+      invitees: [],
+    })
+
+    const wrapper = mount(AffiliateView, {
+      global: {
+        plugins: [i18n],
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          Icon: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    const tierProgress = wrapper.get('[data-testid="affiliate-tier-progress"]')
+    expect(tierProgress.text()).toContain('12%')
+    expect(tierProgress.text()).not.toContain('当前档位')
+  })
 })

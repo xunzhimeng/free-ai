@@ -22,14 +22,16 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { useAuthStore } from '@/stores/auth'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import type { SiteRankSummary } from '@/api/usage'
 const props = defineProps<{ hasYesterdayRank?: boolean; rankExpanded?: boolean; siteRankSummary?: SiteRankSummary | null }>()
 const emit = defineEmits<{ (e: 'toggle-yesterday-rank'): void }>()
 const router = useRouter()
 const { t } = useI18n()
+const authStore = useAuthStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
-const rankingsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.rankings))
+const rankingsEnabled = computed(() => !authStore.isSimpleMode && isFeatureFlagEnabled(FeatureFlags.rankings))
 const rankingsButtonLabel = computed(() => {
   const rank = props.siteRankSummary?.rank
   if (rank && rank > 0) return t('rankings.quickActionWithRank', { rank })

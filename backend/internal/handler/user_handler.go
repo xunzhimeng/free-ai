@@ -516,7 +516,7 @@ func (h *UserHandler) VerifyNotifyEmail(c *gin.Context) {
 	}
 
 	// Return updated user
-	updatedUser, err := h.userService.GetByID(c.Request.Context(), subject.UserID)
+	updatedUser, err := h.userService.GetProfile(c.Request.Context(), subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -558,7 +558,7 @@ func (h *UserHandler) RemoveNotifyEmail(c *gin.Context) {
 	}
 
 	// Return updated user
-	updatedUser, err := h.userService.GetByID(c.Request.Context(), subject.UserID)
+	updatedUser, err := h.userService.GetProfile(c.Request.Context(), subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -600,7 +600,7 @@ func (h *UserHandler) ToggleNotifyEmail(c *gin.Context) {
 		return
 	}
 
-	updatedUser, err := h.userService.GetByID(c.Request.Context(), subject.UserID)
+	updatedUser, err := h.userService.GetProfile(c.Request.Context(), subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

@@ -88,4 +88,33 @@ describe('RankingsView', () => {
     expect(wrapper.find('[data-testid="ranking-row-me"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="ranking-table"]').findAll('th').length).toBe(4)
   })
+
+  it('loads rankings automatically when rankings_enabled flips from false to true', async () => {
+    const appStore = useAppStore()
+    appStore.cachedPublicSettings = { rankings_enabled: false } as any
+    vi.mocked(getSiteRankings).mockResolvedValue({
+      period: 'month',
+      available_periods: ['today', 'month'],
+      timezone: 'Asia/Shanghai',
+      start_date: '2026-12-01',
+      end_date: '2026-12-29',
+      updated_at: '2026-12-29T10:00:00Z',
+      metric: 'actual_cost',
+      show_amount: true,
+      total_participants: 5,
+      me: { rank: 2, value: 10, requests: 20, tokens: 5000, percentile: 80, gap_to_prev: 1 },
+      items: [{ rank: 2, display_name: 'm***e', value: 10, requests: 20, tokens: 5000, is_me: true }],
+    })
+
+    const wrapper = mountView()
+    await flushPromises()
+    expect(getSiteRankings).not.toHaveBeenCalled()
+
+    appStore.cachedPublicSettings = { rankings_enabled: true } as any
+    await flushPromises()
+
+    expect(getSiteRankings).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="rankings-my-rank"]').text()).toContain('#2')
+    wrapper.unmount()
+  })
 })

@@ -201,12 +201,20 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	}
 
 	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
-	if subsiteCatalog != nil {
-		for i := range visible {
+	for i := range visible {
+		if subsiteCatalog != nil {
 			if sg, ok := subsiteCatalog[visible[i].ID]; ok && sg.DisplayName != "" {
 				visible[i].Name = sg.DisplayName
 				visible[i].I18n = nil
 			}
+		}
+		// 子站目录与代理计费分组统一屏蔽主站限时打折，确保广场展示倍率与实际计费口径一致。
+		_, hasAgentRate := agentRates[visible[i].ID]
+		if subsiteCatalog != nil || hasAgentRate {
+			visible[i].DiscountEnabled = false
+			visible[i].DiscountRateMultiplier = nil
+			visible[i].DiscountStartsAt = nil
+			visible[i].DiscountExpiresAt = nil
 		}
 	}
 

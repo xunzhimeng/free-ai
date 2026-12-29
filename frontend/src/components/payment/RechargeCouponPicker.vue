@@ -11,7 +11,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { couponAPI, type UserCoupon, type CouponQuote } from '@/api/coupons'
 const props = defineProps<{ amount: number; method: string; currency: string; disabled?: boolean; initialId?: number }>()
-const emit = defineEmits<{ change: [id: number, quote: CouponQuote | null, pending: boolean] }>()
+const emit = defineEmits<{ change: [id: number, quote: CouponQuote | null, pending: boolean, stackable?: boolean] }>()
 const { t } = useI18n()
 const coupons = ref<UserCoupon[]>([]), selected = ref(props.initialId && props.initialId > 0 ? props.initialId : 0), loading = ref(false), quoting = ref(false), error = ref('')
 const chosen = computed(() => coupons.value.find(c => c.id === selected.value))
@@ -19,11 +19,12 @@ let listFailed = false, unmounted = false
 let version = 0, timer: ReturnType<typeof setTimeout> | undefined
 function refresh() {
   const v = ++version; if (timer) clearTimeout(timer); error.value = ''; quoting.value = false
-  if (!selected.value) { emit('change', 0, null, false); return }
-  emit('change', selected.value, null, true); quoting.value = true
+  if (!selected.value) { emit('change', 0, null, false, undefined); return }
+  const stackable = chosen.value?.snapshot.stackable
+  emit('change', selected.value, null, true, stackable); quoting.value = true
   timer = setTimeout(async () => {
-    try { const { data } = await couponAPI.quote(selected.value, props.amount, props.method); if (v === version) emit('change', selected.value, data, false) }
-    catch (e) { if (v === version) { error.value = (e as Error).message || t('coupon.quoteError'); emit('change', selected.value, null, false) } }
+    try { const { data } = await couponAPI.quote(selected.value, props.amount, props.method); if (v === version) emit('change', selected.value, data, false, chosen.value?.snapshot.stackable) }
+    catch (e) { if (v === version) { error.value = (e as Error).message || t('coupon.quoteError'); emit('change', selected.value, null, false, chosen.value?.snapshot.stackable) } }
     finally { if (v === version) quoting.value = false }
   }, 250)
 }

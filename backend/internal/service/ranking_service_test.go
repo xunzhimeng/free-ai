@@ -135,6 +135,7 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 
 	// 3. rankings_show_amount = false hides peer values AND me.gap_to_prev, while keeping viewer's own value
 	settingMap[SettingKeyRankingsShowAmount] = "false"
+	settings.InvalidateRankingsSettingsCache()
 	resHidden, err := svc.GetRankings(context.Background(), 2, "month", 4)
 	require.NoError(t, err)
 	require.False(t, resHidden.ShowAmount)
@@ -163,6 +164,7 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 	require.Equal(t, 2, *dash.SiteRankSummary.Rank)
 
 	settingMap[SettingKeyRankingsEnabled] = "false"
+	settings.InvalidateRankingsSettingsCache()
 	_, err = svc.GetRankings(context.Background(), 2, "month", 20)
 	require.ErrorIs(t, err, ErrRankingsDisabled)
 

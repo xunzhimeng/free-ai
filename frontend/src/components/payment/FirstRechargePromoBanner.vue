@@ -55,7 +55,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import { formatDiscountCountdown, parseServerOffsetMs } from '@/utils/group-discount'
+import { formatDiscountCountdown } from '@/utils/group-discount'
+import { getServerNowMs } from '@/utils/serverClock'
 import type { FirstRechargeStackMode } from '@/types/payment'
 
 const props = withDefaults(
@@ -84,8 +85,9 @@ const { t, locale } = useI18n()
 const nowMs = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
 
-const serverOffsetMs = computed(() => parseServerOffsetMs(props.serverTime))
-const adjustedNowMs = computed(() => nowMs.value + serverOffsetMs.value)
+// Uses global server clock offset calibrated at API arrival time (never subtracting
+// render-time Date.now() from a potentially stale cached props.serverTime).
+const adjustedNowMs = computed(() => getServerNowMs(nowMs.value))
 
 const isExpired = computed(() => {
   if (!props.expiresAt) return false
@@ -108,6 +110,7 @@ function formatPercent(value: number): string {
 function syncTimer(): void {
   const shouldTick = props.eligible && Boolean(props.expiresAt) && !isExpired.value
   if (shouldTick && !timer) {
+    nowMs.value = Date.now()
     timer = setInterval(() => {
       nowMs.value = Date.now()
     }, 1000)
@@ -117,7 +120,11 @@ function syncTimer(): void {
   }
 }
 
-watch(() => [props.eligible, props.expiresAt, isExpired.value], syncTimer)
+watch(() => [props.eligible, props.expiresAt], () => {
+  nowMs.value = Date.now()
+  syncTimer()
+})
+watch(isExpired, syncTimer)
 onMounted(syncTimer)
 onBeforeUnmount(() => {
   if (timer) {

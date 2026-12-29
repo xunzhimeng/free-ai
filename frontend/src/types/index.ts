@@ -94,6 +94,7 @@ export interface User {
   rebate_next_expire_at?: string | null // Earliest expiration timestamp across active rebate/bonus grants
   rebate_balance_breakdown?: RebateBalanceBreakdown
   first_recharge_promo?: FirstRechargePromoSummary | null
+  subsite_id?: number | null
   concurrency: number // Allowed concurrent requests
   rpm_limit?: number // User-level RPM cap (0 = unlimited, still counted); enforced alongside group limits
   status: 'active' | 'disabled' // Account status

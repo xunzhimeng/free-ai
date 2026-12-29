@@ -152,14 +152,34 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		return
 	}
 
+	if h.apiKeyService == nil || h.channelService == nil {
+		response.Success(c, []userAvailableChannel{})
+		return
+	}
+
 	userGroups, err := h.apiKeyService.GetAvailableGroups(c.Request.Context(), subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
+	_, isSubsite := service.SubsiteTenantFromContext(c.Request.Context())
+	var agentRates map[int64]float64
+	if !isSubsite {
+		agentRates, err = h.apiKeyService.GetAgentSellingMultipliers(c.Request.Context(), subject.UserID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
 	allowedGroupIDs := make(map[int64]struct{}, len(userGroups))
+	suppressDiscount := make(map[int64]bool, len(userGroups))
 	for i := range userGroups {
-		allowedGroupIDs[userGroups[i].ID] = struct{}{}
+		gid := userGroups[i].ID
+		allowedGroupIDs[gid] = struct{}{}
+		_, hasAgent := agentRates[gid]
+		if isSubsite || hasAgent {
+			suppressDiscount[gid] = true
+		}
 	}
 
 	channels, err := h.channelService.ListAvailable(c.Request.Context())
@@ -174,7 +194,7 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		if ch.Status != service.StatusActive {
 			continue
 		}
-		visibleGroups := filterUserVisibleGroups(ch.Groups, allowedGroupIDs)
+		visibleGroups := filterUserVisibleGroups(ch.Groups, allowedGroupIDs, suppressDiscount)
 		if len(visibleGroups) == 0 {
 			continue
 		}
@@ -268,7 +288,12 @@ func buildPlatformSections(
 func filterUserVisibleGroups(
 	groups []service.AvailableGroupRef,
 	allowed map[int64]struct{},
+	suppressDiscountByGroup ...map[int64]bool,
 ) []userAvailableGroup {
+	var suppressDiscount map[int64]bool
+	if len(suppressDiscountByGroup) > 0 {
+		suppressDiscount = suppressDiscountByGroup[0]
+	}
 	visible := make([]userAvailableGroup, 0, len(groups))
 	for _, g := range groups {
 		if _, ok := allowed[g.ID]; !ok {
@@ -283,6 +308,9 @@ func filterUserVisibleGroups(
 			DiscountStartsAt:       g.DiscountStartsAt,
 			DiscountExpiresAt:      g.DiscountExpiresAt,
 		}
+		if suppressDiscount[g.ID] {
+			groupRef = groupRef.WithoutTimedDiscount()
+		}
 		visible = append(visible, userAvailableGroup{
 			ID:                      g.ID,
 			Name:                    g.Name,
@@ -291,10 +319,10 @@ func filterUserVisibleGroups(
 			SubscriptionType:        g.SubscriptionType,
 			RateMultiplier:          g.RateMultiplier,
 			EffectiveRateMultiplier: groupRef.EffectiveRateMultiplierAt(nowUTC),
-			DiscountEnabled:         g.DiscountEnabled,
-			DiscountRateMultiplier:  g.DiscountRateMultiplier,
-			DiscountStartsAt:        g.DiscountStartsAt,
-			DiscountExpiresAt:       g.DiscountExpiresAt,
+			DiscountEnabled:         groupRef.DiscountEnabled,
+			DiscountRateMultiplier:  groupRef.DiscountRateMultiplier,
+			DiscountStartsAt:        groupRef.DiscountStartsAt,
+			DiscountExpiresAt:       groupRef.DiscountExpiresAt,
 			DiscountActive:          groupRef.IsDiscountActiveAt(nowUTC),
 			ServerTime:              nowUTC.Format(time.RFC3339),
 			PeakRateEnabled:         g.PeakRateEnabled,

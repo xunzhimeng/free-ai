@@ -327,7 +327,20 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 				return nil, err
 			}
 		}
-		rate := group.ResolveCustomerRateMultiplier(userRate, now)
+		agentTerms, termsErr := s.CaptureAgentBillingTerms(ctx, key.UserID, id)
+		if termsErr != nil {
+			return nil, termsErr
+		}
+		var rate float64
+		if agentTerms != nil {
+			// 子站/代理计费分组统一屏蔽主站限时打折，按实际冻结口径（含 sell_multiplier）参与选组排序。
+			rate = agentTerms.CustomerRateMultiplier * agentTerms.SellMultiplier
+		} else if (key.User != nil && key.User.SubsiteID != nil) || SubsiteIDFromContext(ctx) != nil {
+			groupNoDiscount := group.WithoutTimedDiscount()
+			rate = groupNoDiscount.ResolveCustomerRateMultiplier(userRate, now)
+		} else {
+			rate = group.ResolveCustomerRateMultiplier(userRate, now)
+		}
 		switch kind {
 		case DeepseekToolsGroupKind:
 			// Standalone tools settle against the base multiplier, without a peak factor.

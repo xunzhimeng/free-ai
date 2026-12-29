@@ -95,6 +95,7 @@ type BatchImagePublicService struct {
 	Pricing           BatchImagePricingResolver
 	BillingRepo       UsageBillingRepository
 	AuthCache         APIKeyAuthCacheInvalidator
+	BillingCache      BatchImageBalanceCacheInvalidator
 	Config            *config.Config
 }
 
@@ -186,7 +187,11 @@ type BatchImageItemsQuery struct {
 	Cursor string
 }
 
-func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRepository, groupRepo GroupRepository, userGroupRateRepo UserGroupRateRepository, queue BatchImageQueue, pricing *BatchImageModelPricingResolver, billingRepo UsageBillingRepository, authCache APIKeyAuthCacheInvalidator, cfg *config.Config) *BatchImagePublicService {
+func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRepository, groupRepo GroupRepository, userGroupRateRepo UserGroupRateRepository, queue BatchImageQueue, pricing *BatchImageModelPricingResolver, billingRepo UsageBillingRepository, authCache APIKeyAuthCacheInvalidator, billingCache *BillingCacheService, cfg *config.Config) *BatchImagePublicService {
+	var balanceCache BatchImageBalanceCacheInvalidator
+	if billingCache != nil {
+		balanceCache = billingCache
+	}
 	return &BatchImagePublicService{
 		Repo:              repo,
 		AccountRepo:       accountRepo,
@@ -197,6 +202,7 @@ func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRe
 		Pricing:           pricing,
 		BillingRepo:       billingRepo,
 		AuthCache:         authCache,
+		BillingCache:      balanceCache,
 		Config:            cfg,
 	}
 }
@@ -1041,7 +1047,11 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 				return nil, ErrBatchImageSettlementPricingMissing
 			}
 		}
-		effectiveGroupMultiplier := group.ResolveCustomerRateMultiplier(userRate, time.Now().UTC())
+		groupForRate := *group
+		if owner.AgentPricing != nil || SubsiteIDFromContext(ctx) != nil {
+			groupForRate = groupForRate.WithoutTimedDiscount()
+		}
+		effectiveGroupMultiplier := groupForRate.ResolveCustomerRateMultiplier(userRate, time.Now().UTC())
 		if effectiveGroupMultiplier < 0 {
 			effectiveGroupMultiplier = 0
 		}
@@ -1118,6 +1128,9 @@ func (s *BatchImagePublicService) enabled() bool {
 func (s *BatchImagePublicService) invalidateAuthCache(ctx context.Context, userID int64) {
 	if s != nil && s.AuthCache != nil && userID > 0 {
 		s.AuthCache.InvalidateAuthCacheByUserID(ctx, userID)
+	}
+	if s != nil {
+		invalidateBatchImageBalanceCache(ctx, s.BillingCache, userID)
 	}
 }
 

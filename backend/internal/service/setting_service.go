@@ -60,6 +60,13 @@ func GrokBaseURLForMode(mode string) string {
 }
 
 const grokSettingCacheTTL = 5 * time.Second
+const rankingsSettingCacheTTL = 5 * time.Second
+
+type cachedRankingsSettings struct {
+	enabled    bool
+	showAmount bool
+	expiresAt  int64
+}
 
 type cachedGrokDefaultBaseURLMode struct {
 	value     string
@@ -241,6 +248,8 @@ type SettingService struct {
 	grokDefaultBaseURLModeSF           singleflight.Group
 	grokVideoSourceURLEnabledCache     atomic.Value // *cachedGrokVideoSourceURLEnabled
 	grokVideoSourceURLEnabledSF        singleflight.Group
+	rankingsSettingsCache              atomic.Value // *cachedRankingsSettings
+	rankingsSettingsSF                 singleflight.Group
 
 	cyberSessionBlockRuntimeMu    sync.Mutex
 	cyberSessionBlockRuntimeCache atomic.Value // *cachedCyberSessionBlockRuntime

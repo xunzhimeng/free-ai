@@ -1341,42 +1341,77 @@ func (r *groupRepository) UpdateSortOrders(ctx context.Context, updates []servic
 	return nil
 }
 
-// ExpireEndedDiscounts 将已过期的分组限时打折自动置为 discount_enabled = FALSE，并写入调度快照事件。
+// ExpireEndedDiscounts 将已过期的分组限时打折自动置为 discount_enabled = FALSE，并在同一事务内写入调度快照事件。
 func (r *groupRepository) ExpireEndedDiscounts(ctx context.Context, now time.Time) ([]int64, error) {
-	rows, err := r.sql.QueryContext(ctx, `
-		UPDATE groups
-		SET discount_enabled = FALSE,
-		    updated_at = NOW()
-		WHERE deleted_at IS NULL
-		  AND discount_enabled = TRUE
-		  AND discount_expires_at IS NOT NULL
-		  AND discount_expires_at <= $1
-		RETURNING id
-	`, now)
-	if err != nil {
-		return nil, err
-	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+	runInExec := func(execCtx context.Context, exec sqlExecutor) ([]int64, error) {
+		rows, err := exec.QueryContext(execCtx, `
+			UPDATE groups
+			SET discount_enabled = FALSE,
+			    updated_at = NOW()
+			WHERE deleted_at IS NULL
+			  AND discount_enabled = TRUE
+			  AND discount_expires_at IS NOT NULL
+			  AND discount_expires_at <= $1
+			RETURNING id
+		`, now)
+		if err != nil {
+			return nil, err
+		}
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+		if err := rows.Err(); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	for _, id := range ids {
-		gid := id
-		if err := enqueueSchedulerOutbox(ctx, r.sql, service.SchedulerOutboxEventGroupChanged, nil, &gid, nil); err != nil {
-			logger.LegacyPrintf("repository.group", "[SchedulerOutbox] enqueue group discount expiry failed: group=%d err=%v", gid, err)
+		if err := rows.Close(); err != nil {
+			return nil, err
 		}
+		for _, id := range ids {
+			gid := id
+			if err := enqueueSchedulerOutbox(execCtx, exec, service.SchedulerOutboxEventGroupChanged, nil, &gid, nil); err != nil {
+				return nil, fmt.Errorf("enqueue group discount expiry outbox for group %d: %w", gid, err)
+			}
+		}
+		return ids, nil
 	}
-	return ids, nil
+
+	if r.client != nil && dbent.TxFromContext(ctx) == nil {
+		tx, err := r.client.Tx(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		txCtx := dbent.NewTxContext(ctx, tx)
+		ids, err := runInExec(txCtx, tx.Client())
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		return ids, nil
+	}
+	if db, ok := r.sql.(*sql.DB); ok && db != nil {
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		ids, err := runInExec(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		return ids, nil
+	}
+	return runInExec(ctx, r.sql)
 }

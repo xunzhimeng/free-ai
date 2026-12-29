@@ -17,6 +17,7 @@ import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 import { isLegacyRedeemNavigation, redirectLegacyRedeem } from './legacyRedeemRedirect'
+import { isSimpleModeRestrictedPath } from './simpleMode'
 
 /**
  * Route definitions with lazy loading
@@ -1270,13 +1271,7 @@ router.beforeEach(async (to, _from, next) => {
 
   // 简易模式下限制访问某些页面
   if (authStore.isSimpleMode) {
-    const restrictedPaths = [
-      '/admin/subscriptions',
-      '/admin/redeem',
-      '/subscriptions'
-    ]
-
-    if (restrictedPaths.some((path) => to.path.startsWith(path)) || isLegacyRedeemNavigation(to)) {
+    if (isSimpleModeRestrictedPath(to.path) || isLegacyRedeemNavigation(to)) {
       // 简易模式下访问受限页面,重定向到仪表板
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return

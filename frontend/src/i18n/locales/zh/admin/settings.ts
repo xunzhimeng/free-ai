@@ -966,6 +966,7 @@ export default {
           maxCapPlaceholder: '留空不封顶',
           noticeLabel: '活动说明文案（可选）',
           noticePlaceholder: '例如：新用户 72 小时内首充最高享 10% 赠金，有效期 30 天',
+          validationMinTiers: '开启新人首充赠金时至少需要配置 1 个档位',
           validationMaxTiers: '首充阶梯最多支持 20 档',
           validationMinAmount: '充值门槛必须大于 0',
           validationOrder: '充值门槛必须严格递增且不可重复',

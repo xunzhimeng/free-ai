@@ -4578,10 +4578,15 @@ import {
   formatDiscountFold,
   formatMultiplierValue,
   fromDatetimeLocalValue,
-  parseServerOffsetMs,
   resolveGroupDiscountState,
   toDatetimeLocalValue,
+  validateGroupDiscountInput,
 } from "@/utils/group-discount";
+import {
+  getServerNowMs,
+  recordServerTime,
+  syncServerClockFromPayload,
+} from "@/utils/serverClock";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
 import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
@@ -5992,7 +5997,10 @@ const loadGroups = async () => {
       { signal },
     );
     if (signal.aborted) return;
+    syncServerClockFromPayload(response);
     groups.value = response.items;
+    groupDiscountNowMs.value = Date.now();
+    syncGroupDiscountTimer();
     pagination.total = response.total;
     pagination.pages = response.pages;
     if (hasVisibleUsageSummaryConsumer.value) {
@@ -6300,6 +6308,20 @@ const handleCreateGroup = async () => {
     appStore.showError(t("admin.groups.modelAllowlist.emptySelectionError"));
     return;
   }
+  if (!authStore.isSimpleMode && createForm.discount_enabled) {
+    const discountErrorKey = validateGroupDiscountInput({
+      enabled: createForm.discount_enabled,
+      baseRateMultiplier: Number(createForm.rate_multiplier) || 0,
+      rateMultiplier: createForm.discount_rate_multiplier,
+      startsAt: createForm.discount_starts_at,
+      expiresAt: createForm.discount_expires_at,
+      nowMs: getServerNowMs(),
+    });
+    if (discountErrorKey) {
+      appStore.showError(t(discountErrorKey));
+      return;
+    }
+  }
   submitting.value = true;
   try {
     const {
@@ -6531,10 +6553,21 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.peak_start = group.peak_start ?? "";
   editForm.peak_end = group.peak_end ?? "";
   editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? 1.0;
-  editForm.discount_enabled = group.discount_enabled ?? false;
+  const discountExpiredOnOpen =
+    Boolean(group.discount_enabled) &&
+    resolveGroupDiscountState(group, getServerNowMs()) === "expired";
+  editForm.discount_enabled = discountExpiredOnOpen
+    ? false
+    : (group.discount_enabled ?? false);
   editForm.discount_rate_multiplier = group.discount_rate_multiplier ?? null;
   editForm.discount_starts_at = toDatetimeLocalValue(group.discount_starts_at);
   editForm.discount_expires_at = toDatetimeLocalValue(group.discount_expires_at);
+  editDiscountInitialSnapshot.value = {
+    discount_enabled: editForm.discount_enabled,
+    discount_rate_multiplier: editForm.discount_rate_multiplier,
+    discount_starts_at: editForm.discount_starts_at,
+    discount_expires_at: editForm.discount_expires_at,
+  };
   editForm.profit_control_enabled = group.profit_control_enabled ?? false;
   editForm.profit_min_margin_percent = decimalToPercent(
     group.profit_min_margin ?? 0,
@@ -6702,12 +6735,34 @@ const handleUpdateGroup = async () => {
     editCodexManifestRef.value?.validate();
     return;
   }
+  const discountChanged = hasEditDiscountChanges();
+  if (!authStore.isSimpleMode && discountChanged && editForm.discount_enabled) {
+    const discountErrorKey = validateGroupDiscountInput({
+      enabled: editForm.discount_enabled,
+      baseRateMultiplier: Number(editForm.rate_multiplier) || 0,
+      rateMultiplier: editForm.discount_rate_multiplier,
+      startsAt: editForm.discount_starts_at,
+      expiresAt: editForm.discount_expires_at,
+      nowMs: getServerNowMs(),
+    });
+    if (discountErrorKey) {
+      appStore.showError(t(discountErrorKey));
+      return;
+    }
+  }
 
   submitting.value = true;
   try {
+    const {
+      discount_enabled: _editDiscountEnabled,
+      discount_rate_multiplier: _editDiscountRateMultiplier,
+      discount_starts_at: _editDiscountStartsAt,
+      discount_expires_at: _editDiscountExpiresAt,
+      ...editFormWithoutDiscount
+    } = editForm;
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
     const payload = {
-      ...editForm,
+      ...editFormWithoutDiscount,
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,
@@ -6846,14 +6901,8 @@ const handleUpdateGroup = async () => {
     payload.peak_rate_multiplier = normalizeRateMultiplier(
       editForm.peak_rate_multiplier,
     );
-    const requestData: UpdateGroupRequest = authStore.isSimpleMode
+    const discountPayload: Partial<UpdateGroupRequest> = discountChanged
       ? {
-          name: editForm.name,
-          description: editForm.description,
-          i18n: editForm.i18n,
-        }
-      : {
-          ...payload,
           discount_enabled: editForm.discount_enabled,
           discount_rate_multiplier: editForm.discount_enabled
             ? editForm.discount_rate_multiplier
@@ -6864,6 +6913,17 @@ const handleUpdateGroup = async () => {
           discount_expires_at: editForm.discount_enabled
             ? fromDatetimeLocalValue(editForm.discount_expires_at)
             : null,
+        }
+      : {};
+    const requestData: UpdateGroupRequest = authStore.isSimpleMode
+      ? {
+          name: editForm.name,
+          description: editForm.description,
+          i18n: editForm.i18n,
+        }
+      : {
+          ...payload,
+          ...discountPayload,
         };
     await adminAPI.groups.update(editingGroup.value.id, requestData);
     appStore.showSuccess(t("admin.groups.groupUpdated"));
@@ -6880,8 +6940,51 @@ const handleUpdateGroup = async () => {
 };
 
 const cancelingDiscount = ref(false);
+const editDiscountInitialSnapshot = ref<{
+  discount_enabled: boolean;
+  discount_rate_multiplier: number | null;
+  discount_starts_at: string;
+  discount_expires_at: string;
+} | null>(null);
+const hasEditDiscountChanges = (): boolean => {
+  const snap = editDiscountInitialSnapshot.value;
+  if (!snap) return false;
+  return (
+    editForm.discount_enabled !== snap.discount_enabled ||
+    editForm.discount_rate_multiplier !== snap.discount_rate_multiplier ||
+    editForm.discount_starts_at !== snap.discount_starts_at ||
+    editForm.discount_expires_at !== snap.discount_expires_at
+  );
+};
+const groupDiscountNowMs = ref(Date.now());
+let groupDiscountTimer: ReturnType<typeof setInterval> | null = null;
+const hasTickableGroupDiscount = (): boolean =>
+  groups.value.some((group) => {
+    if (!group.discount_enabled) return false;
+    const state = resolveGroupDiscountState(
+      group,
+      getServerNowMs(groupDiscountNowMs.value),
+    );
+    return state === "active" || state === "scheduled";
+  });
+const syncGroupDiscountTimer = (): void => {
+  const needsTick = hasTickableGroupDiscount();
+  if (needsTick && !groupDiscountTimer) {
+    groupDiscountNowMs.value = Date.now();
+    groupDiscountTimer = setInterval(() => {
+      groupDiscountNowMs.value = Date.now();
+      if (!hasTickableGroupDiscount() && groupDiscountTimer) {
+        clearInterval(groupDiscountTimer);
+        groupDiscountTimer = null;
+      }
+    }, 1000);
+  } else if (!needsTick && groupDiscountTimer) {
+    clearInterval(groupDiscountTimer);
+    groupDiscountTimer = null;
+  }
+};
 const adminGroupDiscountState = (group: AdminGroup) =>
-  resolveGroupDiscountState(group, Date.now() + parseServerOffsetMs(group.server_time));
+  resolveGroupDiscountState(group, getServerNowMs(groupDiscountNowMs.value));
 const isAdminGroupDiscountActive = (group: AdminGroup) => adminGroupDiscountState(group) === "active";
 const isAdminGroupDiscountScheduled = (group: AdminGroup) => adminGroupDiscountState(group) === "scheduled";
 const isAdminGroupDiscountExpired = (group: AdminGroup) => adminGroupDiscountState(group) === "expired";
@@ -6895,11 +6998,18 @@ const handleCancelGroupDiscount = async () => {
   cancelingDiscount.value = true;
   try {
     const updated = await adminAPI.groups.clearDiscount(editingGroup.value.id);
+    recordServerTime(updated.server_time);
     editingGroup.value = updated;
     editForm.discount_enabled = false;
     editForm.discount_rate_multiplier = null;
     editForm.discount_starts_at = "";
     editForm.discount_expires_at = "";
+    editDiscountInitialSnapshot.value = {
+      discount_enabled: false,
+      discount_rate_multiplier: null,
+      discount_starts_at: "",
+      discount_expires_at: "",
+    };
     appStore.showSuccess(t("groupDiscount.admin.canceled"));
     loadGroups();
   } catch (error: any) {
@@ -7428,6 +7538,10 @@ onMounted(() => {
 watch(() => [mediaEntryRoute?.query.edit, mediaEntryRoute?.query.create_media], openMediaGroupEntry);
 
 onUnmounted(() => {
+  if (groupDiscountTimer) {
+    clearInterval(groupDiscountTimer);
+    groupDiscountTimer = null;
+  }
   document.removeEventListener("click", handleClickOutside);
   accountSearchRunner.clearAll();
   clearAllAccountSearchState();

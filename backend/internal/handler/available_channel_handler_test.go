@@ -3,11 +3,16 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -270,4 +275,205 @@ func TestBuildPlatformSections_CompositeWithoutModelsKeepsEmptyCompositeSection(
 	require.Equal(t, service.PlatformComposite, sections[0].Platform)
 	require.Len(t, sections[0].Groups, 1)
 	require.Empty(t, sections[0].SupportedModels)
+}
+
+type availChanSettingRepoStub struct{ service.SettingRepository }
+
+func (availChanSettingRepoStub) GetMultiple(context.Context, []string) (map[string]string, error) {
+	return map[string]string{service.SettingKeyAvailableChannelsEnabled: "true"}, nil
+}
+
+func (availChanSettingRepoStub) GetValue(_ context.Context, key string) (string, error) {
+	if key == "subsites_enabled" {
+		return "true", nil
+	}
+	return "", service.ErrSettingNotFound
+}
+
+type availChanUserRepoStub struct {
+	service.UserRepository
+	user *service.User
+}
+
+func (s availChanUserRepoStub) GetByID(context.Context, int64) (*service.User, error) {
+	cp := *s.user
+	return &cp, nil
+}
+
+type availChanGroupRepoStub struct {
+	service.GroupRepository
+	groups []service.Group
+}
+
+func (s availChanGroupRepoStub) ListActive(context.Context) ([]service.Group, error) {
+	return s.groups, nil
+}
+
+type availChanSubRepoStub struct{ service.UserSubscriptionRepository }
+
+func (availChanSubRepoStub) ListActiveByUserID(context.Context, int64) ([]service.UserSubscription, error) {
+	return nil, nil
+}
+
+type availChanChannelRepoStub struct {
+	service.ChannelRepository
+	channels []service.Channel
+}
+
+func (s availChanChannelRepoStub) ListAll(context.Context) ([]service.Channel, error) {
+	return s.channels, nil
+}
+
+type availChanRateRepoStub struct {
+	service.UserGroupRateRepository
+	agentRates map[int64]float64
+	agentCalls int
+	agentErr   error
+}
+
+func (s *availChanRateRepoStub) GetAgentSellingMultipliers(context.Context, int64) (map[int64]float64, error) {
+	s.agentCalls++
+	if s.agentErr != nil {
+		return nil, s.agentErr
+	}
+	return s.agentRates, nil
+}
+
+func (s *availChanRateRepoStub) GetAgentBillingTerms(context.Context, int64, int64) (*service.AgentBillingSnapshot, error) {
+	return nil, nil
+}
+
+func TestAvailableChannel_SubsiteAndAgentSuppressTimedDiscount(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	now := time.Now().UTC()
+	starts := now.Add(-time.Hour)
+	expires := now.Add(time.Hour)
+	discRate := 0.5
+
+	t.Run("nil apiKeyService returns empty list safely", func(t *testing.T) {
+		h := NewAvailableChannelHandler(nil, nil, service.NewSettingService(availChanSettingRepoStub{}, &config.Config{}))
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/channels/available", nil)
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 7})
+
+		h.List(c)
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Contains(t, w.Body.String(), `"data":[]`)
+	})
+
+	t.Run("subsite request skips GetAgentSellingMultipliers and suppresses timed discount", func(t *testing.T) {
+		groups := []service.Group{
+			{
+				ID: 1, Name: "g1", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+				RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+				DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+			},
+		}
+		channels := []service.Channel{
+			{
+				ID: 10, Name: "ch", Status: service.StatusActive, GroupIDs: []int64{1},
+				ModelPricing: []service.ChannelModelPricing{{Platform: service.PlatformAnthropic, Models: []string{"claude-sonnet-4-6"}}},
+			},
+		}
+		rateRepo := &availChanRateRepoStub{agentErr: errors.New("GetAgentSellingMultipliers must not be called on subsite")}
+		subID := int64(77)
+		settingSvc := service.NewSettingService(availChanSettingRepoStub{}, &config.Config{})
+		apiKeySvc := service.NewAPIKeyService(
+			nil,
+			availChanUserRepoStub{user: &service.User{ID: 7, SubsiteID: &subID}},
+			availChanGroupRepoStub{groups: groups},
+			availChanSubRepoStub{},
+			rateRepo,
+			nil,
+			&config.Config{},
+		)
+		subsiteSvc := service.NewSubsiteService(plazaDiscountSubsiteRepoStub{
+			groups: []service.SubsiteGroup{{GroupID: 1, Enabled: true, DisplayName: "Subsite-G1", SellMultiplier: 1.2}},
+		}, settingSvc)
+		apiKeySvc.SetCollaboration(nil, subsiteSvc)
+		chSvc := service.NewChannelService(availChanChannelRepoStub{channels: channels}, availChanGroupRepoStub{groups: groups}, nil, nil, nil)
+		h := NewAvailableChannelHandler(chSvc, apiKeySvc, settingSvc)
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/channels/available", nil)
+		req = req.WithContext(service.WithSubsiteTenant(req.Context(), &service.Subsite{ID: 77, Status: service.StatusActive}))
+		c.Request = req
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 7})
+
+		h.List(c)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Zero(t, rateRepo.agentCalls, "subsite path must skip GetAgentSellingMultipliers DB query")
+
+		var resp struct {
+			Data []userAvailableChannel `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		require.Len(t, resp.Data, 1)
+		g := resp.Data[0].Platforms[0].Groups[0]
+		require.False(t, g.DiscountEnabled)
+		require.False(t, g.DiscountActive)
+		require.Nil(t, g.DiscountRateMultiplier)
+		require.InDelta(t, 1.0, g.EffectiveRateMultiplier, 1e-9)
+	})
+
+	t.Run("agent-billed group suppresses timed discount while regular group keeps it", func(t *testing.T) {
+		groups := []service.Group{
+			{
+				ID: 1, Name: "agent-grp", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+				RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+				DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+			},
+			{
+				ID: 2, Name: "main-grp", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+				RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+				DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+			},
+		}
+		channels := []service.Channel{
+			{
+				ID: 10, Name: "ch", Status: service.StatusActive, GroupIDs: []int64{1, 2},
+				ModelPricing: []service.ChannelModelPricing{{Platform: service.PlatformAnthropic, Models: []string{"claude-sonnet-4-6"}}},
+			},
+		}
+		rateRepo := &availChanRateRepoStub{agentRates: map[int64]float64{1: 1.5}}
+		apiKeySvc := service.NewAPIKeyService(
+			nil,
+			availChanUserRepoStub{user: &service.User{ID: 7}},
+			availChanGroupRepoStub{groups: groups},
+			availChanSubRepoStub{},
+			rateRepo,
+			nil,
+			&config.Config{},
+		)
+		chSvc := service.NewChannelService(availChanChannelRepoStub{channels: channels}, availChanGroupRepoStub{groups: groups}, nil, nil, nil)
+		h := NewAvailableChannelHandler(chSvc, apiKeySvc, service.NewSettingService(availChanSettingRepoStub{}, &config.Config{}))
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/channels/available", nil)
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 7})
+
+		h.List(c)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+		var resp struct {
+			Data []userAvailableChannel `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		require.Len(t, resp.Data, 1)
+		byID := map[int64]userAvailableGroup{}
+		for _, g := range resp.Data[0].Platforms[0].Groups {
+			byID[g.ID] = g
+		}
+		require.False(t, byID[1].DiscountEnabled)
+		require.False(t, byID[1].DiscountActive)
+		require.InDelta(t, 1.0, byID[1].EffectiveRateMultiplier, 1e-9)
+
+		require.True(t, byID[2].DiscountEnabled)
+		require.True(t, byID[2].DiscountActive)
+		require.InDelta(t, 0.5, byID[2].EffectiveRateMultiplier, 1e-9)
+	})
 }

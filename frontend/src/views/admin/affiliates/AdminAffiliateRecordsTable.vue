@@ -106,7 +106,7 @@
             <NullableAmountText :value="row.remaining_amount" />
           </template>
           <template #cell-expires_at="{ row }">
-            <span class="whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(row.expires_at) }}</span>
+            <span class="whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(row.expires_at) || '-' }}</span>
           </template>
           <template #cell-grant_status="{ row }">
             <span v-if="row.grant_status" :class="['inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap', grantStatusClass(row.grant_status)]">{{ grantStatusLabel(row.grant_status) }}</span>
@@ -405,7 +405,7 @@ function formatPercent(value: number | null | undefined): string {
 }
 
 function formatDateTime(value: string | null | undefined): string {
-  return value ? formatDisplayDateTime(value) : '-'
+  return (value ? formatDisplayDateTime(value) : '') || '-'
 }
 
 async function openUserOverview(userId: number) {

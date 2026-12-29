@@ -3702,4 +3702,40 @@ describe("admin SettingsView platform quota matrix", () => {
     await openPaymentTab(wrapper);
     expect(getProviders).toHaveBeenCalledTimes(2);
   });
+
+  it("omits hidden affiliate_rebate_tiers draft when affiliate_enabled is off, preserves empty first_recharge_tiers on reload, and requires >=1 tier when enabled", async () => {
+    getSettings.mockReset().mockResolvedValue({
+      ...baseSettingsResponse,
+      affiliate_enabled: false,
+      affiliate_rebate_tiers: [{ min_invites: 5, max_invites: 10, rate_percent: 200 }], // invalid draft
+      payment_enabled: true,
+      payment_first_recharge_enabled: false,
+      payment_first_recharge_bonus_tiers: [],
+    });
+    updateSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    // Saving while affiliate_enabled=false must omit affiliate_rebate_tiers and preserve empty [] first-recharge tiers
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    const payload = updateSettings.mock.calls[0][0] as Record<string, unknown>;
+    expect("affiliate_rebate_tiers" in payload).toBe(false);
+    expect(payload.payment_first_recharge_bonus_tiers).toEqual([]);
+
+    // Enabling first-recharge promo with empty tiers must block save before calling API
+    await openPaymentTab(wrapper);
+    const toggle = wrapper.find('[data-testid="first-recharge-enabled-toggle"]');
+    expect(toggle.exists()).toBe(true);
+    await toggle.setValue(true);
+    await flushPromises();
+
+    updateSettings.mockClear();
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).not.toHaveBeenCalled();
+  });
 });

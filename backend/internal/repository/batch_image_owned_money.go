@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/shopspring/decimal"
 )
 
 // Lock order is dedup -> user -> owned hold -> rebate grants. All changes commit with the claim.
@@ -21,7 +22,13 @@ func applyOwnedBatchImageMoney(ctx context.Context, tx *sql.Tx, cmd *service.Bat
 	}
 	var user int64
 	var userBalance, userFrozen float64
-	if err := tx.QueryRowContext(ctx, "SELECT id, balance, COALESCE(frozen_balance, 0) FROM users WHERE id=$1 AND deleted_at IS NULL FOR NO KEY UPDATE", cmd.UserID).Scan(&user, &userBalance, &userFrozen); err != nil {
+	userLockSQL := "SELECT id, balance, COALESCE(frozen_balance, 0) FROM users WHERE id=$1 AND deleted_at IS NULL FOR NO KEY UPDATE"
+	if operation == "hold" {
+		// Hold may later update users.balance/frozen_balance (matching reserveUsageBillingBatchImageBalance's FOR UPDATE);
+		// acquiring FOR UPDATE upfront avoids upgrading the users row lock while holding grant locks.
+		userLockSQL = "SELECT id, balance, COALESCE(frozen_balance, 0) FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE"
+	}
+	if err := tx.QueryRowContext(ctx, userLockSQL, cmd.UserID).Scan(&user, &userBalance, &userFrozen); err != nil {
 		return nil, err
 	}
 	var owner int64
@@ -75,6 +82,25 @@ func applyOwnedBatchImageMoney(ctx context.Context, tx *sql.Tx, cmd *service.Bat
 
 		cashHoldDec := holdDec.Sub(rebateHeldDec)
 		if !cashHoldDec.IsPositive() {
+			var pendingDec, leasedDec, remainingRebateDec decimal.Decimal
+			if err := tx.QueryRowContext(ctx, `
+				SELECT
+					(SELECT COALESCE(SUM(amount_usd), 0) FROM billing_balance_pending WHERE user_id = $1),
+					(SELECT COALESCE(SUM(reserved_amount), 0) FROM personal_transfer_leases WHERE user_id = $1),
+					(SELECT COALESCE(SUM(remaining_amount), 0)
+					 FROM user_affiliate_rebate_grants
+					 WHERE user_id = $1
+					   AND status = 'active'
+					   AND remaining_amount > 0
+					   AND expires_at > NOW()
+					   AND (frozen_until IS NULL OR frozen_until <= NOW()))
+			`, cmd.UserID).Scan(&pendingDec, &leasedDec, &remainingRebateDec); err != nil {
+				return nil, err
+			}
+			userBalDec := decimal.NewFromFloat(userBalance)
+			if userBalDec.LessThan(leasedDec) || userBalDec.Add(remainingRebateDec).LessThan(pendingDec.Add(leasedDec)) {
+				return nil, service.ErrBatchImageInsufficientBalance
+			}
 			return &service.BatchImageBalanceHoldResult{
 				NewBalance:     &userBalance,
 				FrozenBalance:  &userFrozen,

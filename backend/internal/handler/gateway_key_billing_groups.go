@@ -48,12 +48,12 @@ func (h *GatewayHandler) multiGroupKeyBilling(c *gin.Context, key *service.APIKe
 	now := timezone.Now()
 	entries := make([]keyBillingGroup, 0, len(groups))
 	for _, groupKey := range groups {
-		rate, ok := h.resolveKeyBillingRate(c, groupKey)
+		rate, suppressDiscount, ok := h.resolveKeyBillingRate(c, groupKey)
 		if !ok {
 			h.errorResponse(c, http.StatusInternalServerError, "api_error", "Billing information is unavailable")
 			return
 		}
-		entries = append(entries, keyBillingGroup{GroupID: groupKey.Group.ID, GroupName: groupKey.Group.Name, Platform: groupKey.Group.Platform, Status: groupKey.Group.Status, keyBillingInfoResponse: buildKeyBillingInfo(groupKey, rate, now)})
+		entries = append(entries, keyBillingGroup{GroupID: groupKey.Group.ID, GroupName: groupKey.Group.Name, Platform: groupKey.Group.Platform, Status: groupKey.Group.Status, keyBillingInfoResponse: buildKeyBillingInfo(groupKey, rate, now, suppressDiscount)})
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, buildMultiGroupKeyBillingInfo(entries, now))

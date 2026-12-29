@@ -23,11 +23,15 @@ const (
 	userExistsForBillingSQL     = `(?s)SELECT 1\s+FROM users\s+WHERE id = \$1 AND deleted_at IS NULL`
 	apiKeyQuotaIncrementSQL     = `(?s)UPDATE api_keys\s+SET quota_used = quota_used \+ \$1,.*WHERE id = \$2 AND \(deleted_at IS NULL OR key LIKE 'app:%'\)\s+RETURNING`
 	apiKeyRateLimitIncrementSQL = `(?s)UPDATE api_keys SET\s+usage_5h = .*WHERE id = \$2 AND deleted_at IS NULL`
-	accountQuotaIncrementSQL    = `(?s)UPDATE accounts SET extra = .*WHERE id = \$2 AND deleted_at IS NULL.*RETURNING`
-	selectRebateGrantsSQL       = `(?s)SELECT id, remaining_amount\s+FROM user_affiliate_rebate_grants`
+	accountQuotaIncrementSQL     = `(?s)UPDATE accounts SET extra = .*WHERE id = \$2 AND deleted_at IS NULL.*RETURNING`
+	lockUserBalanceForBillingSQL = `(?s)SELECT balance FROM users WHERE id = \$1 AND deleted_at IS NULL FOR NO KEY UPDATE`
+	selectRebateGrantsSQL        = `(?s)SELECT id, remaining_amount\s+FROM user_affiliate_rebate_grants`
 )
 
 func expectNoRebateGrants(mock sqlmock.Sqlmock, userID int64) {
+	mock.ExpectQuery(lockUserBalanceForBillingSQL).
+		WithArgs(userID).
+		WillReturnRows(sqlmock.NewRows([]string{"balance"}).AddRow(100.0))
 	mock.ExpectQuery(selectRebateGrantsSQL).
 		WithArgs(userID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "remaining_amount"}))

@@ -10,7 +10,7 @@ const i18n = createI18n({
   locale: 'zh',
   messages: {
     zh: {
-      admin: { settings: settingsZh },
+      admin: settingsZh,
       common: { delete: '删除' },
     },
   },

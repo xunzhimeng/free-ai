@@ -63,13 +63,13 @@ func (h *GatewayHandler) KeyBillingInfo(c *gin.Context) {
 		return
 	}
 
-	resolvedRate, ok := h.resolveKeyBillingRate(c, apiKey)
+	resolvedRate, suppressDiscount, ok := h.resolveKeyBillingRate(c, apiKey)
 	if !ok {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Billing information is unavailable")
 		return
 	}
 
-	info := buildKeyBillingInfo(apiKey, resolvedRate, timezone.Now())
+	info := buildKeyBillingInfo(apiKey, resolvedRate, timezone.Now(), suppressDiscount)
 	if keyBillingIncludes(c, "group") {
 		group, err := h.apiKeyService.GetBillingGroupInfo(c.Request.Context(), *apiKey.GroupID, c.GetHeader("Accept-Language"))
 		if err != nil {
@@ -98,53 +98,64 @@ func keyBillingIncludes(c *gin.Context, section string) bool {
 	return false
 }
 
-func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.APIKey) (float64, bool) {
+func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.APIKey) (float64, bool, bool) {
 	now := timezone.Now()
+	isSubsite := (apiKey.User != nil && apiKey.User.SubsiteID != nil) || service.SubsiteIDFromContext(c.Request.Context()) != nil
 	if h.apiKeyService != nil {
 		terms, err := h.apiKeyService.CaptureAgentBillingTerms(c.Request.Context(), apiKey.UserID, *apiKey.GroupID)
 		if err != nil {
-			return 0, false
+			return 0, false, false
 		}
 		if terms != nil {
-			return terms.CustomerRateMultiplier * terms.SellMultiplier, true
+			return terms.CustomerRateMultiplier * terms.SellMultiplier, true, true
 		}
 	}
 	switch apiKey.Group.Platform {
 	case service.PlatformOpenAI, service.PlatformGrok:
 		if h.openAIGatewayService == nil {
-			return 0, false
+			return 0, isSubsite, false
 		}
-		return h.openAIGatewayService.ResolveEffectiveGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group, now), true
+		if isSubsite {
+			return h.openAIGatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier), true, true
+		}
+		return h.openAIGatewayService.ResolveEffectiveGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group, now), false, true
 	default:
 		if h.gatewayService == nil {
-			return 0, false
+			return 0, isSubsite, false
 		}
-		return h.gatewayService.ResolveEffectiveGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group, now), true
+		if isSubsite {
+			return h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier), true, true
+		}
+		return h.gatewayService.ResolveEffectiveGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group, now), false, true
 	}
 }
 
-func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.Time) keyBillingInfoResponse {
-	groupRate := apiKey.Group.RateMultiplier
-	effectiveGroupRate := apiKey.Group.EffectiveRateMultiplierAt(now)
+func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.Time, suppressTimedDiscount ...bool) keyBillingInfoResponse {
+	groupRef := *apiKey.Group
+	if len(suppressTimedDiscount) > 0 && suppressTimedDiscount[0] {
+		groupRef = groupRef.WithoutTimedDiscount()
+	}
+	groupRate := groupRef.RateMultiplier
+	effectiveGroupRate := groupRef.EffectiveRateMultiplierAt(now)
 	var userRate *float64
 	if resolvedRate != effectiveGroupRate {
 		userRate = &resolvedRate
 	}
-	appliedPeak := apiKey.Group.PeakMultiplierAt(now)
+	appliedPeak := groupRef.PeakMultiplierAt(now)
 
 	response := keyBillingInfoResponse{
 		Object:                  "sub2api.key_billing",
 		SchemaVersion:           keyBillingInfoSchemaVersion,
 		BillingScope:            "token",
 		GroupRateMultiplier:     groupRate,
-		DiscountEnabled:         apiKey.Group.DiscountEnabled,
-		DiscountRateMultiplier:  apiKey.Group.DiscountRateMultiplier,
-		DiscountStartsAt:        apiKey.Group.DiscountStartsAt,
-		DiscountExpiresAt:       apiKey.Group.DiscountExpiresAt,
-		DiscountActive:          apiKey.Group.IsDiscountActiveAt(now),
+		DiscountEnabled:         groupRef.DiscountEnabled,
+		DiscountRateMultiplier:  groupRef.DiscountRateMultiplier,
+		DiscountStartsAt:        groupRef.DiscountStartsAt,
+		DiscountExpiresAt:       groupRef.DiscountExpiresAt,
+		DiscountActive:          groupRef.IsDiscountActiveAt(now),
 		UserRateMultiplier:      userRate,
 		ResolvedRateMultiplier:  resolvedRate,
-		PeakRateEnabled:         apiKey.Group.PeakRateEnabled,
+		PeakRateEnabled:         groupRef.PeakRateEnabled,
 		EffectiveRateMultiplier: resolvedRate * appliedPeak,
 		ObservedAt:              now.UTC(),
 	}

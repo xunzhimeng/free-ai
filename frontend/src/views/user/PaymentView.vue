@@ -131,7 +131,7 @@
                   </span>
                   <span class="font-semibold text-orange-600 dark:text-orange-300">+${{ effectiveFirstRechargeBonusAmount.toFixed(2) }}</span>
                 </div>
-                <p v-if="showPromoSelectionHint" class="text-xs text-gray-500 dark:text-gray-400" data-testid="first-recharge-selection-hint">
+                <p v-if="showPromoSelectionHint && promoSelectionHintText" class="text-xs text-gray-500 dark:text-gray-400" data-testid="first-recharge-selection-hint">
                   {{ promoSelectionHintText }}
                 </p>
                 <div v-if="showCreditedBalance" class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay && !showBonusRow && !showFirstRechargeRow }" data-testid="recharge-credited-row">
@@ -363,7 +363,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -381,6 +381,7 @@ import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFi
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType, SubscriptionRenewalMode } from '@/types/payment'
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import { nextFirstRechargeTier, normalizeFirstRechargeTiers, quoteFirstRechargeBonus, selectBestRechargePromo } from '@/utils/firstRechargeBonus'
+import { getServerNowMs, recordServerTime } from '@/utils/serverClock'
 import FirstRechargePromoBanner from '@/components/payment/FirstRechargePromoBanner.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LotteryRechargeNotice from '@/components/lottery/LotteryRechargeNotice.vue'
@@ -692,7 +693,58 @@ const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(checkout.val
 const firstRechargeConfig = computed(() => checkout.value.first_recharge_bonus ?? null)
 const firstRechargeTiers = computed(() => normalizeFirstRechargeTiers(firstRechargeConfig.value?.tiers))
 const firstRechargeStackMode = computed(() => firstRechargeConfig.value?.stack_mode === 'exclusive' ? 'exclusive' : 'best_of')
-const firstRechargeEligible = computed(() => Boolean(firstRechargeConfig.value?.enabled && firstRechargeConfig.value?.eligible && firstRechargeTiers.value.length > 0))
+const promoNowMs = ref(Date.now())
+let firstRechargeTimer: ReturnType<typeof setInterval> | null = null
+const firstRechargeExpired = computed(() => {
+  const expiresAt = firstRechargeConfig.value?.expires_at
+  if (!expiresAt) return false
+  const ms = Date.parse(expiresAt)
+  return Number.isFinite(ms) && ms <= getServerNowMs(promoNowMs.value)
+})
+const firstRechargeEligible = computed(() =>
+  Boolean(
+    firstRechargeConfig.value?.enabled &&
+    firstRechargeConfig.value?.eligible &&
+    !firstRechargeExpired.value &&
+    firstRechargeTiers.value.length > 0
+  )
+)
+
+function syncFirstRechargeTimer(): void {
+  const shouldTick = Boolean(
+    firstRechargeConfig.value?.enabled &&
+    firstRechargeConfig.value?.eligible &&
+    firstRechargeConfig.value?.expires_at &&
+    !firstRechargeExpired.value
+  )
+  if (shouldTick && !firstRechargeTimer) {
+    promoNowMs.value = Date.now()
+    firstRechargeTimer = setInterval(() => {
+      promoNowMs.value = Date.now()
+    }, 1000)
+  } else if (!shouldTick && firstRechargeTimer) {
+    clearInterval(firstRechargeTimer)
+    firstRechargeTimer = null
+  }
+}
+
+watch(
+  () => [
+    firstRechargeConfig.value?.enabled,
+    firstRechargeConfig.value?.eligible,
+    firstRechargeConfig.value?.expires_at,
+    firstRechargeExpired.value,
+  ],
+  syncFirstRechargeTimer,
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  if (firstRechargeTimer) {
+    clearInterval(firstRechargeTimer)
+    firstRechargeTimer = null
+  }
+})
 const firstRechargeMaxPercent = computed(() =>
   firstRechargeTiers.value.reduce((max, tier) => Math.max(max, tier.bonus_percent), 0)
 )
@@ -837,25 +889,33 @@ const firstRechargeQuote = computed(() =>
     : { percent: 0, bonus: 0, minAmount: 0, capped: false }
 )
 const selectedCouponId = ref(0), couponPending = ref(false), couponQuote = ref<CouponQuote | null>(null)
+const selectedCouponStackable = ref<boolean | undefined>(undefined)
+const couponFirstRechargeBonus = computed(() =>
+  firstRechargeEligible.value && selectedCouponId.value && couponQuote.value
+    ? Math.max(0, Number(couponQuote.value.first_recharge_bonus_amount ?? 0))
+    : 0
+)
 const promoDecision = computed(() => selectBestRechargePromo({
   regularQuote: bonusQuote.value,
   firstRechargeQuote: firstRechargeQuote.value,
   eligibleFirstRecharge: firstRechargeEligible.value,
   stackMode: firstRechargeStackMode.value,
   couponSelected: Boolean(selectedCouponId.value),
+  couponFirstRechargeBonusAmount: couponFirstRechargeBonus.value,
+  couponAppliedPromoSource: couponQuote.value?.applied_promo_source,
   multiplier: balanceRechargeMultiplier.value,
 }))
-watch([selectedCurrency, selectedMethod], () => { selectedCouponId.value = 0; couponPending.value = false; couponQuote.value = null })
-function onCouponChange(id: number, quote: CouponQuote | null, pending: boolean) { selectedCouponId.value=id;couponQuote.value=quote;couponPending.value=pending }
+watch([selectedCurrency, selectedMethod], () => { selectedCouponId.value = 0; couponPending.value = false; couponQuote.value = null; selectedCouponStackable.value = undefined })
+function onCouponChange(id: number, quote: CouponQuote | null, pending: boolean, stackable?: boolean) {
+  selectedCouponId.value = id
+  couponQuote.value = quote
+  couponPending.value = pending
+  selectedCouponStackable.value = id ? stackable : undefined
+}
 const payBaseAmount = computed(() => couponQuote.value?.pay_base ?? (promoDecision.value.useRegularBonus ? bonusQuote.value.payBase : validAmount.value))
 const discountAmount = computed(() => roundPaymentAmount(validAmount.value - payBaseAmount.value, selectedCurrency.value))
 const creditedAmount = computed(() => couponQuote.value?.credited ?? (promoDecision.value.useRegularBonus ? bonusQuote.value.credited : roundPaymentAmount(validAmount.value * balanceRechargeMultiplier.value, 'USD')))
 const showBonusRow = computed(() => promoDecision.value.useRegularBonus && bonusQuote.value.mode !== 'discount' && bonusQuote.value.bonus > 0)
-const couponFirstRechargeBonus = computed(() =>
-  selectedCouponId.value && couponQuote.value
-    ? Math.max(0, Number(couponQuote.value.first_recharge_bonus_amount ?? 0))
-    : 0
-)
 const effectiveFirstRechargeBonusAmount = computed(() =>
   selectedCouponId.value && couponQuote.value
     ? couponFirstRechargeBonus.value
@@ -866,7 +926,23 @@ const effectiveFirstRechargeValidityDays = computed(() =>
   firstRechargeConfig.value?.validity_days ||
   30
 )
-const effectiveFirstRechargePercent = computed(() => firstRechargeQuote.value.percent)
+const effectiveFirstRechargePercent = computed(() => {
+  if (selectedCouponId.value && couponQuote.value && couponFirstRechargeBonus.value > 0) {
+    const payBaseQuote = quoteFirstRechargeBonus(
+      firstRechargeTiers.value,
+      couponQuote.value.pay_base,
+      balanceRechargeMultiplier.value,
+    )
+    if (payBaseQuote.percent > 0 && Math.abs(payBaseQuote.bonus - couponFirstRechargeBonus.value) < 0.015) {
+      return payBaseQuote.percent
+    }
+    if (firstRechargeQuote.value.percent > 0 && Math.abs(firstRechargeQuote.value.bonus - couponFirstRechargeBonus.value) < 0.015) {
+      return firstRechargeQuote.value.percent
+    }
+    return payBaseQuote.percent || firstRechargeQuote.value.percent
+  }
+  return firstRechargeQuote.value.percent
+})
 const showFirstRechargeRow = computed(() => effectiveFirstRechargeBonusAmount.value > 0)
 const showCreditedBalance = computed(() => !!selectedCouponId.value || balanceRechargeMultiplier.value !== 1 || (promoDecision.value.useRegularBonus && bonusQuote.value.percent > 0) || showFirstRechargeRow.value)
 const showPromoSelectionHint = computed(() =>
@@ -874,11 +950,20 @@ const showPromoSelectionHint = computed(() =>
 )
 const promoSelectionHintText = computed(() => {
   if (selectedCouponId.value && couponQuote.value) {
-    return couponFirstRechargeBonus.value > 0
-      ? t('payment.firstRecharge.hintCouponStacked')
-      : t('payment.firstRecharge.hintCouponReplaced')
+    if (couponFirstRechargeBonus.value > 0) {
+      return t('payment.firstRecharge.hintCouponStacked')
+    }
+    if (selectedCouponStackable.value === true) {
+      const regularBonusWon =
+        couponQuote.value.applied_promo_source === 'regular_bonus' ||
+        couponQuote.value.bonus_amount > couponQuote.value.coupon_bonus + 1e-6
+      return regularBonusWon ? t('payment.firstRecharge.hintRegularBest') : ''
+    }
+    return t('payment.firstRecharge.hintCouponReplaced')
   }
-  if (promoDecision.value.source === 'coupon') return t('payment.firstRecharge.hintCouponReplaced')
+  if (promoDecision.value.source === 'coupon') {
+    return selectedCouponStackable.value === true ? '' : t('payment.firstRecharge.hintCouponReplaced')
+  }
   if (promoDecision.value.source === 'first_recharge') return t('payment.firstRecharge.hintFirstRechargeBest')
   if (promoDecision.value.source === 'regular_bonus' && firstRechargeQuote.value.bonus > 0) {
     return t('payment.firstRecharge.hintRegularBest')
@@ -1407,6 +1492,8 @@ async function resumeWechatPaymentFromQuery() {
 onMounted(async () => {
   try {
     const res = await paymentAPI.getCheckoutInfo()
+    recordServerTime(res.data?.first_recharge_bonus?.server_time)
+    promoNowMs.value = Date.now()
     checkout.value = res.data
     if (enabledMethods.value.length) {
       const order: readonly string[] = METHOD_ORDER

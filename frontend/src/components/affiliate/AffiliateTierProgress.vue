@@ -114,6 +114,7 @@ function formattedRate(value: number): string {
 }
 
 function isActiveTier(tier: AffiliateRebateTier): boolean {
+  if (props.rebateRateCustom) return false
   const count = props.qualifiedCount
   const minOk = tier.min_invites <= 1 ? count >= 0 : count >= tier.min_invites
   const maxOk = tier.max_invites === null || count <= tier.max_invites

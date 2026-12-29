@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -222,60 +223,151 @@ func (r *affiliateRepository) AccrueRebateGrant(ctx context.Context, params serv
 	return applied, nil
 }
 
-// clawBackRebateGrantsTx 在退款扣回时按“原入账批次 -> 同邀请人其他未消费有效批次 -> 待冲抵欠额 aff_debt_amount”顺序回收，
+type clawBackGrantCandidate struct {
+	id           int64
+	ledgerID     sql.NullInt64
+	sourceUserID sql.NullInt64
+	remaining    decimal.Decimal
+	expiresAt    time.Time
+	deducted     decimal.Decimal
+}
+
+// clawBackRebateGrantsTx 在退款扣回时按“原入账批次 -> 同被邀请人未过期批次 -> 其他未过期有效批次（最晚到期优先）-> 待冲抵欠额 aff_debt_amount”顺序回收，
 // 绝不触碰邀请人现金余额 users.balance。
+// 为避免与消费路径（ORDER BY expires_at ASC, id ASC FOR UPDATE）产生 AB-BA 死锁，
+// 事务内先以统一升序一次性锁定所有未过期候选批次，再在内存中按优先级扣回并写回。
 func clawBackRebateGrantsTx(
 	ctx context.Context,
 	client affiliateQueryExecer,
 	inviterID, inviteeUserID int64,
 	reversals []service.AffiliateReversal,
 ) (decimal.Decimal, decimal.Decimal, error) {
-	totalReversed := decimal.Zero
-	totalDebtAdded := decimal.Zero
-
+	type positiveReversal struct {
+		item   service.AffiliateReversal
+		amount decimal.Decimal
+	}
+	positive := make([]positiveReversal, 0, len(reversals))
 	for _, item := range reversals {
 		itemDec := decimal.NewFromFloat(item.Amount).Round(service.UsageBillingMonetaryScale)
 		if !itemDec.IsPositive() {
 			continue
 		}
-		if _, err := insertAffiliateReversal(ctx, client, item); err != nil {
+		positive = append(positive, positiveReversal{item: item, amount: itemDec})
+	}
+	if len(positive) == 0 {
+		return decimal.Zero, decimal.Zero, nil
+	}
+
+	// 一次性按与消费路径一致的 (expires_at ASC, id ASC) 顺序加锁所有未过期、非首充有效批次
+	rows, err := client.QueryContext(ctx, `
+		SELECT id, ledger_id, source_user_id, remaining_amount, expires_at
+		FROM user_affiliate_rebate_grants
+		WHERE user_id = $1
+		  AND status = 'active'
+		  AND source_type <> 'first_recharge_bonus'
+		  AND remaining_amount > 0
+		  AND expires_at > NOW()
+		ORDER BY expires_at ASC, id ASC
+		FOR UPDATE
+	`, inviterID)
+	if err != nil {
+		return decimal.Zero, decimal.Zero, err
+	}
+	var candidates []clawBackGrantCandidate
+	for rows.Next() {
+		var g clawBackGrantCandidate
+		if err := rows.Scan(&g.id, &g.ledgerID, &g.sourceUserID, &g.remaining, &g.expiresAt); err != nil {
+			_ = rows.Close()
 			return decimal.Zero, decimal.Zero, err
 		}
-		totalReversed = totalReversed.Add(itemDec)
-		shortfall := itemDec
+		if g.remaining.IsPositive() {
+			candidates = append(candidates, g)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return decimal.Zero, decimal.Zero, err
+	}
+	if err := rows.Close(); err != nil {
+		return decimal.Zero, decimal.Zero, err
+	}
 
-		// Step 1: 优先扣回与该 accrue ledger 直接关联的批次
-		shortfall, err := clawBackFromMatchingGrantsTx(ctx, client, `
-			SELECT id, remaining_amount
-			FROM user_affiliate_rebate_grants
-			WHERE user_id = $1 AND ledger_id = $2 AND remaining_amount > 0
-			FOR UPDATE
-		`, []any{inviterID, item.LedgerID}, shortfall)
-		if err != nil {
+	totalReversed := decimal.Zero
+	totalDebtAdded := decimal.Zero
+	orderIdx := make([]int, len(candidates))
+
+	for _, rev := range positive {
+		if _, err := insertAffiliateReversal(ctx, client, rev.item); err != nil {
 			return decimal.Zero, decimal.Zero, err
 		}
+		totalReversed = totalReversed.Add(rev.amount)
+		shortfall := rev.amount
 
-		// Step 2: 若原批次已部分/全部消费（或属于历史迁移批次），继续从该邀请人其他未过期可用邀请返现批次扣回（不触碰其个人首充赠金批次）
-		if shortfall.IsPositive() {
-			shortfall, err = clawBackFromMatchingGrantsTx(ctx, client, `
-				SELECT id, remaining_amount
-				FROM user_affiliate_rebate_grants
-				WHERE user_id = $1
-				  AND status = 'active'
-				  AND source_type <> 'first_recharge_bonus'
-				  AND remaining_amount > 0
-				  AND expires_at > NOW()
-				ORDER BY CASE WHEN source_user_id = $2 THEN 0 ELSE 1 END, expires_at DESC, id DESC
-				FOR UPDATE
-			`, []any{inviterID, inviteeUserID}, shortfall)
-			if err != nil {
-				return decimal.Zero, decimal.Zero, err
+		for i := range candidates {
+			orderIdx[i] = i
+		}
+		priorityOf := func(c *clawBackGrantCandidate) int {
+			if c.ledgerID.Valid && c.ledgerID.Int64 == rev.item.LedgerID {
+				return 0
 			}
+			if inviteeUserID > 0 && c.sourceUserID.Valid && c.sourceUserID.Int64 == inviteeUserID {
+				return 1
+			}
+			return 2
+		}
+		sort.SliceStable(orderIdx, func(i, j int) bool {
+			ci, cj := &candidates[orderIdx[i]], &candidates[orderIdx[j]]
+			pi, pj := priorityOf(ci), priorityOf(cj)
+			if pi != pj {
+				return pi < pj
+			}
+			if !ci.expiresAt.Equal(cj.expiresAt) {
+				return ci.expiresAt.After(cj.expiresAt)
+			}
+			return ci.id > cj.id
+		})
+
+		for _, idx := range orderIdx {
+			if !shortfall.IsPositive() {
+				break
+			}
+			c := &candidates[idx]
+			if !c.remaining.IsPositive() {
+				continue
+			}
+			take := c.remaining
+			if take.GreaterThan(shortfall) {
+				take = shortfall
+			}
+			c.remaining = c.remaining.Sub(take)
+			c.deducted = c.deducted.Add(take)
+			shortfall = shortfall.Sub(take)
 		}
 
-		// Step 3: 已全部消费完毕无法扣回的差额记入 aff_debt_amount，由未来新增返现自动冲抵
+		// 已全部消费完毕无法扣回的差额记入 aff_debt_amount，由未来新增返现自动冲抵
 		if shortfall.IsPositive() {
 			totalDebtAdded = totalDebtAdded.Add(shortfall)
+		}
+	}
+
+	for i := range candidates {
+		c := &candidates[i]
+		if !c.deducted.IsPositive() {
+			continue
+		}
+		if _, err := client.ExecContext(ctx, `
+			UPDATE user_affiliate_rebate_grants
+			SET remaining_amount = remaining_amount - $1,
+			    reversed_amount  = reversed_amount + $1,
+			    status           = CASE
+			                         WHEN remaining_amount - $1 > 0 THEN status
+			                         WHEN used_amount > 0 OR expired_amount > 0 THEN 'exhausted'
+			                         ELSE 'reversed'
+			                       END,
+			    updated_at       = NOW()
+			WHERE id = $2
+		`, c.deducted, c.id); err != nil {
+			return decimal.Zero, decimal.Zero, err
 		}
 	}
 
@@ -291,67 +383,6 @@ func clawBackRebateGrantsTx(
 		}
 	}
 	return totalReversed, totalDebtAdded, nil
-}
-
-func clawBackFromMatchingGrantsTx(
-	ctx context.Context,
-	client affiliateQueryExecer,
-	query string,
-	args []any,
-	needed decimal.Decimal,
-) (decimal.Decimal, error) {
-	if !needed.IsPositive() {
-		return decimal.Zero, nil
-	}
-	rows, err := client.QueryContext(ctx, query, args...)
-	if err != nil {
-		return needed, err
-	}
-	var candidates []lockedRebateGrant
-	for rows.Next() {
-		var g lockedRebateGrant
-		if err := rows.Scan(&g.id, &g.remaining); err != nil {
-			_ = rows.Close()
-			return needed, err
-		}
-		if g.remaining.IsPositive() {
-			candidates = append(candidates, g)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return needed, err
-	}
-	if err := rows.Close(); err != nil {
-		return needed, err
-	}
-
-	rem := needed
-	for _, g := range candidates {
-		if !rem.IsPositive() {
-			break
-		}
-		take := g.remaining
-		if take.GreaterThan(rem) {
-			take = rem
-		}
-		if _, err := client.ExecContext(ctx, `
-			UPDATE user_affiliate_rebate_grants
-			SET remaining_amount = remaining_amount - $1,
-			    reversed_amount  = reversed_amount + $1,
-			    status           = CASE
-			                         WHEN remaining_amount - $1 > 0 THEN status
-			                         WHEN used_amount > 0 OR expired_amount > 0 THEN 'exhausted'
-			                         ELSE 'reversed'
-			                       END,
-			    updated_at       = NOW()
-			WHERE id = $2
-		`, take, g.id); err != nil {
-			return rem, err
-		}
-		rem = rem.Sub(take)
-	}
-	return rem, nil
 }
 
 func (r *affiliateRepository) CountQualifiedInvitees(ctx context.Context, inviterID int64, qualification string, includePaidInviteeID int64) (int, error) {

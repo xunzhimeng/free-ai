@@ -4,9 +4,12 @@ import {
   formatDiscountCountdown,
   formatDiscountFold,
   getDiscountOriginalMultiplier,
+  isTimedDiscountAppliedForUser,
+  isUserRateBetterOrEqualToDiscount,
   parseServerOffsetMs,
   rebateExpirySeverity,
   resolveGroupDiscountState,
+  validateGroupDiscountInput,
 } from '../group-discount'
 
 describe('group-discount helpers', () => {
@@ -82,6 +85,85 @@ describe('group-discount helpers', () => {
 
     expect(computeEffectiveMultiplier({ ...baseGroup, user_rate_multiplier: 0.4 }, now)).toBe(0.4)
     expect(computeEffectiveMultiplier({ ...baseGroup, user_rate_multiplier: null }, now)).toBe(0.6)
+
+    // VIP permanent custom rate <= discount_rate_multiplier takes precedence (not treated as timed discount)
+    expect(isUserRateBetterOrEqualToDiscount({ ...baseGroup, user_rate_multiplier: 0.4 })).toBe(true)
+    expect(isUserRateBetterOrEqualToDiscount({ ...baseGroup, user_rate_multiplier: 0.6 })).toBe(true)
+    expect(isUserRateBetterOrEqualToDiscount({ ...baseGroup, user_rate_multiplier: 0.8 })).toBe(false)
+    expect(isUserRateBetterOrEqualToDiscount({ ...baseGroup, user_rate_multiplier: null })).toBe(false)
+
+    expect(isTimedDiscountAppliedForUser({ ...baseGroup, user_rate_multiplier: 0.4 }, now)).toBe(false)
+    expect(isTimedDiscountAppliedForUser({ ...baseGroup, user_rate_multiplier: 0.6 }, now)).toBe(false)
+    expect(isTimedDiscountAppliedForUser({ ...baseGroup, user_rate_multiplier: 0.8 }, now)).toBe(true)
+    expect(isTimedDiscountAppliedForUser({ ...baseGroup, user_rate_multiplier: null }, now)).toBe(true)
+  })
+
+  it('validates group discount form inputs cleanly', () => {
+    expect(
+      validateGroupDiscountInput({
+        enabled: false,
+        baseRateMultiplier: 1,
+        rateMultiplier: null,
+        expiresAt: '',
+        nowMs: now,
+      })
+    ).toBe('')
+    expect(
+      validateGroupDiscountInput({
+        enabled: true,
+        baseRateMultiplier: 1,
+        rateMultiplier: null,
+        expiresAt: '2026-12-29T12:00:00.000Z',
+        nowMs: now,
+      })
+    ).toBe('groupDiscount.admin.rateInvalid')
+    expect(
+      validateGroupDiscountInput({
+        enabled: true,
+        baseRateMultiplier: 1,
+        rateMultiplier: 1,
+        expiresAt: '2026-12-29T12:00:00.000Z',
+        nowMs: now,
+      })
+    ).toBe('groupDiscount.admin.rateMustBeLower')
+    expect(
+      validateGroupDiscountInput({
+        enabled: true,
+        baseRateMultiplier: 1,
+        rateMultiplier: 0.7,
+        expiresAt: '',
+        nowMs: now,
+      })
+    ).toBe('groupDiscount.admin.expiresRequired')
+    expect(
+      validateGroupDiscountInput({
+        enabled: true,
+        baseRateMultiplier: 1,
+        rateMultiplier: 0.7,
+        expiresAt: '2026-12-29T09:00:00.000Z',
+        nowMs: now,
+      })
+    ).toBe('groupDiscount.admin.expiresMustBeFuture')
+    expect(
+      validateGroupDiscountInput({
+        enabled: true,
+        baseRateMultiplier: 1,
+        rateMultiplier: 0.7,
+        startsAt: '2026-12-29T13:00:00.000Z',
+        expiresAt: '2026-12-29T12:00:00.000Z',
+        nowMs: now,
+      })
+    ).toBe('groupDiscount.admin.startBeforeEnd')
+    expect(
+      validateGroupDiscountInput({
+        enabled: true,
+        baseRateMultiplier: 1,
+        rateMultiplier: 0.7,
+        startsAt: '2026-12-29T11:00:00.000Z',
+        expiresAt: '2026-12-29T12:00:00.000Z',
+        nowMs: now,
+      })
+    ).toBe('')
   })
 
   it('formats fold labels in Chinese and English', () => {

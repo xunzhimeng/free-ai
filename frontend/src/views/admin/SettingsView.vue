@@ -12536,6 +12536,7 @@ async function saveSettings() {
     if (form.payment_enabled && (form.payment_first_recharge_enabled || form.payment_first_recharge_bonus_tiers.length > 0)) {
       const firstRechargeTierError = validateFirstRechargeTiers(
         form.payment_first_recharge_bonus_tiers,
+        { requireAtLeastOne: form.payment_first_recharge_enabled },
       );
       if (firstRechargeTierError) {
         appStore.showError(t(firstRechargeTierError));
@@ -12671,7 +12672,9 @@ async function saveSettings() {
       affiliate_rebate_freeze_hours: Math.max(0, Math.min(720, Number(form.affiliate_rebate_freeze_hours) || 0)),
       affiliate_rebate_duration_days: Math.max(0, Math.min(3650, Math.floor(Number(form.affiliate_rebate_duration_days) || 0))),
       affiliate_rebate_per_invitee_cap: Math.max(0, Number(form.affiliate_rebate_per_invitee_cap) || 0),
-      affiliate_rebate_tiers: form.affiliate_rebate_tiers,
+      ...(form.affiliate_enabled
+        ? { affiliate_rebate_tiers: form.affiliate_rebate_tiers }
+        : {}),
       affiliate_rebate_validity_days: Math.max(1, Math.min(3650, Math.floor(Number(form.affiliate_rebate_validity_days) || 60))),
       affiliate_tier_qualification: form.affiliate_tier_qualification,
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,

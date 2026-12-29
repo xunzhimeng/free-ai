@@ -202,7 +202,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const tierError = computed(() => validateFirstRechargeTiers(props.tiers))
+const tierError = computed(() =>
+  validateFirstRechargeTiers(props.tiers, { requireAtLeastOne: props.enabled })
+)
 
 function parseNumber(event: Event, fallback: number): number {
   const n = Number((event.target as HTMLInputElement).value)

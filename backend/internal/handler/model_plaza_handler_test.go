@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -406,4 +407,161 @@ func TestModelPlazaHandler_VideoCatalogAnonymousAndFailSoft(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, wErr.Code, wErr.Body.String())
 	require.NotContains(t, wErr.Body.String(), `"video_catalog"`)
+}
+
+type plazaDiscountSettingRepoStub struct{ service.SettingRepository }
+
+func (plazaDiscountSettingRepoStub) GetMultiple(context.Context, []string) (map[string]string, error) {
+	return map[string]string{service.SettingKeyModelPlazaEnabled: "true"}, nil
+}
+
+func (plazaDiscountSettingRepoStub) GetValue(_ context.Context, key string) (string, error) {
+	if key == "subsites_enabled" {
+		return "true", nil
+	}
+	return "", service.ErrSettingNotFound
+}
+
+type plazaDiscountGroupRepoStub struct {
+	service.GroupRepository
+	groups []service.Group
+}
+
+func (s plazaDiscountGroupRepoStub) ListActive(context.Context) ([]service.Group, error) {
+	return s.groups, nil
+}
+
+func (s plazaDiscountGroupRepoStub) GetByID(_ context.Context, id int64) (*service.Group, error) {
+	for i := range s.groups {
+		if s.groups[i].ID == id {
+			cp := s.groups[i]
+			return &cp, nil
+		}
+	}
+	return nil, service.ErrGroupNotFound
+}
+
+type plazaDiscountRateRepoStub struct {
+	service.UserGroupRateRepository
+	agentRates map[int64]float64
+}
+
+func (s plazaDiscountRateRepoStub) GetByUserID(context.Context, int64) (map[int64]float64, error) {
+	return nil, nil
+}
+
+func (s plazaDiscountRateRepoStub) GetDeniedModelsByUserID(context.Context, int64) (map[int64][]string, error) {
+	return nil, nil
+}
+
+func (s plazaDiscountRateRepoStub) GetAgentSellingMultipliers(context.Context, int64) (map[int64]float64, error) {
+	return s.agentRates, nil
+}
+
+func (s plazaDiscountRateRepoStub) GetAgentBillingTerms(context.Context, int64, int64) (*service.AgentBillingSnapshot, error) {
+	return nil, nil
+}
+
+type plazaDiscountSubsiteRepoStub struct {
+	service.SubsiteRepository
+	groups []service.SubsiteGroup
+}
+
+func (s plazaDiscountSubsiteRepoStub) Groups(context.Context, int64) ([]service.SubsiteGroup, error) {
+	return s.groups, nil
+}
+
+func TestPlazaHandler_SubsiteAndAgentSuppressTimedDiscount(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	now := time.Now().UTC()
+	starts := now.Add(-time.Hour)
+	expires := now.Add(time.Hour)
+	discRate := 0.5
+	groups := []service.Group{
+		{
+			ID: 1, Name: "group-1", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+			RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+			DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+		},
+		{
+			ID: 2, Name: "group-2", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+			RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+			DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+		},
+	}
+	channels := []service.Channel{
+		{
+			ID: 10, Name: "ch", Status: service.StatusActive, GroupIDs: []int64{1, 2},
+			ModelPricing: []service.ChannelModelPricing{{Platform: service.PlatformAnthropic, Models: []string{"claude-sonnet-4-6"}}},
+		},
+	}
+
+	settingSvc := service.NewSettingService(plazaDiscountSettingRepoStub{}, &config.Config{})
+	plazaSvc := service.NewModelPlazaService(availChanChannelRepoStub{channels: channels}, plazaDiscountGroupRepoStub{groups: groups}, nil, nil, nil, nil)
+	apiKeySvc := service.NewAPIKeyService(
+		nil,
+		availChanUserRepoStub{user: &service.User{ID: 7}},
+		plazaDiscountGroupRepoStub{groups: groups},
+		availChanSubRepoStub{},
+		plazaDiscountRateRepoStub{agentRates: map[int64]float64{1: 1.5}},
+		nil,
+		&config.Config{},
+	)
+	subsiteSvc := service.NewSubsiteService(plazaDiscountSubsiteRepoStub{
+		groups: []service.SubsiteGroup{{GroupID: 1, Enabled: true, DisplayName: "Subsite-G1", SellMultiplier: 1.2}},
+	}, settingSvc)
+	apiKeySvc.SetCollaboration(nil, subsiteSvc)
+
+	h := NewModelPlazaHandler(plazaSvc, apiKeySvc, settingSvc)
+
+	// 1. Authenticated main-site user with agent billing on Group 1: Group 1 suppresses timed discount (1.0*1.5=1.5),
+	//    while non-agent Group 2 keeps active timed discount (0.5).
+	wAgent := httptest.NewRecorder()
+	cAgent, _ := gin.CreateTestContext(wAgent)
+	cAgent.Request = httptest.NewRequest(http.MethodGet, "/api/v1/model-plaza", nil)
+	cAgent.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 7})
+	h.Get(cAgent)
+	require.Equal(t, http.StatusOK, wAgent.Code, wAgent.Body.String())
+
+	var agentResp struct {
+		Data modelPlazaResponse `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(wAgent.Body.Bytes(), &agentResp))
+	byID := map[int64]modelPlazaGroup{}
+	for _, g := range agentResp.Data.Groups {
+		byID[g.ID] = g
+	}
+	require.Len(t, byID, 2)
+	require.False(t, byID[1].DiscountEnabled)
+	require.False(t, byID[1].DiscountActive)
+	require.Nil(t, byID[1].DiscountRateMultiplier)
+	require.InDelta(t, 1.5, byID[1].EffectiveRateMultiplier, 1e-9)
+
+	require.True(t, byID[2].DiscountEnabled)
+	require.True(t, byID[2].DiscountActive)
+	require.NotNil(t, byID[2].DiscountRateMultiplier)
+	require.InDelta(t, 0.5, byID[2].EffectiveRateMultiplier, 1e-9)
+
+	// 2. Subsite request suppresses main-site timed discount for subsite catalog groups.
+	wSub := httptest.NewRecorder()
+	cSub, _ := gin.CreateTestContext(wSub)
+	reqSub := httptest.NewRequest(http.MethodGet, "/api/v1/model-plaza", nil)
+	reqSub = reqSub.WithContext(service.WithSubsiteTenant(reqSub.Context(), &service.Subsite{ID: 77, Status: service.StatusActive}))
+	cSub.Request = reqSub
+	h.Get(cSub)
+	require.Equal(t, http.StatusOK, wSub.Code, wSub.Body.String())
+
+	var subResp struct {
+		Data modelPlazaResponse `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(wSub.Body.Bytes(), &subResp))
+	require.Len(t, subResp.Data.Groups, 1)
+	gSub := subResp.Data.Groups[0]
+	require.Equal(t, int64(1), gSub.ID)
+	require.Equal(t, "Subsite-G1", gSub.Name)
+	require.False(t, gSub.DiscountEnabled)
+	require.False(t, gSub.DiscountActive)
+	require.Nil(t, gSub.DiscountRateMultiplier)
+	require.InDelta(t, 1.2, gSub.EffectiveRateMultiplier, 1e-9)
 }

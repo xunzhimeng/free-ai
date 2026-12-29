@@ -1374,6 +1374,12 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 	}
 
 	// 过滤出用户有权限的分组
+	var agentRates map[int64]float64
+	if siteGroups == nil {
+		if rates, rateErr := s.GetAgentSellingMultipliers(ctx, userID); rateErr == nil {
+			agentRates = rates
+		}
+	}
 	availableGroups := make([]Group, 0)
 	for _, group := range allGroups {
 		if siteGroups != nil {
@@ -1385,10 +1391,14 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 				group.Name = sg.DisplayName
 				group.I18n = nil
 			}
+			group = group.WithoutTimedDiscount()
 			availableGroups = append(availableGroups, group)
 			continue
 		}
 		if s.canUserBindGroupInternal(user, &group, subscribedGroupIDs) {
+			if _, hasAgent := agentRates[group.ID]; hasAgent {
+				group = group.WithoutTimedDiscount()
+			}
 			availableGroups = append(availableGroups, group)
 		}
 	}

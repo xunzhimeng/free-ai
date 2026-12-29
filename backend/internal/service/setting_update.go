@@ -1002,6 +1002,12 @@ func (s *SettingService) refreshCachedSettings(settings *SystemSettings) {
 	s.InvalidateOpenAICodexTicketHarvestProxyCache()
 	s.InvalidateOpenAICodexTicketHarvestScopeCache()
 	s.InvalidateClaudeCodeClientVersionCache()
+	s.rankingsSettingsSF.Forget("rankings_settings")
+	s.rankingsSettingsCache.Store(&cachedRankingsSettings{
+		enabled:    settings.RankingsEnabled,
+		showAmount: settings.RankingsShowAmount,
+		expiresAt:  time.Now().Add(rankingsSettingCacheTTL).UnixNano(),
+	})
 	openAIAdvancedSchedulerSettingSF.Forget(openAIAdvancedSchedulerSettingKey)
 	openAIAdvancedSchedulerSettingCache.Store(&cachedOpenAIAdvancedSchedulerSetting{
 		lowUpstreamRatePriorityEnabled: settings.OpenAILowUpstreamRatePriorityEnabled,

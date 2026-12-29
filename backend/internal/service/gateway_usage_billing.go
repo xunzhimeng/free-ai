@@ -57,6 +57,9 @@ func (s *GatewayService) ResolveEffectiveGroupRateMultiplier(ctx context.Context
 	if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == group.ID {
 		return terms.CustomerRateMultiplier
 	}
+	if SubsiteIDFromContext(ctx) != nil {
+		return s.getUserGroupRateMultiplier(ctx, userID, group.ID, group.RateMultiplier)
+	}
 	effectiveDefault := group.EffectiveRateMultiplierAt(at)
 	if s == nil || userID <= 0 {
 		return effectiveDefault

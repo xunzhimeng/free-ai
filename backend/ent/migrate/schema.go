@@ -1499,6 +1499,11 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{PaymentOrdersColumns[18]},
 			},
+			{
+				Name:    "paymentorder_user_id_order_type_status",
+				Unique:  false,
+				Columns: []*schema.Column{PaymentOrdersColumns[44], PaymentOrdersColumns[18], PaymentOrdersColumns[26]},
+			},
 		},
 	}
 	// PaymentProviderInstancesColumns holds the columns for the "payment_provider_instances" table.
@@ -2069,6 +2074,11 @@ var (
 				Name:    "usagelog_user_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{UsageLogsColumns[53], UsageLogsColumns[49]},
+			},
+			{
+				Name:    "usagelog_created_at_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{UsageLogsColumns[49], UsageLogsColumns[53]},
 			},
 			{
 				Name:    "usagelog_api_key_id_created_at",

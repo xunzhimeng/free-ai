@@ -14,6 +14,7 @@ import {
 } from './adminUIRequest'
 import { refreshAuthTokens } from './tokenRefresh'
 import { getAPIBaseURL } from './url'
+import { syncServerClockFromPayload } from '@/utils/serverClock'
 export { buildApiUrl, buildGatewayUrl } from './url'
 
 // ==================== Axios Instance Configuration ====================
@@ -100,6 +101,7 @@ apiClient.interceptors.request.use(
 
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
+    const receivedAtMs = Date.now()
     // Unwrap standard API response format { code, message, data }
     const apiResponse = response.data as ApiResponse<unknown>
     if (apiResponse && typeof apiResponse === 'object' && 'code' in apiResponse) {
@@ -118,6 +120,7 @@ apiClient.interceptors.response.use(
         })
       }
     }
+    syncServerClockFromPayload(response.data, receivedAtMs)
     return response
   },
   async (error: AxiosError<ApiResponse<unknown>>) => {

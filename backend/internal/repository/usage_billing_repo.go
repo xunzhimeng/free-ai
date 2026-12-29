@@ -408,7 +408,7 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		}
 		result.PlatformQuotaApplied = true
 	}
-	if cmd.TeamID == nil && cmd.BalanceCost > 0 && !result.BalanceQueued {
+	if cmd.TeamID == nil && !result.BalanceQueued && usageBillingAmount(cmd.BalanceCost).GreaterThan(usageBillingAmount(result.RebateDeducted)) {
 		if err := advanceAutoCreditAfterDebit(ctx, tx, cmd, result); err != nil {
 			return err
 		}

@@ -1130,7 +1130,8 @@ func (s *UserService) ChangePassword(ctx context.Context, userID int64, req Chan
 	return nil
 }
 
-// GetByID 根据ID获取用户（管理员功能）
+// GetByID 根据ID获取用户（鉴权热路径与管理员基础查询共用，不附加返现/首充汇总查询；
+// 需展示用户钱包与首充摘要的资料接口请调用 GetProfile）。
 func (s *UserService) GetByID(ctx context.Context, id int64) (*User, error) {
 	user, err := s.userRepo.GetByID(ctx, id)
 	if err != nil {
@@ -1140,7 +1141,6 @@ func (s *UserService) GetByID(ctx context.Context, id int64) (*User, error) {
 	if err := s.hydrateUserAvatar(ctx, user); err != nil {
 		return nil, fmt.Errorf("get user avatar: %w", err)
 	}
-	s.hydrateUserRebateWallet(ctx, user)
 	return user, nil
 }
 

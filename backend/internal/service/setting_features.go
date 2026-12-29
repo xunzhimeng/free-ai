@@ -268,28 +268,67 @@ func (s *SettingService) GetAffiliateTierQualification(ctx context.Context) stri
 	return NormalizeAffiliateTierQualification(raw)
 }
 
-// IsRankingsEnabled 检查是否开启站排名功能（默认开启，仅显式 "false" 时关闭）。
-func (s *SettingService) IsRankingsEnabled(ctx context.Context) bool {
-	if s == nil || s.settingRepo == nil {
-		return RankingsEnabledDefault
+// InvalidateRankingsSettingsCache 清除进程内站排名设置缓存。
+func (s *SettingService) InvalidateRankingsSettingsCache() {
+	if s == nil {
+		return
 	}
-	raw, err := s.settingRepo.GetValue(ctx, SettingKeyRankingsEnabled)
-	if err != nil {
-		return RankingsEnabledDefault
-	}
-	return !isFalseSettingValue(raw)
+	s.rankingsSettingsSF.Forget("rankings_settings")
+	s.rankingsSettingsCache.Store((*cachedRankingsSettings)(nil))
 }
 
-// IsRankingsShowAmountEnabled 检查站排名是否展示他人消费金额（默认开启，仅显式 "false" 时关闭）。
-func (s *SettingService) IsRankingsShowAmountEnabled(ctx context.Context) bool {
+func (s *SettingService) getRankingsSettings(ctx context.Context) (enabled, showAmount bool) {
 	if s == nil || s.settingRepo == nil {
-		return RankingsShowAmountDefault
+		return RankingsEnabledDefault, RankingsShowAmountDefault
 	}
-	raw, err := s.settingRepo.GetValue(ctx, SettingKeyRankingsShowAmount)
+	if cached, ok := s.rankingsSettingsCache.Load().(*cachedRankingsSettings); ok && cached != nil {
+		if time.Now().UnixNano() < cached.expiresAt {
+			return cached.enabled, cached.showAmount
+		}
+	}
+	v, err, _ := s.rankingsSettingsSF.Do("rankings_settings", func() (any, error) {
+		snapshot := s.rankingsSettingsCache.Load()
+		if cached, ok := snapshot.(*cachedRankingsSettings); ok && cached != nil {
+			if time.Now().UnixNano() < cached.expiresAt {
+				return cached, nil
+			}
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayForwardingDBTimeout)
+		defer cancel()
+		vals, getErr := s.settingRepo.GetMultiple(dbCtx, []string{
+			SettingKeyRankingsEnabled,
+			SettingKeyRankingsShowAmount,
+		})
+		if getErr != nil {
+			return nil, getErr
+		}
+		entry := &cachedRankingsSettings{
+			enabled:    !isFalseSettingValue(vals[SettingKeyRankingsEnabled]),
+			showAmount: !isFalseSettingValue(vals[SettingKeyRankingsShowAmount]),
+			expiresAt:  time.Now().Add(rankingsSettingCacheTTL).UnixNano(),
+		}
+		s.rankingsSettingsCache.CompareAndSwap(snapshot, entry)
+		return entry, nil
+	})
 	if err != nil {
-		return RankingsShowAmountDefault
+		return RankingsEnabledDefault, RankingsShowAmountDefault
 	}
-	return !isFalseSettingValue(raw)
+	if entry, ok := v.(*cachedRankingsSettings); ok && entry != nil {
+		return entry.enabled, entry.showAmount
+	}
+	return RankingsEnabledDefault, RankingsShowAmountDefault
+}
+
+// IsRankingsEnabled 检查是否开启站排名功能（默认开启，仅显式 "false" 时关闭；带 5s 进程内缓存避免仪表盘热路径反复查库）。
+func (s *SettingService) IsRankingsEnabled(ctx context.Context) bool {
+	enabled, _ := s.getRankingsSettings(ctx)
+	return enabled
+}
+
+// IsRankingsShowAmountEnabled 检查站排名是否展示他人消费金额（默认开启，仅显式 "false" 时关闭；带 5s 进程内缓存）。
+func (s *SettingService) IsRankingsShowAmountEnabled(ctx context.Context) bool {
+	_, showAmount := s.getRankingsSettings(ctx)
+	return showAmount
 }
 
 // IsPasswordResetEnabled 检查是否启用密码重置功能

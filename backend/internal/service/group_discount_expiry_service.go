@@ -32,6 +32,8 @@ type GroupDiscountExpiryService struct {
 	interval   time.Duration
 	stopCh     chan struct{}
 	stopOnce   sync.Once
+	runCtx     context.Context
+	runCancel  context.CancelFunc
 	wg         sync.WaitGroup
 	lockCache  LeaderLockCache
 	db         *sql.DB
@@ -45,6 +47,7 @@ func NewGroupDiscountExpiryService(
 	plazaService *ModelPlazaService,
 	interval time.Duration,
 ) *GroupDiscountExpiryService {
+	runCtx, runCancel := context.WithCancel(context.Background())
 	return &GroupDiscountExpiryService{
 		repo:                 repo,
 		authCacheInvalidator: authCacheInvalidator,
@@ -52,6 +55,8 @@ func NewGroupDiscountExpiryService(
 		plazaService:         plazaService,
 		interval:             interval,
 		stopCh:               make(chan struct{}),
+		runCtx:               runCtx,
+		runCancel:            runCancel,
 		instanceID:           uuid.NewString(),
 	}
 }
@@ -91,13 +96,34 @@ func (s *GroupDiscountExpiryService) Stop() {
 		return
 	}
 	s.stopOnce.Do(func() {
+		if s.runCancel != nil {
+			s.runCancel()
+		}
 		close(s.stopCh)
 	})
 	s.wg.Wait()
 }
 
+func (s *GroupDiscountExpiryService) baseContext() context.Context {
+	if s != nil && s.runCtx != nil {
+		return s.runCtx
+	}
+	return context.Background()
+}
+
 func (s *GroupDiscountExpiryService) runOnce() {
-	lockCtx, lockCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("[GroupDiscountExpiry] panic recovered in runOnce", "panic", r)
+		}
+	}()
+
+	baseCtx := s.baseContext()
+	if baseCtx.Err() != nil {
+		return
+	}
+
+	lockCtx, lockCancel := context.WithTimeout(baseCtx, 2*time.Second)
 	release, ok := tryAcquireSingletonLeaderLock(lockCtx, s.lockCache, s.db, groupDiscountExpiryLeaderLockKey, s.instanceID, groupDiscountExpiryLeaderLockTTL)
 	lockCancel()
 	if !ok {
@@ -105,7 +131,7 @@ func (s *GroupDiscountExpiryService) runOnce() {
 	}
 	defer release()
 
-	ctx, cancel := context.WithTimeout(context.Background(), groupDiscountExpiryTimeout)
+	ctx, cancel := context.WithTimeout(baseCtx, groupDiscountExpiryTimeout)
 	defer cancel()
 
 	expiredIDs, err := s.repo.ExpireEndedDiscounts(ctx, time.Now().UTC())

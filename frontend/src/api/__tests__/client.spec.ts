@@ -683,4 +683,36 @@ describe('API Client', () => {
       ).rejects.toBeDefined()
     })
   })
+
+  describe('服务端时钟校准', () => {
+    it('在响应到达时根据 server_time 校准全局时钟偏移', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-29T10:00:00.000Z'))
+      const { getServerClockOffsetMs, resetServerClock } = await import('@/utils/serverClock')
+      resetServerClock()
+
+      const adapter = vi.fn().mockResolvedValue({
+        status: 200,
+        data: {
+          code: 0,
+          data: {
+            first_recharge_promo: {
+              eligible: true,
+              server_time: '2026-12-29T10:00:15.000Z',
+            },
+          },
+        },
+        headers: {},
+        config: {},
+        statusText: 'OK',
+      })
+      apiClient.defaults.adapter = adapter
+
+      await apiClient.get('/auth/me')
+      expect(getServerClockOffsetMs()).toBe(15_000)
+
+      resetServerClock()
+      vi.useRealTimers()
+    })
+  })
 })

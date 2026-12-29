@@ -24,6 +24,8 @@ const (
 
 	RankingDefaultLimit = 20
 	RankingMaxLimit     = 100
+
+	rankingSnapshotMaxEntries = 64
 )
 
 var (
@@ -305,17 +307,21 @@ func (s *RankingService) loadOrGetSnapshot(ctx context.Context, subsiteID *int64
 			return nil, err
 		}
 
-		entries := make([]cachedRankingEntry, len(rawEntries))
+		entries := make([]cachedRankingEntry, 0, len(rawEntries))
 		indexByID := make(map[int64]int, len(rawEntries))
-		for i, r := range rawEntries {
-			entries[i] = cachedRankingEntry{
+		for _, r := range rawEntries {
+			roundedCost := roundTo(r.ActualCost, 6)
+			if roundedCost <= 0 {
+				continue
+			}
+			indexByID[r.UserID] = len(entries)
+			entries = append(entries, cachedRankingEntry{
 				userID:      r.UserID,
 				displayName: MaskRankingDisplayName(r.Username, r.Email),
-				actualCost:  roundTo(r.ActualCost, 6),
+				actualCost:  roundedCost,
 				requests:    r.Requests,
 				tokens:      r.Tokens,
-			}
-			indexByID[r.UserID] = i
+			})
 		}
 
 		loadedAt := s.nowFn().UTC()
@@ -327,12 +333,32 @@ func (s *RankingService) loadOrGetSnapshot(ctx context.Context, subsiteID *int64
 		}
 
 		s.mu.Lock()
-		// 顺手清理过期快照，避免跨日期长期驻留
-		if len(s.snapshots) >= 64 {
+		// 先清理过期快照，若仍达容量上限则按最旧 updatedAt 淘汰，确保内存有硬上限。
+		if len(s.snapshots) >= rankingSnapshotMaxEntries {
 			for k, v := range s.snapshots {
 				if v == nil || !loadedAt.Before(v.expiresAt) {
 					delete(s.snapshots, k)
 				}
+			}
+			for len(s.snapshots) >= rankingSnapshotMaxEntries {
+				var oldestKey string
+				var oldestAt time.Time
+				first := true
+				for k, v := range s.snapshots {
+					if v == nil {
+						oldestKey = k
+						break
+					}
+					if first || v.updatedAt.Before(oldestAt) {
+						first = false
+						oldestKey = k
+						oldestAt = v.updatedAt
+					}
+				}
+				if oldestKey == "" {
+					break
+				}
+				delete(s.snapshots, oldestKey)
 			}
 		}
 		s.snapshots[cacheKey] = snap

@@ -1172,9 +1172,11 @@ func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, user 
 					return ErrBillingServiceUnavailable.WithCause(recoveryErr)
 				}
 			} else if s.rebateReader != nil && userID > 0 {
-				if rebateBal, _, rErr := s.rebateReader.GetSpendableRebateSummary(ctx, userID); rErr == nil {
-					available += rebateBal
+				rebateBal, _, rErr := s.rebateReader.GetSpendableRebateSummary(ctx, userID)
+				if rErr != nil {
+					return ErrBillingServiceUnavailable.WithCause(rErr)
 				}
+				available += rebateBal
 			}
 			if fresh.IsActive() && !s.balanceBelowEligibilityThreshold(available) {
 				return nil

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -261,6 +262,9 @@ func clonePlazaGroups(src []PlazaGroup) []PlazaGroup {
 	out := make([]PlazaGroup, len(src))
 	for i := range src {
 		g := src[i]
+		g.DiscountRateMultiplier = cloneFloat64Ptr(g.DiscountRateMultiplier)
+		g.DiscountStartsAt = cloneTimePtr(g.DiscountStartsAt)
+		g.DiscountExpiresAt = cloneTimePtr(g.DiscountExpiresAt)
 		if len(g.I18n) > 0 {
 			i18nCopy := make(GroupI18n, len(g.I18n))
 			for k, v := range g.I18n {
@@ -468,7 +472,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 		s.cacheMu.RUnlock()
 
-		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), modelPlazaCacheRefreshTimeout)
+		loadCtx, cancel := context.WithTimeout(WithoutObserverScope(context.WithoutCancel(ctx)), modelPlazaCacheRefreshTimeout)
 		defer cancel()
 
 		loaded, loadErr := s.loadGroups(loadCtx)
@@ -495,6 +499,10 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 }
 
 func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error) {
+	// Strip caller observer scope so the shared Model Plaza catalog is never
+	// populated with an observer-restricted subset of accounts or groups.
+	ctx = WithoutObserverScope(ctx)
+
 	channels, err := s.channelRepo.ListAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list channels: %w", err)
@@ -563,6 +571,24 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
+	// Preload gateway accounts across all active groups in one batched read-only
+	// snapshot when backed by DB (avoiding N+1 REPEATABLE READ transactions per group×platform).
+	var batchedGatewayAccounts map[int64][]Account
+	hasBatchedGatewayAccounts := false
+	if s.gatewayService != nil && s.gatewayService.accountRepo != nil &&
+		(s.gatewayService.schedulerSnapshot == nil || s.gatewayService.schedulerSnapshot.localSnapshotReader == nil) {
+		if batchReader, ok := s.gatewayService.accountRepo.(interface {
+			ListGatewayModelCatalogByGroupIDs(context.Context, []int64) (map[int64][]Account, error)
+		}); ok {
+			var gwErr error
+			batchedGatewayAccounts, gwErr = batchReader.ListGatewayModelCatalogByGroupIDs(ctx, order)
+			if gwErr != nil {
+				return nil, fmt.Errorf("list gateway model catalog: %w", gwErr)
+			}
+			hasBatchedGatewayAccounts = true
+		}
+	}
+
 	// Cache per-(groupID, platform) gateway model catalogs within this loadGroups
 	// pass so channel validation and account catalog discovery share one snapshot.
 	type gatewayCatalogKey struct {
@@ -577,6 +603,29 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 		key := gatewayCatalogKey{groupID: groupID, platform: target}
 		if cached, ok := gatewayCatalogs[key]; ok {
 			return cached, nil
+		}
+		if hasBatchedGatewayAccounts {
+			spec, concrete := domain.LookupPlatform(target)
+			g := groupEnt[groupID]
+			candidates := batchedGatewayAccounts[groupID]
+			if !concrete || g == nil || !g.IsActive() || (g.Platform != target && g.Platform != PlatformComposite) || g.RequireOAuthOnly || len(candidates) == 0 {
+				gatewayCatalogs[key] = gatewayModelCatalog{}
+				return gatewayModelCatalog{}, nil
+			}
+			family := spec.Gateway
+			if target == PlatformAntigravity {
+				family = domain.PlatformGatewayAnthropic
+			}
+			catCtx := context.WithValue(ctx, ctxkey.Group, g)
+			catCtx = WithResolvedTargetPlatform(catCtx, target)
+			catalog := gatewayModelCatalog{
+				ctx:      catCtx,
+				family:   family,
+				group:    g,
+				accounts: filterAPIKeyGroupAccounts(catCtx, candidates),
+			}
+			gatewayCatalogs[key] = catalog
+			return catalog, nil
 		}
 		gid := groupID
 		catalog, err := s.gatewayService.readGatewayModelCatalog(ctx, &gid, target)
@@ -621,7 +670,10 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 						target = m.Name
 					}
 					catalog, catErr := getGatewayCatalog(gid, m.Platform)
-					if catErr != nil || !catalog.allows(m.Name, target) {
+					if catErr != nil {
+						return nil, fmt.Errorf("read gateway model catalog: %w", catErr)
+					}
+					if !catalog.allows(m.Name, target) {
 						continue
 					}
 				}
@@ -662,8 +714,8 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 			idx[key] = len(pg.Models)
 			pg.Models = append(pg.Models, PlazaModel{Name: m.Name, Platform: m.Platform})
 		}
-		// 跨平台 gateway 账号通过独立准入目录发现（与 /v1/models 保持同源），
-		// 不经过常规账号 IsSchedulable() 门禁。
+		// 跨平台 gateway 账号使用独立协议准入目录发现（与 /v1/models 同源，同样遵守
+		// active + schedulable + 协议凭据/性能暂停等门禁），不在常规单平台 plazaAccountModels 中枚举。
 		gatewayTargets := []string{g.Platform}
 		if g.Platform == PlatformComposite {
 			gatewayTargets = domain.CompositePrecedencePlatformIDs()
@@ -671,7 +723,7 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 		for _, target := range gatewayTargets {
 			catalog, catErr := getGatewayCatalog(gid, target)
 			if catErr != nil {
-				continue
+				return nil, fmt.Errorf("read gateway model catalog: %w", catErr)
 			}
 			for _, id := range catalog.directModels(target) {
 				key := modelKey{platform: target, name: id}
@@ -706,7 +758,22 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 		out = append(out, *pg)
 	}
 
+	nowUTC := s.now().UTC()
+	effectiveRate := func(pg PlazaGroup) float64 {
+		ref := Group{
+			RateMultiplier:         pg.RateMultiplier,
+			DiscountEnabled:        pg.DiscountEnabled,
+			DiscountRateMultiplier: pg.DiscountRateMultiplier,
+			DiscountStartsAt:       pg.DiscountStartsAt,
+			DiscountExpiresAt:      pg.DiscountExpiresAt,
+		}
+		return ref.EffectiveRateMultiplierAt(nowUTC)
+	}
 	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := effectiveRate(out[i]), effectiveRate(out[j])
+		if ri != rj {
+			return ri < rj
+		}
 		if out[i].RateMultiplier != out[j].RateMultiplier {
 			return out[i].RateMultiplier < out[j].RateMultiplier
 		}

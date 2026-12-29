@@ -398,6 +398,21 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		providerSnapshot["coupon_bonus"] = req.couponQuote.CouponBonus
 		providerSnapshot["coupon_multiplier"] = cfg.BalanceRechargeMultiplier
 	}
+	if req.firstRechargeBonusAmount > 0 && req.Amount > 0 {
+		if providerSnapshot == nil {
+			providerSnapshot = map[string]any{}
+		}
+		providerSnapshot["recharge_original_amount"] = req.Amount
+		if cur, ok := providerSnapshot["currency"].(string); !ok || strings.TrimSpace(cur) == "" {
+			if sel != nil {
+				providerSnapshot["recharge_currency"] = paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
+			} else {
+				providerSnapshot["recharge_currency"] = payment.DefaultPaymentCurrency
+			}
+		} else {
+			providerSnapshot["recharge_currency"] = cur
+		}
+	}
 
 	selectedInstanceID := ""
 	selectedProviderKey := ""

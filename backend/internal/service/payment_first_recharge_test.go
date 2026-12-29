@@ -298,6 +298,7 @@ func TestEvaluateFirstRechargeEligibilityAndProfileSummary(t *testing.T) {
 	defer restoreClock()
 
 	repo := &memPaymentSettingRepo{vals: map[string]string{
+		SettingPaymentEnabled:           "true",
 		SettingFirstRechargeEnabled:     "true",
 		SettingFirstRechargeWindowHours: "72",
 	}}
@@ -427,8 +428,207 @@ func (r stubRefundBalanceRepo) RefundableBalance(_ context.Context, _ int64) (fl
 	return r.balance, nil
 }
 
+func TestFirstRechargePromoSummary_SubsiteAndDisabledPaymentGates(t *testing.T) {
+	client, mock, _ := newMockEntClient(t)
+	regAt := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	now := regAt.Add(12 * time.Hour)
+	restoreClock := SetFirstRechargeNowFuncForTest(func() time.Time { return now })
+	defer restoreClock()
+
+	baseVals := func() map[string]string {
+		return map[string]string{
+			SettingPaymentEnabled:           "true",
+			SettingBalancePayDisabled:       "false",
+			SettingFirstRechargeEnabled:     "true",
+			SettingFirstRechargeWindowHours: "72",
+		}
+	}
+	user := &User{ID: 42, CreatedAt: regAt}
+
+	t.Run("payment disabled returns nil without DB query", func(t *testing.T) {
+		vals := baseVals()
+		vals[SettingPaymentEnabled] = "false"
+		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: vals}, nil)
+		summary, err := cfgSvc.GetUserFirstRechargePromoSummary(context.Background(), user)
+		require.NoError(t, err)
+		require.Nil(t, summary)
+	})
+
+	t.Run("balance pay disabled returns nil without DB query", func(t *testing.T) {
+		vals := baseVals()
+		vals[SettingBalancePayDisabled] = "true"
+		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: vals}, nil)
+		summary, err := cfgSvc.GetUserFirstRechargePromoSummary(context.Background(), user)
+		require.NoError(t, err)
+		require.Nil(t, summary)
+	})
+
+	t.Run("subsite user returns nil without DB query", func(t *testing.T) {
+		subID := int64(77)
+		subUser := &User{ID: 42, CreatedAt: regAt, SubsiteID: &subID}
+		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: baseVals()}, nil)
+		summary, err := cfgSvc.GetUserFirstRechargePromoSummary(context.Background(), subUser)
+		require.NoError(t, err)
+		require.Nil(t, summary)
+	})
+
+	t.Run("subsite request context returns nil without DB query", func(t *testing.T) {
+		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: baseVals()}, nil)
+		subCtx := WithSubsiteTenant(context.Background(), &Subsite{ID: 77, Status: StatusActive})
+		summary, err := cfgSvc.GetUserFirstRechargePromoSummary(subCtx, user)
+		require.NoError(t, err)
+		require.Nil(t, summary)
+	})
+
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestFirstRechargeStackableDiscountCouponUsesPostDiscountPayBase(t *testing.T) {
+	now := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	restoreClock := SetFirstRechargeNowFuncForTest(func() time.Time { return now })
+	defer restoreClock()
+
+	cfg := &PaymentConfig{
+		Enabled:                        true,
+		BalanceRechargeMultiplier:      1.0,
+		RechargeBonusMode:              RechargeBonusModeBonus,
+		FirstRechargeEnabled:           true,
+		FirstRechargeWindowHours:       72,
+		FirstRechargeBonusValidityDays: 30,
+		FirstRechargeStackMode:         FirstRechargeStackModeBestOf,
+		FirstRechargeBonusTiers: []FirstRechargeBonusTier{
+			{MinAmount: 10, BonusPercent: 5},
+			{MinAmount: 50, BonusPercent: 8},
+			{MinAmount: 100, BonusPercent: 10},
+		},
+	}
+
+	// Stackable fixed discount (-20 on 100 -> payBase 80): must hit the 50 (8%) tier on 80 = 6.40, NOT 100 (10%) = 10.00.
+	fixedCoupon := coupon.Item{
+		ID:        21,
+		Status:    "available",
+		ExpiresAt: now.Add(24 * time.Hour),
+		Snapshot: coupon.Template{
+			Name:      "Stackable Fixed 20 Off",
+			Kind:      "fixed",
+			Currency:  payment.DefaultPaymentCurrency,
+			MinAmount: 50,
+			Value:     20,
+			ValidDays: 7,
+			Stackable: true,
+		},
+	}
+	qFixed, err := couponRechargeQuoteWithFirstRecharge(fixedCoupon, cfg, 100, payment.DefaultPaymentCurrency, true)
+	require.NoError(t, err)
+	require.Equal(t, 80.0, qFixed.PayBase)
+	require.Equal(t, PromoSourceFirstRecharge, qFixed.AppliedPromoSource)
+	require.Equal(t, 6.4, qFixed.FirstRechargeBonusAmount)
+	require.Equal(t, 30, qFixed.FirstRechargeBonusValidityDays)
+
+	// Stackable percent discount (10% off on 100 -> payBase 90): must hit the 50 (8%) tier on 90 = 7.20, NOT 10.00.
+	pctCoupon := coupon.Item{
+		ID:        22,
+		Status:    "available",
+		ExpiresAt: now.Add(24 * time.Hour),
+		Snapshot: coupon.Template{
+			Name:      "Stackable 10% Off",
+			Kind:      "percent",
+			Currency:  payment.DefaultPaymentCurrency,
+			MinAmount: 50,
+			Value:     10,
+			ValidDays: 7,
+			Stackable: true,
+		},
+	}
+	qPct, err := couponRechargeQuoteWithFirstRecharge(pctCoupon, cfg, 100, payment.DefaultPaymentCurrency, true)
+	require.NoError(t, err)
+	require.Equal(t, 90.0, qPct.PayBase)
+	require.Equal(t, PromoSourceFirstRecharge, qPct.AppliedPromoSource)
+	require.Equal(t, 7.2, qPct.FirstRechargeBonusAmount)
+}
+
+func TestFirstRechargeConcurrentDoubleOrderFallbackRegularBonus(t *testing.T) {
+	client, mock, _ := newMockEntClient(t)
+	cfgRepo := &memPaymentSettingRepo{vals: map[string]string{
+		SettingPaymentEnabled:           "true",
+		SettingBalanceRechargeMult:      "1",
+		SettingRechargeBonusTiers:       `[{"min_amount":50,"bonus_percent":6}]`,
+		SettingFirstRechargeEnabled:     "true",
+		SettingFirstRechargeWindowHours: "72",
+	}}
+	cfgSvc := NewPaymentConfigService(client, cfgRepo, nil)
+
+	redeemRepo := &paymentFulfillmentRedeemRepo{}
+	credited := 0.0
+	userRepo := &mockUserRepo{getByIDUser: &User{ID: 88, Balance: 100}}
+	userRepo.updateBalanceFn = func(_ context.Context, id int64, amount float64) error {
+		require.Equal(t, int64(88), id)
+		credited += amount
+		return nil
+	}
+	redeemSvc := NewRedeemService(redeemRepo, userRepo, nil, &paymentFulfillmentRedeemCacheStub{}, nil, client, nil, nil)
+	svc := &PaymentService{
+		entClient:     client,
+		configService: cfgSvc,
+		redeemService: redeemSvc,
+		userRepo:      userRepo,
+	}
+
+	secondOrder := &dbent.PaymentOrder{
+		ID:                             1002,
+		UserID:                         88,
+		OrderType:                      payment.OrderTypeBalance,
+		Amount:                         100,
+		FirstRechargeBonusAmount:       10,
+		FirstRechargeBonusValidityDays: 30,
+	}
+
+	// 1. Concurrent losing order falls back to deterministic regular recharge bonus code FRFB_1002 (6% of $100 = $6.00).
+	mock.ExpectBegin()
+	mock.ExpectQuery(`INSERT INTO user_first_recharge_claims`).
+		WillReturnRows(sqlmock.NewRows([]string{"order_id"})) // conflict: user 88 claimed by order 1001
+	mock.ExpectQuery(`SELECT order_id, grant_id FROM user_first_recharge_claims`).
+		WithArgs(int64(88)).
+		WillReturnRows(sqlmock.NewRows([]string{"order_id", "grant_id"}).AddRow(int64(1001), int64(501)))
+	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9002)))
+	mock.ExpectCommit()
+
+	// Fallback redeem tx + audit log
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	mock.ExpectQuery(`SELECT COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9003)))
+
+	require.NoError(t, svc.applyFirstRechargeBonusForOrder(context.Background(), secondOrder))
+	require.InDelta(t, 6.0, credited, 1e-9)
+	require.Equal(t, 1, redeemRepo.createCalls)
+	fallbackCode := redeemRepo.codesByCode["FRFB_1002"]
+	require.NotNil(t, fallbackCode, "expected deterministic fallback redeem code FRFB_1002")
+	require.Equal(t, StatusUsed, fallbackCode.Status)
+	require.InDelta(t, 6.0, fallbackCode.Value, 1e-9)
+
+	// 2. Retry after fallback completed is idempotent and does NOT double-credit.
+	mock.ExpectBegin()
+	mock.ExpectQuery(`INSERT INTO user_first_recharge_claims`).
+		WillReturnRows(sqlmock.NewRows([]string{"order_id"}))
+	mock.ExpectQuery(`SELECT order_id, grant_id FROM user_first_recharge_claims`).
+		WithArgs(int64(88)).
+		WillReturnRows(sqlmock.NewRows([]string{"order_id", "grant_id"}).AddRow(int64(1001), int64(501)))
+	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9004)))
+	mock.ExpectCommit()
+
+	require.NoError(t, svc.applyFirstRechargeBonusForOrder(context.Background(), secondOrder))
+	require.InDelta(t, 6.0, credited, 1e-9)
+	require.Equal(t, 1, redeemRepo.createCalls)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestFirstRechargeRefundAntiAbuseAndGrantReversal(t *testing.T) {
-	t.Run("consumed first-recharge bonus blocks non-force full cash refund and scales proportionally", func(t *testing.T) {
+	t.Run("consumed first-recharge bonus blocks non-force full cash refund and scales without double-clawback", func(t *testing.T) {
 		client, mock, _ := newMockEntClient(t)
 		// User paid $100 -> $100 cash + $10 grant. User spent $10 grant via FIFO; cash balance is still $100!
 		svc := &PaymentService{
@@ -442,31 +642,55 @@ func TestFirstRechargeRefundAntiAbuseAndGrantReversal(t *testing.T) {
 			Amount:                   100.0,
 			FirstRechargeBonusAmount: 10.0,
 		}
+		usageQueryRe := `(?s)SELECT COALESCE\(used_amount, 0\),\s*CASE WHEN status = 'active' AND expires_at > NOW\(\) THEN COALESCE\(remaining_amount, 0\) ELSE 0 END,\s*COALESCE\(reversed_amount, 0\)`
+		usageCols := []string{"used_amount", "live_remaining", "reversed_amount"}
 
 		// 1. Full refund ($100) with force=false requires $100 + $10 = $110 > $100 -> RequireForce: true!
-		mock.ExpectQuery(`SELECT COALESCE\(used_amount, 0\)`).
+		mock.ExpectQuery(usageQueryRe).
 			WithArgs(int64(2001), RebateGrantSourceFirstRechargeBonus).
-			WillReturnRows(sqlmock.NewRows([]string{"used_amount"}).AddRow(decimal.NewFromFloat(10.0)))
+			WillReturnRows(sqlmock.NewRows(usageCols).AddRow(decimal.NewFromFloat(10.0), decimal.Zero, decimal.Zero))
 
 		planFull := &RefundPlan{OrderID: 2001, Order: order, RefundAmount: 100.0}
 		resFull := svc.prepDeduct(context.Background(), order, planFull, false)
 		require.NotNil(t, resFull)
 		require.True(t, resFull.RequireForce)
 
-		// 2. Partial refund ($50) with force=false requires $50 + ($10 * 0.5) = $55 <= $100 -> allowed, deducts $55!
-		mock.ExpectQuery(`SELECT COALESCE\(used_amount, 0\)`).
+		// 2. Partial refund ($50) with fully consumed grant requires $50 + ($10 * 0.5) = $55 <= $100 -> allowed, deducts $55!
+		mock.ExpectQuery(usageQueryRe).
 			WithArgs(int64(2001), RebateGrantSourceFirstRechargeBonus).
-			WillReturnRows(sqlmock.NewRows([]string{"used_amount"}).AddRow(decimal.NewFromFloat(10.0)))
+			WillReturnRows(sqlmock.NewRows(usageCols).AddRow(decimal.NewFromFloat(10.0), decimal.Zero, decimal.Zero))
 
 		planHalf := &RefundPlan{OrderID: 2001, Order: order, RefundAmount: 50.0}
 		resHalf := svc.prepDeduct(context.Background(), order, planHalf, false)
 		require.Nil(t, resHalf)
 		require.Equal(t, 55.0, planHalf.BalanceToDeduct)
 
-		// 3. Naturally expired grant (used_amount = 0, expired_amount = 10) -> does NOT penalize user; full $100 refund succeeds!
-		mock.ExpectQuery(`SELECT COALESCE\(used_amount, 0\)`).
+		// 3. Partial refund ($50) with partially used grant (used=$4, liveRemaining=$6): target clawback=$5 is fully
+		// covered by liveRemaining=$6 -> $0 cash shortfall (NO double-clawback!).
+		mock.ExpectQuery(usageQueryRe).
 			WithArgs(int64(2001), RebateGrantSourceFirstRechargeBonus).
-			WillReturnRows(sqlmock.NewRows([]string{"used_amount"}).AddRow(decimal.Zero))
+			WillReturnRows(sqlmock.NewRows(usageCols).AddRow(decimal.NewFromFloat(4.0), decimal.NewFromFloat(6.0), decimal.Zero))
+
+		planPartialCovered := &RefundPlan{OrderID: 2001, Order: order, RefundAmount: 50.0}
+		resPartialCovered := svc.prepDeduct(context.Background(), order, planPartialCovered, false)
+		require.Nil(t, resPartialCovered)
+		require.Equal(t, 50.0, planPartialCovered.BalanceToDeduct)
+
+		// 4. Partial refund ($80) with partially used grant (used=$4, liveRemaining=$6): target clawback=$8,
+		// liveRemaining covers $6 so cash only deducts shortfall $2 -> $80 + $2 = $82 (total clawback = $8, no double-clawback).
+		mock.ExpectQuery(usageQueryRe).
+			WithArgs(int64(2001), RebateGrantSourceFirstRechargeBonus).
+			WillReturnRows(sqlmock.NewRows(usageCols).AddRow(decimal.NewFromFloat(4.0), decimal.NewFromFloat(6.0), decimal.Zero))
+
+		planPartialShortfall := &RefundPlan{OrderID: 2001, Order: order, RefundAmount: 80.0}
+		resPartialShortfall := svc.prepDeduct(context.Background(), order, planPartialShortfall, false)
+		require.Nil(t, resPartialShortfall)
+		require.Equal(t, 82.0, planPartialShortfall.BalanceToDeduct)
+
+		// 5. Naturally expired grant (used_amount = 0, live_remaining = 0) -> does NOT penalize user; full $100 refund succeeds!
+		mock.ExpectQuery(usageQueryRe).
+			WithArgs(int64(2001), RebateGrantSourceFirstRechargeBonus).
+			WillReturnRows(sqlmock.NewRows(usageCols).AddRow(decimal.Zero, decimal.Zero, decimal.Zero))
 
 		planExpiredGrant := &RefundPlan{OrderID: 2001, Order: order, RefundAmount: 100.0}
 		resExpiredGrant := svc.prepDeduct(context.Background(), order, planExpiredGrant, false)
@@ -476,7 +700,7 @@ func TestFirstRechargeRefundAntiAbuseAndGrantReversal(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("reverseFirstRechargeBonusForRefundTx moves unspent remaining_amount to reversed_amount", func(t *testing.T) {
+	t.Run("reverseFirstRechargeBonusForRefundTx moves unspent remaining_amount to reversed_amount and sets exhausted when partially used", func(t *testing.T) {
 		client, mock, _ := newMockEntClient(t)
 		svc := &PaymentService{entClient: client}
 		order := &dbent.PaymentOrder{
@@ -486,23 +710,59 @@ func TestFirstRechargeRefundAntiAbuseAndGrantReversal(t *testing.T) {
 			Amount:                   100.0,
 			FirstRechargeBonusAmount: 10.0,
 		}
-		plan := &RefundPlan{OrderID: 2002, Order: order, RefundAmount: 100.0}
+		selectForUpdateRe := `(?s)SELECT id, initial_amount, used_amount, remaining_amount, reversed_amount\s+FROM user_affiliate_rebate_grants\s+WHERE source_order_id = \$1\s+AND source_type = \$2\s+AND status = 'active'\s+AND expires_at > NOW\(\)\s+FOR UPDATE`
+		updateRe := `(?s)UPDATE user_affiliate_rebate_grants\s+SET remaining_amount = remaining_amount - \$1,\s+reversed_amount\s+= reversed_amount \+ \$1,\s+status\s+= CASE\s+WHEN remaining_amount - \$1 > 0 THEN status\s+WHEN used_amount > 0 OR expired_amount > 0 THEN 'exhausted'\s+ELSE 'reversed'\s+END`
+		grantCols := []string{"id", "initial_amount", "used_amount", "remaining_amount", "reversed_amount"}
 
+		// 1. Full refund on partially used grant ($2.50 used, $7.50 remaining): reverses $7.50 and SQL transitions zeroed grant to 'exhausted'.
+		planFull := &RefundPlan{OrderID: 2002, Order: order, RefundAmount: 100.0}
 		mock.ExpectBegin()
-		mock.ExpectQuery(`SELECT id, initial_amount, remaining_amount, reversed_amount`).
+		mock.ExpectQuery(selectForUpdateRe).
 			WithArgs(int64(2002), RebateGrantSourceFirstRechargeBonus).
-			WillReturnRows(sqlmock.NewRows([]string{"id", "initial_amount", "remaining_amount", "reversed_amount"}).
-				AddRow(int64(601), decimal.NewFromFloat(10), decimal.NewFromFloat(7.5), decimal.Zero))
-		mock.ExpectExec(`UPDATE user_affiliate_rebate_grants`).
-			WithArgs(sqlmock.AnyArg(), int64(601)).
+			WillReturnRows(sqlmock.NewRows(grantCols).
+				AddRow(int64(601), decimal.NewFromFloat(10), decimal.NewFromFloat(2.5), decimal.NewFromFloat(7.5), decimal.Zero))
+		mock.ExpectExec(updateRe).
+			WithArgs(decimal.NewFromFloat(7.5), int64(601)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9003)))
 		mock.ExpectCommit()
 
-		reversed, err := svc.reverseFirstRechargeBonusForRefundTx(context.Background(), plan)
+		reversed, err := svc.reverseFirstRechargeBonusForRefundTx(context.Background(), planFull)
 		require.NoError(t, err)
 		require.Equal(t, 7.5, reversed)
+
+		// 2. Partial refund ($80/$100) on partially used grant ($4 used, $6 remaining): target clawback=$8,
+		// caps grant reversal to remaining $6 (matching the $2 cash shortfall from prepDeduct -> zero double-clawback)
+		// and transitions zeroed partially-used grant to status='exhausted'.
+		planPartialZero := &RefundPlan{OrderID: 2002, Order: order, RefundAmount: 80.0}
+		mock.ExpectBegin()
+		mock.ExpectQuery(selectForUpdateRe).
+			WithArgs(int64(2002), RebateGrantSourceFirstRechargeBonus).
+			WillReturnRows(sqlmock.NewRows(grantCols).
+				AddRow(int64(601), decimal.NewFromFloat(10), decimal.NewFromFloat(4.0), decimal.NewFromFloat(6.0), decimal.Zero))
+		mock.ExpectExec(updateRe).
+			WithArgs(decimal.NewFromFloat(6.0), int64(601)).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9004)))
+		mock.ExpectCommit()
+
+		reversedPartial, err := svc.reverseFirstRechargeBonusForRefundTx(context.Background(), planPartialZero)
+		require.NoError(t, err)
+		require.Equal(t, 6.0, reversedPartial)
+
+		// 3. Expired-but-unswept grant filtered out by expires_at > NOW(): no reversal written.
+		mock.ExpectBegin()
+		mock.ExpectQuery(selectForUpdateRe).
+			WithArgs(int64(2002), RebateGrantSourceFirstRechargeBonus).
+			WillReturnRows(sqlmock.NewRows(grantCols))
+		mock.ExpectRollback()
+
+		reversedExpired, err := svc.reverseFirstRechargeBonusForRefundTx(context.Background(), planFull)
+		require.NoError(t, err)
+		require.Equal(t, 0.0, reversedExpired)
+
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }

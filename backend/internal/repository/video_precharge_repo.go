@@ -412,7 +412,7 @@ func captureVideo(ctx context.Context, tx *sql.Tx, v *service.VideoPrecharge) er
 	if err = repo.applyUsageBillingEffects(ctx, tx, &effects, result); err != nil {
 		return err
 	}
-	if c.TeamID == nil && c.BalanceCost > 0 {
+	if c.TeamID == nil && usageBillingAmount(c.BalanceCost).GreaterThan(usageBillingAmount(v.Event.Usage.RebateCost)) {
 		if err = advanceAutoCreditAfterDebit(ctx, tx, c, result); err != nil {
 			return err
 		}

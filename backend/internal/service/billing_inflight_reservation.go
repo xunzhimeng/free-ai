@@ -534,14 +534,16 @@ func (d inflightEstimateDeps) baseRate(ctx context.Context, apiKey *APIKey) floa
 	}
 	if apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil {
 		at := inflightPricingAt(ctx)
-		rate = apiKey.Group.EffectiveRateMultiplierAt(at)
+		groupForRate := *apiKey.Group
+		if AgentBillingTermsFromContext(ctx) != nil || (apiKey.User != nil && apiKey.User.SubsiteID != nil) || SubsiteIDFromContext(ctx) != nil {
+			groupForRate = groupForRate.WithoutTimedDiscount()
+		}
+		rate = groupForRate.EffectiveRateMultiplierAt(at)
 		if d.userGroupRateGroup != nil && apiKey.User != nil {
-			rate = d.userGroupRateGroup(ctx, apiKey.User.ID, apiKey.Group, at)
+			rate = d.userGroupRateGroup(ctx, apiKey.User.ID, &groupForRate, at)
 		} else if d.userGroupRate != nil && apiKey.User != nil {
 			resolved := d.userGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate)
-			if apiKey.Group.IsDiscountActiveAt(at) && rate < resolved {
-				rate = rate
-			} else {
+			if !(groupForRate.IsDiscountActiveAt(at) && rate < resolved) {
 				rate = resolved
 			}
 		}

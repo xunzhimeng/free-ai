@@ -308,7 +308,7 @@ func (r *usageBillingRepository) applyStagedBatchEffects(ctx context.Context, tx
 	// closing balance. Its wallet lock, cap and ledger identity remain atomic
 	// with the debit; do not manufacture intermediate per-request recharges.
 	for i := len(cmds) - 1; i >= 0; i-- {
-		if applied[i] && cmds[i].BalanceCost > 0 {
+		if applied[i] && usageBillingAmount(cmds[i].BalanceCost).GreaterThan(usageBillingAmount(outcomes[i].Result.RebateDeducted)) {
 			if err := advanceAutoCreditAfterDebit(ctx, tx, cmds[i], outcomes[i].Result); err != nil {
 				return err
 			}

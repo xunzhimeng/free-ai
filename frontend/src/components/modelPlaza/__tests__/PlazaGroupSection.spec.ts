@@ -1,9 +1,11 @@
 import { defaultPlazaCurrencySettings } from '@/utils/plazaCurrency'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import PlazaGroupSection from '../PlazaGroupSection.vue'
 import PlazaModelPricingTable from '../PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
+import { resetServerClock } from '@/utils/serverClock'
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -198,4 +200,66 @@ describe('PlazaGroupSection 限时打折传递与表格单价', () => {
     expect(wrapper.text()).toContain('1x')
     wrapper.unmount()
   })
+
+  it('reverts expired timed discount reactively while page stays open without relying on stale server_time', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-29T10:00:00.000Z'))
+    resetServerClock()
+
+    const wrapper = mountSection(
+      group({
+        rate_multiplier: 1,
+        discount_enabled: true,
+        discount_rate_multiplier: 0.6,
+        discount_expires_at: '2026-12-29T10:00:03.000Z',
+        server_time: '2026-12-29T10:00:00.000Z',
+        discount_active: true,
+      })
+    )
+
+    const table = wrapper.findComponent(PlazaModelPricingTable)
+    expect(table.props('discountActive')).toBe(true)
+    expect(table.props('userRateMultiplier')).toBe(0.6)
+    expect(wrapper.find('[data-testid="plaza-discount-note"]').exists()).toBe(true)
+
+    vi.advanceTimersByTime(4000)
+    await nextTick()
+
+    expect(table.props('discountActive')).toBe(false)
+    expect(table.props('rateMultiplier')).toBe(1)
+    expect(table.props('userRateMultiplier')).toBeNull()
+    expect(wrapper.find('[data-testid="plaza-discount-note"]').exists()).toBe(false)
+
+    wrapper.unmount()
+    resetServerClock()
+    vi.useRealTimers()
+  })
+
+  it('falls back to permanent VIP custom rate when user_rate_multiplier <= discount_rate_multiplier', () => {
+    const future = new Date(Date.now() + 3600_000).toISOString()
+
+    for (const vipRate of [0.5, 0.8]) {
+      const wrapper = mountSection(
+        group({
+          rate_multiplier: 1,
+          user_rate_multiplier: vipRate,
+          discount_enabled: true,
+          discount_rate_multiplier: 0.8,
+          discount_expires_at: future,
+          discount_active: true,
+        })
+      )
+      const table = wrapper.findComponent(PlazaModelPricingTable)
+      expect(table.props('discountActive')).toBe(false)
+      expect(table.props('rateMultiplier')).toBe(1)
+      expect(table.props('userRateMultiplier')).toBe(vipRate)
+      expect(wrapper.find('[data-testid="plaza-discount-note"]').exists()).toBe(false)
+      wrapper.unmount()
+    }
+  })
+})
+
+afterEach(() => {
+  resetServerClock()
+  vi.useRealTimers()
 })

@@ -138,7 +138,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -221,6 +221,18 @@ async function loadRankings(): Promise<void> {
     }
   }
 }
+
+watch(disabled, (isDisabled, wasDisabled) => {
+  if (isDisabled) {
+    controller?.abort()
+    controller = null
+    loading.value = false
+    return
+  }
+  if (wasDisabled && !data.value) {
+    void loadRankings()
+  }
+})
 
 onMounted(() => {
   void loadRankings()

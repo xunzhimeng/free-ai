@@ -118,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
@@ -132,9 +132,11 @@ import {
   formatDiscountFold,
   formatMultiplierValue,
   getDiscountOriginalMultiplier,
-  parseServerOffsetMs,
+  isTimedDiscountAppliedForUser,
+  isUserRateBetterOrEqualToDiscount,
   resolveGroupDiscountState,
 } from '@/utils/group-discount'
+import { getServerNowMs } from '@/utils/serverClock'
 import { formatDateTime } from '@/utils/format'
 import { useAppStore } from '@/stores/app'
 
@@ -170,9 +172,16 @@ function toggle() {
   emit('update:expanded', next)
 }
 
-const discountNowMs = computed(() => Date.now() + parseServerOffsetMs(props.group.server_time))
+const nowMs = ref(Date.now())
+let discountTimer: ReturnType<typeof setInterval> | null = null
+
+const discountNowMs = computed(() => getServerNowMs(nowMs.value))
 const discountState = computed(() => resolveGroupDiscountState(props.group, discountNowMs.value))
-const hasTimedDiscount = computed(() => discountState.value === 'active')
+const userRateSupersedesDiscount = computed(() => isUserRateBetterOrEqualToDiscount(props.group))
+const hasTimedDiscount = computed(() => isTimedDiscountAppliedForUser(props.group, discountNowMs.value))
+const isDiscountScheduledForUser = computed(() =>
+  discountState.value === 'scheduled' && !userRateSupersedesDiscount.value
+)
 const effectiveRate = computed(() => computeEffectiveMultiplier(props.group, discountNowMs.value))
 const discountOriginalRate = computed(() => getDiscountOriginalMultiplier(props.group, discountNowMs.value))
 const tableRateMultiplier = computed(() =>
@@ -182,7 +191,7 @@ const tableUserRateMultiplier = computed(() =>
   hasTimedDiscount.value ? effectiveRate.value : (props.group.user_rate_multiplier ?? null)
 )
 const discountNote = computed(() => {
-  if (discountState.value === 'active' && props.group.discount_expires_at) {
+  if (hasTimedDiscount.value && props.group.discount_expires_at) {
     return t('groupDiscount.plazaActiveNote', {
       original: `${formatMultiplierValue(discountOriginalRate.value)}x`,
       target: `${formatMultiplierValue(effectiveRate.value)}x`,
@@ -190,13 +199,52 @@ const discountNote = computed(() => {
       expiresAt: formatDateTime(props.group.discount_expires_at),
     })
   }
-  if (discountState.value === 'scheduled' && props.group.discount_starts_at && props.group.discount_expires_at) {
+  if (isDiscountScheduledForUser.value && props.group.discount_starts_at && props.group.discount_expires_at) {
     return t('groupDiscount.scheduledTooltip', {
       startsAt: formatDateTime(props.group.discount_starts_at),
       expiresAt: formatDateTime(props.group.discount_expires_at),
     })
   }
   return ''
+})
+
+function syncDiscountTimer(): void {
+  const needsTick = Boolean(
+    props.group.discount_enabled &&
+    !userRateSupersedesDiscount.value &&
+    (discountState.value === 'active' || discountState.value === 'scheduled')
+  )
+  if (needsTick && !discountTimer) {
+    nowMs.value = Date.now()
+    discountTimer = setInterval(() => {
+      nowMs.value = Date.now()
+    }, 1000)
+  } else if (!needsTick && discountTimer) {
+    clearInterval(discountTimer)
+    discountTimer = null
+  }
+}
+
+watch(
+  () => [
+    props.group.discount_enabled,
+    props.group.discount_starts_at,
+    props.group.discount_expires_at,
+    props.group.discount_rate_multiplier,
+    props.group.user_rate_multiplier,
+  ],
+  () => {
+    nowMs.value = Date.now()
+    syncDiscountTimer()
+  }
+)
+watch(discountState, syncDiscountTimer)
+onMounted(syncDiscountTimer)
+onBeforeUnmount(() => {
+  if (discountTimer) {
+    clearInterval(discountTimer)
+    discountTimer = null
+  }
 })
 
 const minInputLabel = computed(() => {

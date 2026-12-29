@@ -93,10 +93,25 @@ describe('firstRechargeBonus helpers', () => {
         couponSelected: true,
       })
     ).toEqual({ source: 'coupon', firstRechargeBonusAmount: 0, useRegularBonus: false })
+
+    // Stackable coupon with server-quoted first-recharge bonus preserves coexistence
+    expect(
+      selectBestRechargePromo({
+        regularQuote: lowerRegular,
+        firstRechargeQuote: first,
+        eligibleFirstRecharge: true,
+        stackMode: 'best_of',
+        couponSelected: true,
+        couponFirstRechargeBonusAmount: 8.5,
+        couponAppliedPromoSource: 'first_recharge',
+      })
+    ).toEqual({ source: 'first_recharge', firstRechargeBonusAmount: 8.5, useRegularBonus: false })
   })
 
   it('validates tiers strictly', () => {
     expect(validateFirstRechargeTiers(DEFAULT_FIRST_RECHARGE_TIERS)).toBe('')
+    expect(validateFirstRechargeTiers([])).toBe('')
+    expect(validateFirstRechargeTiers([], { requireAtLeastOne: true })).toContain('validationMinTiers')
     expect(validateFirstRechargeTiers([{ min_amount: 0, bonus_percent: 5 }])).toContain('validationMinAmount')
     expect(validateFirstRechargeTiers([{ min_amount: 10, bonus_percent: 0.005 }])).toContain('validationPercent')
     expect(validateFirstRechargeTiers([{ min_amount: 10.123, bonus_percent: 5 }])).toContain('validationDecimals')
@@ -110,10 +125,12 @@ describe('firstRechargeBonus helpers', () => {
     expect(validateFirstRechargeTiers([{ min_amount: 10, bonus_percent: 5, max_bonus_amount: -1 }])).toContain('validationCap')
   })
 
-  it('rounds baseCredited first and applies epsilon tolerance on tier match', () => {
+  it('rounds baseCredited first and applies epsilon half-up tolerance aligned with backend decimal', () => {
     expect(quoteFirstRechargeBonus([{ min_amount: 10, bonus_percent: 10 }], 10, 0.1005).bonus).toBe(0.1)
     expect(quoteFirstRechargeBonus([{ min_amount: 10, bonus_percent: 5 }], 10 - 5e-10).percent).toBe(5)
     expect(quoteFirstRechargeBonus([{ min_amount: 10, bonus_percent: 5 }], 1.005).bonus).toBe(0)
     expect(quoteFirstRechargeBonus([{ min_amount: 10, bonus_percent: 10 }], 10.05).bonus).toBe(1.01)
+    // 38.5 * 3 / 100 = 1.155 -> half-up to 1.16 matching backend decimal.Round(2)
+    expect(quoteFirstRechargeBonus([{ min_amount: 10, bonus_percent: 3 }], 38.5).bonus).toBe(1.16)
   })
 })

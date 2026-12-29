@@ -50,3 +50,69 @@ func (r *accountRepository) gatewayRequestCandidates(ctx context.Context, groupI
 	}
 	return accounts, group, nil
 }
+
+// ListGatewayModelCatalogByGroupIDs loads all active, schedulable gateway
+// accounts bound to any of the requested group IDs in one read-only
+// repeatable-read snapshot, avoiding N+1 transactions when refreshing Model Plaza.
+func (r *accountRepository) ListGatewayModelCatalogByGroupIDs(ctx context.Context, groupIDs []int64) (map[int64][]service.Account, error) {
+	ids := uniquePositiveInt64s(groupIDs)
+	result := make(map[int64][]service.Account, len(ids))
+	for _, id := range ids {
+		result[id] = nil
+	}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	loaded, _, err := withGatewayReadSnapshot(ctx, r, func(txCtx context.Context, reader *accountRepository) (map[int64][]service.Account, *service.Group, error) {
+		out := make(map[int64][]service.Account, len(ids))
+		for _, id := range ids {
+			out[id] = nil
+		}
+		for start := 0; start < len(ids); start += 200 {
+			end := min(start+200, len(ids))
+			batch := ids[start:end]
+			rows, err := observerAccountQuery(txCtx, reader.client.Account.Query()).Where(
+				dbaccount.PlatformEQ(service.PlatformGateway),
+				dbaccount.TypeEQ(service.AccountTypeGateway),
+				dbaccount.StatusEQ(service.StatusActive),
+				dbaccount.SchedulableEQ(true),
+				dbaccount.HasAccountGroupsWith(dbaccountgroup.GroupIDIn(batch...)),
+			).Order(dbent.Asc(dbaccount.FieldPriority), dbent.Asc(dbaccount.FieldID)).All(txCtx)
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			accounts, err := reader.accountsToService(txCtx, rows)
+			if err != nil {
+				return nil, nil, err
+			}
+			accountIDs := make([]int64, 0, len(accounts))
+			for i := range accounts {
+				accountIDs = append(accountIDs, accounts[i].ID)
+			}
+			paused, err := performancePaused(txCtx, clientFromContext(txCtx, reader.client), accountIDs)
+			if err != nil {
+				return nil, nil, err
+			}
+			selected := make(map[int64]bool, len(batch))
+			for _, id := range batch {
+				selected[id] = true
+			}
+			for i := range accounts {
+				accounts[i].PerformancePaused = paused[accounts[i].ID]
+				for _, gid := range accounts[i].GroupIDs {
+					if selected[gid] {
+						out[gid] = append(out[gid], accounts[i])
+					}
+				}
+			}
+		}
+		return out, nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return loaded, nil
+}

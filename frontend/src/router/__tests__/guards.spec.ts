@@ -3,6 +3,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import type { RouteLocationNormalized } from 'vue-router'
 import { resolveCompletedSetupRedirectPath } from '@/router/setupRedirect'
 import { isLegacyRedeemNavigation } from '../legacyRedeemRedirect'
+import { isSimpleModeRestrictedPath } from '../simpleMode'
 
 // Mock 导航加载状态
 vi.mock('@/composables/useNavigationLoading', () => {
@@ -119,11 +120,6 @@ function simulateGuard(
 
   // 简易模式限制
   if (authState.isSimpleMode) {
-    const restrictedPaths = [
-      '/admin/subscriptions',
-      '/admin/redeem',
-      '/subscriptions',
-    ]
     const redirectedFrom = redirectedFromPath
       ? ({ path: redirectedFromPath } as RouteLocationNormalized)
       : undefined
@@ -131,7 +127,7 @@ function simulateGuard(
       path: toPath,
       redirectedFrom,
     } as RouteLocationNormalized)
-    if (restrictedPaths.some((path) => toPath.startsWith(path)) || legacyRedeemNavigation) {
+    if (isSimpleModeRestrictedPath(toPath) || legacyRedeemNavigation) {
       return authState.isAdmin ? '/admin/dashboard' : '/dashboard'
     }
   }
@@ -340,6 +336,27 @@ describe('路由守卫逻辑', () => {
       }
       const redirect = simulateGuard('/keys', {}, authState)
       expect(redirect).toBeNull()
+    })
+
+    it('简易模式下访问 /rankings 重定向回仪表板', () => {
+      expect(
+        simulateGuard('/rankings', {}, {
+          isAuthenticated: true,
+          isAdmin: false,
+          isSimpleMode: true,
+          backendModeEnabled: false,
+          hasPendingAuthSession: false,
+        })
+      ).toBe('/dashboard')
+      expect(
+        simulateGuard('/rankings', {}, {
+          isAuthenticated: true,
+          isAdmin: true,
+          isSimpleMode: true,
+          backendModeEnabled: false,
+          hasPendingAuthSession: false,
+        })
+      ).toBe('/admin/dashboard')
     })
   })
 

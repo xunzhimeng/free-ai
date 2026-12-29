@@ -3,7 +3,7 @@ import type {
   FirstRechargeBonusTier,
   FirstRechargeStackMode,
 } from '@/types/payment'
-import { roundRechargeAmount, type RechargeBonusQuote } from './rechargeBonus'
+import { calculateRechargeBonus, roundRechargeAmount, type RechargeBonusQuote } from './rechargeBonus'
 
 export const DEFAULT_FIRST_RECHARGE_WINDOW_HOURS = 72
 export const DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS = 30
@@ -82,7 +82,7 @@ export function quoteFirstRechargeBonus(
   if (!matched) return { percent: 0, bonus: 0, minAmount: 0, capped: false }
 
   const baseCredited = roundRechargeAmount(inputAmount * safeMult)
-  let bonus = roundRechargeAmount((baseCredited * matched.bonus_percent) / 100)
+  let bonus = calculateRechargeBonus(baseCredited, matched.bonus_percent)
   let capped = false
   if (matched.max_bonus_amount != null && matched.max_bonus_amount > 0 && bonus > matched.max_bonus_amount) {
     bonus = roundRechargeAmount(matched.max_bonus_amount)
@@ -124,6 +124,8 @@ export function selectBestRechargePromo(params: {
   eligibleFirstRecharge: boolean
   stackMode: FirstRechargeStackMode
   couponSelected: boolean
+  couponFirstRechargeBonusAmount?: number
+  couponAppliedPromoSource?: AppliedPromoSource
   multiplier?: number
 }): {
   source: AppliedPromoSource
@@ -131,7 +133,25 @@ export function selectBestRechargePromo(params: {
   useRegularBonus: boolean
 } {
   if (params.couponSelected) {
-    return { source: 'coupon', firstRechargeBonusAmount: 0, useRegularBonus: false }
+    const quotedBonus =
+      params.eligibleFirstRecharge &&
+      typeof params.couponFirstRechargeBonusAmount === 'number' &&
+      Number.isFinite(params.couponFirstRechargeBonusAmount) &&
+      params.couponFirstRechargeBonusAmount > 0
+        ? roundRechargeAmount(params.couponFirstRechargeBonusAmount)
+        : 0
+    if (quotedBonus > 0) {
+      return {
+        source: params.couponAppliedPromoSource || 'first_recharge',
+        firstRechargeBonusAmount: quotedBonus,
+        useRegularBonus: false,
+      }
+    }
+    return {
+      source: params.couponAppliedPromoSource || 'coupon',
+      firstRechargeBonusAmount: 0,
+      useRegularBonus: false,
+    }
   }
 
   // quoteRechargeBonus already normalizes both bonus and discount benefits into USD `bonus`.
@@ -154,7 +174,13 @@ export function selectBestRechargePromo(params: {
   return { source: 'none', firstRechargeBonusAmount: 0, useRegularBonus: false }
 }
 
-export function validateFirstRechargeTiers(tiers: FirstRechargeBonusTier[]): string {
+export function validateFirstRechargeTiers(
+  tiers: FirstRechargeBonusTier[],
+  options?: { requireAtLeastOne?: boolean }
+): string {
+  if (options?.requireAtLeastOne && tiers.length === 0) {
+    return 'admin.settings.payment.firstRecharge.validationMinTiers'
+  }
   if (tiers.length > 20) return 'admin.settings.payment.firstRecharge.validationMaxTiers'
   let prevMin = -1
   for (const tier of tiers) {

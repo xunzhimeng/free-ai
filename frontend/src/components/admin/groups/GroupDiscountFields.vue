@@ -86,7 +86,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatDiscountFold, formatMultiplierValue } from '@/utils/group-discount'
+import {
+  formatDiscountFold,
+  formatMultiplierValue,
+  validateGroupDiscountInput,
+} from '@/utils/group-discount'
+import { getServerNowMs } from '@/utils/serverClock'
 
 const props = withDefaults(
   defineProps<{
@@ -130,27 +135,15 @@ const previewText = computed(() => {
 })
 
 const validationError = computed(() => {
-  if (!props.enabled) return ''
-  if (props.rateMultiplier === null || !Number.isFinite(props.rateMultiplier) || props.rateMultiplier < 0) {
-    return t('groupDiscount.admin.rateInvalid')
-  }
-  if (props.rateMultiplier >= props.baseRateMultiplier) {
-    return t('groupDiscount.admin.rateMustBeLower')
-  }
-  if (!props.expiresAt) {
-    return t('groupDiscount.admin.expiresRequired')
-  }
-  const expMs = Date.parse(props.expiresAt)
-  if (!Number.isFinite(expMs) || expMs <= Date.now()) {
-    return t('groupDiscount.admin.expiresMustBeFuture')
-  }
-  if (props.startsAt) {
-    const startMs = Date.parse(props.startsAt)
-    if (!Number.isFinite(startMs) || startMs >= expMs) {
-      return t('groupDiscount.admin.startBeforeEnd')
-    }
-  }
-  return ''
+  const key = validateGroupDiscountInput({
+    enabled: props.enabled,
+    baseRateMultiplier: props.baseRateMultiplier,
+    rateMultiplier: props.rateMultiplier,
+    startsAt: props.startsAt,
+    expiresAt: props.expiresAt,
+    nowMs: getServerNowMs(),
+  })
+  return key ? t(key) : ''
 })
 
 function onRateInput(event: Event): void {

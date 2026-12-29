@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
@@ -949,4 +951,137 @@ func TestPlazaIncludesGatewayAccountModels(t *testing.T) {
 	out, err = svc.ListGroups(t.Context())
 	require.NoError(t, err)
 	require.Empty(t, out)
+}
+
+type plazaBatchedGatewayRepoStub struct {
+	modelsListAccountRepoStub
+	batchedGateway   map[int64][]Account
+	batchedErr       error
+	singleErr        error
+	batchCalls       atomic.Int64
+	singleCalls      atomic.Int64
+	sawObserverScope atomic.Bool
+	groups           map[int64]*Group
+}
+
+func (s *plazaBatchedGatewayRepoStub) ListGatewayModelCatalogByGroupIDs(ctx context.Context, groupIDs []int64) (map[int64][]Account, error) {
+	s.batchCalls.Add(1)
+	if _, scoped := ObserverGroupIDs(ctx); scoped {
+		s.sawObserverScope.Store(true)
+	}
+	if s.batchedErr != nil {
+		return nil, s.batchedErr
+	}
+	out := make(map[int64][]Account, len(groupIDs))
+	for _, gid := range groupIDs {
+		out[gid] = append([]Account(nil), s.batchedGateway[gid]...)
+	}
+	return out, nil
+}
+
+func (s *plazaBatchedGatewayRepoStub) ListGatewayRequestCandidates(ctx context.Context, groupID int64, _ string) ([]Account, *Group, error) {
+	s.singleCalls.Add(1)
+	if s.singleErr != nil {
+		return nil, nil, s.singleErr
+	}
+	return s.batchedGateway[groupID], s.groups[groupID], nil
+}
+
+type plazaSingleGatewayFailRepoStub struct {
+	modelsListAccountRepoStub
+	gatewayCandidates map[int64][]Account
+	groups            map[int64]*Group
+	failGroupID       int64
+	failErr           error
+	calls             atomic.Int64
+}
+
+func (s *plazaSingleGatewayFailRepoStub) ListGatewayRequestCandidates(_ context.Context, groupID int64, _ string) ([]Account, *Group, error) {
+	s.calls.Add(1)
+	if groupID == s.failGroupID && s.failErr != nil {
+		return nil, nil, s.failErr
+	}
+	return s.gatewayCandidates[groupID], s.groups[groupID], nil
+}
+
+func TestPlazaBatchLoadsGatewayCatalogAndFailsClosedOnError(t *testing.T) {
+	g1 := Group{ID: 55, Name: "Anthropic-GW", Platform: PlatformAnthropic, Status: StatusActive, RateMultiplier: 0.9}
+	g2 := Group{ID: 56, Name: "OpenAI-GW", Platform: PlatformOpenAI, Status: StatusActive, RateMultiplier: 1.0}
+	gw1 := Account{
+		ID: 28, Name: "claude-gw", Platform: PlatformGateway, Type: AccountTypeGateway,
+		Status: StatusActive, Schedulable: true, GroupIDs: []int64{55},
+		Credentials: map[string]any{
+			GatewayUpstreamKindCredentialKey: "sub2api",
+			"base_url":                       "https://upstream.example.com",
+			"api_key":                        "sk-test-gw-1",
+			"model_mapping":                  map[string]any{"claude-sonnet-4-6": "claude-sonnet-4-6"},
+		},
+	}
+	gw2 := Account{
+		ID: 29, Name: "openai-gw", Platform: PlatformGateway, Type: AccountTypeGateway,
+		Status: StatusActive, Schedulable: true, GroupIDs: []int64{56},
+		Credentials: map[string]any{
+			GatewayUpstreamKindCredentialKey: "sub2api",
+			"base_url":                       "https://upstream.example.com",
+			"api_key":                        "sk-test-gw-2",
+			"model_mapping":                  map[string]any{"gpt-5": "gpt-5"},
+		},
+	}
+
+	t.Run("batch loads gateway candidates once, strips observer scope, and fails closed without caching error", func(t *testing.T) {
+		boom := errors.New("gateway snapshot timeout")
+		repo := &plazaBatchedGatewayRepoStub{
+			modelsListAccountRepoStub: modelsListAccountRepoStub{byGroup: map[int64][]Account{55: {gw1}, 56: {gw2}}},
+			batchedGateway:            map[int64][]Account{55: {gw1}, 56: {gw2}},
+			batchedErr:                boom,
+			groups:                    map[int64]*Group{55: &g1, 56: &g2},
+		}
+		svc := newPlazaService(nil, []Group{g1, g2}, nil)
+		svc.gatewayService = &GatewayService{accountRepo: repo}
+		svc.SetCacheTTL(60 * time.Second)
+
+		// 1. Batched gateway error must fail closed and must NOT populate cache.
+		observerCtx := WithObserverScope(context.Background(), []int64{55})
+		_, err := svc.ListGroups(observerCtx)
+		require.ErrorIs(t, err, boom)
+		require.Equal(t, int64(1), repo.batchCalls.Load())
+		require.Zero(t, repo.singleCalls.Load())
+		require.False(t, repo.sawObserverScope.Load(), "observer scope must be stripped before querying shared plaza catalog")
+
+		// 2. Recovery succeeds via a single batched call (no N+1 per-group ListGatewayRequestCandidates).
+		repo.batchedErr = nil
+		out, err := svc.ListGroups(observerCtx)
+		require.NoError(t, err)
+		require.Equal(t, int64(2), repo.batchCalls.Load(), "previous error must not have been cached")
+		require.Zero(t, repo.singleCalls.Load(), "must batch-load gateway candidates instead of N+1 queries")
+		require.Len(t, out, 2)
+		require.Contains(t, plazaModelsByName(out[0].Models), "claude-sonnet-4-6")
+		require.Contains(t, plazaModelsByName(out[1].Models), "gpt-5")
+	})
+
+	t.Run("per-group gateway catErr fails closed and does not cache partial catalog", func(t *testing.T) {
+		catBoom := errors.New("per-group gateway read failed")
+		repo := &plazaSingleGatewayFailRepoStub{
+			modelsListAccountRepoStub: modelsListAccountRepoStub{byGroup: map[int64][]Account{55: {gw1}, 56: {gw2}}},
+			gatewayCandidates:         map[int64][]Account{55: {gw1}, 56: {gw2}},
+			groups:                    map[int64]*Group{55: &g1, 56: &g2},
+			failGroupID:               56,
+			failErr:                   catBoom,
+		}
+		svc := newPlazaService(nil, []Group{g1, g2}, nil)
+		svc.gatewayService = &GatewayService{accountRepo: repo}
+		svc.SetCacheTTL(60 * time.Second)
+
+		// Group 55 succeeds, Group 56 fails -> must return error instead of caching partial catalog.
+		_, err := svc.ListGroups(context.Background())
+		require.ErrorIs(t, err, catBoom)
+
+		// Clear failure -> next call must reload and return both groups.
+		repo.failErr = nil
+		out, err := svc.ListGroups(context.Background())
+		require.NoError(t, err)
+		require.Len(t, out, 2)
+		require.Contains(t, plazaModelsByName(out[0].Models), "claude-sonnet-4-6")
+		require.Contains(t, plazaModelsByName(out[1].Models), "gpt-5")
+	})
 }

@@ -57,6 +57,16 @@ func (g *Group) ResolveCustomerRateMultiplier(userOverride *float64, now time.Ti
 	return *userOverride
 }
 
+// WithoutTimedDiscount 返回清除限时打折字段后的浅拷贝。
+// 子站目录与代理计费分组须统一屏蔽主站限时打折，确保展示、选组与实际计费口径完全一致。
+func (g Group) WithoutTimedDiscount() Group {
+	g.DiscountEnabled = false
+	g.DiscountRateMultiplier = nil
+	g.DiscountStartsAt = nil
+	g.DiscountExpiresAt = nil
+	return g
+}
+
 // NormalizeGroupDiscountConfig 归一化分组限时打折字段：
 //   - 当未显式修改折扣配置且已开启的折扣在当前时刻已过期时，自动归一化为 discount_enabled=false（避免阻塞分组其他字段编辑）。
 func NormalizeGroupDiscountConfig(
@@ -96,17 +106,20 @@ func ValidateGroupDiscountConfig(
 	now time.Time,
 	requireFutureExpiry bool,
 ) error {
+	if math.IsNaN(baseRate) || math.IsInf(baseRate, 0) || baseRate <= 0 {
+		return errors.New("rate_multiplier must be > 0")
+	}
 	if discountRate != nil {
 		v := *discountRate
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
 			return errors.New("discount_rate_multiplier must be >= 0")
 		}
 	}
-	if startsAt != nil && expiresAt != nil && !startsAt.Before(*expiresAt) {
-		return errors.New("discount_expires_at must be after discount_starts_at")
-	}
 	if !enabled {
 		return nil
+	}
+	if startsAt != nil && expiresAt != nil && !startsAt.Before(*expiresAt) {
+		return errors.New("discount_expires_at must be after discount_starts_at")
 	}
 	if discountRate == nil {
 		return errors.New("discount_rate_multiplier is required when discount_enabled is true")

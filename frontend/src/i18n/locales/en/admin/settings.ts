@@ -971,6 +971,7 @@ export default {
           maxCapPlaceholder: 'Blank = uncapped',
           noticeLabel: 'Promo Notice (optional)',
           noticePlaceholder: 'e.g. First top-up within 72h gets up to 10% bonus (valid 30 days)',
+          validationMinTiers: 'Configure at least 1 first-recharge tier when enabled',
           validationMaxTiers: 'At most 20 first-recharge tiers are allowed',
           validationMinAmount: 'Minimum amount must be greater than 0',
           validationOrder: 'Minimum amounts must be strictly increasing',

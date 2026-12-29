@@ -157,6 +157,9 @@ func (s *OpenAIGatewayService) ResolveEffectiveGroupRateMultiplier(ctx context.C
 	if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == group.ID {
 		return terms.CustomerRateMultiplier
 	}
+	if SubsiteIDFromContext(ctx) != nil {
+		return s.ResolveUserGroupRateMultiplier(ctx, userID, group.ID, group.RateMultiplier)
+	}
 	effectiveDefault := group.EffectiveRateMultiplierAt(at)
 	if s == nil || userID <= 0 {
 		return effectiveDefault

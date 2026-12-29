@@ -1,8 +1,11 @@
 /**
  * Timed group discount helpers & rebate expiry formatting.
- * All time comparisons support a server_time clock offset so client clock drift
- * never shows an expired promotion as active or vice versa.
+ * Time comparisons use calibrated server timestamps from `@/utils/serverClock`
+ * (recorded once at API arrival time) so client clock drift never shows an
+ * expired promotion as active or rewinds countdowns on cached snapshots.
  */
+
+import { getServerNowMs } from './serverClock'
 
 export interface GroupDiscountLike {
   rate_multiplier: number
@@ -18,11 +21,96 @@ export interface GroupDiscountLike {
 
 export type GroupDiscountState = 'active' | 'scheduled' | 'expired' | 'inactive'
 
+/**
+ * Pure offset calculator (`serverMs - localNowMs`).
+ * IMPORTANT: `localNowMs` MUST be the API response arrival timestamp, never
+ * render/remount `Date.now()` against a cached `server_time`. For UI components,
+ * read `getServerNowMs()` from `@/utils/serverClock` instead.
+ */
 export function parseServerOffsetMs(serverTime?: string | null, localNowMs = Date.now()): number {
   if (!serverTime) return 0
   const parsed = Date.parse(serverTime)
   if (!Number.isFinite(parsed)) return 0
   return parsed - localNowMs
+}
+
+/**
+ * Returns true when the user already has a permanent custom rate that is at least
+ * as favorable as (<=) the group's timed discount rate. In this case the timed
+ * discount does not lower the user's price and must not be rendered as an
+ * expiring promotion.
+ */
+export function isUserRateBetterOrEqualToDiscount(
+  group: GroupDiscountLike | null | undefined
+): boolean {
+  if (!group) return false
+  const userRate = group.user_rate_multiplier
+  const discountRate = group.discount_rate_multiplier
+  return (
+    userRate !== null &&
+    userRate !== undefined &&
+    Number.isFinite(userRate) &&
+    discountRate !== null &&
+    discountRate !== undefined &&
+    Number.isFinite(discountRate) &&
+    userRate <= discountRate
+  )
+}
+
+/**
+ * Returns true when a timed discount is active AND actually improves the user's
+ * effective rate (i.e. not superseded by a permanent custom rate <= discount).
+ */
+export function isTimedDiscountAppliedForUser(
+  group: GroupDiscountLike | null | undefined,
+  nowMs = getServerNowMs()
+): boolean {
+  if (!group) return false
+  if (resolveGroupDiscountState(group, nowMs) !== 'active') return false
+  return !isUserRateBetterOrEqualToDiscount(group)
+}
+
+export interface GroupDiscountFormValidationInput {
+  enabled: boolean
+  baseRateMultiplier: number
+  rateMultiplier: number | null
+  startsAt?: string | null
+  expiresAt?: string | null
+  nowMs?: number
+}
+
+/**
+ * Validates admin group timed-discount form inputs and returns an i18n key
+ * (`''` when valid). Shared by `<GroupDiscountFields>` and `GroupsView.vue`.
+ */
+export function validateGroupDiscountInput(input: GroupDiscountFormValidationInput): string {
+  if (!input.enabled) return ''
+  if (
+    input.rateMultiplier === null ||
+    input.rateMultiplier === undefined ||
+    !Number.isFinite(input.rateMultiplier) ||
+    input.rateMultiplier < 0
+  ) {
+    return 'groupDiscount.admin.rateInvalid'
+  }
+  if (!Number.isFinite(input.baseRateMultiplier) || input.rateMultiplier >= input.baseRateMultiplier) {
+    return 'groupDiscount.admin.rateMustBeLower'
+  }
+  if (!input.expiresAt) {
+    return 'groupDiscount.admin.expiresRequired'
+  }
+  const expMs = Date.parse(input.expiresAt)
+  const nowMs = input.nowMs ?? getServerNowMs()
+  if (!Number.isFinite(expMs) || expMs <= nowMs) {
+    return 'groupDiscount.admin.expiresMustBeFuture'
+  }
+  if (input.startsAt) {
+    const startMs = Date.parse(input.startsAt)
+    if (!Number.isFinite(startMs) || startMs >= expMs) {
+      return 'groupDiscount.admin.startBeforeEnd'
+    }
+  }
+  return ''
 }
 
 export function resolveGroupDiscountState(

@@ -268,6 +268,11 @@ const (
 	SettingKeyAffiliateRebateDurationDays         = "affiliate_rebate_duration_days"        // 返利有效期（天，0=永久）
 	SettingKeyAffiliateRebatePerInviteeCap        = "affiliate_rebate_per_invitee_cap"      // 单人返利上限（0=无上限）
 	SettingKeyAffiliateAdminRechargeEnabled       = "affiliate_admin_recharge_enabled"      // 管理员充值是否产生返利
+	SettingKeyAffiliateRebateTiers                = "affiliate_rebate_tiers"                // 邀请返现阶梯倍率配置（JSON 数组）
+	SettingKeyAffiliateRebateValidityDays         = "affiliate_rebate_validity_days"         // 返现额度有效天数（默认 60 天）
+	SettingKeyAffiliateTierQualification          = "affiliate_tier_qualification"          // 阶梯人数统计口径（paid|registered）
+	SettingKeyRankingsEnabled                     = "rankings_enabled"                      // 站内排名功能总开关（默认开启）
+	SettingKeyRankingsShowAmount                  = "rankings_show_amount"                  // 站内排名是否展示他人消费金额（默认开启）
 	SettingKeyRiskControlEnabled                  = "risk_control_enabled"                  // 是否启用风控中心入口与审计链路
 	SettingKeyContentModerationConfig             = "content_moderation_config"             // 内容审计配置（JSON）
 	SettingKeyCyberSessionBlockEnabled            = "cyber_session_block_enabled"           // cyber 命中后会话级自动屏蔽总开关(默认关)

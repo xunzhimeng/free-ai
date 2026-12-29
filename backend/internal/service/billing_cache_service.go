@@ -89,8 +89,19 @@ type cacheWriteTask struct {
 	groupID          int64
 	apiKeyID         int64
 	balance          float64
+	balanceTTL       time.Duration
 	amount           float64
 	subscriptionData *subscriptionCacheData
+}
+
+// ExpiringBalanceBillingCache 可选扩展接口：当余额含即将过期的邀请返现批次时，限制 Redis TTL 不超过最近到期时间。
+type ExpiringBalanceBillingCache interface {
+	SetUserBalanceWithTTL(ctx context.Context, userID int64, balance float64, maxTTL time.Duration) error
+}
+
+// AffiliateRebateBalanceReader 读取用户当前可用于消费抵扣的独立邀请返现余额与最近到期时间。
+type AffiliateRebateBalanceReader interface {
+	GetSpendableRebateSummary(ctx context.Context, userID int64) (spendable float64, nearestExpireAt *time.Time, err error)
 }
 
 // apiKeyRateLimitLoader defines the interface for loading rate limit data from DB.
@@ -120,6 +131,7 @@ type BillingCacheService struct {
 	cfg                      *config.Config
 	circuitBreaker           *billingCircuitBreaker
 	userPlatformQuotaRepo    UserPlatformQuotaRepository
+	rebateReader             AffiliateRebateBalanceReader
 
 	cacheWriteChan     chan cacheWriteTask
 	cacheWriteWg       sync.WaitGroup
@@ -164,6 +176,13 @@ func NewBillingCacheService(
 	svc.circuitBreaker = newBillingCircuitBreaker(cfg.Billing.CircuitBreaker)
 	svc.startCacheWriteWorkers()
 	return svc
+}
+
+// SetAffiliateRebateReader 注入独立邀请返现余额查询器（可选，避免破坏存量单测构造器签名）。
+func (s *BillingCacheService) SetAffiliateRebateReader(reader AffiliateRebateBalanceReader) {
+	if s != nil {
+		s.rebateReader = reader
+	}
 }
 
 // Stop 关闭缓存写入工作池
@@ -234,7 +253,7 @@ func (s *BillingCacheService) cacheWriteWorker(ch <-chan cacheWriteTask) {
 		ctx, cancel := context.WithTimeout(context.Background(), cacheWriteTimeout)
 		switch task.kind {
 		case cacheWriteSetBalance:
-			s.setBalanceCache(ctx, task.userID, task.balance)
+			s.setBalanceCacheWithTTL(ctx, task.userID, task.balance, task.balanceTTL)
 		case cacheWriteSetSubscription:
 			s.setSubscriptionCache(ctx, task.userID, task.groupID, task.subscriptionData)
 		case cacheWriteUpdateSubscriptionUsage:
@@ -339,7 +358,18 @@ func (s *BillingCacheService) GetUserBalance(ctx context.Context, userID int64) 
 			return 0, err
 		}
 		if balance != nil {
-			return strconv.ParseFloat(*balance, 64)
+			cashBal, err := strconv.ParseFloat(*balance, 64)
+			if err != nil {
+				return 0, err
+			}
+			if s.rebateReader != nil && userID > 0 {
+				rebateBal, _, rErr := s.rebateReader.GetSpendableRebateSummary(ctx, userID)
+				if rErr != nil {
+					return 0, rErr
+				}
+				cashBal += rebateBal
+			}
+			return cashBal, nil
 		}
 	}
 	if s.cache == nil {
@@ -358,16 +388,17 @@ func (s *BillingCacheService) GetUserBalance(ctx context.Context, userID int64) 
 		loadCtx, cancel := context.WithTimeout(context.Background(), balanceLoadTimeout)
 		defer cancel()
 
-		balance, err := s.getUserBalanceFromDB(loadCtx, userID)
+		balance, ttl, err := s.getUserBalanceWithTTLFromDB(loadCtx, userID)
 		if err != nil {
 			return nil, err
 		}
 
 		// 异步建立缓存
 		_ = s.enqueueCacheWrite(cacheWriteTask{
-			kind:    cacheWriteSetBalance,
-			userID:  userID,
-			balance: balance,
+			kind:       cacheWriteSetBalance,
+			userID:     userID,
+			balance:    balance,
+			balanceTTL: ttl,
 		})
 		return balance, nil
 	})
@@ -381,19 +412,54 @@ func (s *BillingCacheService) GetUserBalance(ctx context.Context, userID int64) 
 	return balance, nil
 }
 
-// getUserBalanceFromDB 从数据库获取用户余额
+// getUserBalanceFromDB 从数据库获取用户可用计费总额（现金余额 + 有效未到期邀请返现余额）
 func (s *BillingCacheService) getUserBalanceFromDB(ctx context.Context, userID int64) (float64, error) {
+	balance, _, err := s.getUserBalanceWithTTLFromDB(ctx, userID)
+	return balance, err
+}
+
+func (s *BillingCacheService) getUserBalanceWithTTLFromDB(ctx context.Context, userID int64) (float64, time.Duration, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
-		return 0, fmt.Errorf("get user balance: %w", err)
+		return 0, 0, fmt.Errorf("get user balance: %w", err)
 	}
-	return user.Balance, nil
+	total := user.Balance
+	var maxTTL time.Duration
+	if s.rebateReader != nil && userID > 0 {
+		rebateSpendable, nearestExpireAt, rErr := s.rebateReader.GetSpendableRebateSummary(ctx, userID)
+		if rErr != nil {
+			return 0, 0, fmt.Errorf("get user rebate balance: %w", rErr)
+		}
+		if rebateSpendable > 0 {
+			total += rebateSpendable
+			if nearestExpireAt != nil {
+				rem := time.Until(*nearestExpireAt)
+				if rem < time.Second {
+					rem = time.Second
+				}
+				maxTTL = rem
+			}
+		}
+	}
+	return total, maxTTL, nil
 }
 
 // setBalanceCache 设置余额缓存
 func (s *BillingCacheService) setBalanceCache(ctx context.Context, userID int64, balance float64) {
+	s.setBalanceCacheWithTTL(ctx, userID, balance, 0)
+}
+
+func (s *BillingCacheService) setBalanceCacheWithTTL(ctx context.Context, userID int64, balance float64, maxTTL time.Duration) {
 	if s.cache == nil {
 		return
+	}
+	if maxTTL > 0 {
+		if expiringCache, ok := s.cache.(ExpiringBalanceBillingCache); ok {
+			if err := expiringCache.SetUserBalanceWithTTL(ctx, userID, balance, maxTTL); err != nil {
+				logger.LegacyPrintf("service.billing_cache", "Warning: set expiring balance cache failed for user %d: %v", userID, err)
+			}
+			return
+		}
 	}
 	if err := s.cache.SetUserBalance(ctx, userID, balance); err != nil {
 		logger.LegacyPrintf("service.billing_cache", "Warning: set balance cache failed for user %d: %v", userID, err)
@@ -1104,6 +1170,10 @@ func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, user 
 				available, recoveryErr = s.GetUserBalance(ctx, userID)
 				if recoveryErr != nil {
 					return ErrBillingServiceUnavailable.WithCause(recoveryErr)
+				}
+			} else if s.rebateReader != nil && userID > 0 {
+				if rebateBal, _, rErr := s.rebateReader.GetSpendableRebateSummary(ctx, userID); rErr == nil {
+					available += rebateBal
 				}
 			}
 			if fresh.IsActive() && !s.balanceBelowEligibilityThreshold(available) {

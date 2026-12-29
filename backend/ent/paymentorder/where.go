@@ -95,6 +95,21 @@ func BonusAmount(v float64) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldBonusAmount, v))
 }
 
+// FirstRechargeBonusAmount applies equality check predicate on the "first_recharge_bonus_amount" field. It's identical to FirstRechargeBonusAmountEQ.
+func FirstRechargeBonusAmount(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusValidityDays applies equality check predicate on the "first_recharge_bonus_validity_days" field. It's identical to FirstRechargeBonusValidityDaysEQ.
+func FirstRechargeBonusValidityDays(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// AppliedPromoSource applies equality check predicate on the "applied_promo_source" field. It's identical to AppliedPromoSourceEQ.
+func AppliedPromoSource(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAppliedPromoSource, v))
+}
+
 // RechargeCode applies equality check predicate on the "recharge_code" field. It's identical to RechargeCodeEQ.
 func RechargeCode(v string) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldRechargeCode, v))
@@ -638,6 +653,151 @@ func BonusAmountLT(v float64) predicate.PaymentOrder {
 // BonusAmountLTE applies the LTE predicate on the "bonus_amount" field.
 func BonusAmountLTE(v float64) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldLTE(FieldBonusAmount, v))
+}
+
+// FirstRechargeBonusAmountEQ applies the EQ predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusAmountNEQ applies the NEQ predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountNEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusAmountIn applies the In predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldFirstRechargeBonusAmount, vs...))
+}
+
+// FirstRechargeBonusAmountNotIn applies the NotIn predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountNotIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldFirstRechargeBonusAmount, vs...))
+}
+
+// FirstRechargeBonusAmountGT applies the GT predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountGT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusAmountGTE applies the GTE predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountGTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusAmountLT applies the LT predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountLT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusAmountLTE applies the LTE predicate on the "first_recharge_bonus_amount" field.
+func FirstRechargeBonusAmountLTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldFirstRechargeBonusAmount, v))
+}
+
+// FirstRechargeBonusValidityDaysEQ applies the EQ predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysEQ(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// FirstRechargeBonusValidityDaysNEQ applies the NEQ predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysNEQ(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// FirstRechargeBonusValidityDaysIn applies the In predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysIn(vs ...int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldFirstRechargeBonusValidityDays, vs...))
+}
+
+// FirstRechargeBonusValidityDaysNotIn applies the NotIn predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysNotIn(vs ...int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldFirstRechargeBonusValidityDays, vs...))
+}
+
+// FirstRechargeBonusValidityDaysGT applies the GT predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysGT(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// FirstRechargeBonusValidityDaysGTE applies the GTE predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysGTE(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// FirstRechargeBonusValidityDaysLT applies the LT predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysLT(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// FirstRechargeBonusValidityDaysLTE applies the LTE predicate on the "first_recharge_bonus_validity_days" field.
+func FirstRechargeBonusValidityDaysLTE(v int) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldFirstRechargeBonusValidityDays, v))
+}
+
+// AppliedPromoSourceEQ applies the EQ predicate on the "applied_promo_source" field.
+func AppliedPromoSourceEQ(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceNEQ applies the NEQ predicate on the "applied_promo_source" field.
+func AppliedPromoSourceNEQ(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceIn applies the In predicate on the "applied_promo_source" field.
+func AppliedPromoSourceIn(vs ...string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldAppliedPromoSource, vs...))
+}
+
+// AppliedPromoSourceNotIn applies the NotIn predicate on the "applied_promo_source" field.
+func AppliedPromoSourceNotIn(vs ...string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldAppliedPromoSource, vs...))
+}
+
+// AppliedPromoSourceGT applies the GT predicate on the "applied_promo_source" field.
+func AppliedPromoSourceGT(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceGTE applies the GTE predicate on the "applied_promo_source" field.
+func AppliedPromoSourceGTE(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceLT applies the LT predicate on the "applied_promo_source" field.
+func AppliedPromoSourceLT(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceLTE applies the LTE predicate on the "applied_promo_source" field.
+func AppliedPromoSourceLTE(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceContains applies the Contains predicate on the "applied_promo_source" field.
+func AppliedPromoSourceContains(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldContains(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceHasPrefix applies the HasPrefix predicate on the "applied_promo_source" field.
+func AppliedPromoSourceHasPrefix(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldHasPrefix(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceHasSuffix applies the HasSuffix predicate on the "applied_promo_source" field.
+func AppliedPromoSourceHasSuffix(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldHasSuffix(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceEqualFold applies the EqualFold predicate on the "applied_promo_source" field.
+func AppliedPromoSourceEqualFold(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEqualFold(FieldAppliedPromoSource, v))
+}
+
+// AppliedPromoSourceContainsFold applies the ContainsFold predicate on the "applied_promo_source" field.
+func AppliedPromoSourceContainsFold(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldContainsFold(FieldAppliedPromoSource, v))
 }
 
 // RechargeCodeEQ applies the EQ predicate on the "recharge_code" field.

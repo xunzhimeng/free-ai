@@ -42,9 +42,9 @@ LEFT JOIN (
     GROUP BY user_id
 ) rebated ON rebated.user_id = ua.user_id
 LEFT JOIN (
-    SELECT user_id, COALESCE(SUM(amount), 0)::double precision AS matured_frozen_quota
-    FROM user_affiliate_ledger
-    WHERE action IN ('accrue', 'reverse') AND frozen_until IS NOT NULL AND frozen_until <= NOW()
+    SELECT user_id, COALESCE(SUM(remaining_amount), 0)::double precision AS matured_frozen_quota
+    FROM user_affiliate_rebate_grants
+    WHERE status = 'active' AND source_type <> 'first_recharge_bonus' AND remaining_amount > 0 AND expires_at > NOW() AND (frozen_until IS NULL OR frozen_until <= NOW())
     GROUP BY user_id
 ) matured ON matured.user_id = ua.user_id
 WHERE ua.user_id = $1
@@ -80,6 +80,34 @@ func (r *affiliateRepository) GetAffiliateByCode(ctx context.Context, code strin
 func (r *affiliateRepository) BindInviter(ctx context.Context, userID, inviterID int64) (bool, error) {
 	var bound bool
 	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
+		sameSubsiteRows, err := txClient.QueryContext(txCtx, `
+			SELECT (u1.subsite_id IS NOT DISTINCT FROM u2.subsite_id)
+			FROM users u1
+			JOIN users u2 ON u2.id = $2 AND u2.deleted_at IS NULL
+			WHERE u1.id = $1 AND u1.deleted_at IS NULL
+		`, userID, inviterID)
+		if err != nil {
+			return fmt.Errorf("verify affiliate subsite tenant: %w", err)
+		}
+		var sameTenant bool
+		hasUsers := sameSubsiteRows.Next()
+		if hasUsers {
+			if err := sameSubsiteRows.Scan(&sameTenant); err != nil {
+				_ = sameSubsiteRows.Close()
+				return err
+			}
+		}
+		if err := sameSubsiteRows.Err(); err != nil {
+			_ = sameSubsiteRows.Close()
+			return err
+		}
+		if err := sameSubsiteRows.Close(); err != nil {
+			return err
+		}
+		if !hasUsers || !sameTenant {
+			return service.ErrAffiliateCodeInvalid
+		}
+
 		if _, err := ensureUserAffiliateWithClient(txCtx, txClient, userID); err != nil {
 			return err
 		}
@@ -116,60 +144,23 @@ func (r *affiliateRepository) BindInviter(ctx context.Context, userID, inviterID
 }
 
 func (r *affiliateRepository) AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount, baseAmount float64, freezeHours int, sourceOrderID *int64) (bool, error) {
-	if amount <= 0 {
-		return false, nil
-	}
-
-	var applied bool
-	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
-		// freezeHours > 0: add to frozen quota; == 0: add to available quota directly
-		var updateSQL string
-		if freezeHours > 0 {
-			updateSQL = "UPDATE user_affiliates SET aff_frozen_quota = aff_frozen_quota + $1, aff_history_quota = aff_history_quota + $1, updated_at = NOW() WHERE user_id = $2"
-		} else {
-			updateSQL = "UPDATE user_affiliates SET aff_quota = aff_quota + $1, aff_history_quota = aff_history_quota + $1, updated_at = NOW() WHERE user_id = $2"
-		}
-		res, err := txClient.ExecContext(txCtx, updateSQL, amount, inviterID)
-		if err != nil {
-			return err
-		}
-		affected, _ := res.RowsAffected()
-		if affected == 0 {
-			applied = false
-			return nil
-		}
-
-		if freezeHours > 0 {
-			if _, err = txClient.ExecContext(txCtx, `
-INSERT INTO user_affiliate_ledger (user_id, action, amount, source_user_id, source_order_id, frozen_until, base_amount, created_at, updated_at)
-VALUES ($1, 'accrue', $2, $3, $4, NOW() + make_interval(hours => $5), $6, NOW(), NOW())`,
-				inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), freezeHours, affiliateBaseAmountArg(baseAmount)); err != nil {
-				return fmt.Errorf("insert affiliate accrue ledger: %w", err)
-			}
-		} else {
-			if _, err = txClient.ExecContext(txCtx, `
-INSERT INTO user_affiliate_ledger (user_id, action, amount, source_user_id, source_order_id, base_amount, created_at, updated_at)
-VALUES ($1, 'accrue', $2, $3, $4, $5, NOW(), NOW())`, inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), affiliateBaseAmountArg(baseAmount)); err != nil {
-				return fmt.Errorf("insert affiliate accrue ledger: %w", err)
-			}
-		}
-
-		applied = true
-		return nil
+	return r.AccrueRebateGrant(ctx, service.AffiliateGrantAccrualParams{
+		InviterID:     inviterID,
+		InviteeUserID: inviteeUserID,
+		Amount:        amount,
+		BaseAmount:    baseAmount,
+		RatePercent:   deriveAffiliateRatePercent(amount, baseAmount),
+		FreezeHours:   freezeHours,
+		ValidityDays:  service.AffiliateRebateValidityDaysDefault,
+		SourceType:    normalizeRebateGrantSourceType("", sourceOrderID),
+		SourceOrderID: sourceOrderID,
 	})
-	if err != nil {
-		return false, err
-	}
-	return applied, nil
 }
 
 // ReverseAccruals 扣回邀请人从 inviteeUserID 获得的返利。锁定邀请人返利档案后，
 // 把尚未扣完的 accrue 流水（按入账时间倒序；sourceOrderID 非空时只取该订单的）
-// 交给 plan 决定扣回明细，再逐笔写入 reverse 流水并扣减额度，返回扣回总额。
-//
-// 仍在冻结期的返利从冻结额度扣，reverse 流水沿用原流水的 frozen_until，
-// 解冻时两者一起转为可用额度。其余从可用额度扣：返利已转入余额时可用额度会变为
-// 负数，由后续返利抵扣，不直接动邀请人的账户余额。
+// 交给 plan 决定扣回明细，优先扣回 user_affiliate_rebate_grants 的剩余额度，
+// 已消费完无法扣回的差额记入 user_affiliates.aff_debt_amount，绝不动邀请人现金余额。
 func (r *affiliateRepository) ReverseAccruals(ctx context.Context, inviteeUserID int64, sourceOrderID *int64, plan service.AffiliateReversalPlanner) (float64, error) {
 	if inviteeUserID <= 0 || plan == nil {
 		return 0, nil
@@ -189,9 +180,9 @@ func (r *affiliateRepository) ReverseAccruals(ctx context.Context, inviteeUserID
 		}
 		inviterID := *invitee.InviterID
 
-		// 同时锁定档案并把已到期的冻结返利转为可用，之后仍带 frozen_until 的都在冻结期内。
-		if _, err := thawFrozenQuotaTx(txCtx, txClient, inviterID); err != nil {
-			return fmt.Errorf("thaw before reversal: %w", err)
+		if _, err := txClient.ExecContext(txCtx,
+			"SELECT 1 FROM user_affiliates WHERE user_id = $1 FOR UPDATE", inviterID); err != nil {
+			return fmt.Errorf("lock inviter affiliate profile: %w", err)
 		}
 		inviter, err := queryAffiliateByUserID(txCtx, txClient, inviterID)
 		if errors.Is(err, service.ErrAffiliateProfileNotFound) {
@@ -209,35 +200,11 @@ func (r *affiliateRepository) ReverseAccruals(ctx context.Context, inviteeUserID
 			return nil
 		}
 
-		var fromFrozen, fromAvailable float64
-		for _, item := range plan(inviter, accruals) {
-			if item.Amount <= 0 {
-				continue
-			}
-			frozen, err := insertAffiliateReversal(txCtx, txClient, item)
-			if err != nil {
-				return err
-			}
-			if frozen {
-				fromFrozen += item.Amount
-			} else {
-				fromAvailable += item.Amount
-			}
+		totalReversed, _, err := clawBackRebateGrantsTx(txCtx, txClient, inviterID, inviteeUserID, plan(inviter, accruals))
+		if err != nil {
+			return err
 		}
-		if fromFrozen+fromAvailable <= 0 {
-			return nil
-		}
-
-		if _, err := txClient.ExecContext(txCtx, `
-UPDATE user_affiliates
-SET aff_quota = aff_quota - $1,
-    aff_frozen_quota = GREATEST(aff_frozen_quota - $2, 0),
-    aff_history_quota = GREATEST(aff_history_quota - $1 - $2, 0),
-    updated_at = NOW()
-WHERE user_id = $3`, fromAvailable, fromFrozen, inviterID); err != nil {
-			return fmt.Errorf("deduct reversed affiliate quota: %w", err)
-		}
-		reversed = fromFrozen + fromAvailable
+		reversed = totalReversed.InexactFloat64()
 		return nil
 	})
 	if err != nil {
@@ -799,6 +766,7 @@ FROM user_affiliate_ledger ual
 JOIN users inviter ON inviter.id = ual.user_id
 LEFT JOIN users invitee ON invitee.id = ual.source_user_id
 LEFT JOIN payment_orders po ON po.id = ual.source_order_id
+LEFT JOIN user_affiliate_rebate_grants g ON g.ledger_id = COALESCE(ual.source_ledger_id, ual.id)
 WHERE ual.action IN ('accrue', 'reverse')`
 	if where != "" {
 		where = strings.Replace(where, "WHERE ", " AND ", 1)
@@ -818,6 +786,8 @@ WHERE ual.action IN ('accrue', 'reverse')`
 		"rebate_amount": "ual.amount",
 		"payment_type":  "po.payment_type",
 		"order_status":  "po.status",
+		"expires_at":    "g.expires_at",
+		"grant_status":  "g.status",
 		"created_at":    "ual.created_at",
 	}, "ual.created_at")
 	args = append(args, filter.PageSize, (filter.Page-1)*filter.PageSize)
@@ -836,6 +806,14 @@ SELECT po.id,
        ual.amount::double precision,
        COALESCE(po.payment_type, ''),
        COALESCE(po.status, ''),
+       g.id,
+       g.rate_percent::double precision,
+       CASE WHEN g.status = 'active' AND g.expires_at <= NOW() THEN 0::double precision ELSE g.remaining_amount::double precision END,
+       g.used_amount::double precision,
+       CASE WHEN g.status = 'active' AND g.expires_at <= NOW() THEN (g.expired_amount + g.remaining_amount)::double precision ELSE g.expired_amount::double precision END,
+       g.expires_at,
+       CASE WHEN g.id IS NULL THEN NULL WHEN g.status = 'active' AND g.expires_at <= NOW() THEN 'expired' ELSE g.status END,
+       g.source_type,
        ual.created_at
 `+baseJoin+where+`
 `+orderBy+`
@@ -852,6 +830,14 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 		var inviteeID sql.NullInt64
 		var orderAmount sql.NullFloat64
 		var payAmount sql.NullFloat64
+		var grantID sql.NullInt64
+		var ratePercent sql.NullFloat64
+		var remainingAmount sql.NullFloat64
+		var usedAmount sql.NullFloat64
+		var expiredAmount sql.NullFloat64
+		var expiresAt sql.NullTime
+		var grantStatus sql.NullString
+		var sourceType sql.NullString
 		if err := rows.Scan(
 			&orderID,
 			&item.OutTradeNo,
@@ -867,6 +853,14 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 			&item.RebateAmount,
 			&item.PaymentType,
 			&item.OrderStatus,
+			&grantID,
+			&ratePercent,
+			&remainingAmount,
+			&usedAmount,
+			&expiredAmount,
+			&expiresAt,
+			&grantStatus,
+			&sourceType,
 			&item.CreatedAt,
 		); err != nil {
 			return nil, 0, err
@@ -875,6 +869,23 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 		item.InviteeID = nullableInt64Ptr(inviteeID)
 		item.OrderAmount = nullableFloat64Ptr(orderAmount)
 		item.PayAmount = nullableFloat64Ptr(payAmount)
+		item.GrantID = nullableInt64Ptr(grantID)
+		item.RatePercent = nullableFloat64Ptr(ratePercent)
+		item.RemainingAmount = nullableFloat64Ptr(remainingAmount)
+		item.UsedAmount = nullableFloat64Ptr(usedAmount)
+		item.ExpiredAmount = nullableFloat64Ptr(expiredAmount)
+		if expiresAt.Valid {
+			t := expiresAt.Time.UTC()
+			item.ExpiresAt = &t
+		}
+		if grantStatus.Valid {
+			s := grantStatus.String
+			item.GrantStatus = &s
+		}
+		if sourceType.Valid {
+			s := sourceType.String
+			item.SourceType = &s
+		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {

@@ -11,13 +11,37 @@
         <p>{{ t(error) }} <span v-if="stats">{{ t('dashboard.retainedSnapshot') }}</span></p>
         <button class="btn btn-secondary" :disabled="loading" @click="refresh(true)">{{ t('dashboard.retryLoad') }}</button>
       </div>
-      <UserDashboardStats v-if="stats" :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="quotas" />
+      <FirstRechargePromoBanner
+        v-if="!authStore.isSimpleMode && user?.first_recharge_promo?.eligible"
+        compact
+        :eligible="user.first_recharge_promo.eligible"
+        :expires-at="user.first_recharge_promo.expires_at"
+        :server-time="user.first_recharge_promo.server_time"
+        :max-percent="user.first_recharge_promo.max_percent"
+        :validity-days="user.first_recharge_promo.validity_days"
+      />
+      <UserDashboardStats
+        v-if="stats"
+        :stats="stats"
+        :balance="user?.balance || 0"
+        :rebate-balance="user?.rebate_balance || 0"
+        :rebate-next-expire-amount="user?.rebate_next_expire_amount || 0"
+        :rebate-next-expire-at="user?.rebate_next_expire_at || null"
+        :rebate-breakdown="user?.rebate_balance_breakdown ?? null"
+        :is-simple="authStore.isSimpleMode"
+        :platform-quotas="quotas"
+      />
       <div v-if="quotaError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 border border-rose-200/70 bg-rose-50/70 bg-none p-4 text-rose-800 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200" data-testid="quota-error">
         <p>{{ t('dashboard.quotaLoadError') }}</p>
         <button class="btn btn-secondary" :disabled="loadingQuotas" @click="loadQuotas()">{{ t('dashboard.retryLoad') }}</button>
       </div>
 
-      <UserDashboardQuickActions :has-yesterday-rank="yesterdayRanks.length > 0" :rank-expanded="rankExpanded" @toggle-yesterday-rank="rankExpanded = !rankExpanded" />
+      <UserDashboardQuickActions
+        :has-yesterday-rank="yesterdayRanks.length > 0"
+        :rank-expanded="rankExpanded"
+        :site-rank-summary="stats?.site_rank_summary ?? null"
+        @toggle-yesterday-rank="rankExpanded = !rankExpanded"
+      />
       <section v-if="yesterdayRanks.length" v-show="rankExpanded" id="dashboard-yesterday-rank" :aria-label="t('usageDiscount.viewYesterday')" class="space-y-2">
         <PrivateUsageRankStrip v-for="rank in yesterdayRanks" :key="`${rank.group_id}:${rank.day}`" :snapshot="rank" />
       </section>
@@ -50,6 +74,7 @@ import { useDashboardRequest } from '@/composables/useDashboardRequest'
 import { formatDateLocalInput } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PrivateUsageRankStrip from '@/components/user/dashboard/PrivateUsageRankStrip.vue'
+import FirstRechargePromoBanner from '@/components/payment/FirstRechargePromoBanner.vue'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'
 import UserDashboardCharts from '@/components/user/dashboard/UserDashboardCharts.vue'
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'

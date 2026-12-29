@@ -201,10 +201,15 @@ type UpdateSettingsRequest struct {
 	DefaultConcurrency                        int                               `json:"default_concurrency"`
 	DefaultBalance                            float64                           `json:"default_balance"`
 	AffiliateRebateRate                       *float64                          `json:"affiliate_rebate_rate"`
+	AffiliateRebateTiers                      *[]service.AffiliateRebateTier    `json:"affiliate_rebate_tiers"`
+	AffiliateRebateValidityDays               *int                              `json:"affiliate_rebate_validity_days"`
+	AffiliateTierQualification                *string                           `json:"affiliate_tier_qualification"`
 	AffiliateRebateFreezeHours                *int                              `json:"affiliate_rebate_freeze_hours"`
 	AffiliateRebateDurationDays               *int                              `json:"affiliate_rebate_duration_days"`
 	AffiliateRebatePerInviteeCap              *float64                          `json:"affiliate_rebate_per_invitee_cap"`
 	AdminRechargeRebateEnabled                *bool                             `json:"affiliate_admin_recharge_enabled"`
+	RankingsEnabled                           *bool                             `json:"rankings_enabled"`
+	RankingsShowAmount                        *bool                             `json:"rankings_show_amount"`
 	DefaultUserRPMLimit                       int                               `json:"default_user_rpm_limit"`
 	DefaultSubscriptions                      []dto.DefaultSubscriptionSetting  `json:"default_subscriptions"`
 	AuthSourceDefaultEmailBalance             *float64                          `json:"auth_source_default_email_balance"`
@@ -350,9 +355,15 @@ type UpdateSettingsRequest struct {
 	PaymentSubscriptionUSDToCNYRate  *float64 `json:"payment_subscription_usd_to_cny_rate"`
 	PaymentRechargeFeeRate           *float64 `json:"payment_recharge_fee_rate"`
 	// nil 表示不更新；空数组表示清空阶梯
-	PaymentRechargeBonusTiers  *[]dto.RechargeBonusTier `json:"payment_recharge_bonus_tiers"`
-	PaymentRechargeBonusMode   *string                  `json:"payment_recharge_bonus_mode"`
-	PaymentRechargeBonusNotice *string                  `json:"payment_recharge_bonus_notice"`
+	PaymentRechargeBonusTiers             *[]dto.RechargeBonusTier          `json:"payment_recharge_bonus_tiers"`
+	PaymentRechargeBonusMode              *string                           `json:"payment_recharge_bonus_mode"`
+	PaymentRechargeBonusNotice            *string                           `json:"payment_recharge_bonus_notice"`
+	PaymentFirstRechargeEnabled           *bool                             `json:"payment_first_recharge_enabled"`
+	PaymentFirstRechargeWindowHours       *int                              `json:"payment_first_recharge_window_hours"`
+	PaymentFirstRechargeBonusValidityDays *int                              `json:"payment_first_recharge_bonus_validity_days"`
+	PaymentFirstRechargeBonusTiers        *[]service.FirstRechargeBonusTier `json:"payment_first_recharge_bonus_tiers"`
+	PaymentFirstRechargeStackMode         *string                           `json:"payment_first_recharge_stack_mode"`
+	PaymentFirstRechargeNotice            *string                           `json:"payment_first_recharge_notice"`
 	PaymentLoadBalanceStrat    *string                  `json:"payment_load_balance_strategy"`
 	PaymentProductNamePrefix   *string                  `json:"payment_product_name_prefix"`
 	PaymentProductNameSuffix   *string                  `json:"payment_product_name_suffix"`
@@ -797,6 +808,40 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	adminRechargeRebateEnabled := previousSettings.AdminRechargeRebateEnabled
 	if req.AdminRechargeRebateEnabled != nil {
 		adminRechargeRebateEnabled = *req.AdminRechargeRebateEnabled
+	}
+	affiliateRebateTiers := previousSettings.AffiliateRebateTiers
+	if req.AffiliateRebateTiers != nil {
+		normalizedTiers, tierErr := service.ValidateAndNormalizeAffiliateRebateTiers(*req.AffiliateRebateTiers)
+		if tierErr != nil {
+			response.ErrorFrom(c, tierErr)
+			return
+		}
+		affiliateRebateTiers = normalizedTiers
+	}
+	affiliateRebateValidityDays := previousSettings.AffiliateRebateValidityDays
+	if req.AffiliateRebateValidityDays != nil {
+		if *req.AffiliateRebateValidityDays < service.AffiliateRebateValidityDaysMin || *req.AffiliateRebateValidityDays > service.AffiliateRebateValidityDaysMax {
+			response.BadRequest(c, "affiliate_rebate_validity_days out of range")
+			return
+		}
+		affiliateRebateValidityDays = service.ClampAffiliateRebateValidityDays(*req.AffiliateRebateValidityDays)
+	}
+	affiliateTierQualification := previousSettings.AffiliateTierQualification
+	if req.AffiliateTierQualification != nil {
+		rawQual := strings.ToLower(strings.TrimSpace(*req.AffiliateTierQualification))
+		if rawQual != service.AffiliateTierQualificationPaid && rawQual != service.AffiliateTierQualificationRegistered {
+			response.BadRequest(c, "affiliate_tier_qualification must be 'paid' or 'registered'")
+			return
+		}
+		affiliateTierQualification = rawQual
+	}
+	rankingsEnabled := previousSettings.RankingsEnabled
+	if req.RankingsEnabled != nil {
+		rankingsEnabled = *req.RankingsEnabled
+	}
+	rankingsShowAmount := previousSettings.RankingsShowAmount
+	if req.RankingsShowAmount != nil {
+		rankingsShowAmount = *req.RankingsShowAmount
 	}
 	// 通用表格配置：兼容旧客户端未传字段时保留当前值。
 	if req.TableDefaultPageSize <= 0 {
@@ -1972,10 +2017,15 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		DefaultConcurrency:                     req.DefaultConcurrency,
 		DefaultBalance:                         req.DefaultBalance,
 		AffiliateRebateRate:                    affiliateRebateRate,
+		AffiliateRebateTiers:                   affiliateRebateTiers,
+		AffiliateRebateValidityDays:            affiliateRebateValidityDays,
+		AffiliateTierQualification:             affiliateTierQualification,
 		AffiliateRebateFreezeHours:             affiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:            affiliateRebateDurationDays,
 		AffiliateRebatePerInviteeCap:           affiliateRebatePerInviteeCap,
 		AdminRechargeRebateEnabled:             adminRechargeRebateEnabled,
+		RankingsEnabled:                        rankingsEnabled,
+		RankingsShowAmount:                     rankingsShowAmount,
 		DefaultUserRPMLimit:                    req.DefaultUserRPMLimit,
 		DefaultSubscriptions:                   defaultSubscriptions,
 		EnableModelFallback:                    req.EnableModelFallback,
@@ -2756,9 +2806,15 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			BalanceRechargeMultiplier:     req.PaymentBalanceRechargeMultiplier,
 			SubscriptionUSDToCNYRate:      req.PaymentSubscriptionUSDToCNYRate,
 			RechargeFeeRate:               req.PaymentRechargeFeeRate,
-			RechargeBonusTiers:            rechargeBonusTiersFromDTO(req.PaymentRechargeBonusTiers),
-			RechargeBonusMode:             req.PaymentRechargeBonusMode,
-			RechargeBonusNotice:           req.PaymentRechargeBonusNotice,
+			RechargeBonusTiers:             rechargeBonusTiersFromDTO(req.PaymentRechargeBonusTiers),
+			RechargeBonusMode:              req.PaymentRechargeBonusMode,
+			RechargeBonusNotice:            req.PaymentRechargeBonusNotice,
+			FirstRechargeEnabled:           req.PaymentFirstRechargeEnabled,
+			FirstRechargeWindowHours:       req.PaymentFirstRechargeWindowHours,
+			FirstRechargeBonusValidityDays: req.PaymentFirstRechargeBonusValidityDays,
+			FirstRechargeBonusTiers:        req.PaymentFirstRechargeBonusTiers,
+			FirstRechargeStackMode:         req.PaymentFirstRechargeStackMode,
+			FirstRechargeNotice:            req.PaymentFirstRechargeNotice,
 			LoadBalanceStrategy:           req.PaymentLoadBalanceStrat,
 			ProductNamePrefix:             req.PaymentProductNamePrefix,
 			ProductNameSuffix:             req.PaymentProductNameSuffix,
@@ -2810,7 +2866,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		updatedPaymentCfg, _ = h.paymentConfigService.GetPaymentConfig(c.Request.Context())
 	}
 	if updatedPaymentCfg == nil {
-		updatedPaymentCfg = &service.PaymentConfig{}
+		updatedPaymentCfg = service.DefaultPaymentConfigFallback()
 	}
 	passkeyConfigured, passkeyRPID, passkeyRPOrigins := h.settingService.PasskeyConfiguration()
 
@@ -3070,6 +3126,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		PaymentRechargeBonusTiers:                              rechargeBonusTiersToDTO(updatedPaymentCfg.RechargeBonusTiers),
 		PaymentRechargeBonusMode:                               rechargeBonusModeToDTO(updatedPaymentCfg.RechargeBonusMode),
 		PaymentRechargeBonusNotice:                             updatedPaymentCfg.RechargeBonusNotice,
+		PaymentFirstRechargeEnabled:                            updatedPaymentCfg.FirstRechargeEnabled,
+		PaymentFirstRechargeWindowHours:                        updatedPaymentCfg.FirstRechargeWindowHours,
+		PaymentFirstRechargeBonusValidityDays:                  updatedPaymentCfg.FirstRechargeBonusValidityDays,
+		PaymentFirstRechargeBonusTiers:                         firstRechargeBonusTiersToDTO(updatedPaymentCfg.FirstRechargeBonusTiers),
+		PaymentFirstRechargeStackMode:                          firstRechargeStackModeToDTO(updatedPaymentCfg.FirstRechargeStackMode),
+		PaymentFirstRechargeNotice:                             updatedPaymentCfg.FirstRechargeNotice,
 		PaymentLoadBalanceStrat:                                updatedPaymentCfg.LoadBalanceStrategy,
 		PaymentProductNamePrefix:                               updatedPaymentCfg.ProductNamePrefix,
 		PaymentProductNameSuffix:                               updatedPaymentCfg.ProductNameSuffix,
@@ -3188,6 +3250,9 @@ func hasPaymentFields(req UpdateSettingsRequest) bool {
 		req.PaymentBalanceRechargeMultiplier != nil || req.PaymentSubscriptionUSDToCNYRate != nil ||
 		req.PaymentRechargeFeeRate != nil ||
 		req.PaymentRechargeBonusTiers != nil || req.PaymentRechargeBonusMode != nil || req.PaymentRechargeBonusNotice != nil ||
+		req.PaymentFirstRechargeEnabled != nil || req.PaymentFirstRechargeWindowHours != nil ||
+		req.PaymentFirstRechargeBonusValidityDays != nil || req.PaymentFirstRechargeBonusTiers != nil ||
+		req.PaymentFirstRechargeStackMode != nil || req.PaymentFirstRechargeNotice != nil ||
 		req.PaymentLoadBalanceStrat != nil || req.PaymentProductNamePrefix != nil ||
 		req.PaymentProductNameSuffix != nil || req.PaymentHelpImageURL != nil ||
 		req.PaymentHelpText != nil || req.PaymentCancelRateLimitEnabled != nil ||

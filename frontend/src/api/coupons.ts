@@ -1,5 +1,6 @@
 import { apiClient } from './client'
 import type { BasePaginationResponse } from '@/types'
+import type { AppliedPromoSource } from '@/types/payment'
 export interface CouponTemplate {
   id: number; name: string; kind: 'fixed' | 'percent' | 'bonus'; currency: string
   min_amount: number; value: number; max_discount: number; valid_days: number
@@ -20,6 +21,9 @@ export interface CouponQuote {
   coupon_id: number; name: string; currency: string; original_amount: number
   pay_base: number; pay_amount: number; credited: number; bonus_amount: number
   discount_amount: number; coupon_bonus: number; fee_rate: number
+  first_recharge_bonus_amount?: number
+  first_recharge_bonus_validity_days?: number
+  applied_promo_source?: AppliedPromoSource
 }
 export interface CouponFilters { page?: number; page_size?: number; status?: string; search?: string; template_id?: number; user_id?: number }
 export const couponAPI = {

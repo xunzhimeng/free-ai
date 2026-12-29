@@ -476,6 +476,9 @@ export interface SystemSettings {
   affiliate_rebate_freeze_hours: number;
   affiliate_rebate_duration_days: number;
   affiliate_rebate_per_invitee_cap: number;
+  affiliate_rebate_tiers?: import('@/types').AffiliateRebateTier[];
+  affiliate_rebate_validity_days?: number;
+  affiliate_tier_qualification?: import('@/types').AffiliateTierQualification;
   affiliate_admin_recharge_enabled: boolean;
   default_concurrency: number;
   default_user_rpm_limit: number;
@@ -752,6 +755,12 @@ export interface SystemSettings {
   payment_recharge_bonus_tiers?: RechargeBonusTier[];
   payment_recharge_bonus_mode?: string;
   payment_recharge_bonus_notice?: string;
+  payment_first_recharge_enabled?: boolean;
+  payment_first_recharge_window_hours?: number;
+  payment_first_recharge_bonus_validity_days?: number;
+  payment_first_recharge_bonus_tiers?: import('@/types/payment').FirstRechargeBonusTier[];
+  payment_first_recharge_stack_mode?: import('@/types/payment').FirstRechargeStackMode;
+  payment_first_recharge_notice?: string;
   payment_load_balance_strategy: string;
   payment_product_name_prefix: string;
   payment_product_name_suffix: string;
@@ -838,6 +847,8 @@ export interface SystemSettings {
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: boolean;
   agent_reseller_enabled: boolean
+  rankings_enabled?: boolean;
+  rankings_show_amount?: boolean;
 
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;
@@ -901,6 +912,9 @@ export interface UpdateSettingsRequest {
   affiliate_rebate_freeze_hours?: number;
   affiliate_rebate_duration_days?: number;
   affiliate_rebate_per_invitee_cap?: number;
+  affiliate_rebate_tiers?: import('@/types').AffiliateRebateTier[];
+  affiliate_rebate_validity_days?: number;
+  affiliate_tier_qualification?: import('@/types').AffiliateTierQualification;
   affiliate_admin_recharge_enabled?: boolean;
   default_concurrency?: number;
   default_user_rpm_limit?: number;
@@ -1145,6 +1159,12 @@ export interface UpdateSettingsRequest {
   payment_recharge_bonus_tiers?: RechargeBonusTier[];
   payment_recharge_bonus_mode?: string;
   payment_recharge_bonus_notice?: string;
+  payment_first_recharge_enabled?: boolean;
+  payment_first_recharge_window_hours?: number;
+  payment_first_recharge_bonus_validity_days?: number;
+  payment_first_recharge_bonus_tiers?: import('@/types/payment').FirstRechargeBonusTier[];
+  payment_first_recharge_stack_mode?: import('@/types/payment').FirstRechargeStackMode;
+  payment_first_recharge_notice?: string;
   payment_load_balance_strategy?: string;
   payment_product_name_prefix?: string;
   payment_product_name_suffix?: string;
@@ -1217,6 +1237,8 @@ export interface UpdateSettingsRequest {
   // Affiliate (邀请返利) feature switch
   affiliate_enabled?: boolean;
   agent_reseller_enabled?: boolean
+  rankings_enabled?: boolean;
+  rankings_show_amount?: boolean;
 
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;

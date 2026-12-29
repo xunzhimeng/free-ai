@@ -183,7 +183,11 @@ func videoMoney(ctx context.Context, tx *sql.Tx, v *service.VideoPrecharge, op s
 	if h.TeamID != nil {
 		_, err = applyTeamBatchImageMoney(ctx, tx, h, op)
 	} else {
-		_, err = applyOwnedBatchImageMoney(ctx, tx, h, op, apply)
+		var holdRes *service.BatchImageBalanceHoldResult
+		holdRes, err = applyOwnedBatchImageMoney(ctx, tx, h, op, apply)
+		if err == nil && op == "capture" && holdRes != nil {
+			v.Event.Usage.RebateCost = holdRes.RebateDeducted
+		}
 	}
 	if errors.Is(err, service.ErrBatchImageInsufficientBalance) || errors.Is(err, service.ErrTeamInsufficientBalance) {
 		return service.ErrInsufficientBalance

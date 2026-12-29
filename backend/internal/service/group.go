@@ -147,6 +147,13 @@ type Group struct {
 	ProfitMinMargin      float64 // 最低毛利率，小数存储（0.30=30%）
 	ProfitSafetyBuffer   float64 // 安全缓冲，小数，与 margin 相加后从 D 中扣除
 
+	// 分组限时打折：开启且当前时刻落在 [DiscountStartsAt, DiscountExpiresAt) 时，
+	// 生效基础倍率为 DiscountRateMultiplier，到期后自动恢复原 RateMultiplier。
+	DiscountEnabled        bool
+	DiscountRateMultiplier *float64
+	DiscountStartsAt       *time.Time
+	DiscountExpiresAt      *time.Time
+
 	CreatedAt time.Time
 	UpdatedAt time.Time
 

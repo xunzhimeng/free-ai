@@ -83,6 +83,8 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		claudeCodeVersionSyncSvc,
 		proxyExpirySvc,
 		subscriptionExpirySvc,
+		nil, // groupDiscountExpiry
+		nil, // affiliateRebateExpiry
 		&service.UsageCleanupService{},
 		idempotencyCleanupSvc,
 		service.NewGeminiCachedContentService(nil, nil, cfg),
@@ -184,6 +186,8 @@ func TestProvideCleanup_ReleasesOwnedConcurrencySlotsBeforeRedisClose(t *testing
 		service.NewClaudeCodeVersionSyncService(nil, nil, nil, time.Second),
 		service.NewProxyExpiryService(nil, time.Second),
 		service.NewSubscriptionExpiryService(nil, time.Second),
+		nil,
+		nil,
 		&service.UsageCleanupService{},
 		service.NewIdempotencyCleanupService(nil, cfg),
 		service.NewGeminiCachedContentService(nil, nil, cfg),

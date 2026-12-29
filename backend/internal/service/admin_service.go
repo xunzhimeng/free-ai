@@ -342,6 +342,11 @@ type CreateGroupInput struct {
 	ProfitControlEnabled bool
 	ProfitMinMargin      *float64
 	ProfitSafetyBuffer   *float64
+	// 分组限时打折
+	DiscountEnabled        bool
+	DiscountRateMultiplier *float64
+	DiscountStartsAt       *time.Time
+	DiscountExpiresAt      *time.Time
 	// 从指定分组复制账号（创建分组后在同一事务内绑定）
 	CopyAccountsFromGroupIDs []int64
 }
@@ -432,6 +437,14 @@ type UpdateGroupInput struct {
 	ProfitControlEnabled *bool
 	ProfitMinMargin      *float64
 	ProfitSafetyBuffer   *float64
+	// 分组限时打折（Clear* 为 true 表示显式置 NULL）
+	DiscountEnabled             *bool
+	DiscountRateMultiplier      *float64
+	ClearDiscountRateMultiplier bool
+	DiscountStartsAt            *time.Time
+	ClearDiscountStartsAt       bool
+	DiscountExpiresAt           *time.Time
+	ClearDiscountExpiresAt      bool
 	// 从指定分组复制账号（同步操作：先清空当前分组的账号绑定，再绑定源分组的账号）
 	CopyAccountsFromGroupIDs []int64
 }
@@ -791,6 +804,29 @@ type adminServiceImpl struct {
 	billingService *BillingService
 	// 分组平台变更后用来失效渠道缓存；可为 nil（缓存会在 TTL 到期后自然重建）
 	channelCacheInvalidator ChannelCacheInvalidator
+	// 分组增删改/限时打折变更后即时失效模型广场与子站目录缓存
+	plazaCacheInvalidator   ChannelCacheInvalidator
+	subsiteCacheInvalidator ChannelCacheInvalidator
+}
+
+func (s *adminServiceImpl) SetGroupCatalogCacheInvalidators(plaza, subsite ChannelCacheInvalidator) {
+	if s == nil {
+		return
+	}
+	s.plazaCacheInvalidator = plaza
+	s.subsiteCacheInvalidator = subsite
+}
+
+func (s *adminServiceImpl) invalidateGroupCatalogCaches() {
+	if s == nil {
+		return
+	}
+	if s.plazaCacheInvalidator != nil {
+		s.plazaCacheInvalidator.InvalidateCache()
+	}
+	if s.subsiteCacheInvalidator != nil {
+		s.subsiteCacheInvalidator.InvalidateCache()
+	}
 }
 
 // ChannelCacheInvalidator 失效渠道缓存。

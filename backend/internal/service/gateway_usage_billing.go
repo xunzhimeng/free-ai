@@ -46,6 +46,37 @@ func (s *GatewayService) ResolveUserGroupRateMultiplier(ctx context.Context, use
 	return s.getUserGroupRateMultiplier(ctx, userID, groupID, groupDefaultMultiplier)
 }
 
+// ResolveEffectiveGroupRateMultiplier 结合分组限时打折与用户专属倍率（折上取优）解析指定时刻的基础倍率。
+func (s *GatewayService) ResolveEffectiveGroupRateMultiplier(ctx context.Context, userID int64, group *Group, at time.Time) float64 {
+	if group == nil {
+		if s != nil && s.cfg != nil {
+			return s.cfg.Default.RateMultiplier
+		}
+		return 1.0
+	}
+	if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == group.ID {
+		return terms.CustomerRateMultiplier
+	}
+	effectiveDefault := group.EffectiveRateMultiplierAt(at)
+	if s == nil || userID <= 0 {
+		return effectiveDefault
+	}
+	resolver := s.userGroupRateResolver
+	if resolver == nil {
+		if s.userGroupRateRepo == nil && s.userGroupRateCache == nil {
+			return effectiveDefault
+		}
+		resolver = newUserGroupRateResolver(
+			s.userGroupRateRepo,
+			s.userGroupRateCache,
+			resolveUserGroupRateCacheTTL(s.cfg),
+			&s.userGroupRateSF,
+			"service.gateway",
+		)
+	}
+	return resolver.ResolveForGroup(ctx, userID, group, at)
+}
+
 // RecordUsageInput 记录使用量的输入参数。
 // 异步 worker 只接收计费所需快照，不能持有 ParsedRequest/RequestBodyRef 这类大请求体引用。
 type RecordUsageInput struct {
@@ -465,6 +496,9 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		deps.deferredService.ScheduleLastUsedUpdate(p.Account.ID)
 		return false, nil
 	}
+	if usageLog != nil && result.RebateDeducted > 0 {
+		usageLog.RebateCost = result.RebateDeducted
+	}
 
 	// Apply 可能在按用户合并的结算通道中排队，结算后的缓存同步使用独立的超时。
 	finalizeCtx, finalizeCancel := detachedBillingContext(ctx)
@@ -644,6 +678,12 @@ func resolveBalanceTransition(p *postUsageBillingParams, result *UsageBillingApp
 	if result != nil && result.NewBalance != nil {
 		newBalance = *result.NewBalance
 		deducted := decimal.NewFromFloat(QuantizeUsageBillingAmount(p.Cost.ActualCost))
+		if result.RebateDeducted > 0 {
+			deducted = deducted.Sub(decimal.NewFromFloat(QuantizeUsageBillingAmount(result.RebateDeducted)))
+			if deducted.IsNegative() {
+				deducted = decimal.Zero
+			}
+		}
 		oldBalance, _ = decimal.NewFromFloat(newBalance).Add(deducted).Round(UsageBillingMonetaryScale).Float64()
 		return oldBalance, newBalance
 	}
@@ -984,24 +1024,23 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		}) || cacheTTLOverridden
 	}
 
-	// 获取费率倍数（优先级：用户专属 > 分组默认 > 系统默认）
+	// 获取费率倍数（优先级：用户专属/分组限时打折取优 > 分组默认 > 系统默认）
 	// Keep candidate fallback, response-model selection and Free Fast on one policy snapshot.
 	ctx = withModelBillingConfig(ctx, s.settingService)
+	pricingAt := input.PricingAt
+	if pricingAt.IsZero() {
+		pricingAt = timezone.Now()
+	}
 	multiplier := 1.0
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		groupDefault := apiKey.Group.RateMultiplier
-		multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, groupDefault)
+		multiplier = s.ResolveEffectiveGroupRateMultiplier(ctx, user.ID, apiKey.Group, pricingAt)
 	}
 	multiplier *= account.UserGroupRateMultiplier()
 	// token 倍率叠加高峰因子（token 计费含图片 token，图片按次倍率不受影响）。高峰因子按请求时刻现算，
 	// 不并入上面的 getUserGroupRateMultiplier，以免污染 user:group 倍率缓存。
-	pricingAt := input.PricingAt
-	if pricingAt.IsZero() {
-		pricingAt = timezone.Now()
-	}
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, multiplier, pricingAt)
 
 	// Use the same model choice for billed usage and the preview helpers.
@@ -1136,23 +1175,23 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 // recordUsageMultipliers 返回 token / 图片售价倍率（用户专属 > 分组默认 > 系统默认，token 倍率叠加高峰因子）
 // 与计价时刻；pricingAt 为零值时取当前时刻。
 func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *APIKey, user *User, pricingAt time.Time, accounts ...*Account) (float64, float64, time.Time) {
+	if pricingAt.IsZero() {
+		pricingAt = timezone.Now()
+	}
 	multiplier := 1.0
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		multiplier = apiKey.Group.RateMultiplier
+		multiplier = apiKey.Group.EffectiveRateMultiplierAt(pricingAt)
 		if user != nil {
-			multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, multiplier)
+			multiplier = s.ResolveEffectiveGroupRateMultiplier(ctx, user.ID, apiKey.Group, pricingAt)
 		}
 	}
 	if len(accounts) > 0 && accounts[0] != nil {
 		multiplier *= accounts[0].UserGroupRateMultiplier()
 	}
 	// 高峰因子按请求时刻现算，不并入 getUserGroupRateMultiplier，以免污染 user:group 倍率缓存。
-	if pricingAt.IsZero() {
-		pricingAt = timezone.Now()
-	}
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, multiplier, pricingAt)
 	return multiplier, imageMultiplier, pricingAt
 }

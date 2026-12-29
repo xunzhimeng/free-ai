@@ -21,26 +21,33 @@
           :data-testid="`quick-amount-${amt}`"
           @click="selectAmount(amt)"
         >
-          <!-- 促销价签（单行）：仅命中档位的金额显示；红底白字、内圈点线、右侧圆孔、整体旋转 -->
+          <!-- 促销价签（单行）：命中档位的金额显示；首充赢取橙色，常规红底白字 -->
           <span
-            v-if="quoteFor(amt).percent > 0"
+            v-if="badgeInfo(amt)"
             class="pointer-events-none absolute -right-2 -top-3 z-10 rotate-12"
-            data-testid="quick-amount-bonus-badge"
+            :data-testid="badgeInfo(amt)?.isFirstRecharge ? 'quick-amount-first-recharge-badge' : 'quick-amount-bonus-badge'"
           >
             <span
-              class="relative flex items-center gap-1 whitespace-nowrap rounded bg-red-600 py-0.5 pl-1.5 pr-1 text-[11px] font-extrabold leading-tight tracking-tight text-white shadow-md ring-2 ring-white before:pointer-events-none before:absolute before:inset-[2px] before:rounded-sm before:border before:border-dotted before:border-white/70 dark:bg-red-500 dark:ring-dark-800"
+              :class="[
+                'relative flex items-center gap-1 whitespace-nowrap rounded py-0.5 pl-1.5 pr-1 text-[11px] font-extrabold leading-tight tracking-tight text-white shadow-md ring-2 ring-white before:pointer-events-none before:absolute before:inset-[2px] before:rounded-sm before:border before:border-dotted before:border-white/70 dark:ring-dark-800',
+                badgeInfo(amt)?.isFirstRecharge ? 'bg-orange-500 dark:bg-orange-500' : 'bg-red-600 dark:bg-red-500',
+              ]"
             >
-              <span>{{ badgeText(amt) }}</span>
+              <span>{{ badgeInfo(amt)?.text }}</span>
               <span class="h-1 w-1 shrink-0 rounded-full bg-white"></span>
             </span>
           </span>
           <span class="block">{{ amt }}</span>
-          <!-- 配置了优惠阶梯时，所有按钮都显示第二行，保持高度一致：赠金显示到账 USD，折扣显示折后实付 -->
+          <!-- 配置了优惠阶梯时，所有按钮都显示第二行，保持高度一致 -->
           <span
             v-if="showSecondLine"
             :class="[
               'mt-0.5 block text-[11px] font-normal leading-tight',
-              quoteFor(amt).percent > 0 ? 'text-red-600 dark:text-red-300' : 'text-gray-400 dark:text-gray-500',
+              badgeInfo(amt)?.isFirstRecharge
+                ? 'text-orange-600 dark:text-orange-300'
+                : badgeInfo(amt)
+                  ? 'text-red-600 dark:text-red-300'
+                  : 'text-gray-400 dark:text-gray-500',
             ]"
             data-testid="quick-amount-credited"
           >{{ secondLine(amt) }}</span>
@@ -73,8 +80,9 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { RechargeBonusTier } from '@/types/payment'
+import type { FirstRechargeBonusTier, FirstRechargeStackMode, RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
+import { quoteFirstRechargeBonus, selectBestRechargePromo } from '@/utils/firstRechargeBonus'
 import { formatPaymentAmount, paymentCurrencyFractionDigits } from './currency'
 
 const props = withDefaults(defineProps<{
@@ -86,6 +94,10 @@ const props = withDefaults(defineProps<{
   bonusTiers?: RechargeBonusTier[]
   /** 阶梯模式：bonus 赠金 / discount 折扣 */
   bonusMode?: RechargeBonusMode
+  /** 新人限时首充赠金阶梯 */
+  firstRechargeTiers?: FirstRechargeBonusTier[]
+  firstRechargeEligible?: boolean
+  firstRechargeStackMode?: FirstRechargeStackMode
   /** 充值倍率（1 支付币种 = multiplier USD），用于计算到账金额 */
   multiplier?: number
   /** 支付币种（折扣模式第二行实付金额的币种与精度） */
@@ -96,6 +108,9 @@ const props = withDefaults(defineProps<{
   max: 0,
   bonusTiers: () => [],
   bonusMode: 'bonus',
+  firstRechargeTiers: () => [],
+  firstRechargeEligible: false,
+  firstRechargeStackMode: 'best_of',
   multiplier: 1,
   currency: undefined,
 })
@@ -113,7 +128,9 @@ const filteredAmounts = computed(() =>
   props.amounts.filter((a) => (props.min <= 0 || a >= props.min) && (props.max <= 0 || a <= props.max))
 )
 
-const showSecondLine = computed(() => props.bonusTiers.length > 0)
+const showSecondLine = computed(() =>
+  props.bonusTiers.length > 0 || (props.firstRechargeEligible && props.firstRechargeTiers.length > 0)
+)
 
 function currencyDigits(): number {
   return paymentCurrencyFractionDigits(props.currency)
@@ -127,15 +144,50 @@ function quoteFor(amt: number) {
   })
 }
 
-// 价签文案：赠金「+20%」，折扣「20% OFF」
-function badgeText(amt: number): string {
-  const percent = formatRechargeBonusNumber(quoteFor(amt).percent)
-  return props.bonusMode === 'discount' ? `${percent}% OFF` : `+${percent}%`
+function firstQuoteFor(amt: number) {
+  return props.firstRechargeEligible
+    ? quoteFirstRechargeBonus(props.firstRechargeTiers, amt, props.multiplier)
+    : { percent: 0, bonus: 0, minAmount: 0, capped: false }
+}
+
+function promoDecisionFor(amt: number) {
+  return selectBestRechargePromo({
+    regularQuote: quoteFor(amt),
+    firstRechargeQuote: firstQuoteFor(amt),
+    eligibleFirstRecharge: props.firstRechargeEligible,
+    stackMode: props.firstRechargeStackMode,
+    couponSelected: false,
+    multiplier: props.multiplier,
+  })
+}
+
+function badgeInfo(amt: number): { text: string; isFirstRecharge: boolean } | null {
+  const decision = promoDecisionFor(amt)
+  if (decision.source === 'first_recharge') {
+    const percent = formatRechargeBonusNumber(firstQuoteFor(amt).percent)
+    return {
+      text: t('payment.firstRecharge.quickBadge', { percent }),
+      isFirstRecharge: true,
+    }
+  }
+  const regular = quoteFor(amt)
+  if (decision.useRegularBonus && regular.percent > 0) {
+    const percent = formatRechargeBonusNumber(regular.percent)
+    return {
+      text: props.bonusMode === 'discount' ? `${percent}% OFF` : `+${percent}%`,
+      isFirstRecharge: false,
+    }
+  }
+  return null
 }
 
 function secondLine(amt: number): string {
+  const decision = promoDecisionFor(amt)
+  if (decision.source === 'first_recharge') {
+    return t('payment.firstRecharge.bonusShort', { amount: '$' + decision.firstRechargeBonusAmount.toFixed(2) })
+  }
   const quote = quoteFor(amt)
-  if (props.bonusMode === 'discount') {
+  if (decision.useRegularBonus && props.bonusMode === 'discount') {
     return t('payment.rechargeBonus.payShort', { amount: formatPaymentAmount(quote.payBase, props.currency) })
   }
   return t('payment.rechargeBonus.creditedShort', { amount: '$' + quote.credited.toFixed(2) })

@@ -54,6 +54,15 @@ func (PaymentOrder) Fields() []ent.Field {
 		field.Float("bonus_amount").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}).
 			Default(0),
+		// 新人限时首充独立赠金（USD）。绝不计入现金 amount，履约时单独发放到 user_affiliate_rebate_grants 独立有效期钱包。
+		field.Float("first_recharge_bonus_amount").
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}).
+			Default(0),
+		field.Int("first_recharge_bonus_validity_days").
+			Default(0),
+		field.String("applied_promo_source").
+			MaxLen(32).
+			Default("none"),
 		field.String("recharge_code").
 			MaxLen(64),
 

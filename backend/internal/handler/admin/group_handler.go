@@ -184,6 +184,49 @@ func sanitizeUpdateGroupRequestForSimpleMode(req *UpdateGroupRequest) {
 	*req = UpdateGroupRequest{Name: req.Name, Description: req.Description, I18n: req.I18n}
 }
 
+// optionalNullableFloat64 区分 JSON 字段「未传」与「显式传 null」。
+type optionalNullableFloat64 struct {
+	Set   bool
+	Value *float64
+}
+
+func (f *optionalNullableFloat64) UnmarshalJSON(data []byte) error {
+	f.Set = true
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" {
+		f.Value = nil
+		return nil
+	}
+	var v float64
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	f.Value = &v
+	return nil
+}
+
+// optionalNullableTime 区分 JSON 时间字段「未传」与「显式传 null / 空字符串」。
+type optionalNullableTime struct {
+	Set   bool
+	Value *time.Time
+}
+
+func (f *optionalNullableTime) UnmarshalJSON(data []byte) error {
+	f.Set = true
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" || trimmed == `""` {
+		f.Value = nil
+		return nil
+	}
+	var t time.Time
+	if err := json.Unmarshal(data, &t); err != nil {
+		return err
+	}
+	utc := t.UTC()
+	f.Value = &utc
+	return nil
+}
+
 // CreateGroupRequest represents create group request
 type CreateGroupRequest struct {
 	Name                      string                        `json:"name" binding:"required"`
@@ -215,6 +258,10 @@ type CreateGroupRequest struct {
 	ProfitControlEnabled            bool                          `json:"profit_control_enabled"`
 	ProfitMinMargin                 *float64                      `json:"profit_min_margin"`
 	ProfitSafetyBuffer              *float64                      `json:"profit_safety_buffer"`
+	DiscountEnabled                 bool                          `json:"discount_enabled"`
+	DiscountRateMultiplier          *float64                      `json:"discount_rate_multiplier"`
+	DiscountStartsAt                *time.Time                    `json:"discount_starts_at"`
+	DiscountExpiresAt               *time.Time                    `json:"discount_expires_at"`
 	ImagePrice1K                    *float64                      `json:"image_price_1k"`
 	ImagePrice2K                    *float64                      `json:"image_price_2k"`
 	ImagePrice4K                    *float64                      `json:"image_price_4k"`
@@ -299,6 +346,10 @@ type UpdateGroupRequest struct {
 	ProfitControlEnabled            *bool                         `json:"profit_control_enabled"`
 	ProfitMinMargin                 *float64                      `json:"profit_min_margin"`
 	ProfitSafetyBuffer              *float64                      `json:"profit_safety_buffer"`
+	DiscountEnabled                 *bool                         `json:"discount_enabled"`
+	DiscountRateMultiplier          optionalNullableFloat64       `json:"discount_rate_multiplier"`
+	DiscountStartsAt                optionalNullableTime          `json:"discount_starts_at"`
+	DiscountExpiresAt               optionalNullableTime          `json:"discount_expires_at"`
 	ImagePrice1K                    *float64                      `json:"image_price_1k"`
 	ImagePrice2K                    *float64                      `json:"image_price_2k"`
 	ImagePrice4K                    *float64                      `json:"image_price_4k"`
@@ -721,6 +772,10 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		ProfitControlEnabled:            req.ProfitControlEnabled,
 		ProfitMinMargin:                 req.ProfitMinMargin,
 		ProfitSafetyBuffer:              req.ProfitSafetyBuffer,
+		DiscountEnabled:                 req.DiscountEnabled,
+		DiscountRateMultiplier:          req.DiscountRateMultiplier,
+		DiscountStartsAt:                req.DiscountStartsAt,
+		DiscountExpiresAt:               req.DiscountExpiresAt,
 		ImagePrice1K:                    req.ImagePrice1K,
 		ImagePrice2K:                    req.ImagePrice2K,
 		ImagePrice4K:                    req.ImagePrice4K,
@@ -876,6 +931,13 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		ProfitControlEnabled:            req.ProfitControlEnabled,
 		ProfitMinMargin:                 req.ProfitMinMargin,
 		ProfitSafetyBuffer:              req.ProfitSafetyBuffer,
+		DiscountEnabled:                 req.DiscountEnabled,
+		DiscountRateMultiplier:          req.DiscountRateMultiplier.Value,
+		ClearDiscountRateMultiplier:     req.DiscountRateMultiplier.Set && req.DiscountRateMultiplier.Value == nil,
+		DiscountStartsAt:                req.DiscountStartsAt.Value,
+		ClearDiscountStartsAt:           req.DiscountStartsAt.Set && req.DiscountStartsAt.Value == nil,
+		DiscountExpiresAt:               req.DiscountExpiresAt.Value,
+		ClearDiscountExpiresAt:          req.DiscountExpiresAt.Set && req.DiscountExpiresAt.Value == nil,
 		ImagePrice1K:                    req.ImagePrice1K,
 		ImagePrice2K:                    req.ImagePrice2K,
 		ImagePrice4K:                    req.ImagePrice4K,
@@ -925,6 +987,31 @@ func (h *GroupHandler) Update(c *gin.Context) {
 
 	if h.isSimpleMode() {
 		response.Success(c, groupForSimpleMode(group))
+		return
+	}
+	response.Success(c, dto.GroupFromServiceAdmin(group))
+}
+
+// CancelDiscount 提前取消分组限时打折，立即恢复原倍率。
+// DELETE /api/v1/admin/groups/:id/discount
+func (h *GroupHandler) CancelDiscount(c *gin.Context) {
+	if h.rejectUnsupportedSimpleModeOperation(c, simpleModeGroupUpdate) {
+		return
+	}
+	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || groupID <= 0 {
+		response.BadRequest(c, "Invalid group ID")
+		return
+	}
+	disabled := false
+	group, err := h.adminService.UpdateGroup(c.Request.Context(), groupID, &service.UpdateGroupInput{
+		DiscountEnabled:             &disabled,
+		ClearDiscountRateMultiplier: true,
+		ClearDiscountStartsAt:       true,
+		ClearDiscountExpiresAt:      true,
+	})
+	if err != nil {
+		response.ErrorFrom(c, err)
 		return
 	}
 	response.Success(c, dto.GroupFromServiceAdmin(group))

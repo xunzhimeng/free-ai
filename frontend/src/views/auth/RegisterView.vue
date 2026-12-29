@@ -189,6 +189,14 @@
               :placeholder="t('auth.invitationCodePlaceholder')"
             />
           </div>
+          <p
+            v-if="formData.aff_code.trim()"
+            class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+            data-testid="affiliate-code-bound-hint"
+          >
+            <Icon name="check" size="xs" />
+            <span>{{ t('auth.affiliateCodeBoundHint', { code: formData.aff_code.trim().toUpperCase() }) }}</span>
+          </p>
         </div>
 
         <!-- Promo Code Input (Optional) -->

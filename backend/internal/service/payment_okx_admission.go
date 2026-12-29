@@ -34,7 +34,27 @@ func findOKXPendingOrder(ctx context.Context, client *dbent.Client, req CreateOr
 	return old, nil
 }
 func resumedOKXOrder(order *dbent.PaymentOrder) *CreateOrderResponse {
-	return &CreateOrderResponse{OrderID: order.ID, Amount: order.Amount, PayAmount: order.PayAmount, FeeRate: order.FeeRate, BonusAmount: order.BonusAmount, Status: order.Status, ResultType: payment.CreatePaymentResultOrderCreated, PaymentType: payment.TypeOKXPay, OutTradeNo: order.OutTradeNo, PayURL: psStringValue(order.PayURL), Currency: PaymentOrderCurrency(order), ExpiresAt: order.ExpiresAt}
+	appliedSource := order.AppliedPromoSource
+	if appliedSource == "" {
+		appliedSource = PromoSourceNone
+	}
+	return &CreateOrderResponse{
+		OrderID:                        order.ID,
+		Amount:                         order.Amount,
+		PayAmount:                      order.PayAmount,
+		FeeRate:                        order.FeeRate,
+		BonusAmount:                    order.BonusAmount,
+		FirstRechargeBonusAmount:       order.FirstRechargeBonusAmount,
+		FirstRechargeBonusValidityDays: order.FirstRechargeBonusValidityDays,
+		AppliedPromoSource:             appliedSource,
+		Status:                         order.Status,
+		ResultType:                     payment.CreatePaymentResultOrderCreated,
+		PaymentType:                    payment.TypeOKXPay,
+		OutTradeNo:                     order.OutTradeNo,
+		PayURL:                         psStringValue(order.PayURL),
+		Currency:                       PaymentOrderCurrency(order),
+		ExpiresAt:                      order.ExpiresAt,
+	}
 }
 func lockOKXOrderUser(ctx context.Context, tx *dbent.Tx, userID int64) error {
 	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('okx-user:' || $1::text,0))`, userID)

@@ -20,8 +20,13 @@ type keyBillingInfoResponse struct {
 	Object                  string    `json:"object"`
 	SchemaVersion           int       `json:"schema_version"`
 	BillingScope            string    `json:"billing_scope"`
-	GroupRateMultiplier     float64   `json:"group_rate_multiplier"`
-	UserRateMultiplier      *float64  `json:"user_rate_multiplier,omitempty"`
+	GroupRateMultiplier     float64    `json:"group_rate_multiplier"`
+	DiscountEnabled         bool       `json:"discount_enabled"`
+	DiscountRateMultiplier  *float64   `json:"discount_rate_multiplier,omitempty"`
+	DiscountStartsAt        *time.Time `json:"discount_starts_at,omitempty"`
+	DiscountExpiresAt       *time.Time `json:"discount_expires_at,omitempty"`
+	DiscountActive          bool       `json:"discount_active"`
+	UserRateMultiplier      *float64   `json:"user_rate_multiplier,omitempty"`
 	ResolvedRateMultiplier  float64   `json:"resolved_rate_multiplier"`
 	PeakRateEnabled         bool      `json:"peak_rate_enabled"`
 	PeakStart               *string   `json:"peak_start,omitempty"`
@@ -94,7 +99,7 @@ func keyBillingIncludes(c *gin.Context, section string) bool {
 }
 
 func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.APIKey) (float64, bool) {
-	groupRate := apiKey.Group.RateMultiplier
+	now := timezone.Now()
 	if h.apiKeyService != nil {
 		terms, err := h.apiKeyService.CaptureAgentBillingTerms(c.Request.Context(), apiKey.UserID, *apiKey.GroupID)
 		if err != nil {
@@ -109,19 +114,20 @@ func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.A
 		if h.openAIGatewayService == nil {
 			return 0, false
 		}
-		return h.openAIGatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), apiKey.UserID, *apiKey.GroupID, groupRate), true
+		return h.openAIGatewayService.ResolveEffectiveGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group, now), true
 	default:
 		if h.gatewayService == nil {
 			return 0, false
 		}
-		return h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), apiKey.UserID, *apiKey.GroupID, groupRate), true
+		return h.gatewayService.ResolveEffectiveGroupRateMultiplier(c.Request.Context(), apiKey.UserID, apiKey.Group, now), true
 	}
 }
 
 func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.Time) keyBillingInfoResponse {
 	groupRate := apiKey.Group.RateMultiplier
+	effectiveGroupRate := apiKey.Group.EffectiveRateMultiplierAt(now)
 	var userRate *float64
-	if resolvedRate != groupRate {
+	if resolvedRate != effectiveGroupRate {
 		userRate = &resolvedRate
 	}
 	appliedPeak := apiKey.Group.PeakMultiplierAt(now)
@@ -131,6 +137,11 @@ func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.
 		SchemaVersion:           keyBillingInfoSchemaVersion,
 		BillingScope:            "token",
 		GroupRateMultiplier:     groupRate,
+		DiscountEnabled:         apiKey.Group.DiscountEnabled,
+		DiscountRateMultiplier:  apiKey.Group.DiscountRateMultiplier,
+		DiscountStartsAt:        apiKey.Group.DiscountStartsAt,
+		DiscountExpiresAt:       apiKey.Group.DiscountExpiresAt,
+		DiscountActive:          apiKey.Group.IsDiscountActiveAt(now),
 		UserRateMultiplier:      userRate,
 		ResolvedRateMultiplier:  resolvedRate,
 		PeakRateEnabled:         apiKey.Group.PeakRateEnabled,

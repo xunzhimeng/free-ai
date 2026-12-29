@@ -22,6 +22,12 @@ type User struct {
 	Role             string
 	Balance          float64
 	FrozenBalance    float64
+	RebateBalance          float64
+	RebateBalanceBreakdown RebateBalanceBreakdown
+	RebateFrozenBalance    float64
+	RebateNextExpireAmount float64
+	RebateNextExpireAt     *time.Time
+	FirstRechargePromo     *FirstRechargePromoSummary
 	Concurrency      int
 	Status           string
 	AllowedGroups    []int64

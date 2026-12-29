@@ -189,11 +189,16 @@ type SystemSettings struct {
 
 	DefaultConcurrency           int                          `json:"default_concurrency"`
 	DefaultBalance               float64                      `json:"default_balance"`
-	AffiliateRebateRate          float64                      `json:"affiliate_rebate_rate"`
-	AffiliateRebateFreezeHours   int                          `json:"affiliate_rebate_freeze_hours"`
-	AffiliateRebateDurationDays  int                          `json:"affiliate_rebate_duration_days"`
-	AffiliateRebatePerInviteeCap float64                      `json:"affiliate_rebate_per_invitee_cap"`
-	AdminRechargeRebateEnabled   bool                         `json:"affiliate_admin_recharge_enabled"`
+	AffiliateRebateRate          float64                       `json:"affiliate_rebate_rate"`
+	AffiliateRebateTiers         []service.AffiliateRebateTier `json:"affiliate_rebate_tiers"`
+	AffiliateRebateValidityDays  int                           `json:"affiliate_rebate_validity_days"`
+	AffiliateTierQualification   string                        `json:"affiliate_tier_qualification"`
+	AffiliateRebateFreezeHours   int                           `json:"affiliate_rebate_freeze_hours"`
+	AffiliateRebateDurationDays  int                           `json:"affiliate_rebate_duration_days"`
+	AffiliateRebatePerInviteeCap float64                       `json:"affiliate_rebate_per_invitee_cap"`
+	AdminRechargeRebateEnabled   bool                          `json:"affiliate_admin_recharge_enabled"`
+	RankingsEnabled              bool                          `json:"rankings_enabled"`
+	RankingsShowAmount           bool                          `json:"rankings_show_amount"`
 	DefaultUserRPMLimit          int                          `json:"default_user_rpm_limit"`
 	DefaultSubscriptions         []DefaultSubscriptionSetting `json:"default_subscriptions"`
 
@@ -315,6 +320,13 @@ type SystemSettings struct {
 	PaymentRechargeBonusTiers  []RechargeBonusTier `json:"payment_recharge_bonus_tiers"`
 	PaymentRechargeBonusMode   string              `json:"payment_recharge_bonus_mode"`
 	PaymentRechargeBonusNotice string              `json:"payment_recharge_bonus_notice"`
+	// 新人限时首充阶梯加赠配置
+	PaymentFirstRechargeEnabled           bool                             `json:"payment_first_recharge_enabled"`
+	PaymentFirstRechargeWindowHours       int                              `json:"payment_first_recharge_window_hours"`
+	PaymentFirstRechargeBonusValidityDays int                              `json:"payment_first_recharge_bonus_validity_days"`
+	PaymentFirstRechargeBonusTiers        []service.FirstRechargeBonusTier `json:"payment_first_recharge_bonus_tiers"`
+	PaymentFirstRechargeStackMode         string                           `json:"payment_first_recharge_stack_mode"`
+	PaymentFirstRechargeNotice            string                           `json:"payment_first_recharge_notice"`
 	PaymentLoadBalanceStrat    string              `json:"payment_load_balance_strategy"`
 	PaymentProductNamePrefix   string              `json:"payment_product_name_prefix"`
 	PaymentProductNameSuffix   string              `json:"payment_product_name_suffix"`
@@ -533,9 +545,16 @@ type PublicSettings struct {
 
 	SupportTicketEnabled bool `json:"support_ticket_enabled"`
 	LotteryEnabled       bool `json:"lottery_enabled"`
+	RankingsEnabled      bool `json:"rankings_enabled"`
+	RankingsShowAmount   bool `json:"rankings_show_amount"`
 
-	AffiliateEnabled     bool `json:"affiliate_enabled"`
-	AgentResellerEnabled bool `json:"agent_reseller_enabled"`
+	AffiliateEnabled            bool                          `json:"affiliate_enabled"`
+	AgentResellerEnabled        bool                          `json:"agent_reseller_enabled"`
+	AffiliateRebateTiers        []service.AffiliateRebateTier `json:"affiliate_rebate_tiers"`
+	AffiliateTiers              []service.AffiliateRebateTier `json:"affiliate_tiers"`
+	AffiliateRebateValidityDays int                           `json:"affiliate_rebate_validity_days"`
+	AffiliateValidityDays       int                           `json:"affiliate_validity_days"`
+	AffiliateTierQualification  string                        `json:"affiliate_tier_qualification"`
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 

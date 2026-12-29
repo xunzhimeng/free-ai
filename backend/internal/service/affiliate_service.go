@@ -80,22 +80,116 @@ type AffiliateInvitee struct {
 	Username    string     `json:"username"`
 	CreatedAt   *time.Time `json:"created_at,omitempty"`
 	TotalRebate float64    `json:"total_rebate"`
+	Qualified   bool       `json:"qualified"`
+}
+
+type AffiliateRebateBatch struct {
+	ID              int64      `json:"id"`
+	SourceType      string     `json:"source_type"`
+	InviteeLabel    string     `json:"invitee_label"`
+	BaseAmount      float64    `json:"base_amount"`
+	RatePercent     float64    `json:"rate_percent"`
+	InitialAmount   float64    `json:"initial_amount"`
+	RemainingAmount float64    `json:"remaining_amount"`
+	UsedAmount      float64    `json:"used_amount"`
+	ReversedAmount  float64    `json:"reversed_amount"`
+	ExpiredAmount   float64    `json:"expired_amount"`
+	FrozenUntil     *time.Time `json:"frozen_until"`
+	CreatedAt       time.Time  `json:"created_at"`
+	ExpiresAt       time.Time  `json:"expires_at"`
+	Status          string     `json:"status"`
 }
 
 type AffiliateDetail struct {
-	UserID          int64   `json:"user_id"`
-	AffCode         string  `json:"aff_code"`
-	InviterID       *int64  `json:"inviter_id,omitempty"`
-	AffCount        int     `json:"aff_count"`
-	AffQuota        float64 `json:"aff_quota"`
-	AffFrozenQuota  float64 `json:"aff_frozen_quota"`
-	AffHistoryQuota float64 `json:"aff_history_quota"`
+	UserID                 int64      `json:"user_id"`
+	AffCode                string     `json:"aff_code"`
+	InviterID              *int64     `json:"inviter_id,omitempty"`
+	Balance                float64                `json:"balance"`
+	RebateBalance          float64                `json:"rebate_balance"`
+	RebateBalanceBreakdown RebateBalanceBreakdown `json:"rebate_balance_breakdown"`
+	RebateFrozenBalance    float64                `json:"rebate_frozen_balance"`
+	RebateDebtAmount       float64    `json:"rebate_debt_amount"`
+	RebateUsedTotal        float64    `json:"rebate_used_total"`
+	RebateExpiredTotal     float64    `json:"rebate_expired_total"`
+	RebateHistoryTotal     float64    `json:"rebate_history_total"`
+	RebateNextExpireAmount float64    `json:"rebate_next_expire_amount"`
+	RebateNextExpireAt     *time.Time `json:"rebate_next_expire_at"`
+	RebateValidityDays     int        `json:"rebate_validity_days"`
+	RebateWithdrawable     bool       `json:"rebate_withdrawable"`
+	RebateRefundable       bool       `json:"rebate_refundable"`
+	RebateUnlimited        bool       `json:"rebate_unlimited"`
+	AffCount               int        `json:"aff_count"`
+	QualifiedInviteCount   int        `json:"qualified_invite_count"`
+	TierQualification      string     `json:"tier_qualification"`
+	AffQuota               float64    `json:"aff_quota"`
+	AffFrozenQuota         float64    `json:"aff_frozen_quota"`
+	AffHistoryQuota        float64    `json:"aff_history_quota"`
 	// EffectiveRebateRatePercent 是当前用户作为邀请人时实际生效的返利比例：
-	// 优先用户自己的专属比例（aff_rebate_rate_percent），否则回退到全局比例。
-	// 用于在用户的 /affiliate 页面直观展示「分享后能拿到多少」。
-	EffectiveRebateRatePercent float64            `json:"effective_rebate_rate_percent"`
-	IsAgent                    bool               `json:"is_agent"`
-	Invitees                   []AffiliateInvitee `json:"invitees"`
+	// 优先用户自己的专属比例（aff_rebate_rate_percent），否则按阶梯人数动态计算。
+	EffectiveRebateRatePercent float64                `json:"effective_rebate_rate_percent"`
+	RebateRateCustom           bool                   `json:"rebate_rate_custom"`
+	Tiers                      []AffiliateRebateTier  `json:"tiers"`
+	NextTier                   *AffiliateNextTier     `json:"next_tier"`
+	Batches                    []AffiliateRebateBatch `json:"batches"`
+	IsAgent                    bool                   `json:"is_agent"`
+	Invitees                   []AffiliateInvitee     `json:"invitees"`
+}
+
+type AffiliateGrantAccrualParams struct {
+	InviterID     int64
+	InviteeUserID int64
+	Amount        float64
+	BaseAmount    float64
+	RatePercent   float64
+	FreezeHours   int
+	ValidityDays  int
+	SourceType    string
+	SourceOrderID *int64
+}
+
+type AffiliateRebateWalletSummary struct {
+	CashBalance            float64
+	RebateBalance          float64
+	AffiliateBalance       float64
+	FirstRechargeBalance   float64
+	RebateFrozenBalance    float64
+	RebateDebtAmount       float64
+	RebateUsedTotal        float64
+	RebateExpiredTotal     float64
+	RebateHistoryTotal     float64
+	RebateNextExpireAmount float64
+	RebateNextExpireAt     *time.Time
+}
+
+// AffiliateGrantRepository 可选扩展仓储接口：提供独立有效期返现批次钱包与阶梯有效人数能力，
+// 保持 AffiliateRepository 原签名兼容以不破坏存量测试桩。
+type AffiliateGrantRepository interface {
+	AccrueRebateGrant(ctx context.Context, params AffiliateGrantAccrualParams) (bool, error)
+	CountQualifiedInvitees(ctx context.Context, inviterID int64, qualification string, includePaidInviteeID int64) (int, error)
+	FilterQualifiedInviteeIDs(ctx context.Context, inviterID int64, qualification string) (map[int64]bool, error)
+	GetUserRebateWalletSummary(ctx context.Context, userID int64) (*AffiliateRebateWalletSummary, error)
+	GetSpendableRebateSummary(ctx context.Context, userID int64) (spendable float64, nearestExpireAt *time.Time, err error)
+	ListUserRebateBatches(ctx context.Context, userID int64, limit int) ([]AffiliateRebateBatch, error)
+	ExpireDueRebateGrants(ctx context.Context, now time.Time, limit int) ([]int64, int, error)
+}
+
+type affiliateAccrualSourceKey struct{}
+
+// WithAffiliateAccrualSource 在上下文中标记返现来源（"recharge" | "redeem" | "admin"）。
+func WithAffiliateAccrualSource(ctx context.Context, sourceType string) context.Context {
+	return context.WithValue(ctx, affiliateAccrualSourceKey{}, strings.ToLower(strings.TrimSpace(sourceType)))
+}
+
+func affiliateAccrualSourceFromContext(ctx context.Context, sourceOrderID *int64) string {
+	if ctx != nil {
+		if v, ok := ctx.Value(affiliateAccrualSourceKey{}).(string); ok && v != "" {
+			return v
+		}
+	}
+	if sourceOrderID != nil && *sourceOrderID > 0 {
+		return "recharge"
+	}
+	return "recharge"
 }
 
 type AffiliateRepository interface {
@@ -169,21 +263,29 @@ type AffiliateInviteRecord struct {
 // 的流水没有订单信息，OrderID/OrderAmount/PayAmount 为 nil；被邀请人账号被删除时
 // InviteeID 为 nil。
 type AffiliateRebateRecord struct {
-	OrderID         *int64    `json:"order_id"`
-	OutTradeNo      string    `json:"out_trade_no"`
-	InviterID       int64     `json:"inviter_id"`
-	InviterEmail    string    `json:"inviter_email"`
-	InviterUsername string    `json:"inviter_username"`
-	InviteeID       *int64    `json:"invitee_id"`
-	InviteeEmail    string    `json:"invitee_email"`
-	InviteeUsername string    `json:"invitee_username"`
-	OrderAmount     *float64  `json:"order_amount"`
-	PayAmount       *float64  `json:"pay_amount"`
-	Action          string    `json:"action"`
-	RebateAmount    float64   `json:"rebate_amount"`
-	PaymentType     string    `json:"payment_type"`
-	OrderStatus     string    `json:"order_status"`
-	CreatedAt       time.Time `json:"created_at"`
+	OrderID         *int64     `json:"order_id"`
+	OutTradeNo      string     `json:"out_trade_no"`
+	InviterID       int64      `json:"inviter_id"`
+	InviterEmail    string     `json:"inviter_email"`
+	InviterUsername string     `json:"inviter_username"`
+	InviteeID       *int64     `json:"invitee_id"`
+	InviteeEmail    string     `json:"invitee_email"`
+	InviteeUsername string     `json:"invitee_username"`
+	OrderAmount     *float64   `json:"order_amount"`
+	PayAmount       *float64   `json:"pay_amount"`
+	Action          string     `json:"action"`
+	RebateAmount    float64    `json:"rebate_amount"`
+	PaymentType     string     `json:"payment_type"`
+	OrderStatus     string     `json:"order_status"`
+	GrantID         *int64     `json:"grant_id,omitempty"`
+	RatePercent     *float64   `json:"rate_percent,omitempty"`
+	RemainingAmount *float64   `json:"remaining_amount,omitempty"`
+	UsedAmount      *float64   `json:"used_amount,omitempty"`
+	ExpiredAmount   *float64   `json:"expired_amount,omitempty"`
+	ExpiresAt       *time.Time `json:"expires_at,omitempty"`
+	GrantStatus     *string    `json:"grant_status,omitempty"`
+	SourceType      *string    `json:"source_type,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
 }
 
 // AffiliateTransferRecord 是一笔返利额度流出：Action 为 transfer（用户转入余额）
@@ -267,36 +369,133 @@ func (s *AffiliateService) EnsureUserAffiliate(ctx context.Context, userID int64
 }
 
 func (s *AffiliateService) GetAffiliateDetail(ctx context.Context, userID int64) (*AffiliateDetail, error) {
-	// Lazy thaw: move any matured frozen quota to available before reading.
-	if s != nil && s.repo != nil {
-		// best-effort: thaw failure is non-fatal
-		_, _ = s.repo.ThawFrozenQuota(ctx, userID)
-	}
-
 	summary, err := s.EnsureUserAffiliate(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+
+	tierQualification := AffiliateTierQualificationDefault
+	validityDays := AffiliateRebateValidityDaysDefault
+	rebateUnlimited := true
+	if s.settingService != nil {
+		tierQualification = s.settingService.GetAffiliateTierQualification(ctx)
+		validityDays = s.settingService.GetAffiliateRebateValidityDays(ctx)
+		rebateUnlimited = s.settingService.GetAffiliateRebatePerInviteeCap(ctx) <= 0 &&
+			s.settingService.GetAffiliateRebateDurationDays(ctx) <= 0
+	}
+
 	invitees, err := s.listInvitees(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+
+	qualifiedCount := summary.AffCount
+	wallet := &AffiliateRebateWalletSummary{
+		RebateBalance:       summary.AffQuota,
+		RebateFrozenBalance: summary.AffFrozenQuota,
+		RebateHistoryTotal:  summary.AffHistoryQuota,
+	}
+	batches := []AffiliateRebateBatch{}
+
+	if grantRepo, ok := s.repo.(AffiliateGrantRepository); ok {
+		if qCount, qErr := grantRepo.CountQualifiedInvitees(ctx, userID, tierQualification, 0); qErr == nil {
+			qualifiedCount = qCount
+		}
+		if qMap, qErr := grantRepo.FilterQualifiedInviteeIDs(ctx, userID, tierQualification); qErr == nil {
+			for i := range invitees {
+				invitees[i].Qualified = qMap[invitees[i].UserID]
+			}
+		}
+		if wSummary, wErr := grantRepo.GetUserRebateWalletSummary(ctx, userID); wErr == nil && wSummary != nil {
+			wallet = wSummary
+		}
+		if list, bErr := grantRepo.ListUserRebateBatches(ctx, userID, 50); bErr == nil && list != nil {
+			for i := range list {
+				if strings.Contains(list[i].InviteeLabel, "@") {
+					list[i].InviteeLabel = maskEmail(list[i].InviteeLabel)
+				} else if list[i].InviteeLabel != "" {
+					list[i].InviteeLabel = maskSegment(list[i].InviteeLabel)
+				}
+			}
+			batches = list
+		}
+	} else {
+		for i := range invitees {
+			invitees[i].Qualified = tierQualification == AffiliateTierQualificationRegistered || invitees[i].TotalRebate > 0
+		}
+	}
+
+	effectiveRate, isCustomRate, tiers, nextTier := s.resolveEffectiveTierAndRate(ctx, summary, qualifiedCount)
 	isAgent, err := s.IsAgent(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+
 	return &AffiliateDetail{
 		UserID:                     summary.UserID,
 		AffCode:                    summary.AffCode,
 		InviterID:                  summary.InviterID,
+		Balance:                wallet.CashBalance,
+		RebateBalance:          wallet.RebateBalance,
+		RebateBalanceBreakdown: RebateBalanceBreakdown{Affiliate: wallet.AffiliateBalance, FirstRecharge: wallet.FirstRechargeBalance},
+		RebateFrozenBalance:    wallet.RebateFrozenBalance,
+		RebateDebtAmount:           wallet.RebateDebtAmount,
+		RebateUsedTotal:            wallet.RebateUsedTotal,
+		RebateExpiredTotal:         wallet.RebateExpiredTotal,
+		RebateHistoryTotal:         wallet.RebateHistoryTotal,
+		RebateNextExpireAmount:     wallet.RebateNextExpireAmount,
+		RebateNextExpireAt:         wallet.RebateNextExpireAt,
+		RebateValidityDays:         validityDays,
+		RebateWithdrawable:         false,
+		RebateRefundable:           false,
+		RebateUnlimited:            rebateUnlimited,
 		AffCount:                   summary.AffCount,
-		AffQuota:                   summary.AffQuota,
-		AffFrozenQuota:             summary.AffFrozenQuota,
-		AffHistoryQuota:            summary.AffHistoryQuota,
-		EffectiveRebateRatePercent: s.resolveRebateRatePercent(ctx, summary),
+		QualifiedInviteCount:       qualifiedCount,
+		TierQualification:          tierQualification,
+		AffQuota:                   wallet.RebateBalance,
+		AffFrozenQuota:             wallet.RebateFrozenBalance,
+		AffHistoryQuota:            wallet.RebateHistoryTotal,
+		EffectiveRebateRatePercent: effectiveRate,
+		RebateRateCustom:           isCustomRate,
+		Tiers:                      tiers,
+		NextTier:                   nextTier,
+		Batches:                    batches,
 		IsAgent:                    isAgent,
 		Invitees:                   invitees,
 	}, nil
+}
+
+// GetSpendableRebateSummary 实现 BillingCacheService.AffiliateRebateBalanceReader 接口。
+func (s *AffiliateService) GetSpendableRebateSummary(ctx context.Context, userID int64) (float64, *time.Time, error) {
+	if s == nil || s.repo == nil || userID <= 0 {
+		return 0, nil, nil
+	}
+	grantRepo, ok := s.repo.(AffiliateGrantRepository)
+	if !ok {
+		return 0, nil, nil
+	}
+	return grantRepo.GetSpendableRebateSummary(ctx, userID)
+}
+
+// GetUserRebateProfileFields 实现 UserService.UserRebateWalletHydrator 接口，为 /auth/me 与 /user/profile 填充独立返现钱包摘要。
+func (s *AffiliateService) GetUserRebateProfileFields(ctx context.Context, userID int64) (float64, float64, float64, *time.Time, error) {
+	summary, err := s.GetUserRebateWalletSummary(ctx, userID)
+	if err != nil || summary == nil {
+		return 0, 0, 0, nil, err
+	}
+	return summary.RebateBalance, summary.RebateFrozenBalance, summary.RebateNextExpireAmount, summary.RebateNextExpireAt, nil
+}
+
+// GetUserRebateWalletSummary 实现 UserService.UserRebateWalletSummaryHydrator 接口，单次查询返回返现与首充赠金分项摘要。
+func (s *AffiliateService) GetUserRebateWalletSummary(ctx context.Context, userID int64) (*AffiliateRebateWalletSummary, error) {
+	if s == nil || s.repo == nil || userID <= 0 {
+		return nil, nil
+	}
+	grantRepo, ok := s.repo.(AffiliateGrantRepository)
+	if !ok {
+		return nil, nil
+	}
+	return grantRepo.GetUserRebateWalletSummary(ctx, userID)
 }
 
 func (s *AffiliateService) BindInviterByCode(ctx context.Context, userID int64, rawCode string) error {
@@ -394,16 +593,32 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 		}
 	}
 
-	rebateRatePercent := s.resolveRebateRatePercent(ctx, inviterSummary)
+	inviterID := *inviteeSummary.InviterID
+	tierQualification := AffiliateTierQualificationDefault
+	validityDays := AffiliateRebateValidityDaysDefault
+	if s.settingService != nil {
+		tierQualification = s.settingService.GetAffiliateTierQualification(ctx)
+		validityDays = s.settingService.GetAffiliateRebateValidityDays(ctx)
+	}
+
+	qualifiedCount := inviterSummary.AffCount
+	grantRepo, hasGrantRepo := s.repo.(AffiliateGrantRepository)
+	if hasGrantRepo {
+		if qCount, qErr := grantRepo.CountQualifiedInvitees(ctx, inviterID, tierQualification, inviteeUserID); qErr == nil {
+			qualifiedCount = qCount
+		}
+	}
+
+	rebateRatePercent, _, _, _ := s.resolveEffectiveTierAndRate(ctx, inviterSummary, qualifiedCount)
 	rebate := roundTo(baseRechargeAmount*(rebateRatePercent/100), 8)
 	if rebate <= 0 {
 		return 0, nil
 	}
 
-	// 单人上限检查：精确截断到剩余额度
+	// 单人上限检查：精确截断到剩余额度（默认 0 = 无上限）
 	if s.settingService != nil {
 		if perInviteeCap := s.settingService.GetAffiliateRebatePerInviteeCap(ctx); perInviteeCap > 0 {
-			existing, err := s.repo.GetAccruedRebateFromInvitee(ctx, *inviteeSummary.InviterID, inviteeUserID)
+			existing, err := s.repo.GetAccruedRebateFromInvitee(ctx, inviterID, inviteeUserID)
 			if err != nil {
 				return 0, err
 			}
@@ -421,27 +636,71 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 		freezeHours = s.settingService.GetAffiliateRebateFreezeHours(ctx)
 	}
 
-	applied, err := s.repo.AccrueQuota(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, baseRechargeAmount, freezeHours, sourceOrderID)
+	var applied bool
+	if hasGrantRepo {
+		applied, err = grantRepo.AccrueRebateGrant(ctx, AffiliateGrantAccrualParams{
+			InviterID:     inviterID,
+			InviteeUserID: inviteeUserID,
+			Amount:        rebate,
+			BaseAmount:    baseRechargeAmount,
+			RatePercent:   rebateRatePercent,
+			FreezeHours:   freezeHours,
+			ValidityDays:  validityDays,
+			SourceType:    affiliateAccrualSourceFromContext(ctx, sourceOrderID),
+			SourceOrderID: sourceOrderID,
+		})
+	} else {
+		applied, err = s.repo.AccrueQuota(ctx, inviterID, inviteeUserID, rebate, baseRechargeAmount, freezeHours, sourceOrderID)
+	}
 	if err != nil {
 		return 0, err
 	}
 	if !applied {
 		return 0, nil
 	}
+	s.invalidateAffiliateCaches(ctx, inviterID)
 	return rebate, nil
 }
 
-// resolveRebateRatePercent returns the inviter's exclusive rate when set,
-// otherwise the global setting value (clamped to [Min, Max]).
-func (s *AffiliateService) resolveRebateRatePercent(ctx context.Context, inviter *AffiliateSummary) float64 {
+// resolveEffectiveTierAndRate 计算邀请人的生效返现比例、是否为专属比例、阶梯表及下一档进度。
+func (s *AffiliateService) resolveEffectiveTierAndRate(
+	ctx context.Context,
+	inviter *AffiliateSummary,
+	qualifiedInviteCount int,
+) (ratePercent float64, isCustom bool, tiers []AffiliateRebateTier, nextTier *AffiliateNextTier) {
+	tiers = DefaultAffiliateRebateTiers()
+	var tiersExplicit bool
+	if s != nil && s.settingService != nil {
+		tiers, tiersExplicit = s.settingService.GetAffiliateRebateTiersWithPresence(ctx)
+	}
+	tierRate, nextTier := EvaluateAffiliateRebateTier(tiers, qualifiedInviteCount)
+
 	if inviter != nil && inviter.AffRebateRatePercent != nil {
 		v := *inviter.AffRebateRatePercent
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return s.globalRebateRatePercent(ctx)
+		if !math.IsNaN(v) && !math.IsInf(v, 0) {
+			return clampAffiliateRebateRate(v), true, tiers, nextTier
 		}
-		return clampAffiliateRebateRate(v)
 	}
-	return s.globalRebateRatePercent(ctx)
+	if s == nil || s.settingService == nil {
+		return AffiliateRebateRateDefault, false, tiers, nextTier
+	}
+	if !tiersExplicit {
+		if explicitFlat, hasFlat := s.settingService.HasExplicitAffiliateRebateRate(ctx); hasFlat {
+			return explicitFlat, false, tiers, nextTier
+		}
+	}
+	return tierRate, false, tiers, nextTier
+}
+
+// resolveRebateRatePercent returns the inviter's exclusive rate when set,
+// otherwise the effective tier/global rate (clamped to [Min, Max]).
+func (s *AffiliateService) resolveRebateRatePercent(ctx context.Context, inviter *AffiliateSummary) float64 {
+	count := 0
+	if inviter != nil {
+		count = inviter.AffCount
+	}
+	rate, _, _, _ := s.resolveEffectiveTierAndRate(ctx, inviter, count)
+	return rate
 }
 
 // globalRebateRatePercent reads the system-wide rebate rate via SettingService,
@@ -450,22 +709,25 @@ func (s *AffiliateService) globalRebateRatePercent(ctx context.Context) float64 
 	if s == nil || s.settingService == nil {
 		return AffiliateRebateRateDefault
 	}
-	return s.settingService.GetAffiliateRebateRatePercent(ctx)
+	tiers, tiersExplicit := s.settingService.GetAffiliateRebateTiersWithPresence(ctx)
+	if !tiersExplicit {
+		if explicitFlat, hasFlat := s.settingService.HasExplicitAffiliateRebateRate(ctx); hasFlat {
+			return explicitFlat
+		}
+	}
+	rate, _ := EvaluateAffiliateRebateTier(tiers, 0)
+	return rate
 }
 
+// TransferAffiliateQuota 邀请返现额度现已采用独立有效期钱包结算（仅限抵扣 API 消费，不可转入现金余额、不可提现退款）。
 func (s *AffiliateService) TransferAffiliateQuota(ctx context.Context, userID int64) (float64, float64, error) {
 	if s == nil || s.repo == nil {
 		return 0, 0, infraerrors.ServiceUnavailable("SERVICE_UNAVAILABLE", "affiliate service unavailable")
 	}
-
-	transferred, balance, err := s.repo.TransferQuotaToBalance(ctx, userID)
-	if err != nil {
-		return 0, 0, err
-	}
-	if transferred > 0 {
-		s.invalidateAffiliateCaches(ctx, userID)
-	}
-	return transferred, balance, nil
+	return 0, 0, infraerrors.Forbidden(
+		"AFFILIATE_REBATE_SEPARATE_WALLET",
+		"邀请返现额度独立结算（有效期内优先抵扣消费），不支持转入现金余额、提现或退款",
+	)
 }
 
 func (s *AffiliateService) listInvitees(ctx context.Context, inviterID int64) ([]AffiliateInvitee, error) {
@@ -672,7 +934,18 @@ func (s *AffiliateService) AdminGetUserOverview(ctx context.Context, userID int6
 	}
 	if overview != nil {
 		if !overview.RebateRateCustom {
-			overview.RebateRatePercent = s.globalRebateRatePercent(ctx)
+			qualifiedCount := overview.InvitedCount
+			if grantRepo, ok := s.repo.(AffiliateGrantRepository); ok {
+				tierQual := AffiliateTierQualificationDefault
+				if s.settingService != nil {
+					tierQual = s.settingService.GetAffiliateTierQualification(ctx)
+				}
+				if qCount, qErr := grantRepo.CountQualifiedInvitees(ctx, userID, tierQual, 0); qErr == nil {
+					qualifiedCount = qCount
+				}
+			}
+			rate, _, _, _ := s.resolveEffectiveTierAndRate(ctx, nil, qualifiedCount)
+			overview.RebateRatePercent = rate
 		}
 		overview.RebateRatePercent = clampAffiliateRebateRate(overview.RebateRatePercent)
 	}

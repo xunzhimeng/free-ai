@@ -1083,3 +1083,87 @@ describe('PaymentView provider and method fees', () => {
     expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ payment_type: 'stripe', payment_subtype: 'alipay' }))
   })
 })
+
+describe('PaymentView first-recharge bonus with coupons', () => {
+  it('shows server-quoted first-recharge bonus for stackable coupon and hides it for non-stackable coupon', async () => {
+    vi.useRealTimers()
+    routeState.path = '/purchase'
+    routeState.query = {}
+    appStoreState.setPublicSettings(undefined)
+    window.localStorage.clear()
+    getCheckoutInfo.mockResolvedValue(
+      checkoutInfoFixture({
+        first_recharge_bonus: {
+          enabled: true,
+          eligible: true,
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+          server_time: new Date().toISOString(),
+          window_hours: 72,
+          validity_days: 30,
+          stack_mode: 'best_of',
+          tiers: [
+            { min_amount: 10, bonus_percent: 5 },
+            { min_amount: 50, bonus_percent: 8 },
+            { min_amount: 100, bonus_percent: 10 },
+          ],
+        },
+      })
+    )
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          Teleport: true,
+          Transition: false,
+        },
+      },
+    })
+    await flushPromises()
+    wrapper.findComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+
+    const picker = wrapper.findComponent({ name: 'RechargeCouponPicker' })
+    picker.vm.$emit('change', 9, {
+      coupon_id: 9,
+      name: 'Stackable',
+      currency: 'CNY',
+      original_amount: 100,
+      pay_base: 95,
+      pay_amount: 95,
+      credited: 100,
+      bonus_amount: 0,
+      discount_amount: 5,
+      coupon_bonus: 0,
+      fee_rate: 0,
+      first_recharge_bonus_amount: 10,
+      first_recharge_bonus_validity_days: 30,
+      applied_promo_source: 'first_recharge',
+    }, false)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').text()).toContain('+$10.00')
+    expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').text()).toContain('payment.firstRecharge.hintCouponStacked')
+
+    picker.vm.$emit('change', 10, {
+      coupon_id: 10,
+      name: 'Exclusive',
+      currency: 'CNY',
+      original_amount: 100,
+      pay_base: 90,
+      pay_amount: 90,
+      credited: 100,
+      bonus_amount: 0,
+      discount_amount: 10,
+      coupon_bonus: 0,
+      fee_rate: 0,
+      first_recharge_bonus_amount: 0,
+      first_recharge_bonus_validity_days: 0,
+      applied_promo_source: 'coupon',
+    }, false)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="first-recharge-bonus-row"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="first-recharge-selection-hint"]').text()).toContain('payment.firstRecharge.hintCouponReplaced')
+    wrapper.unmount()
+  })
+})

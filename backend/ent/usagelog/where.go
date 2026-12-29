@@ -205,6 +205,11 @@ func ActualCost(v float64) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldActualCost, v))
 }
 
+// RebateCost applies equality check predicate on the "rebate_cost" field. It's identical to RebateCostEQ.
+func RebateCost(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldRebateCost, v))
+}
+
 // RateMultiplier applies equality check predicate on the "rate_multiplier" field. It's identical to RateMultiplierEQ.
 func RateMultiplier(v float64) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldRateMultiplier, v))
@@ -1708,6 +1713,46 @@ func ActualCostLT(v float64) predicate.UsageLog {
 // ActualCostLTE applies the LTE predicate on the "actual_cost" field.
 func ActualCostLTE(v float64) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldLTE(FieldActualCost, v))
+}
+
+// RebateCostEQ applies the EQ predicate on the "rebate_cost" field.
+func RebateCostEQ(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldRebateCost, v))
+}
+
+// RebateCostNEQ applies the NEQ predicate on the "rebate_cost" field.
+func RebateCostNEQ(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNEQ(FieldRebateCost, v))
+}
+
+// RebateCostIn applies the In predicate on the "rebate_cost" field.
+func RebateCostIn(vs ...float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIn(FieldRebateCost, vs...))
+}
+
+// RebateCostNotIn applies the NotIn predicate on the "rebate_cost" field.
+func RebateCostNotIn(vs ...float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotIn(FieldRebateCost, vs...))
+}
+
+// RebateCostGT applies the GT predicate on the "rebate_cost" field.
+func RebateCostGT(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGT(FieldRebateCost, v))
+}
+
+// RebateCostGTE applies the GTE predicate on the "rebate_cost" field.
+func RebateCostGTE(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGTE(FieldRebateCost, v))
+}
+
+// RebateCostLT applies the LT predicate on the "rebate_cost" field.
+func RebateCostLT(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLT(FieldRebateCost, v))
+}
+
+// RebateCostLTE applies the LTE predicate on the "rebate_cost" field.
+func RebateCostLTE(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLTE(FieldRebateCost, v))
 }
 
 // RateMultiplierEQ applies the EQ predicate on the "rate_multiplier" field.

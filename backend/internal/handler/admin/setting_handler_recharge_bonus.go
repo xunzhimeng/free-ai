@@ -31,3 +31,24 @@ func rechargeBonusTiersToDTO(items []service.RechargeBonusTier) []dto.RechargeBo
 	}
 	return out
 }
+
+func firstRechargeBonusTiersToDTO(items []service.FirstRechargeBonusTier) []service.FirstRechargeBonusTier {
+	if items == nil {
+		return []service.FirstRechargeBonusTier{}
+	}
+	out := make([]service.FirstRechargeBonusTier, 0, len(items))
+	for _, item := range items {
+		copied := item
+		if item.MaxBonusAmount != nil {
+			v := *item.MaxBonusAmount
+			copied.MaxBonusAmount = &v
+		}
+		out = append(out, copied)
+	}
+	return out
+}
+
+func firstRechargeStackModeToDTO(mode string) string {
+	normalized, _ := service.NormalizeFirstRechargeStackMode(mode)
+	return normalized
+}

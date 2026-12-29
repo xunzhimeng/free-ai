@@ -195,10 +195,15 @@ type SystemSettings struct {
 	AffiliateEnabled                  bool
 	AgentResellerEnabled              bool
 	AffiliateRebateRate               float64
+	AffiliateRebateTiers              []AffiliateRebateTier
+	AffiliateRebateValidityDays       int
+	AffiliateTierQualification        string
 	AffiliateRebateFreezeHours        int
 	AffiliateRebateDurationDays       int
 	AffiliateRebatePerInviteeCap      float64
 	AdminRechargeRebateEnabled        bool
+	RankingsEnabled                   bool
+	RankingsShowAmount                bool
 	DefaultUserRPMLimit               int
 	DefaultSubscriptions              []DefaultSubscriptionSetting
 	CyberPolicyUserAllowlist          string
@@ -508,6 +513,13 @@ type PublicSettings struct {
 	// Support tickets ("网站工单") feature switch
 	SupportTicketEnabled bool `json:"support_ticket_enabled"`
 	LotteryEnabled       bool `json:"lottery_enabled"`
+
+	// Site rankings ("站排名") & Affiliate public display rules
+	RankingsEnabled             bool                  `json:"rankings_enabled"`
+	RankingsShowAmount          bool                  `json:"rankings_show_amount"`
+	AffiliateRebateTiers        []AffiliateRebateTier `json:"affiliate_rebate_tiers"`
+	AffiliateRebateValidityDays int                   `json:"affiliate_rebate_validity_days"`
+	AffiliateTierQualification  string                `json:"affiliate_tier_qualification"`
 
 	// Affiliate (邀请返利) feature toggle
 	AffiliateEnabled     bool `json:"affiliate_enabled"`

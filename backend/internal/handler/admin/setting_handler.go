@@ -135,7 +135,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		paymentCfg, _ = h.paymentConfigService.GetPaymentConfig(c.Request.Context())
 	}
 	if paymentCfg == nil {
-		paymentCfg = &service.PaymentConfig{}
+		paymentCfg = service.DefaultPaymentConfigFallback()
 	}
 	passkeyConfigured, passkeyRPID, passkeyRPOrigins := h.settingService.PasskeyConfiguration()
 
@@ -288,10 +288,15 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		CyberSessionBlockTTLSeconds:                            settings.CyberSessionBlockTTLSeconds,
 		CyberSessionIdentityStrictEnabled:                      settings.CyberSessionIdentityStrictEnabled,
 		AffiliateRebateRate:                                    settings.AffiliateRebateRate,
+		AffiliateRebateTiers:                                   settings.AffiliateRebateTiers,
+		AffiliateRebateValidityDays:                            settings.AffiliateRebateValidityDays,
+		AffiliateTierQualification:                             settings.AffiliateTierQualification,
 		AffiliateRebateFreezeHours:                             settings.AffiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:                            settings.AffiliateRebateDurationDays,
 		AffiliateRebatePerInviteeCap:                           settings.AffiliateRebatePerInviteeCap,
 		AdminRechargeRebateEnabled:                             settings.AdminRechargeRebateEnabled,
+		RankingsEnabled:                                        settings.RankingsEnabled,
+		RankingsShowAmount:                                     settings.RankingsShowAmount,
 		DefaultUserRPMLimit:                                    settings.DefaultUserRPMLimit,
 		DefaultSubscriptions:                                   defaultSubscriptions,
 		EnableModelFallback:                                    settings.EnableModelFallback,
@@ -399,6 +404,12 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		PaymentRechargeBonusTiers:                              rechargeBonusTiersToDTO(paymentCfg.RechargeBonusTiers),
 		PaymentRechargeBonusMode:                               rechargeBonusModeToDTO(paymentCfg.RechargeBonusMode),
 		PaymentRechargeBonusNotice:                             paymentCfg.RechargeBonusNotice,
+		PaymentFirstRechargeEnabled:                            paymentCfg.FirstRechargeEnabled,
+		PaymentFirstRechargeWindowHours:                        paymentCfg.FirstRechargeWindowHours,
+		PaymentFirstRechargeBonusValidityDays:                  paymentCfg.FirstRechargeBonusValidityDays,
+		PaymentFirstRechargeBonusTiers:                         firstRechargeBonusTiersToDTO(paymentCfg.FirstRechargeBonusTiers),
+		PaymentFirstRechargeStackMode:                          firstRechargeStackModeToDTO(paymentCfg.FirstRechargeStackMode),
+		PaymentFirstRechargeNotice:                             paymentCfg.FirstRechargeNotice,
 		PaymentLoadBalanceStrat:                                paymentCfg.LoadBalanceStrategy,
 		PaymentProductNamePrefix:                               paymentCfg.ProductNamePrefix,
 		PaymentProductNameSuffix:                               paymentCfg.ProductNameSuffix,

@@ -385,6 +385,26 @@ func ProfitSafetyBuffer(v float64) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldProfitSafetyBuffer, v))
 }
 
+// DiscountEnabled applies equality check predicate on the "discount_enabled" field. It's identical to DiscountEnabledEQ.
+func DiscountEnabled(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountEnabled, v))
+}
+
+// DiscountRateMultiplier applies equality check predicate on the "discount_rate_multiplier" field. It's identical to DiscountRateMultiplierEQ.
+func DiscountRateMultiplier(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountStartsAt applies equality check predicate on the "discount_starts_at" field. It's identical to DiscountStartsAtEQ.
+func DiscountStartsAt(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountStartsAt, v))
+}
+
+// DiscountExpiresAt applies equality check predicate on the "discount_expires_at" field. It's identical to DiscountExpiresAtEQ.
+func DiscountExpiresAt(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountExpiresAt, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldCreatedAt, v))
@@ -2768,6 +2788,166 @@ func ProfitSafetyBufferLT(v float64) predicate.Group {
 // ProfitSafetyBufferLTE applies the LTE predicate on the "profit_safety_buffer" field.
 func ProfitSafetyBufferLTE(v float64) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldProfitSafetyBuffer, v))
+}
+
+// DiscountEnabledEQ applies the EQ predicate on the "discount_enabled" field.
+func DiscountEnabledEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountEnabled, v))
+}
+
+// DiscountEnabledNEQ applies the NEQ predicate on the "discount_enabled" field.
+func DiscountEnabledNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDiscountEnabled, v))
+}
+
+// DiscountRateMultiplierEQ applies the EQ predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountRateMultiplierNEQ applies the NEQ predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountRateMultiplierIn applies the In predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldDiscountRateMultiplier, vs...))
+}
+
+// DiscountRateMultiplierNotIn applies the NotIn predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldDiscountRateMultiplier, vs...))
+}
+
+// DiscountRateMultiplierGT applies the GT predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountRateMultiplierGTE applies the GTE predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountRateMultiplierLT applies the LT predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountRateMultiplierLTE applies the LTE predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldDiscountRateMultiplier, v))
+}
+
+// DiscountRateMultiplierIsNil applies the IsNil predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierIsNil() predicate.Group {
+	return predicate.Group(sql.FieldIsNull(FieldDiscountRateMultiplier))
+}
+
+// DiscountRateMultiplierNotNil applies the NotNil predicate on the "discount_rate_multiplier" field.
+func DiscountRateMultiplierNotNil() predicate.Group {
+	return predicate.Group(sql.FieldNotNull(FieldDiscountRateMultiplier))
+}
+
+// DiscountStartsAtEQ applies the EQ predicate on the "discount_starts_at" field.
+func DiscountStartsAtEQ(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountStartsAt, v))
+}
+
+// DiscountStartsAtNEQ applies the NEQ predicate on the "discount_starts_at" field.
+func DiscountStartsAtNEQ(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDiscountStartsAt, v))
+}
+
+// DiscountStartsAtIn applies the In predicate on the "discount_starts_at" field.
+func DiscountStartsAtIn(vs ...time.Time) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldDiscountStartsAt, vs...))
+}
+
+// DiscountStartsAtNotIn applies the NotIn predicate on the "discount_starts_at" field.
+func DiscountStartsAtNotIn(vs ...time.Time) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldDiscountStartsAt, vs...))
+}
+
+// DiscountStartsAtGT applies the GT predicate on the "discount_starts_at" field.
+func DiscountStartsAtGT(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldDiscountStartsAt, v))
+}
+
+// DiscountStartsAtGTE applies the GTE predicate on the "discount_starts_at" field.
+func DiscountStartsAtGTE(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldDiscountStartsAt, v))
+}
+
+// DiscountStartsAtLT applies the LT predicate on the "discount_starts_at" field.
+func DiscountStartsAtLT(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldDiscountStartsAt, v))
+}
+
+// DiscountStartsAtLTE applies the LTE predicate on the "discount_starts_at" field.
+func DiscountStartsAtLTE(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldDiscountStartsAt, v))
+}
+
+// DiscountStartsAtIsNil applies the IsNil predicate on the "discount_starts_at" field.
+func DiscountStartsAtIsNil() predicate.Group {
+	return predicate.Group(sql.FieldIsNull(FieldDiscountStartsAt))
+}
+
+// DiscountStartsAtNotNil applies the NotNil predicate on the "discount_starts_at" field.
+func DiscountStartsAtNotNil() predicate.Group {
+	return predicate.Group(sql.FieldNotNull(FieldDiscountStartsAt))
+}
+
+// DiscountExpiresAtEQ applies the EQ predicate on the "discount_expires_at" field.
+func DiscountExpiresAtEQ(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDiscountExpiresAt, v))
+}
+
+// DiscountExpiresAtNEQ applies the NEQ predicate on the "discount_expires_at" field.
+func DiscountExpiresAtNEQ(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDiscountExpiresAt, v))
+}
+
+// DiscountExpiresAtIn applies the In predicate on the "discount_expires_at" field.
+func DiscountExpiresAtIn(vs ...time.Time) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldDiscountExpiresAt, vs...))
+}
+
+// DiscountExpiresAtNotIn applies the NotIn predicate on the "discount_expires_at" field.
+func DiscountExpiresAtNotIn(vs ...time.Time) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldDiscountExpiresAt, vs...))
+}
+
+// DiscountExpiresAtGT applies the GT predicate on the "discount_expires_at" field.
+func DiscountExpiresAtGT(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldDiscountExpiresAt, v))
+}
+
+// DiscountExpiresAtGTE applies the GTE predicate on the "discount_expires_at" field.
+func DiscountExpiresAtGTE(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldDiscountExpiresAt, v))
+}
+
+// DiscountExpiresAtLT applies the LT predicate on the "discount_expires_at" field.
+func DiscountExpiresAtLT(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldDiscountExpiresAt, v))
+}
+
+// DiscountExpiresAtLTE applies the LTE predicate on the "discount_expires_at" field.
+func DiscountExpiresAtLTE(v time.Time) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldDiscountExpiresAt, v))
+}
+
+// DiscountExpiresAtIsNil applies the IsNil predicate on the "discount_expires_at" field.
+func DiscountExpiresAtIsNil() predicate.Group {
+	return predicate.Group(sql.FieldIsNull(FieldDiscountExpiresAt))
+}
+
+// DiscountExpiresAtNotNil applies the NotNil predicate on the "discount_expires_at" field.
+func DiscountExpiresAtNotNil() predicate.Group {
+	return predicate.Group(sql.FieldNotNull(FieldDiscountExpiresAt))
 }
 
 // HasAPIKeys applies the HasEdge predicate on the "api_keys" edge.

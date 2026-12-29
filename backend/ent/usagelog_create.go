@@ -407,6 +407,20 @@ func (_c *UsageLogCreate) SetNillableActualCost(v *float64) *UsageLogCreate {
 	return _c
 }
 
+// SetRebateCost sets the "rebate_cost" field.
+func (_c *UsageLogCreate) SetRebateCost(v float64) *UsageLogCreate {
+	_c.mutation.SetRebateCost(v)
+	return _c
+}
+
+// SetNillableRebateCost sets the "rebate_cost" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableRebateCost(v *float64) *UsageLogCreate {
+	if v != nil {
+		_c.SetRebateCost(*v)
+	}
+	return _c
+}
+
 // SetRateMultiplier sets the "rate_multiplier" field.
 func (_c *UsageLogCreate) SetRateMultiplier(v float64) *UsageLogCreate {
 	_c.mutation.SetRateMultiplier(v)
@@ -821,6 +835,10 @@ func (_c *UsageLogCreate) defaults() {
 		v := usagelog.DefaultActualCost
 		_c.mutation.SetActualCost(v)
 	}
+	if _, ok := _c.mutation.RebateCost(); !ok {
+		v := usagelog.DefaultRebateCost
+		_c.mutation.SetRebateCost(v)
+	}
 	if _, ok := _c.mutation.RateMultiplier(); !ok {
 		v := usagelog.DefaultRateMultiplier
 		_c.mutation.SetRateMultiplier(v)
@@ -958,6 +976,9 @@ func (_c *UsageLogCreate) check() error {
 	}
 	if _, ok := _c.mutation.ActualCost(); !ok {
 		return &ValidationError{Name: "actual_cost", err: errors.New(`ent: missing required field "UsageLog.actual_cost"`)}
+	}
+	if _, ok := _c.mutation.RebateCost(); !ok {
+		return &ValidationError{Name: "rebate_cost", err: errors.New(`ent: missing required field "UsageLog.rebate_cost"`)}
 	}
 	if _, ok := _c.mutation.RateMultiplier(); !ok {
 		return &ValidationError{Name: "rate_multiplier", err: errors.New(`ent: missing required field "UsageLog.rate_multiplier"`)}
@@ -1153,6 +1174,10 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ActualCost(); ok {
 		_spec.SetField(usagelog.FieldActualCost, field.TypeFloat64, value)
 		_node.ActualCost = value
+	}
+	if value, ok := _c.mutation.RebateCost(); ok {
+		_spec.SetField(usagelog.FieldRebateCost, field.TypeFloat64, value)
+		_node.RebateCost = value
 	}
 	if value, ok := _c.mutation.RateMultiplier(); ok {
 		_spec.SetField(usagelog.FieldRateMultiplier, field.TypeFloat64, value)
@@ -1896,6 +1921,24 @@ func (u *UsageLogUpsert) UpdateActualCost() *UsageLogUpsert {
 // AddActualCost adds v to the "actual_cost" field.
 func (u *UsageLogUpsert) AddActualCost(v float64) *UsageLogUpsert {
 	u.Add(usagelog.FieldActualCost, v)
+	return u
+}
+
+// SetRebateCost sets the "rebate_cost" field.
+func (u *UsageLogUpsert) SetRebateCost(v float64) *UsageLogUpsert {
+	u.Set(usagelog.FieldRebateCost, v)
+	return u
+}
+
+// UpdateRebateCost sets the "rebate_cost" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateRebateCost() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldRebateCost)
+	return u
+}
+
+// AddRebateCost adds v to the "rebate_cost" field.
+func (u *UsageLogUpsert) AddRebateCost(v float64) *UsageLogUpsert {
+	u.Add(usagelog.FieldRebateCost, v)
 	return u
 }
 
@@ -2936,6 +2979,27 @@ func (u *UsageLogUpsertOne) AddActualCost(v float64) *UsageLogUpsertOne {
 func (u *UsageLogUpsertOne) UpdateActualCost() *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateActualCost()
+	})
+}
+
+// SetRebateCost sets the "rebate_cost" field.
+func (u *UsageLogUpsertOne) SetRebateCost(v float64) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetRebateCost(v)
+	})
+}
+
+// AddRebateCost adds v to the "rebate_cost" field.
+func (u *UsageLogUpsertOne) AddRebateCost(v float64) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddRebateCost(v)
+	})
+}
+
+// UpdateRebateCost sets the "rebate_cost" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateRebateCost() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateRebateCost()
 	})
 }
 
@@ -4207,6 +4271,27 @@ func (u *UsageLogUpsertBulk) AddActualCost(v float64) *UsageLogUpsertBulk {
 func (u *UsageLogUpsertBulk) UpdateActualCost() *UsageLogUpsertBulk {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateActualCost()
+	})
+}
+
+// SetRebateCost sets the "rebate_cost" field.
+func (u *UsageLogUpsertBulk) SetRebateCost(v float64) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetRebateCost(v)
+	})
+}
+
+// AddRebateCost adds v to the "rebate_cost" field.
+func (u *UsageLogUpsertBulk) AddRebateCost(v float64) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddRebateCost(v)
+	})
+}
+
+// UpdateRebateCost sets the "rebate_cost" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateRebateCost() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateRebateCost()
 	})
 }
 

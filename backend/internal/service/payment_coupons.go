@@ -14,23 +14,25 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/coupon"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
-	"github.com/shopspring/decimal"
 )
 
 type CouponTemplate = coupon.Template
 type UserCoupon = coupon.Item
 type CouponQuote struct {
-	CouponID       int64   `json:"coupon_id"`
-	Name           string  `json:"name"`
-	Currency       string  `json:"currency"`
-	OriginalAmount float64 `json:"original_amount"`
-	PayBase        float64 `json:"pay_base"`
-	PayAmount      float64 `json:"pay_amount"`
-	Credited       float64 `json:"credited"`
-	BonusAmount    float64 `json:"bonus_amount"`
-	DiscountAmount float64 `json:"discount_amount"`
-	CouponBonus    float64 `json:"coupon_bonus"`
-	FeeRate        float64 `json:"fee_rate"`
+	CouponID                       int64   `json:"coupon_id"`
+	Name                           string  `json:"name"`
+	Currency                       string  `json:"currency"`
+	OriginalAmount                 float64 `json:"original_amount"`
+	PayBase                        float64 `json:"pay_base"`
+	PayAmount                      float64 `json:"pay_amount"`
+	Credited                       float64 `json:"credited"`
+	BonusAmount                    float64 `json:"bonus_amount"`
+	DiscountAmount                 float64 `json:"discount_amount"`
+	CouponBonus                    float64 `json:"coupon_bonus"`
+	FeeRate                        float64 `json:"fee_rate"`
+	FirstRechargeBonusAmount       float64 `json:"first_recharge_bonus_amount"`
+	FirstRechargeBonusValidityDays int     `json:"first_recharge_bonus_validity_days"`
+	AppliedPromoSource             string  `json:"applied_promo_source"`
 }
 
 func (s *PaymentService) ListCouponTemplates(ctx context.Context) ([]CouponTemplate, error) {
@@ -234,27 +236,7 @@ func (s *PaymentService) RevokeCoupon(ctx context.Context, id int64) error {
 }
 
 func couponRechargeQuote(c coupon.Item, cfg *PaymentConfig, amount float64, currency string) (*CouponQuote, error) {
-	if c.Status != "available" || !c.ExpiresAt.After(time.Now()) {
-		return nil, coupon.ErrUnavailable
-	}
-	config := *cfg
-	if !c.Snapshot.Stackable {
-		config.RechargeBonusTiers = nil
-	}
-	base := quoteRechargeBonus(&config, amount, currency)
-	discount, bonus, err := coupon.Calculate(c.Snapshot, amount, base.PayBase, base.Credited, currency, int32(payment.CurrencyMaxFractionDigits(currency)))
-	if err != nil {
-		return nil, err
-	}
-	payBase := decimal.NewFromFloat(base.PayBase).Sub(decimal.NewFromFloat(discount)).InexactFloat64()
-	credited := decimal.NewFromFloat(base.Credited).Add(decimal.NewFromFloat(bonus)).Round(2).InexactFloat64()
-	// All free credit is excluded from affiliate and recharge reward principal.
-	free := decimal.NewFromFloat(credited).Sub(decimal.NewFromFloat(calculateCreditedBalance(payBase, cfg.BalanceRechargeMultiplier))).Round(2).InexactFloat64()
-	_, pay, err := calculateCreateOrderPayAmountForOrderType(payBase, cfg.RechargeFeeRate, currency, payment.OrderTypeBalance, cfg.SubscriptionUSDToCNYRate)
-	if err != nil {
-		return nil, err
-	}
-	return &CouponQuote{CouponID: c.ID, Name: c.Snapshot.Name, Currency: currency, OriginalAmount: amount, PayBase: payBase, PayAmount: pay, Credited: credited, BonusAmount: free, DiscountAmount: discount, CouponBonus: bonus, FeeRate: cfg.RechargeFeeRate}, nil
+	return couponRechargeQuoteWithFirstRecharge(c, cfg, amount, currency, false)
 }
 func (s *PaymentService) QuoteCoupon(ctx context.Context, uid, id int64, amount float64, method string) (*CouponQuote, error) {
 	cfg, err := s.configService.GetPaymentConfig(ctx)
@@ -276,7 +258,13 @@ func (s *PaymentService) QuoteCoupon(ctx context.Context, uid, id int64, amount 
 	if err != nil {
 		return nil, err
 	}
-	return couponRechargeQuote(c, cfg, amount, currency)
+	firstEligible := false
+	if s.userRepo != nil {
+		if user, uErr := s.userRepo.GetByID(ctx, uid); uErr == nil && user != nil {
+			firstEligible = s.isUserEligibleForFirstRecharge(ctx, user, cfg)
+		}
+	}
+	return couponRechargeQuoteWithFirstRecharge(c, cfg, amount, currency, firstEligible)
 }
 func (s *PaymentService) reserveOrderCoupon(ctx context.Context, tx *dbent.Tx, req CreateOrderRequest, o *dbent.PaymentOrder, cfg *PaymentConfig) error {
 	if req.CouponID == 0 {
@@ -288,11 +276,11 @@ func (s *PaymentService) reserveOrderCoupon(ctx context.Context, tx *dbent.Tx, r
 	}
 	feeConfig := *cfg
 	feeConfig.RechargeFeeRate = o.FeeRate
-	q, err := couponRechargeQuote(c, &feeConfig, req.Amount, req.couponQuote.Currency)
+	q, err := couponRechargeQuoteWithFirstRecharge(c, &feeConfig, req.Amount, req.couponQuote.Currency, req.firstRechargeEligible)
 	if err != nil {
 		return err
 	}
-	if q.PayAmount != o.PayAmount || q.Credited != o.Amount || q.BonusAmount != o.BonusAmount {
+	if q.PayAmount != o.PayAmount || q.Credited != o.Amount || q.BonusAmount != o.BonusAmount || q.FirstRechargeBonusAmount != o.FirstRechargeBonusAmount {
 		return infraerrors.Conflict("COUPON_QUOTE_CHANGED", "优惠金额已变化，请重新下单")
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE user_recharge_coupons SET status='reserved',order_id=$2 WHERE id=$1`, c.ID, o.ID); err != nil {

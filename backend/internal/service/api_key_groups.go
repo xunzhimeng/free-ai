@@ -319,16 +319,15 @@ func (s *APIKeyService) SelectRequestGroup(ctx context.Context, key *APIKey, mod
 		if !permitted || FirstUserGroupDeniedModel(candidate.DeniedModelsInGroup(), models) != "" || (accepts != nil && !accepts(candidate)) {
 			continue
 		}
-		rate := group.RateMultiplier
+		var userRate *float64
 		if s.userGroupRateRepo != nil {
-			userRate, err := s.userGroupRateRepo.GetByUserAndGroup(ctx, key.UserID, id)
+			var err error
+			userRate, err = s.userGroupRateRepo.GetByUserAndGroup(ctx, key.UserID, id)
 			if err != nil {
 				return nil, err
 			}
-			if userRate != nil {
-				rate = *userRate
-			}
 		}
+		rate := group.ResolveCustomerRateMultiplier(userRate, now)
 		switch kind {
 		case DeepseekToolsGroupKind:
 			// Standalone tools settle against the base multiplier, without a peak factor.

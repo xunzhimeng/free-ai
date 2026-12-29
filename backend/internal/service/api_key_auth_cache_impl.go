@@ -16,7 +16,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 39 // v39: preserve per-key account allowlists
+const apiKeyAuthSnapshotVersion = 40 // v40: preserve group timed discount fields
 
 // Local-only generation wrapper. Old entries remain bounded by existing TTL
 // and capacity, but cannot authorize after a subscription recovery checkpoint.
@@ -489,6 +489,10 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			ProfitControlEnabled:            apiKey.Group.ProfitControlEnabled,
 			ProfitMinMargin:                 apiKey.Group.ProfitMinMargin,
 			ProfitSafetyBuffer:              apiKey.Group.ProfitSafetyBuffer,
+			DiscountEnabled:                 apiKey.Group.DiscountEnabled,
+			DiscountRateMultiplier:          apiKey.Group.DiscountRateMultiplier,
+			DiscountStartsAt:                apiKey.Group.DiscountStartsAt,
+			DiscountExpiresAt:               apiKey.Group.DiscountExpiresAt,
 		}
 	}
 	return snapshot
@@ -609,6 +613,10 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			ProfitControlEnabled:            snapshot.Group.ProfitControlEnabled,
 			ProfitMinMargin:                 snapshot.Group.ProfitMinMargin,
 			ProfitSafetyBuffer:              snapshot.Group.ProfitSafetyBuffer,
+			DiscountEnabled:                 snapshot.Group.DiscountEnabled,
+			DiscountRateMultiplier:          snapshot.Group.DiscountRateMultiplier,
+			DiscountStartsAt:                snapshot.Group.DiscountStartsAt,
+			DiscountExpiresAt:               snapshot.Group.DiscountExpiresAt,
 		}
 	}
 	s.compileAPIKeyIPRules(apiKey)

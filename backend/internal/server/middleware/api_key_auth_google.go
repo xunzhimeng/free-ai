@@ -251,7 +251,16 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 
 			c.Set(string(ContextKeySubscription), subscription)
 		} else {
-			if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+			effectiveBalance := apiKey.User.Balance
+			if apiKeyBalanceBelowAuthThreshold(effectiveBalance, cfg) {
+				if spendable, ok, balErr := apiKeyService.SpendableAdmissionBalance(c.Request.Context(), apiKey); balErr != nil {
+					abortWithGoogleError(c, 503, "Billing service temporarily unavailable")
+					return
+				} else if ok {
+					effectiveBalance = spendable
+				}
+			}
+			if apiKeyBalanceBelowAuthThreshold(effectiveBalance, cfg) {
 				if !c.GetBool("auto_credit.attempted") {
 					c.Set("auto_credit.attempted", true)
 					recovered, recoveryErr := apiKeyService.RecoverAutoCreditAdmission(c.Request.Context(), apiKey)

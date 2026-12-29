@@ -199,6 +199,99 @@ func (s *SettingService) GetAffiliateRebatePerInviteeCap(ctx context.Context) fl
 	return cap
 }
 
+// GetAffiliateRebateTiersWithPresence 返回邀请返现阶梯规则及数据库中是否显式配置了该键。
+func (s *SettingService) GetAffiliateRebateTiersWithPresence(ctx context.Context) ([]AffiliateRebateTier, bool) {
+	if s == nil || s.settingRepo == nil {
+		return DefaultAffiliateRebateTiers(), false
+	}
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyAffiliateRebateTiers)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return DefaultAffiliateRebateTiers(), false
+	}
+	var parsed []AffiliateRebateTier
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return DefaultAffiliateRebateTiers(), false
+	}
+	normalized, err := ValidateAndNormalizeAffiliateRebateTiers(parsed)
+	if err != nil {
+		return DefaultAffiliateRebateTiers(), false
+	}
+	return normalized, true
+}
+
+func (s *SettingService) GetAffiliateRebateTiers(ctx context.Context) []AffiliateRebateTier {
+	tiers, _ := s.GetAffiliateRebateTiersWithPresence(ctx)
+	return tiers
+}
+
+// HasExplicitAffiliateRebateRate 检查库中是否显式配置了单值 affiliate_rebate_rate（兼容旧单测/旧配置回退）。
+func (s *SettingService) HasExplicitAffiliateRebateRate(ctx context.Context) (float64, bool) {
+	if s == nil || s.settingRepo == nil {
+		return AffiliateRebateRateDefault, false
+	}
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyAffiliateRebateRate)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return AffiliateRebateRateDefault, false
+	}
+	rate, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || math.IsNaN(rate) || math.IsInf(rate, 0) {
+		return AffiliateRebateRateDefault, false
+	}
+	return clampAffiliateRebateRate(rate), true
+}
+
+// GetAffiliateRebateValidityDays 返回独立返现额度有效天数（默认 60 天）。
+func (s *SettingService) GetAffiliateRebateValidityDays(ctx context.Context) int {
+	if s == nil || s.settingRepo == nil {
+		return AffiliateRebateValidityDaysDefault
+	}
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyAffiliateRebateValidityDays)
+	if err != nil {
+		return AffiliateRebateValidityDaysDefault
+	}
+	days, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return AffiliateRebateValidityDaysDefault
+	}
+	return ClampAffiliateRebateValidityDays(days)
+}
+
+// GetAffiliateTierQualification 返回阶梯人数统计口径（"paid" | "registered"，默认 "paid"）。
+func (s *SettingService) GetAffiliateTierQualification(ctx context.Context) string {
+	if s == nil || s.settingRepo == nil {
+		return AffiliateTierQualificationDefault
+	}
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyAffiliateTierQualification)
+	if err != nil {
+		return AffiliateTierQualificationDefault
+	}
+	return NormalizeAffiliateTierQualification(raw)
+}
+
+// IsRankingsEnabled 检查是否开启站排名功能（默认开启，仅显式 "false" 时关闭）。
+func (s *SettingService) IsRankingsEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return RankingsEnabledDefault
+	}
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyRankingsEnabled)
+	if err != nil {
+		return RankingsEnabledDefault
+	}
+	return !isFalseSettingValue(raw)
+}
+
+// IsRankingsShowAmountEnabled 检查站排名是否展示他人消费金额（默认开启，仅显式 "false" 时关闭）。
+func (s *SettingService) IsRankingsShowAmountEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return RankingsShowAmountDefault
+	}
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyRankingsShowAmount)
+	if err != nil {
+		return RankingsShowAmountDefault
+	}
+	return !isFalseSettingValue(raw)
+}
+
 // IsPasswordResetEnabled 检查是否启用密码重置功能
 // 要求：必须同时开启邮件验证
 func (s *SettingService) IsPasswordResetEnabled(ctx context.Context) bool {

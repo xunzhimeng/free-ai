@@ -384,14 +384,13 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 		return nil
 	}
 
-	var newBalance decimal.Decimal
+	var beforeBalance decimal.Decimal
 	err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance - $1,
-			updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL
-		RETURNING balance
-	`, group.sum, userID).Scan(&newBalance)
+		SELECT balance
+		FROM users
+		WHERE id = $1 AND deleted_at IS NULL
+		FOR NO KEY UPDATE
+	`, userID).Scan(&beforeBalance)
 	if errors.Is(err, sql.ErrNoRows) {
 		return service.ErrUserNotFound
 	}
@@ -399,13 +398,48 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 		return err
 	}
 
-	running := newBalance.Add(group.sum)
+	rebateConsumed, _, err := consumeAffiliateRebateGrantsTx(ctx, tx, userID, group.sum)
+	if err != nil {
+		return err
+	}
+
+	cashSum := group.sum.Sub(rebateConsumed)
+	newBalance := beforeBalance
+	if cashSum.IsPositive() {
+		err = tx.QueryRowContext(ctx, `
+			UPDATE users
+			SET balance = balance - $1,
+				updated_at = NOW()
+			WHERE id = $2 AND deleted_at IS NULL
+			RETURNING balance
+		`, cashSum, userID).Scan(&newBalance)
+		if errors.Is(err, sql.ErrNoRows) {
+			return service.ErrUserNotFound
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	runningRebate := rebateConsumed
+	runningCash := newBalance.Add(cashSum)
 	for _, i := range group.indexes {
 		cost := usageBillingAmount(cmds[i].BalanceCost)
-		sufficient := running.GreaterThanOrEqual(cost)
-		running = running.Sub(cost)
-		balance := running.InexactFloat64()
+		rebatePart := decimal.Zero
+		if runningRebate.IsPositive() {
+			if runningRebate.GreaterThanOrEqual(cost) {
+				rebatePart = cost
+			} else {
+				rebatePart = runningRebate
+			}
+			runningRebate = runningRebate.Sub(rebatePart)
+		}
+		cashCost := cost.Sub(rebatePart)
+		sufficient := !cashCost.IsPositive() || runningCash.GreaterThanOrEqual(cashCost)
+		runningCash = runningCash.Sub(cashCost)
+		balance := runningCash.InexactFloat64()
 		outcomes[i].Result.NewBalance = &balance
+		outcomes[i].Result.RebateDeducted = rebatePart.InexactFloat64()
 		outcomes[i].Result.BalanceOverdrafted = !sufficient
 	}
 	return nil

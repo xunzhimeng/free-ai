@@ -13,10 +13,16 @@ type User struct {
 	ID               int64      `json:"id"`
 	Email            string     `json:"email"`
 	Username         string     `json:"username"`
-	Role             string     `json:"role"`
-	Balance          float64    `json:"balance"`
-	FrozenBalance    float64    `json:"frozen_balance"`
-	Concurrency      int        `json:"concurrency"`
+	Role                   string     `json:"role"`
+	Balance                float64    `json:"balance"`
+	FrozenBalance          float64    `json:"frozen_balance"`
+	RebateBalance          float64                            `json:"rebate_balance"`
+	RebateBalanceBreakdown service.RebateBalanceBreakdown     `json:"rebate_balance_breakdown"`
+	RebateFrozenBalance    float64                            `json:"rebate_frozen_balance"`
+	RebateNextExpireAmount float64                            `json:"rebate_next_expire_amount"`
+	RebateNextExpireAt     *time.Time                         `json:"rebate_next_expire_at"`
+	FirstRechargePromo     *service.FirstRechargePromoSummary `json:"first_recharge_promo,omitempty"`
+	Concurrency            int        `json:"concurrency"`
 	Status           string     `json:"status"`
 	AllowedGroups    []int64    `json:"allowed_groups"`
 	ObserverGroupIDs []int64    `json:"observer_group_ids"`
@@ -106,13 +112,20 @@ type APIKey struct {
 }
 
 type Group struct {
-	ID             int64   `json:"id"`
-	Name           string  `json:"name"`
-	Description    string  `json:"description"`
-	Platform       string  `json:"platform"`
-	RateMultiplier float64 `json:"rate_multiplier"`
-	IsExclusive    bool    `json:"is_exclusive"`
-	Status         string  `json:"status"`
+	ID                      int64      `json:"id"`
+	Name                    string     `json:"name"`
+	Description             string     `json:"description"`
+	Platform                string     `json:"platform"`
+	RateMultiplier          float64    `json:"rate_multiplier"`
+	EffectiveRateMultiplier float64    `json:"effective_rate_multiplier"`
+	DiscountEnabled         bool       `json:"discount_enabled"`
+	DiscountRateMultiplier  *float64   `json:"discount_rate_multiplier"`
+	DiscountStartsAt        *time.Time `json:"discount_starts_at"`
+	DiscountExpiresAt       *time.Time `json:"discount_expires_at"`
+	DiscountActive          bool       `json:"discount_active"`
+	ServerTime              string     `json:"server_time"`
+	IsExclusive             bool       `json:"is_exclusive"`
+	Status                  string     `json:"status"`
 
 	// I18n 名称与描述的各语言译文。只有管理端输出；用户侧接口经 Localized 把
 	// name/description 换成请求语言的版本后清空本字段。
@@ -677,6 +690,7 @@ type UsageLog struct {
 	CacheReadCost             float64 `json:"cache_read_cost"`
 	TotalCost                 float64 `json:"total_cost"`
 	ActualCost                float64 `json:"actual_cost"`
+	RebateCost                float64 `json:"rebate_cost"`
 	RateMultiplier            float64 `json:"rate_multiplier"`
 	LongContextBillingApplied bool    `json:"long_context_billing_applied"`
 

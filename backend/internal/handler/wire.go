@@ -261,6 +261,7 @@ func ProvideHandlers(
 	batchImageHandler *BatchImageHandler,
 	teamHandler *TeamHandler,
 	subsiteHandler *SubsiteHandler,
+	rankingHandler *RankingHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
@@ -298,6 +299,7 @@ func ProvideHandlers(
 		BatchImage:       batchImageHandler,
 		Team:             teamHandler,
 		Subsite:          subsiteHandler,
+		Ranking:          rankingHandler,
 	}
 }
 
@@ -336,6 +338,7 @@ var ProviderSet = wire.NewSet(
 	NewModelPlazaHandler,
 	NewAsyncImageHandler,
 	ProvideBatchImageHandler,
+	NewRankingHandler,
 
 	// Admin handlers
 	admin.NewDashboardHandler,

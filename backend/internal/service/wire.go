@@ -1020,6 +1020,8 @@ func ProvideAPIKeyService(
 	}
 	if cfg == nil || cfg.Runtime.Role != config.RuntimeRoleGateway {
 		svc.SetAutoCredit(autoCredit, billingCacheService)
+	} else if cfg.Runtime.RegionalAuthFile == "" {
+		svc.SetBillingCacheService(billingCacheService)
 	}
 	return svc, nil
 }
@@ -1185,8 +1187,11 @@ var ProviderSet = wire.NewSet(
 	wire.Bind(new(ChannelCacheInvalidator), new(*ChannelService)),
 	NewModelPricingResolver,
 	ProvideModelPlazaService,
+	ProvideGroupDiscountExpiryService,
 	ProvideContentModerationService,
-	NewAffiliateService,
+	ProvideAffiliateService,
+	ProvideAffiliateRebateExpiryService,
+	NewRankingService,
 	ProvidePaymentConfigService,
 	ProvidePaymentService,
 	ProvidePaymentOrderExpiryService,
@@ -1256,9 +1261,14 @@ func ProvideUserPlatformQuotaUsageFlusher(cfg *config.Config, cache BillingCache
 }
 
 // ProvidePaymentConfigService wraps NewPaymentConfigService to accept the named
-// payment.EncryptionKey type instead of raw []byte, avoiding Wire ambiguity.
-func ProvidePaymentConfigService(entClient *dbent.Client, settingRepo SettingRepository, key payment.EncryptionKey) *PaymentConfigService {
-	return NewPaymentConfigService(entClient, settingRepo, []byte(key))
+// payment.EncryptionKey type instead of raw []byte, avoiding Wire ambiguity,
+// and attaches UserService first-recharge promo hydration.
+func ProvidePaymentConfigService(entClient *dbent.Client, settingRepo SettingRepository, key payment.EncryptionKey, userService *UserService) *PaymentConfigService {
+	svc := NewPaymentConfigService(entClient, settingRepo, []byte(key))
+	if userService != nil {
+		userService.SetFirstRechargePromoHydrator(svc)
+	}
+	return svc
 }
 
 // ProvideBalanceNotifyService creates BalanceNotifyService
@@ -1437,13 +1447,68 @@ func ProvideModelPlazaService(
 	return s
 }
 
+// ProvideAffiliateService wires AffiliateService and connects UserService rebate profile hydration.
+func ProvideAffiliateService(
+	repo AffiliateRepository,
+	settingService *SettingService,
+	authCacheInvalidator APIKeyAuthCacheInvalidator,
+	billingCacheService *BillingCacheService,
+	userService *UserService,
+) *AffiliateService {
+	svc := NewAffiliateService(repo, settingService, authCacheInvalidator, billingCacheService)
+	if userService != nil {
+		userService.SetRebateWalletHydrator(svc)
+	}
+	if billingCacheService != nil {
+		billingCacheService.SetAffiliateRebateReader(svc)
+	}
+	return svc
+}
+
+// ProvideAffiliateRebateExpiryService creates and starts AffiliateRebateExpiryService.
+func ProvideAffiliateRebateExpiryService(
+	affiliateRepo AffiliateRepository,
+	billingCacheService *BillingCacheService,
+	lockCache LeaderLockCache,
+	db *sql.DB,
+	cfg *config.Config,
+) *AffiliateRebateExpiryService {
+	svc := NewAffiliateRebateExpiryService(affiliateRepo, billingCacheService, 60*time.Second)
+	svc.SetLeaderLock(lockCache, db)
+	startBackgroundService(cfg, svc)
+	return svc
+}
+
+// ProvideGroupDiscountExpiryService creates and starts GroupDiscountExpiryService
+// and attaches plaza/subsite catalog cache invalidators to AdminService.
+func ProvideGroupDiscountExpiryService(
+	groupRepo GroupRepository,
+	authCacheInvalidator APIKeyAuthCacheInvalidator,
+	subsiteService *SubsiteService,
+	plazaService *ModelPlazaService,
+	adminService AdminService,
+	lockCache LeaderLockCache,
+	db *sql.DB,
+	cfg *config.Config,
+) *GroupDiscountExpiryService {
+	if adminImpl, ok := adminService.(*adminServiceImpl); ok {
+		adminImpl.SetGroupCatalogCacheInvalidators(plazaService, subsiteService)
+	}
+	expiryRepo, _ := groupRepo.(GroupDiscountExpiryRepository)
+	svc := NewGroupDiscountExpiryService(expiryRepo, authCacheInvalidator, subsiteService, plazaService, 20*time.Second)
+	svc.SetLeaderLock(lockCache, db)
+	startBackgroundService(cfg, svc)
+	return svc
+}
+
 // ProvideUsageService uses the existing timing wheel so daily publication also
 // runs after a restart. Publication is serialized by the database across nodes.
-func ProvideUsageService(repo UsageLogRepository, users UserRepository, client *dbent.Client, invalidator APIKeyAuthCacheInvalidator, cfg *config.Config, wheel *TimingWheelService, cache DashboardStatsCache) *UsageService {
+func ProvideUsageService(repo UsageLogRepository, users UserRepository, client *dbent.Client, invalidator APIKeyAuthCacheInvalidator, cfg *config.Config, wheel *TimingWheelService, cache DashboardStatsCache, rankingSvc *RankingService) *UsageService {
 	s := NewUsageService(repo, users, client, invalidator)
 	if qc, ok := cache.(DashboardQueryCache); ok {
 		s.SetStatsCache(qc)
 	}
+	s.SetRankingService(rankingSvc)
 	s.discountDisabled = cfg != nil && cfg.RunMode == config.RunModeSimple
 	if pub, ok := repo.(discountPublisher); ok && !s.discountDisabled && wheel != nil {
 		refresh := func() {

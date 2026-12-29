@@ -115,6 +115,8 @@ func provideCleanup(
 	claudeCodeVersionSync *service.ClaudeCodeVersionSyncService,
 	proxyExpiry *service.ProxyExpiryService,
 	subscriptionExpiry *service.SubscriptionExpiryService,
+	groupDiscountExpiry *service.GroupDiscountExpiryService,
+	affiliateRebateExpiry *service.AffiliateRebateExpiryService,
 	usageCleanup *service.UsageCleanupService,
 	idempotencyCleanup *service.IdempotencyCleanupService,
 	geminiCachedContent *service.GeminiCachedContentService,
@@ -367,6 +369,18 @@ func provideCleanup(
 			}},
 			{"SubscriptionExpiryService", func() error {
 				subscriptionExpiry.Stop()
+				return nil
+			}},
+			{"GroupDiscountExpiryService", func() error {
+				if groupDiscountExpiry != nil {
+					groupDiscountExpiry.Stop()
+				}
+				return nil
+			}},
+			{"AffiliateRebateExpiryService", func() error {
+				if affiliateRebateExpiry != nil {
+					affiliateRebateExpiry.Stop()
+				}
 				return nil
 			}},
 			{"SubscriptionService", func() error {

@@ -82,13 +82,20 @@
             {{ formatHeaderMoney(availableBalance) }}
           </span>
           <span
+            v-if="rebateBalance > 0"
+            class="tabular-nums rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200"
+            data-testid="header-rebate-badge"
+          >
+            {{ t('common.rebateShortBadge', { amount: formatHeaderMoney(rebateBalance) }) }}
+          </span>
+          <span
             v-if="frozenBalance > 0"
             class="tabular-nums rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
           >
             {{ balanceFrozenLabel }}
           </span>
           <div
-            class="glass-popover pointer-events-none absolute right-0 top-full mt-2 hidden w-56 rounded-xl p-3 text-xs group-hover:block"
+            class="glass-popover pointer-events-none absolute right-0 top-full mt-2 hidden w-64 rounded-xl p-3 text-xs group-hover:block"
           >
             <div class="flex items-center justify-between">
               <span class="text-[color:var(--v6-ink-3)]">{{ balanceAvailableText }}</span>
@@ -103,6 +110,28 @@
                 <span class="text-[color:var(--v6-ink-3)]">{{ balanceTotalText }}</span>
                 <span class="font-semibold text-[color:var(--v6-ink)]">{{ formatHeaderMoney(totalBalance) }}</span>
               </div>
+            </div>
+            <div v-if="rebateBalance > 0 || rebateFrozenBalance > 0" class="mt-2 border-t border-[color:var(--v6-line)] pt-2">
+              <div class="flex items-center justify-between">
+                <span class="text-emerald-700 dark:text-emerald-300">{{ t('common.rebateBalance') }}</span>
+                <span class="font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{{ formatHeaderMoney(rebateBalance) }}</span>
+              </div>
+              <div v-if="showRebateBreakdown" class="mt-1 space-y-0.5 text-[11px] text-[color:var(--v6-ink-3)]">
+                <div class="flex items-center justify-between">
+                  <span>{{ t('common.rebateBreakdownAffiliate') }}</span>
+                  <span class="tabular-nums">{{ formatHeaderMoney(rebateBreakdown.affiliate) }}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>{{ t('common.rebateBreakdownFirstRecharge') }}</span>
+                  <span class="tabular-nums">{{ formatHeaderMoney(rebateBreakdown.first_recharge) }}</span>
+                </div>
+              </div>
+              <p v-if="rebateNextExpireAt" class="mt-1 text-[11px] text-amber-600 dark:text-amber-300">
+                {{ t('common.rebateNextExpire', { amount: formatHeaderMoney(rebateNextExpireAmount), time: formatDateTime(rebateNextExpireAt) }) }}
+              </p>
+              <p class="mt-0.5 text-[10px] text-[color:var(--v6-ink-3)]">
+                {{ t('common.rebateNonWithdrawable') }}
+              </p>
             </div>
           </div>
         </div>
@@ -176,6 +205,15 @@
                 <div v-if="frozenBalance > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-300">
                   {{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}
                 </div>
+                <div v-if="rebateBalance > 0" class="mt-1.5 border-t border-[color:var(--v6-line)] pt-1.5 text-xs">
+                  <div class="flex items-center justify-between text-emerald-700 dark:text-emerald-300">
+                    <span>{{ t('common.rebateBalance') }}</span>
+                    <span class="font-semibold tabular-nums">{{ formatHeaderMoney(rebateBalance) }}</span>
+                  </div>
+                  <div v-if="rebateNextExpireAt" class="mt-0.5 text-[11px] text-amber-600 dark:text-amber-300">
+                    {{ t('common.rebateNextExpire', { amount: formatHeaderMoney(rebateNextExpireAmount), time: formatDateTime(rebateNextExpireAt) }) }}
+                  </div>
+                </div>
               </div>
 
               <div class="py-1">
@@ -189,7 +227,17 @@
                   {{ t('nav.apiKeys') }}
                 </router-link>
 
-                <div v-if="yesterdaySiteRank" class="dropdown-item" data-testid="yesterday-site-rank">
+                <router-link
+                  v-if="rankingsEnabled && dropdownRankLabel"
+                  to="/rankings"
+                  @click="closeDropdown"
+                  class="dropdown-item"
+                  data-testid="yesterday-site-rank"
+                >
+                  <Icon name="trophy" size="sm" aria-hidden="true" />
+                  <span>{{ dropdownRankLabel }}</span>
+                </router-link>
+                <div v-else-if="yesterdaySiteRank" class="dropdown-item" data-testid="yesterday-site-rank">
                   <Icon name="trophy" size="sm" aria-hidden="true" />
                   <span>{{ t('common.yesterdaySiteRank', { rank: yesterdaySiteRank.rank }) }}</span>
                 </div>
@@ -296,6 +344,7 @@ import { useCustomerSummary } from '@/composables/useCustomerSummary'
 import { useClipboard } from '@/composables/useClipboard'
 import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 import { sanitizeUrl } from '@/utils/url'
+import { formatDateTime } from '@/utils/format'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveRouteMetaKeys } from '@/router/title'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
@@ -326,10 +375,30 @@ const dropdownRef = ref<HTMLElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
+const rankingsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.rankings))
+const dropdownRankLabel = computed(() => {
+  const summary = customerSummary.value?.site_rank_summary
+  if (dropdownOpen.value && summary && summary.rank && summary.rank > 0) {
+    return t('rankings.dropdownRank', { rank: summary.rank })
+  }
+  if (yesterdaySiteRank.value) {
+    return t('common.yesterdaySiteRank', { rank: yesterdaySiteRank.value.rank })
+  }
+  return ''
+})
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
 const totalBalance = computed(() => availableBalance.value + frozenBalance.value)
+const rebateBalance = computed(() => Number(user.value?.rebate_balance || 0))
+const rebateFrozenBalance = computed(() => Number(user.value?.rebate_frozen_balance || 0))
+const rebateNextExpireAmount = computed(() => Number(user.value?.rebate_next_expire_amount || 0))
+const rebateNextExpireAt = computed(() => user.value?.rebate_next_expire_at || null)
+const rebateBreakdown = computed(() => ({
+  affiliate: Number(user.value?.rebate_balance_breakdown?.affiliate || 0),
+  first_recharge: Number(user.value?.rebate_balance_breakdown?.first_recharge || 0),
+}))
+const showRebateBreakdown = computed(() => rebateBreakdown.value.first_recharge > 0)
 const balanceAvailableText = computed(() => t('common.availableBalance') === 'common.availableBalance' ? '可用余额' : t('common.availableBalance'))
 const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
 const balanceTotalText = computed(() => t('common.totalBalance') === 'common.totalBalance' ? '总余额' : t('common.totalBalance'))

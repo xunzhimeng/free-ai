@@ -1336,6 +1336,87 @@ func (_u *GroupUpdate) AddProfitSafetyBuffer(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (_u *GroupUpdate) SetDiscountEnabled(v bool) *GroupUpdate {
+	_u.mutation.SetDiscountEnabled(v)
+	return _u
+}
+
+// SetNillableDiscountEnabled sets the "discount_enabled" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDiscountEnabled(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetDiscountEnabled(*v)
+	}
+	return _u
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (_u *GroupUpdate) SetDiscountRateMultiplier(v float64) *GroupUpdate {
+	_u.mutation.ResetDiscountRateMultiplier()
+	_u.mutation.SetDiscountRateMultiplier(v)
+	return _u
+}
+
+// SetNillableDiscountRateMultiplier sets the "discount_rate_multiplier" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDiscountRateMultiplier(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetDiscountRateMultiplier(*v)
+	}
+	return _u
+}
+
+// AddDiscountRateMultiplier adds value to the "discount_rate_multiplier" field.
+func (_u *GroupUpdate) AddDiscountRateMultiplier(v float64) *GroupUpdate {
+	_u.mutation.AddDiscountRateMultiplier(v)
+	return _u
+}
+
+// ClearDiscountRateMultiplier clears the value of the "discount_rate_multiplier" field.
+func (_u *GroupUpdate) ClearDiscountRateMultiplier() *GroupUpdate {
+	_u.mutation.ClearDiscountRateMultiplier()
+	return _u
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (_u *GroupUpdate) SetDiscountStartsAt(v time.Time) *GroupUpdate {
+	_u.mutation.SetDiscountStartsAt(v)
+	return _u
+}
+
+// SetNillableDiscountStartsAt sets the "discount_starts_at" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDiscountStartsAt(v *time.Time) *GroupUpdate {
+	if v != nil {
+		_u.SetDiscountStartsAt(*v)
+	}
+	return _u
+}
+
+// ClearDiscountStartsAt clears the value of the "discount_starts_at" field.
+func (_u *GroupUpdate) ClearDiscountStartsAt() *GroupUpdate {
+	_u.mutation.ClearDiscountStartsAt()
+	return _u
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (_u *GroupUpdate) SetDiscountExpiresAt(v time.Time) *GroupUpdate {
+	_u.mutation.SetDiscountExpiresAt(v)
+	return _u
+}
+
+// SetNillableDiscountExpiresAt sets the "discount_expires_at" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDiscountExpiresAt(v *time.Time) *GroupUpdate {
+	if v != nil {
+		_u.SetDiscountExpiresAt(*v)
+	}
+	return _u
+}
+
+// ClearDiscountExpiresAt clears the value of the "discount_expires_at" field.
+func (_u *GroupUpdate) ClearDiscountExpiresAt() *GroupUpdate {
+	_u.mutation.ClearDiscountExpiresAt()
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *GroupUpdate) AddAPIKeyIDs(ids ...int64) *GroupUpdate {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -2061,6 +2142,30 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedProfitSafetyBuffer(); ok {
 		_spec.AddField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.DiscountEnabled(); ok {
+		_spec.SetField(group.FieldDiscountEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DiscountRateMultiplier(); ok {
+		_spec.SetField(group.FieldDiscountRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedDiscountRateMultiplier(); ok {
+		_spec.AddField(group.FieldDiscountRateMultiplier, field.TypeFloat64, value)
+	}
+	if _u.mutation.DiscountRateMultiplierCleared() {
+		_spec.ClearField(group.FieldDiscountRateMultiplier, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DiscountStartsAt(); ok {
+		_spec.SetField(group.FieldDiscountStartsAt, field.TypeTime, value)
+	}
+	if _u.mutation.DiscountStartsAtCleared() {
+		_spec.ClearField(group.FieldDiscountStartsAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DiscountExpiresAt(); ok {
+		_spec.SetField(group.FieldDiscountExpiresAt, field.TypeTime, value)
+	}
+	if _u.mutation.DiscountExpiresAtCleared() {
+		_spec.ClearField(group.FieldDiscountExpiresAt, field.TypeTime)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -3675,6 +3780,87 @@ func (_u *GroupUpdateOne) AddProfitSafetyBuffer(v float64) *GroupUpdateOne {
 	return _u
 }
 
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (_u *GroupUpdateOne) SetDiscountEnabled(v bool) *GroupUpdateOne {
+	_u.mutation.SetDiscountEnabled(v)
+	return _u
+}
+
+// SetNillableDiscountEnabled sets the "discount_enabled" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDiscountEnabled(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDiscountEnabled(*v)
+	}
+	return _u
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (_u *GroupUpdateOne) SetDiscountRateMultiplier(v float64) *GroupUpdateOne {
+	_u.mutation.ResetDiscountRateMultiplier()
+	_u.mutation.SetDiscountRateMultiplier(v)
+	return _u
+}
+
+// SetNillableDiscountRateMultiplier sets the "discount_rate_multiplier" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDiscountRateMultiplier(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDiscountRateMultiplier(*v)
+	}
+	return _u
+}
+
+// AddDiscountRateMultiplier adds value to the "discount_rate_multiplier" field.
+func (_u *GroupUpdateOne) AddDiscountRateMultiplier(v float64) *GroupUpdateOne {
+	_u.mutation.AddDiscountRateMultiplier(v)
+	return _u
+}
+
+// ClearDiscountRateMultiplier clears the value of the "discount_rate_multiplier" field.
+func (_u *GroupUpdateOne) ClearDiscountRateMultiplier() *GroupUpdateOne {
+	_u.mutation.ClearDiscountRateMultiplier()
+	return _u
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (_u *GroupUpdateOne) SetDiscountStartsAt(v time.Time) *GroupUpdateOne {
+	_u.mutation.SetDiscountStartsAt(v)
+	return _u
+}
+
+// SetNillableDiscountStartsAt sets the "discount_starts_at" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDiscountStartsAt(v *time.Time) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDiscountStartsAt(*v)
+	}
+	return _u
+}
+
+// ClearDiscountStartsAt clears the value of the "discount_starts_at" field.
+func (_u *GroupUpdateOne) ClearDiscountStartsAt() *GroupUpdateOne {
+	_u.mutation.ClearDiscountStartsAt()
+	return _u
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (_u *GroupUpdateOne) SetDiscountExpiresAt(v time.Time) *GroupUpdateOne {
+	_u.mutation.SetDiscountExpiresAt(v)
+	return _u
+}
+
+// SetNillableDiscountExpiresAt sets the "discount_expires_at" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDiscountExpiresAt(v *time.Time) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDiscountExpiresAt(*v)
+	}
+	return _u
+}
+
+// ClearDiscountExpiresAt clears the value of the "discount_expires_at" field.
+func (_u *GroupUpdateOne) ClearDiscountExpiresAt() *GroupUpdateOne {
+	_u.mutation.ClearDiscountExpiresAt()
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *GroupUpdateOne) AddAPIKeyIDs(ids ...int64) *GroupUpdateOne {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -4430,6 +4616,30 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedProfitSafetyBuffer(); ok {
 		_spec.AddField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.DiscountEnabled(); ok {
+		_spec.SetField(group.FieldDiscountEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DiscountRateMultiplier(); ok {
+		_spec.SetField(group.FieldDiscountRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedDiscountRateMultiplier(); ok {
+		_spec.AddField(group.FieldDiscountRateMultiplier, field.TypeFloat64, value)
+	}
+	if _u.mutation.DiscountRateMultiplierCleared() {
+		_spec.ClearField(group.FieldDiscountRateMultiplier, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DiscountStartsAt(); ok {
+		_spec.SetField(group.FieldDiscountStartsAt, field.TypeTime, value)
+	}
+	if _u.mutation.DiscountStartsAtCleared() {
+		_spec.ClearField(group.FieldDiscountStartsAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DiscountExpiresAt(); ok {
+		_spec.SetField(group.FieldDiscountExpiresAt, field.TypeTime, value)
+	}
+	if _u.mutation.DiscountExpiresAtCleared() {
+		_spec.ClearField(group.FieldDiscountExpiresAt, field.TypeTime)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{

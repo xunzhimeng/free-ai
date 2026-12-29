@@ -112,6 +112,7 @@ func (r *usageBillingRepository) applyStagedUsageBillingBatch(ctx context.Contex
 			if err := insertUsageBillingQuote(ctx, tx, cmd); err != nil {
 				return nil, err
 			}
+			row.recovered.Event.Usage.RebateCost = outcomes[i].Result.RebateDeducted
 			if err := execUsageLogInsertNoResult(ctx, tx, prepareUsageLogInsert(&row.recovered.Event.Usage)); err != nil {
 				return nil, err
 			}

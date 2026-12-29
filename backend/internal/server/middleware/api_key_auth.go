@@ -378,8 +378,17 @@ func apiKeyAuthWithVideos(apiKeyService *service.APIKeyService, subscriptionServ
 					return
 				}
 			} else {
-				// 非订阅模式 或 订阅模式但 subscriptionService 未注入：回退到余额检查
-				if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+				// 非订阅模式 或 订阅模式但 subscriptionService 未注入：回退到余额检查（含有效未到期邀请返现额度）
+				effectiveBalance := apiKey.User.Balance
+				if apiKeyBalanceBelowAuthThreshold(effectiveBalance, cfg) {
+					if spendable, ok, balErr := apiKeyService.SpendableAdmissionBalance(c.Request.Context(), apiKey); balErr != nil {
+						AbortWithError(c, 503, "BILLING_SERVICE_ERROR", "Billing service temporarily unavailable")
+						return
+					} else if ok {
+						effectiveBalance = spendable
+					}
+				}
+				if apiKeyBalanceBelowAuthThreshold(effectiveBalance, cfg) {
 					if !c.GetBool("auto_credit.attempted") {
 						c.Set("auto_credit.attempted", true)
 						recovered, recoveryErr := apiKeyService.RecoverAutoCreditAdmission(c.Request.Context(), apiKey)

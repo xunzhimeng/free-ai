@@ -76,6 +76,7 @@ type UsageService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	statsCache           DashboardQueryCache
+	rankingService       *RankingService
 	statsCacheMu         sync.RWMutex
 	statsLocalCache      map[string]cachedUserDashboardStats
 	statsSF              singleflight.Group
@@ -87,6 +88,14 @@ func (s *UsageService) SetStatsCache(cache DashboardQueryCache) {
 		return
 	}
 	s.statsCache = cache
+}
+
+// SetRankingService 注入站排名服务，在仪表盘统计响应中附带月榜名次摘要。
+func (s *UsageService) SetRankingService(rankingSvc *RankingService) {
+	if s == nil {
+		return
+	}
+	s.rankingService = rankingSvc
 }
 
 func cloneUserDashboardStats(src *usagestats.UserDashboardStats) *usagestats.UserDashboardStats {
@@ -424,6 +433,13 @@ func (s *UsageService) GetUserDashboardStats(ctx context.Context, userID int64) 
 	})
 	if err != nil {
 		return nil, fmt.Errorf("get user dashboard stats: %w", err)
+	}
+	if stats != nil && s.rankingService != nil {
+		if rankSummary := s.rankingService.GetSiteRankSummary(ctx, userID); rankSummary != nil {
+			cloned := cloneUserDashboardStats(stats)
+			cloned.SiteRankSummary = rankSummary
+			return cloned, nil
+		}
 	}
 	return stats, nil
 }

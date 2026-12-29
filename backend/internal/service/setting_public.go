@@ -249,8 +249,13 @@ func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSett
 		SettingKeyPluginManagementEnabled,
 		SettingKeySupportTicketEnabled,
 		SettingKeyLotteryEnabled,
+		SettingKeyRankingsEnabled,
+		SettingKeyRankingsShowAmount,
 		SettingKeyAffiliateEnabled,
 		SettingKeyAgentResellerEnabled,
+		SettingKeyAffiliateRebateTiers,
+		SettingKeyAffiliateRebateValidityDays,
+		SettingKeyAffiliateTierQualification,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 		SettingKeyUsageShowLongContextBadge,
@@ -401,9 +406,19 @@ func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSett
 		PluginManagementEnabled: settings[SettingKeyPluginManagementEnabled] == "true",
 		SupportTicketEnabled:    settings[SettingKeySupportTicketEnabled] == "true",
 		LotteryEnabled:          settings[SettingKeyLotteryEnabled] == "true",
+		RankingsEnabled:         !isFalseSettingValue(settings[SettingKeyRankingsEnabled]),
+		RankingsShowAmount:      !isFalseSettingValue(settings[SettingKeyRankingsShowAmount]),
 
-		AffiliateEnabled:     settings[SettingKeyAffiliateEnabled] == "true",
-		AgentResellerEnabled: settings[SettingKeyAgentResellerEnabled] == "true",
+		AffiliateEnabled:            settings[SettingKeyAffiliateEnabled] == "true",
+		AgentResellerEnabled:        settings[SettingKeyAgentResellerEnabled] == "true",
+		AffiliateRebateTiers:        ParseAffiliateRebateTiersOrDefault(settings[SettingKeyAffiliateRebateTiers]),
+		AffiliateRebateValidityDays: func() int {
+			if d, err := strconv.Atoi(strings.TrimSpace(settings[SettingKeyAffiliateRebateValidityDays])); err == nil && d > 0 {
+				return ClampAffiliateRebateValidityDays(d)
+			}
+			return AffiliateRebateValidityDaysDefault
+		}(),
+		AffiliateTierQualification: NormalizeAffiliateTierQualification(settings[SettingKeyAffiliateTierQualification]),
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
@@ -745,10 +760,17 @@ type PublicSettingsInjectionPayload struct {
 	ModelPlazaEnabled                     bool `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth                 bool `json:"model_plaza_require_auth"`
 	PluginManagementEnabled               bool `json:"plugin_management_enabled"`
-	SupportTicketEnabled                  bool `json:"support_ticket_enabled"`
-	LotteryEnabled                        bool `json:"lottery_enabled"`
-	AffiliateEnabled                      bool `json:"affiliate_enabled"`
-	AgentResellerEnabled                  bool `json:"agent_reseller_enabled"`
+	SupportTicketEnabled                  bool                  `json:"support_ticket_enabled"`
+	LotteryEnabled                        bool                  `json:"lottery_enabled"`
+	RankingsEnabled                       bool                  `json:"rankings_enabled"`
+	RankingsShowAmount                    bool                  `json:"rankings_show_amount"`
+	AffiliateEnabled                      bool                  `json:"affiliate_enabled"`
+	AgentResellerEnabled                  bool                  `json:"agent_reseller_enabled"`
+	AffiliateRebateTiers                  []AffiliateRebateTier `json:"affiliate_rebate_tiers"`
+	AffiliateTiers                        []AffiliateRebateTier `json:"affiliate_tiers"`
+	AffiliateRebateValidityDays           int                   `json:"affiliate_rebate_validity_days"`
+	AffiliateValidityDays                 int                   `json:"affiliate_validity_days"`
+	AffiliateTierQualification            string                `json:"affiliate_tier_qualification"`
 	RiskControlEnabled                    bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests            bool `json:"allow_user_view_error_requests"`
 	UsageShowLongContextBadge             bool `json:"usage_show_long_context_badge"`
@@ -854,6 +876,13 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		LotteryEnabled:                        settings.LotteryEnabled,
 		AffiliateEnabled:                      settings.AffiliateEnabled,
 		AgentResellerEnabled:                  settings.AgentResellerEnabled,
+		RankingsEnabled:                       settings.RankingsEnabled,
+		RankingsShowAmount:                    settings.RankingsShowAmount,
+		AffiliateRebateTiers:                  settings.AffiliateRebateTiers,
+		AffiliateTiers:                        settings.AffiliateRebateTiers,
+		AffiliateRebateValidityDays:           settings.AffiliateRebateValidityDays,
+		AffiliateValidityDays:                 settings.AffiliateRebateValidityDays,
+		AffiliateTierQualification:            settings.AffiliateTierQualification,
 		RiskControlEnabled:                    settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:            settings.AllowUserViewErrorRequests,
 		UsageShowLongContextBadge:             settings.UsageShowLongContextBadge,

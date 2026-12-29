@@ -6,6 +6,8 @@
 import { apiClient } from '../client'
 import type {
   DashboardStats,
+  FirstRechargeBonusTier,
+  FirstRechargeStackMode,
   PaymentOrder,
   PaymentChannel,
   SubscriptionPlan,
@@ -31,6 +33,12 @@ export interface AdminPaymentConfig {
   product_name_suffix: string
   help_image_url: string
   help_text: string
+  first_recharge_enabled?: boolean
+  first_recharge_window_hours?: number
+  first_recharge_bonus_validity_days?: number
+  first_recharge_bonus_tiers?: FirstRechargeBonusTier[]
+  first_recharge_stack_mode?: FirstRechargeStackMode
+  first_recharge_notice?: string
 }
 
 /** Fields accepted by PUT /admin/payment/config (all optional via pointer semantics) */
@@ -51,6 +59,12 @@ export interface UpdatePaymentConfigRequest {
   product_name_suffix?: string
   help_image_url?: string
   help_text?: string
+  first_recharge_enabled?: boolean
+  first_recharge_window_hours?: number
+  first_recharge_bonus_validity_days?: number
+  first_recharge_bonus_tiers?: FirstRechargeBonusTier[]
+  first_recharge_stack_mode?: FirstRechargeStackMode
+  first_recharge_notice?: string
 }
 
 export interface RefundResult {

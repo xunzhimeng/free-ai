@@ -31,9 +31,17 @@ func (s *AffiliateService) ReverseInviteRebate(ctx context.Context, inviteeUserI
 	if s == nil || s.repo == nil || inviteeUserID <= 0 || !isPositiveFinite(refundAmount) {
 		return 0, nil
 	}
-	return s.repo.ReverseAccruals(ctx, inviteeUserID, nil, func(inviter *AffiliateSummary, accruals []AffiliateReversibleAccrual) []AffiliateReversal {
+	var inviterID int64
+	reversed, err := s.repo.ReverseAccruals(ctx, inviteeUserID, nil, func(inviter *AffiliateSummary, accruals []AffiliateReversibleAccrual) []AffiliateReversal {
+		if inviter != nil {
+			inviterID = inviter.UserID
+		}
 		return planRefundReversal(accruals, refundAmount, s.resolveRebateRatePercent(ctx, inviter))
 	})
+	if err == nil && reversed > 0 && inviterID > 0 {
+		s.invalidateAffiliateCaches(ctx, inviterID)
+	}
+	return reversed, err
 }
 
 // ReverseInviteRebateForOrder 按 refundRatio（退款金额 / 订单金额）扣回指定订单产生的返利。
@@ -41,9 +49,17 @@ func (s *AffiliateService) ReverseInviteRebateForOrder(ctx context.Context, invi
 	if s == nil || s.repo == nil || inviteeUserID <= 0 || orderID <= 0 || !isPositiveFinite(refundRatio) {
 		return 0, nil
 	}
-	return s.repo.ReverseAccruals(ctx, inviteeUserID, &orderID, func(_ *AffiliateSummary, accruals []AffiliateReversibleAccrual) []AffiliateReversal {
+	var inviterID int64
+	reversed, err := s.repo.ReverseAccruals(ctx, inviteeUserID, &orderID, func(inviter *AffiliateSummary, accruals []AffiliateReversibleAccrual) []AffiliateReversal {
+		if inviter != nil {
+			inviterID = inviter.UserID
+		}
 		return planOrderReversal(accruals, refundRatio)
 	})
+	if err == nil && reversed > 0 && inviterID > 0 {
+		s.invalidateAffiliateCaches(ctx, inviterID)
+	}
+	return reversed, err
 }
 
 // planRefundReversal 把退款金额依次分摊到各笔返利对应的充值上。fallbackRatePercent

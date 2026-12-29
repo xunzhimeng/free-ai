@@ -8230,6 +8230,34 @@
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.rankings.enabled') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.rankings.enabledHint') }}
+                </p>
+              </div>
+              <Toggle
+                :model-value="form.rankings_enabled ?? true"
+                @update:model-value="form.rankings_enabled = $event"
+              />
+            </div>
+            <div v-if="form.rankings_enabled !== false" class="flex items-center justify-between">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.rankings.showAmount') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.rankings.showAmountHint') }}
+                </p>
+              </div>
+              <Toggle
+                :model-value="form.rankings_show_amount ?? true"
+                @update:model-value="form.rankings_show_amount = $event"
+              />
+            </div>
+            <div class="flex items-center justify-between">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('admin.settings.features.affiliate.enabled') }}
                 </label>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -8240,6 +8268,14 @@
             </div>
 
             <div v-if="form.affiliate_enabled" class="space-y-6">
+              <AffiliateTierConfigSection
+                :tiers="form.affiliate_rebate_tiers ?? defaultAffiliateTiers"
+                :validity-days="form.affiliate_rebate_validity_days ?? 60"
+                :tier-qualification="form.affiliate_tier_qualification ?? 'paid'"
+                @update:tiers="form.affiliate_rebate_tiers = $event"
+                @update:validity-days="form.affiliate_rebate_validity_days = $event"
+                @update:tier-qualification="form.affiliate_tier_qualification = $event"
+              />
               <div class="flex items-center justify-between">
                 <div>
                   <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -9224,6 +9260,23 @@
             v-model:notice="form.payment_recharge_bonus_notice"
           />
 
+          <!-- 新人限时首充阶梯赠金（独立卡片） -->
+          <FirstRechargeBonusEditor
+            v-if="form.payment_enabled"
+            :enabled="form.payment_first_recharge_enabled"
+            :window-hours="form.payment_first_recharge_window_hours"
+            :validity-days="form.payment_first_recharge_bonus_validity_days"
+            :stack-mode="form.payment_first_recharge_stack_mode"
+            :tiers="form.payment_first_recharge_bonus_tiers"
+            :notice="form.payment_first_recharge_notice"
+            @update:enabled="form.payment_first_recharge_enabled = $event"
+            @update:window-hours="form.payment_first_recharge_window_hours = $event"
+            @update:validity-days="form.payment_first_recharge_bonus_validity_days = $event"
+            @update:stack-mode="form.payment_first_recharge_stack_mode = $event"
+            @update:tiers="form.payment_first_recharge_bonus_tiers = $event"
+            @update:notice="form.payment_first_recharge_notice = $event"
+          />
+
           <!-- Provider Management -->
           <BinanceUIDRateSettings
             v-if="form.payment_enabled && (form.payment_enabled_types.includes('binance_pay') || form.payment_enabled_types.includes('okx_pay'))"
@@ -9904,6 +9957,14 @@ import ServerlessSettings from "@/components/settings/ServerlessSettings.vue";
 import ThemeCustomizer from "@/components/admin/theme/ThemeCustomizer.vue";
 import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";
 import RechargeBonusTierEditor from "@/components/admin/settings/RechargeBonusTierEditor.vue";
+import FirstRechargeBonusEditor from "@/components/admin/settings/FirstRechargeBonusEditor.vue";
+import {
+  DEFAULT_FIRST_RECHARGE_TIERS,
+  DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS,
+  DEFAULT_FIRST_RECHARGE_WINDOW_HOURS,
+  normalizeFirstRechargeTiers,
+  validateFirstRechargeTiers,
+} from "@/utils/firstRechargeBonus";
 import {
   normalizeRechargeBonusMode,
   normalizeRechargeBonusTiers,
@@ -9927,6 +9988,8 @@ import { useAppStore, useAuthStore } from "@/stores";
 import { formatBalanceRechargeMultiplier } from "@/utils/rechargeBonus";
 import { useAdminSettingsStore } from "@/stores/adminSettings";
 import GroupQualityRoutingSettings from "@/components/admin/GroupQualityRoutingSettings.vue";
+import AffiliateTierConfigSection from "@/components/admin/settings/AffiliateTierConfigSection.vue";
+import { validateAffiliateRebateTiers } from "@/components/admin/settings/affiliateTierValidation";
 import SmartOpsSidebarSettings from "@/components/settings/SmartOpsSidebarSettings.vue";
 import ErrorRequestSettings from '@/components/settings/ErrorRequestSettings.vue';
 import NewFeatureBadge from "@/components/common/NewFeatureBadge.vue";
@@ -10665,6 +10728,12 @@ type SettingsForm = Omit<
   payment_recharge_bonus_tiers: RechargeBonusTierDraft[];
   payment_recharge_bonus_mode: RechargeBonusMode;
   payment_recharge_bonus_notice: string;
+  payment_first_recharge_enabled: boolean;
+  payment_first_recharge_window_hours: number;
+  payment_first_recharge_bonus_validity_days: number;
+  payment_first_recharge_bonus_tiers: import('@/types/payment').FirstRechargeBonusTier[];
+  payment_first_recharge_stack_mode: import('@/types/payment').FirstRechargeStackMode;
+  payment_first_recharge_notice: string;
   // 系统全局平台限额 map；form 内始终归一化为全部平台对象（模板非空绑定依赖此不变量）
   default_platform_quotas: DefaultPlatformQuotasMap;
   account_scheduling_thresholds: ReturnType<typeof normalizeAccountSchedulingThresholdsMap>;
@@ -10679,6 +10748,11 @@ function platformQuotaRows(map: DefaultPlatformQuotasMap | undefined): string[] 
   return listPlatformIds().filter((platform) => !!map?.[platform]);
 }
 
+const defaultAffiliateTiers: import('@/types').AffiliateRebateTier[] = [
+  { min_invites: 1, max_invites: 5, rate_percent: 3 },
+  { min_invites: 6, max_invites: 20, rate_percent: 5 },
+  { min_invites: 21, max_invites: null, rate_percent: 7 },
+];
 const form = reactive<SettingsForm>({
   excel_bps_enabled: true,
   prism_browser_enabled: false,
@@ -10715,6 +10789,13 @@ const form = reactive<SettingsForm>({
   affiliate_rebate_freeze_hours: 0,
   affiliate_rebate_duration_days: 0,
   affiliate_rebate_per_invitee_cap: 0,
+  affiliate_rebate_tiers: [
+    { min_invites: 1, max_invites: 5, rate_percent: 3 },
+    { min_invites: 6, max_invites: 20, rate_percent: 5 },
+    { min_invites: 21, max_invites: null, rate_percent: 7 },
+  ] as import('@/types').AffiliateRebateTier[],
+  affiliate_rebate_validity_days: 60,
+  affiliate_tier_qualification: 'paid' as import('@/types').AffiliateTierQualification,
   affiliate_admin_recharge_enabled: false,
   default_concurrency: 1,
   default_subscriptions: [],
@@ -10750,6 +10831,12 @@ const form = reactive<SettingsForm>({
   payment_recharge_bonus_tiers: [],
   payment_recharge_bonus_mode: "bonus",
   payment_recharge_bonus_notice: "",
+  payment_first_recharge_enabled: false,
+  payment_first_recharge_window_hours: DEFAULT_FIRST_RECHARGE_WINDOW_HOURS,
+  payment_first_recharge_bonus_validity_days: DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS,
+  payment_first_recharge_bonus_tiers: DEFAULT_FIRST_RECHARGE_TIERS.map((tier) => ({ ...tier })),
+  payment_first_recharge_stack_mode: "best_of",
+  payment_first_recharge_notice: "",
   payment_enabled_types: [],
   payment_help_image_url: "",
   payment_help_text: "",
@@ -11006,6 +11093,8 @@ const form = reactive<SettingsForm>({
   support_ticket_config: { categories: [] as string[], max_open_per_user: 5, notice: '' },
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: false,
+  rankings_enabled: true,
+  rankings_show_amount: true,
   agent_reseller_enabled: false,
   // Allow user view error requests
   error_requests_balance_mode: 'hide' as 'hide' | 'collapse',
@@ -12095,6 +12184,21 @@ async function loadSettings() {
       settings.payment_recharge_bonus_mode,
     );
     form.payment_recharge_bonus_notice = settings.payment_recharge_bonus_notice || "";
+    form.payment_first_recharge_enabled = settings.payment_first_recharge_enabled === true;
+    form.payment_first_recharge_window_hours =
+      typeof settings.payment_first_recharge_window_hours === "number" && Number.isFinite(settings.payment_first_recharge_window_hours)
+        ? Math.max(0, Math.floor(settings.payment_first_recharge_window_hours))
+        : DEFAULT_FIRST_RECHARGE_WINDOW_HOURS;
+    form.payment_first_recharge_bonus_validity_days =
+      typeof settings.payment_first_recharge_bonus_validity_days === "number" && Number.isFinite(settings.payment_first_recharge_bonus_validity_days)
+        ? Math.max(1, Math.floor(settings.payment_first_recharge_bonus_validity_days))
+        : DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS;
+    form.payment_first_recharge_bonus_tiers = Array.isArray(settings.payment_first_recharge_bonus_tiers)
+      ? normalizeFirstRechargeTiers(settings.payment_first_recharge_bonus_tiers)
+      : DEFAULT_FIRST_RECHARGE_TIERS.map((tier) => ({ ...tier }));
+    form.payment_first_recharge_stack_mode =
+      settings.payment_first_recharge_stack_mode === "exclusive" ? "exclusive" : "best_of";
+    form.payment_first_recharge_notice = settings.payment_first_recharge_notice || "";
     form.default_platform_quotas = normalizePlatformQuotasMap(settings.default_platform_quotas);
     form.account_scheduling_thresholds = normalizeAccountSchedulingThresholdsMap(
       settings.account_scheduling_thresholds,
@@ -12429,6 +12533,26 @@ async function saveSettings() {
       form.forwarded_client_ip_headers,
     );
 
+    if (form.payment_enabled && (form.payment_first_recharge_enabled || form.payment_first_recharge_bonus_tiers.length > 0)) {
+      const firstRechargeTierError = validateFirstRechargeTiers(
+        form.payment_first_recharge_bonus_tiers,
+      );
+      if (firstRechargeTierError) {
+        appStore.showError(t(firstRechargeTierError));
+        return;
+      }
+    }
+
+    if (form.affiliate_enabled) {
+      const affiliateTierErrorKey = validateAffiliateRebateTiers(
+        form.affiliate_rebate_tiers ?? defaultAffiliateTiers,
+      );
+      if (affiliateTierErrorKey) {
+        appStore.showError(t(affiliateTierErrorKey));
+        return;
+      }
+    }
+
     const normalizedDefaultSubscriptions = normalizeDefaultSubscriptionSettings(
       form.default_subscriptions,
     );
@@ -12547,6 +12671,9 @@ async function saveSettings() {
       affiliate_rebate_freeze_hours: Math.max(0, Math.min(720, Number(form.affiliate_rebate_freeze_hours) || 0)),
       affiliate_rebate_duration_days: Math.max(0, Math.min(3650, Math.floor(Number(form.affiliate_rebate_duration_days) || 0))),
       affiliate_rebate_per_invitee_cap: Math.max(0, Number(form.affiliate_rebate_per_invitee_cap) || 0),
+      affiliate_rebate_tiers: form.affiliate_rebate_tiers,
+      affiliate_rebate_validity_days: Math.max(1, Math.min(3650, Math.floor(Number(form.affiliate_rebate_validity_days) || 60))),
+      affiliate_tier_qualification: form.affiliate_tier_qualification,
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,
       default_concurrency: form.default_concurrency,
       default_subscriptions: normalizedDefaultSubscriptions,
@@ -12785,6 +12912,14 @@ async function saveSettings() {
       ),
       payment_recharge_bonus_mode: form.payment_recharge_bonus_mode,
       payment_recharge_bonus_notice: form.payment_recharge_bonus_notice,
+      payment_first_recharge_enabled: form.payment_first_recharge_enabled,
+      payment_first_recharge_window_hours: Math.max(0, Math.min(8760, Math.floor(Number(form.payment_first_recharge_window_hours) || 0))),
+      payment_first_recharge_bonus_validity_days: Math.max(1, Math.min(3650, Math.floor(Number(form.payment_first_recharge_bonus_validity_days) || DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS))),
+      payment_first_recharge_bonus_tiers: normalizeFirstRechargeTiers(
+        form.payment_first_recharge_bonus_tiers,
+      ),
+      payment_first_recharge_stack_mode: form.payment_first_recharge_stack_mode,
+      payment_first_recharge_notice: form.payment_first_recharge_notice,
       payment_enabled_types: form.payment_enabled_types,
       payment_load_balance_strategy: form.payment_load_balance_strategy,
       payment_product_name_prefix: form.payment_product_name_prefix,
@@ -12869,6 +13004,8 @@ async function saveSettings() {
       },
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,
+      rankings_enabled: form.rankings_enabled,
+      rankings_show_amount: form.rankings_show_amount,
       agent_reseller_enabled: form.agent_reseller_enabled,
       error_requests_balance_mode: form.error_requests_balance_mode,
       allow_user_view_error_requests: form.allow_user_view_error_requests,

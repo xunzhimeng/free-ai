@@ -22930,6 +22930,11 @@ type GroupMutation struct {
 	addprofit_min_margin                    *float64
 	profit_safety_buffer                    *float64
 	addprofit_safety_buffer                 *float64
+	discount_enabled                        *bool
+	discount_rate_multiplier                *float64
+	adddiscount_rate_multiplier             *float64
+	discount_starts_at                      *time.Time
+	discount_expires_at                     *time.Time
 	clearedFields                           map[string]struct{}
 	api_keys                                map[int64]struct{}
 	removedapi_keys                         map[int64]struct{}
@@ -26640,6 +26645,210 @@ func (m *GroupMutation) ResetProfitSafetyBuffer() {
 	m.addprofit_safety_buffer = nil
 }
 
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (m *GroupMutation) SetDiscountEnabled(b bool) {
+	m.discount_enabled = &b
+}
+
+// DiscountEnabled returns the value of the "discount_enabled" field in the mutation.
+func (m *GroupMutation) DiscountEnabled() (r bool, exists bool) {
+	v := m.discount_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDiscountEnabled returns the old "discount_enabled" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDiscountEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDiscountEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDiscountEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDiscountEnabled: %w", err)
+	}
+	return oldValue.DiscountEnabled, nil
+}
+
+// ResetDiscountEnabled resets all changes to the "discount_enabled" field.
+func (m *GroupMutation) ResetDiscountEnabled() {
+	m.discount_enabled = nil
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (m *GroupMutation) SetDiscountRateMultiplier(f float64) {
+	m.discount_rate_multiplier = &f
+	m.adddiscount_rate_multiplier = nil
+}
+
+// DiscountRateMultiplier returns the value of the "discount_rate_multiplier" field in the mutation.
+func (m *GroupMutation) DiscountRateMultiplier() (r float64, exists bool) {
+	v := m.discount_rate_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDiscountRateMultiplier returns the old "discount_rate_multiplier" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDiscountRateMultiplier(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDiscountRateMultiplier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDiscountRateMultiplier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDiscountRateMultiplier: %w", err)
+	}
+	return oldValue.DiscountRateMultiplier, nil
+}
+
+// AddDiscountRateMultiplier adds f to the "discount_rate_multiplier" field.
+func (m *GroupMutation) AddDiscountRateMultiplier(f float64) {
+	if m.adddiscount_rate_multiplier != nil {
+		*m.adddiscount_rate_multiplier += f
+	} else {
+		m.adddiscount_rate_multiplier = &f
+	}
+}
+
+// AddedDiscountRateMultiplier returns the value that was added to the "discount_rate_multiplier" field in this mutation.
+func (m *GroupMutation) AddedDiscountRateMultiplier() (r float64, exists bool) {
+	v := m.adddiscount_rate_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDiscountRateMultiplier clears the value of the "discount_rate_multiplier" field.
+func (m *GroupMutation) ClearDiscountRateMultiplier() {
+	m.discount_rate_multiplier = nil
+	m.adddiscount_rate_multiplier = nil
+	m.clearedFields[group.FieldDiscountRateMultiplier] = struct{}{}
+}
+
+// DiscountRateMultiplierCleared returns if the "discount_rate_multiplier" field was cleared in this mutation.
+func (m *GroupMutation) DiscountRateMultiplierCleared() bool {
+	_, ok := m.clearedFields[group.FieldDiscountRateMultiplier]
+	return ok
+}
+
+// ResetDiscountRateMultiplier resets all changes to the "discount_rate_multiplier" field.
+func (m *GroupMutation) ResetDiscountRateMultiplier() {
+	m.discount_rate_multiplier = nil
+	m.adddiscount_rate_multiplier = nil
+	delete(m.clearedFields, group.FieldDiscountRateMultiplier)
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (m *GroupMutation) SetDiscountStartsAt(t time.Time) {
+	m.discount_starts_at = &t
+}
+
+// DiscountStartsAt returns the value of the "discount_starts_at" field in the mutation.
+func (m *GroupMutation) DiscountStartsAt() (r time.Time, exists bool) {
+	v := m.discount_starts_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDiscountStartsAt returns the old "discount_starts_at" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDiscountStartsAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDiscountStartsAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDiscountStartsAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDiscountStartsAt: %w", err)
+	}
+	return oldValue.DiscountStartsAt, nil
+}
+
+// ClearDiscountStartsAt clears the value of the "discount_starts_at" field.
+func (m *GroupMutation) ClearDiscountStartsAt() {
+	m.discount_starts_at = nil
+	m.clearedFields[group.FieldDiscountStartsAt] = struct{}{}
+}
+
+// DiscountStartsAtCleared returns if the "discount_starts_at" field was cleared in this mutation.
+func (m *GroupMutation) DiscountStartsAtCleared() bool {
+	_, ok := m.clearedFields[group.FieldDiscountStartsAt]
+	return ok
+}
+
+// ResetDiscountStartsAt resets all changes to the "discount_starts_at" field.
+func (m *GroupMutation) ResetDiscountStartsAt() {
+	m.discount_starts_at = nil
+	delete(m.clearedFields, group.FieldDiscountStartsAt)
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (m *GroupMutation) SetDiscountExpiresAt(t time.Time) {
+	m.discount_expires_at = &t
+}
+
+// DiscountExpiresAt returns the value of the "discount_expires_at" field in the mutation.
+func (m *GroupMutation) DiscountExpiresAt() (r time.Time, exists bool) {
+	v := m.discount_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDiscountExpiresAt returns the old "discount_expires_at" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDiscountExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDiscountExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDiscountExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDiscountExpiresAt: %w", err)
+	}
+	return oldValue.DiscountExpiresAt, nil
+}
+
+// ClearDiscountExpiresAt clears the value of the "discount_expires_at" field.
+func (m *GroupMutation) ClearDiscountExpiresAt() {
+	m.discount_expires_at = nil
+	m.clearedFields[group.FieldDiscountExpiresAt] = struct{}{}
+}
+
+// DiscountExpiresAtCleared returns if the "discount_expires_at" field was cleared in this mutation.
+func (m *GroupMutation) DiscountExpiresAtCleared() bool {
+	_, ok := m.clearedFields[group.FieldDiscountExpiresAt]
+	return ok
+}
+
+// ResetDiscountExpiresAt resets all changes to the "discount_expires_at" field.
+func (m *GroupMutation) ResetDiscountExpiresAt() {
+	m.discount_expires_at = nil
+	delete(m.clearedFields, group.FieldDiscountExpiresAt)
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by ids.
 func (m *GroupMutation) AddAPIKeyIDs(ids ...int64) {
 	if m.api_keys == nil {
@@ -26998,7 +27207,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 75)
+	fields := make([]string, 0, 79)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -27224,6 +27433,18 @@ func (m *GroupMutation) Fields() []string {
 	if m.profit_safety_buffer != nil {
 		fields = append(fields, group.FieldProfitSafetyBuffer)
 	}
+	if m.discount_enabled != nil {
+		fields = append(fields, group.FieldDiscountEnabled)
+	}
+	if m.discount_rate_multiplier != nil {
+		fields = append(fields, group.FieldDiscountRateMultiplier)
+	}
+	if m.discount_starts_at != nil {
+		fields = append(fields, group.FieldDiscountStartsAt)
+	}
+	if m.discount_expires_at != nil {
+		fields = append(fields, group.FieldDiscountExpiresAt)
+	}
 	return fields
 }
 
@@ -27382,6 +27603,14 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.ProfitMinMargin()
 	case group.FieldProfitSafetyBuffer:
 		return m.ProfitSafetyBuffer()
+	case group.FieldDiscountEnabled:
+		return m.DiscountEnabled()
+	case group.FieldDiscountRateMultiplier:
+		return m.DiscountRateMultiplier()
+	case group.FieldDiscountStartsAt:
+		return m.DiscountStartsAt()
+	case group.FieldDiscountExpiresAt:
+		return m.DiscountExpiresAt()
 	}
 	return nil, false
 }
@@ -27541,6 +27770,14 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldProfitMinMargin(ctx)
 	case group.FieldProfitSafetyBuffer:
 		return m.OldProfitSafetyBuffer(ctx)
+	case group.FieldDiscountEnabled:
+		return m.OldDiscountEnabled(ctx)
+	case group.FieldDiscountRateMultiplier:
+		return m.OldDiscountRateMultiplier(ctx)
+	case group.FieldDiscountStartsAt:
+		return m.OldDiscountStartsAt(ctx)
+	case group.FieldDiscountExpiresAt:
+		return m.OldDiscountExpiresAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Group field %s", name)
 }
@@ -28075,6 +28312,34 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetProfitSafetyBuffer(v)
 		return nil
+	case group.FieldDiscountEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDiscountEnabled(v)
+		return nil
+	case group.FieldDiscountRateMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDiscountRateMultiplier(v)
+		return nil
+	case group.FieldDiscountStartsAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDiscountStartsAt(v)
+		return nil
+	case group.FieldDiscountExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDiscountExpiresAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Group field %s", name)
 }
@@ -28164,6 +28429,9 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addprofit_safety_buffer != nil {
 		fields = append(fields, group.FieldProfitSafetyBuffer)
 	}
+	if m.adddiscount_rate_multiplier != nil {
+		fields = append(fields, group.FieldDiscountRateMultiplier)
+	}
 	return fields
 }
 
@@ -28226,6 +28494,8 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedProfitMinMargin()
 	case group.FieldProfitSafetyBuffer:
 		return m.AddedProfitSafetyBuffer()
+	case group.FieldDiscountRateMultiplier:
+		return m.AddedDiscountRateMultiplier()
 	}
 	return nil, false
 }
@@ -28424,6 +28694,13 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddProfitSafetyBuffer(v)
 		return nil
+	case group.FieldDiscountRateMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDiscountRateMultiplier(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Group numeric field %s", name)
 }
@@ -28497,6 +28774,15 @@ func (m *GroupMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(group.FieldModelRouting) {
 		fields = append(fields, group.FieldModelRouting)
+	}
+	if m.FieldCleared(group.FieldDiscountRateMultiplier) {
+		fields = append(fields, group.FieldDiscountRateMultiplier)
+	}
+	if m.FieldCleared(group.FieldDiscountStartsAt) {
+		fields = append(fields, group.FieldDiscountStartsAt)
+	}
+	if m.FieldCleared(group.FieldDiscountExpiresAt) {
+		fields = append(fields, group.FieldDiscountExpiresAt)
 	}
 	return fields
 }
@@ -28577,6 +28863,15 @@ func (m *GroupMutation) ClearField(name string) error {
 		return nil
 	case group.FieldModelRouting:
 		m.ClearModelRouting()
+		return nil
+	case group.FieldDiscountRateMultiplier:
+		m.ClearDiscountRateMultiplier()
+		return nil
+	case group.FieldDiscountStartsAt:
+		m.ClearDiscountStartsAt()
+		return nil
+	case group.FieldDiscountExpiresAt:
+		m.ClearDiscountExpiresAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Group nullable field %s", name)
@@ -28810,6 +29105,18 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldProfitSafetyBuffer:
 		m.ResetProfitSafetyBuffer()
+		return nil
+	case group.FieldDiscountEnabled:
+		m.ResetDiscountEnabled()
+		return nil
+	case group.FieldDiscountRateMultiplier:
+		m.ResetDiscountRateMultiplier()
+		return nil
+	case group.FieldDiscountStartsAt:
+		m.ResetDiscountStartsAt()
+		return nil
+	case group.FieldDiscountExpiresAt:
+		m.ResetDiscountExpiresAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Group field %s", name)
@@ -38653,63 +38960,68 @@ func (m *PaymentAuditLogMutation) ResetEdge(name string) error {
 // PaymentOrderMutation represents an operation that mutates the PaymentOrder nodes in the graph.
 type PaymentOrderMutation struct {
 	config
-	op                        Op
-	typ                       string
-	id                        *int64
-	user_email                *string
-	user_name                 *string
-	user_notes                *string
-	amount                    *float64
-	addamount                 *float64
-	pay_amount                *float64
-	addpay_amount             *float64
-	fee_rate                  *float64
-	addfee_rate               *float64
-	bonus_amount              *float64
-	addbonus_amount           *float64
-	recharge_code             *string
-	out_trade_no              *string
-	payment_type              *string
-	payment_trade_no          *string
-	pay_url                   *string
-	qr_code                   *string
-	qr_code_img               *string
-	order_type                *string
-	plan_id                   *int64
-	addplan_id                *int64
-	subscription_group_id     *int64
-	addsubscription_group_id  *int64
-	subscription_days         *int
-	addsubscription_days      *int
-	subscription_renewal_mode *string
-	provider_instance_id      *string
-	provider_key              *string
-	provider_snapshot         *map[string]interface{}
-	status                    *string
-	refund_amount             *float64
-	addrefund_amount          *float64
-	refund_reason             *string
-	refund_at                 *time.Time
-	force_refund              *bool
-	refund_requested_at       *time.Time
-	refund_request_reason     *string
-	refund_requested_by       *string
-	expires_at                *time.Time
-	paid_at                   *time.Time
-	completed_at              *time.Time
-	failed_at                 *time.Time
-	failed_reason             *string
-	client_ip                 *string
-	src_host                  *string
-	src_url                   *string
-	created_at                *time.Time
-	updated_at                *time.Time
-	clearedFields             map[string]struct{}
-	user                      *int64
-	cleareduser               bool
-	done                      bool
-	oldValue                  func(context.Context) (*PaymentOrder, error)
-	predicates                []predicate.PaymentOrder
+	op                                    Op
+	typ                                   string
+	id                                    *int64
+	user_email                            *string
+	user_name                             *string
+	user_notes                            *string
+	amount                                *float64
+	addamount                             *float64
+	pay_amount                            *float64
+	addpay_amount                         *float64
+	fee_rate                              *float64
+	addfee_rate                           *float64
+	bonus_amount                          *float64
+	addbonus_amount                       *float64
+	first_recharge_bonus_amount           *float64
+	addfirst_recharge_bonus_amount        *float64
+	first_recharge_bonus_validity_days    *int
+	addfirst_recharge_bonus_validity_days *int
+	applied_promo_source                  *string
+	recharge_code                         *string
+	out_trade_no                          *string
+	payment_type                          *string
+	payment_trade_no                      *string
+	pay_url                               *string
+	qr_code                               *string
+	qr_code_img                           *string
+	order_type                            *string
+	plan_id                               *int64
+	addplan_id                            *int64
+	subscription_group_id                 *int64
+	addsubscription_group_id              *int64
+	subscription_days                     *int
+	addsubscription_days                  *int
+	subscription_renewal_mode             *string
+	provider_instance_id                  *string
+	provider_key                          *string
+	provider_snapshot                     *map[string]interface{}
+	status                                *string
+	refund_amount                         *float64
+	addrefund_amount                      *float64
+	refund_reason                         *string
+	refund_at                             *time.Time
+	force_refund                          *bool
+	refund_requested_at                   *time.Time
+	refund_request_reason                 *string
+	refund_requested_by                   *string
+	expires_at                            *time.Time
+	paid_at                               *time.Time
+	completed_at                          *time.Time
+	failed_at                             *time.Time
+	failed_reason                         *string
+	client_ip                             *string
+	src_host                              *string
+	src_url                               *string
+	created_at                            *time.Time
+	updated_at                            *time.Time
+	clearedFields                         map[string]struct{}
+	user                                  *int64
+	cleareduser                           bool
+	done                                  bool
+	oldValue                              func(context.Context) (*PaymentOrder, error)
+	predicates                            []predicate.PaymentOrder
 }
 
 var _ ent.Mutation = (*PaymentOrderMutation)(nil)
@@ -39189,6 +39501,154 @@ func (m *PaymentOrderMutation) AddedBonusAmount() (r float64, exists bool) {
 func (m *PaymentOrderMutation) ResetBonusAmount() {
 	m.bonus_amount = nil
 	m.addbonus_amount = nil
+}
+
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (m *PaymentOrderMutation) SetFirstRechargeBonusAmount(f float64) {
+	m.first_recharge_bonus_amount = &f
+	m.addfirst_recharge_bonus_amount = nil
+}
+
+// FirstRechargeBonusAmount returns the value of the "first_recharge_bonus_amount" field in the mutation.
+func (m *PaymentOrderMutation) FirstRechargeBonusAmount() (r float64, exists bool) {
+	v := m.first_recharge_bonus_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFirstRechargeBonusAmount returns the old "first_recharge_bonus_amount" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldFirstRechargeBonusAmount(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFirstRechargeBonusAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFirstRechargeBonusAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFirstRechargeBonusAmount: %w", err)
+	}
+	return oldValue.FirstRechargeBonusAmount, nil
+}
+
+// AddFirstRechargeBonusAmount adds f to the "first_recharge_bonus_amount" field.
+func (m *PaymentOrderMutation) AddFirstRechargeBonusAmount(f float64) {
+	if m.addfirst_recharge_bonus_amount != nil {
+		*m.addfirst_recharge_bonus_amount += f
+	} else {
+		m.addfirst_recharge_bonus_amount = &f
+	}
+}
+
+// AddedFirstRechargeBonusAmount returns the value that was added to the "first_recharge_bonus_amount" field in this mutation.
+func (m *PaymentOrderMutation) AddedFirstRechargeBonusAmount() (r float64, exists bool) {
+	v := m.addfirst_recharge_bonus_amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFirstRechargeBonusAmount resets all changes to the "first_recharge_bonus_amount" field.
+func (m *PaymentOrderMutation) ResetFirstRechargeBonusAmount() {
+	m.first_recharge_bonus_amount = nil
+	m.addfirst_recharge_bonus_amount = nil
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (m *PaymentOrderMutation) SetFirstRechargeBonusValidityDays(i int) {
+	m.first_recharge_bonus_validity_days = &i
+	m.addfirst_recharge_bonus_validity_days = nil
+}
+
+// FirstRechargeBonusValidityDays returns the value of the "first_recharge_bonus_validity_days" field in the mutation.
+func (m *PaymentOrderMutation) FirstRechargeBonusValidityDays() (r int, exists bool) {
+	v := m.first_recharge_bonus_validity_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFirstRechargeBonusValidityDays returns the old "first_recharge_bonus_validity_days" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldFirstRechargeBonusValidityDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFirstRechargeBonusValidityDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFirstRechargeBonusValidityDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFirstRechargeBonusValidityDays: %w", err)
+	}
+	return oldValue.FirstRechargeBonusValidityDays, nil
+}
+
+// AddFirstRechargeBonusValidityDays adds i to the "first_recharge_bonus_validity_days" field.
+func (m *PaymentOrderMutation) AddFirstRechargeBonusValidityDays(i int) {
+	if m.addfirst_recharge_bonus_validity_days != nil {
+		*m.addfirst_recharge_bonus_validity_days += i
+	} else {
+		m.addfirst_recharge_bonus_validity_days = &i
+	}
+}
+
+// AddedFirstRechargeBonusValidityDays returns the value that was added to the "first_recharge_bonus_validity_days" field in this mutation.
+func (m *PaymentOrderMutation) AddedFirstRechargeBonusValidityDays() (r int, exists bool) {
+	v := m.addfirst_recharge_bonus_validity_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFirstRechargeBonusValidityDays resets all changes to the "first_recharge_bonus_validity_days" field.
+func (m *PaymentOrderMutation) ResetFirstRechargeBonusValidityDays() {
+	m.first_recharge_bonus_validity_days = nil
+	m.addfirst_recharge_bonus_validity_days = nil
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (m *PaymentOrderMutation) SetAppliedPromoSource(s string) {
+	m.applied_promo_source = &s
+}
+
+// AppliedPromoSource returns the value of the "applied_promo_source" field in the mutation.
+func (m *PaymentOrderMutation) AppliedPromoSource() (r string, exists bool) {
+	v := m.applied_promo_source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppliedPromoSource returns the old "applied_promo_source" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldAppliedPromoSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppliedPromoSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppliedPromoSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppliedPromoSource: %w", err)
+	}
+	return oldValue.AppliedPromoSource, nil
+}
+
+// ResetAppliedPromoSource resets all changes to the "applied_promo_source" field.
+func (m *PaymentOrderMutation) ResetAppliedPromoSource() {
+	m.applied_promo_source = nil
 }
 
 // SetRechargeCode sets the "recharge_code" field.
@@ -40770,7 +41230,7 @@ func (m *PaymentOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PaymentOrderMutation) Fields() []string {
-	fields := make([]string, 0, 41)
+	fields := make([]string, 0, 44)
 	if m.user != nil {
 		fields = append(fields, paymentorder.FieldUserID)
 	}
@@ -40794,6 +41254,15 @@ func (m *PaymentOrderMutation) Fields() []string {
 	}
 	if m.bonus_amount != nil {
 		fields = append(fields, paymentorder.FieldBonusAmount)
+	}
+	if m.first_recharge_bonus_amount != nil {
+		fields = append(fields, paymentorder.FieldFirstRechargeBonusAmount)
+	}
+	if m.first_recharge_bonus_validity_days != nil {
+		fields = append(fields, paymentorder.FieldFirstRechargeBonusValidityDays)
+	}
+	if m.applied_promo_source != nil {
+		fields = append(fields, paymentorder.FieldAppliedPromoSource)
 	}
 	if m.recharge_code != nil {
 		fields = append(fields, paymentorder.FieldRechargeCode)
@@ -40918,6 +41387,12 @@ func (m *PaymentOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.FeeRate()
 	case paymentorder.FieldBonusAmount:
 		return m.BonusAmount()
+	case paymentorder.FieldFirstRechargeBonusAmount:
+		return m.FirstRechargeBonusAmount()
+	case paymentorder.FieldFirstRechargeBonusValidityDays:
+		return m.FirstRechargeBonusValidityDays()
+	case paymentorder.FieldAppliedPromoSource:
+		return m.AppliedPromoSource()
 	case paymentorder.FieldRechargeCode:
 		return m.RechargeCode()
 	case paymentorder.FieldOutTradeNo:
@@ -41009,6 +41484,12 @@ func (m *PaymentOrderMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldFeeRate(ctx)
 	case paymentorder.FieldBonusAmount:
 		return m.OldBonusAmount(ctx)
+	case paymentorder.FieldFirstRechargeBonusAmount:
+		return m.OldFirstRechargeBonusAmount(ctx)
+	case paymentorder.FieldFirstRechargeBonusValidityDays:
+		return m.OldFirstRechargeBonusValidityDays(ctx)
+	case paymentorder.FieldAppliedPromoSource:
+		return m.OldAppliedPromoSource(ctx)
 	case paymentorder.FieldRechargeCode:
 		return m.OldRechargeCode(ctx)
 	case paymentorder.FieldOutTradeNo:
@@ -41139,6 +41620,27 @@ func (m *PaymentOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetBonusAmount(v)
+		return nil
+	case paymentorder.FieldFirstRechargeBonusAmount:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFirstRechargeBonusAmount(v)
+		return nil
+	case paymentorder.FieldFirstRechargeBonusValidityDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFirstRechargeBonusValidityDays(v)
+		return nil
+	case paymentorder.FieldAppliedPromoSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppliedPromoSource(v)
 		return nil
 	case paymentorder.FieldRechargeCode:
 		v, ok := value.(string)
@@ -41391,6 +41893,12 @@ func (m *PaymentOrderMutation) AddedFields() []string {
 	if m.addbonus_amount != nil {
 		fields = append(fields, paymentorder.FieldBonusAmount)
 	}
+	if m.addfirst_recharge_bonus_amount != nil {
+		fields = append(fields, paymentorder.FieldFirstRechargeBonusAmount)
+	}
+	if m.addfirst_recharge_bonus_validity_days != nil {
+		fields = append(fields, paymentorder.FieldFirstRechargeBonusValidityDays)
+	}
 	if m.addplan_id != nil {
 		fields = append(fields, paymentorder.FieldPlanID)
 	}
@@ -41419,6 +41927,10 @@ func (m *PaymentOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedFeeRate()
 	case paymentorder.FieldBonusAmount:
 		return m.AddedBonusAmount()
+	case paymentorder.FieldFirstRechargeBonusAmount:
+		return m.AddedFirstRechargeBonusAmount()
+	case paymentorder.FieldFirstRechargeBonusValidityDays:
+		return m.AddedFirstRechargeBonusValidityDays()
 	case paymentorder.FieldPlanID:
 		return m.AddedPlanID()
 	case paymentorder.FieldSubscriptionGroupID:
@@ -41463,6 +41975,20 @@ func (m *PaymentOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddBonusAmount(v)
+		return nil
+	case paymentorder.FieldFirstRechargeBonusAmount:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFirstRechargeBonusAmount(v)
+		return nil
+	case paymentorder.FieldFirstRechargeBonusValidityDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFirstRechargeBonusValidityDays(v)
 		return nil
 	case paymentorder.FieldPlanID:
 		v, ok := value.(int64)
@@ -41665,6 +42191,15 @@ func (m *PaymentOrderMutation) ResetField(name string) error {
 		return nil
 	case paymentorder.FieldBonusAmount:
 		m.ResetBonusAmount()
+		return nil
+	case paymentorder.FieldFirstRechargeBonusAmount:
+		m.ResetFirstRechargeBonusAmount()
+		return nil
+	case paymentorder.FieldFirstRechargeBonusValidityDays:
+		m.ResetFirstRechargeBonusValidityDays()
+		return nil
+	case paymentorder.FieldAppliedPromoSource:
+		m.ResetAppliedPromoSource()
 		return nil
 	case paymentorder.FieldRechargeCode:
 		m.ResetRechargeCode()
@@ -53500,6 +54035,8 @@ type UsageLogMutation struct {
 	addtotal_cost                *float64
 	actual_cost                  *float64
 	addactual_cost               *float64
+	rebate_cost                  *float64
+	addrebate_cost               *float64
 	rate_multiplier              *float64
 	addrate_multiplier           *float64
 	long_context_billing_applied *bool
@@ -55170,6 +55707,62 @@ func (m *UsageLogMutation) ResetActualCost() {
 	m.addactual_cost = nil
 }
 
+// SetRebateCost sets the "rebate_cost" field.
+func (m *UsageLogMutation) SetRebateCost(f float64) {
+	m.rebate_cost = &f
+	m.addrebate_cost = nil
+}
+
+// RebateCost returns the value of the "rebate_cost" field in the mutation.
+func (m *UsageLogMutation) RebateCost() (r float64, exists bool) {
+	v := m.rebate_cost
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRebateCost returns the old "rebate_cost" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldRebateCost(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRebateCost is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRebateCost requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRebateCost: %w", err)
+	}
+	return oldValue.RebateCost, nil
+}
+
+// AddRebateCost adds f to the "rebate_cost" field.
+func (m *UsageLogMutation) AddRebateCost(f float64) {
+	if m.addrebate_cost != nil {
+		*m.addrebate_cost += f
+	} else {
+		m.addrebate_cost = &f
+	}
+}
+
+// AddedRebateCost returns the value that was added to the "rebate_cost" field in this mutation.
+func (m *UsageLogMutation) AddedRebateCost() (r float64, exists bool) {
+	v := m.addrebate_cost
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRebateCost resets all changes to the "rebate_cost" field.
+func (m *UsageLogMutation) ResetRebateCost() {
+	m.rebate_cost = nil
+	m.addrebate_cost = nil
+}
+
 // SetRateMultiplier sets the "rate_multiplier" field.
 func (m *UsageLogMutation) SetRateMultiplier(f float64) {
 	m.rate_multiplier = &f
@@ -56547,7 +57140,7 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 53)
+	fields := make([]string, 0, 54)
 	if m.platform != nil {
 		fields = append(fields, usagelog.FieldPlatform)
 	}
@@ -56637,6 +57230,9 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.actual_cost != nil {
 		fields = append(fields, usagelog.FieldActualCost)
+	}
+	if m.rebate_cost != nil {
+		fields = append(fields, usagelog.FieldRebateCost)
 	}
 	if m.rate_multiplier != nil {
 		fields = append(fields, usagelog.FieldRateMultiplier)
@@ -56775,6 +57371,8 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.TotalCost()
 	case usagelog.FieldActualCost:
 		return m.ActualCost()
+	case usagelog.FieldRebateCost:
+		return m.RebateCost()
 	case usagelog.FieldRateMultiplier:
 		return m.RateMultiplier()
 	case usagelog.FieldLongContextBillingApplied:
@@ -56890,6 +57488,8 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldTotalCost(ctx)
 	case usagelog.FieldActualCost:
 		return m.OldActualCost(ctx)
+	case usagelog.FieldRebateCost:
+		return m.OldRebateCost(ctx)
 	case usagelog.FieldRateMultiplier:
 		return m.OldRateMultiplier(ctx)
 	case usagelog.FieldLongContextBillingApplied:
@@ -57155,6 +57755,13 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetActualCost(v)
 		return nil
+	case usagelog.FieldRebateCost:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRebateCost(v)
+		return nil
 	case usagelog.FieldRateMultiplier:
 		v, ok := value.(float64)
 		if !ok {
@@ -57369,6 +57976,9 @@ func (m *UsageLogMutation) AddedFields() []string {
 	if m.addactual_cost != nil {
 		fields = append(fields, usagelog.FieldActualCost)
 	}
+	if m.addrebate_cost != nil {
+		fields = append(fields, usagelog.FieldRebateCost)
+	}
 	if m.addrate_multiplier != nil {
 		fields = append(fields, usagelog.FieldRateMultiplier)
 	}
@@ -57434,6 +58044,8 @@ func (m *UsageLogMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedTotalCost()
 	case usagelog.FieldActualCost:
 		return m.AddedActualCost()
+	case usagelog.FieldRebateCost:
+		return m.AddedRebateCost()
 	case usagelog.FieldRateMultiplier:
 		return m.AddedRateMultiplier()
 	case usagelog.FieldAccountRateMultiplier:
@@ -57565,6 +58177,13 @@ func (m *UsageLogMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddActualCost(v)
+		return nil
+	case usagelog.FieldRebateCost:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRebateCost(v)
 		return nil
 	case usagelog.FieldRateMultiplier:
 		v, ok := value.(float64)
@@ -57904,6 +58523,9 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldActualCost:
 		m.ResetActualCost()
+		return nil
+	case usagelog.FieldRebateCost:
+		m.ResetRebateCost()
 		return nil
 	case usagelog.FieldRateMultiplier:
 		m.ResetRateMultiplier()

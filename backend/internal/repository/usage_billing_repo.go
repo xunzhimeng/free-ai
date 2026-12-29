@@ -123,6 +123,7 @@ func (r *usageBillingRepository) applyWithUsage(ctx context.Context, cmd *servic
 	}
 	if usage != nil {
 		canonical := *usage
+		canonical.RebateCost = result.RebateDeducted
 		logs := usageLogRepository{sql: tx}
 		inserted, err := logs.createSingle(ctx, tx, &canonical)
 		if err != nil {
@@ -369,11 +370,12 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 			return err
 		}
 	} else if cmd.BalanceCost > 0 && !result.BalanceQueued {
-		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
+		newBalance, rebateDeducted, sufficient, err := deductUsageBillingWallet(ctx, tx, cmd.UserID, cmd.BalanceCost)
 		if err != nil {
 			return err
 		}
 		result.NewBalance = &newBalance
+		result.RebateDeducted = rebateDeducted
 		result.BalanceOverdrafted = !sufficient
 	}
 

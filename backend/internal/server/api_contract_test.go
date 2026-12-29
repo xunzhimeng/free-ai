@@ -17,6 +17,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	adminhandler "github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -55,6 +56,11 @@ func TestAPIContracts(t *testing.T) {
 						"role": "user",
 						"balance": 12.5,
 						"frozen_balance": 0,
+						"rebate_balance": 0,
+						"rebate_balance_breakdown": {"affiliate": 0, "first_recharge": 0},
+						"rebate_frozen_balance": 0,
+						"rebate_next_expire_amount": 0,
+						"rebate_next_expire_at": null,
 						"concurrency": 5,
 					"rpm_limit": 0,
 					"status": "active",
@@ -446,6 +452,13 @@ func TestAPIContracts(t *testing.T) {
 						"description": "desc",
 						"platform": "anthropic",
 						"rate_multiplier": 1.5,
+						"effective_rate_multiplier": 1.5,
+						"discount_enabled": false,
+						"discount_rate_multiplier": null,
+						"discount_starts_at": null,
+						"discount_expires_at": null,
+						"discount_active": false,
+						"server_time": "2025-01-02T03:04:05Z",
 						"peak_rate_enabled": false,
 						"peak_start": "",
 						"peak_end": "",
@@ -702,6 +715,7 @@ func TestAPIContracts(t *testing.T) {
 							"cache_read_cost": 0,
 						"total_cost": 0.5,
 						"actual_cost": 0.5,
+						"rebate_cost": 0,
 						"rate_multiplier": 1,
 						"long_context_billing_applied": false,
 						"billing_type": 0,
@@ -981,10 +995,15 @@ func TestAPIContracts(t *testing.T) {
 					"auth_source_default_wechat_platform_quotas": null,
 					"auth_source_default_dingtalk_platform_quotas": null,
 					"affiliate_rebate_rate": 20,
+					"affiliate_rebate_tiers": [{"min_invites":1,"max_invites":5,"rate_percent":3},{"min_invites":6,"max_invites":20,"rate_percent":5},{"min_invites":21,"max_invites":null,"rate_percent":7}],
+					"affiliate_rebate_validity_days": 60,
+					"affiliate_tier_qualification": "paid",
 					"affiliate_rebate_freeze_hours": 0,
 					"affiliate_rebate_duration_days": 0,
 					"affiliate_rebate_per_invitee_cap": 0,
 					"affiliate_admin_recharge_enabled": false,
+					"rankings_enabled": true,
+					"rankings_show_amount": true,
 					"default_user_rpm_limit": 0,
 					"default_subscriptions": [],
 					"enable_model_fallback": false,
@@ -1120,6 +1139,12 @@ func TestAPIContracts(t *testing.T) {
 					"payment_recharge_bonus_tiers": [],
 					"payment_recharge_bonus_mode": "bonus",
 					"payment_recharge_bonus_notice": "",
+					"payment_first_recharge_enabled": false,
+					"payment_first_recharge_window_hours": 72,
+					"payment_first_recharge_bonus_validity_days": 30,
+					"payment_first_recharge_bonus_tiers": [{"min_amount":10,"bonus_percent":5},{"min_amount":50,"bonus_percent":8},{"min_amount":100,"bonus_percent":10}],
+					"payment_first_recharge_stack_mode": "best_of",
+					"payment_first_recharge_notice": "",
 					"payment_load_balance_strategy": "",
 					"payment_product_name_prefix": "",
 					"payment_product_name_suffix": "",
@@ -1385,10 +1410,15 @@ func TestAPIContracts(t *testing.T) {
 					"default_concurrency": 0,
 					"default_balance": 0,
 					"affiliate_rebate_rate": 20,
+					"affiliate_rebate_tiers": [{"min_invites":1,"max_invites":5,"rate_percent":3},{"min_invites":6,"max_invites":20,"rate_percent":5},{"min_invites":21,"max_invites":null,"rate_percent":7}],
+					"affiliate_rebate_validity_days": 60,
+					"affiliate_tier_qualification": "paid",
 					"affiliate_rebate_freeze_hours": 0,
 					"affiliate_rebate_duration_days": 0,
 					"affiliate_rebate_per_invitee_cap": 0,
 					"affiliate_admin_recharge_enabled": false,
+					"rankings_enabled": true,
+					"rankings_show_amount": true,
 					"default_user_rpm_limit": 0,
 					"default_subscriptions": [],
 					"enable_model_fallback": false,
@@ -1514,6 +1544,12 @@ func TestAPIContracts(t *testing.T) {
 					"payment_recharge_bonus_tiers": [],
 					"payment_recharge_bonus_mode": "bonus",
 					"payment_recharge_bonus_notice": "",
+					"payment_first_recharge_enabled": false,
+					"payment_first_recharge_window_hours": 72,
+					"payment_first_recharge_bonus_validity_days": 30,
+					"payment_first_recharge_bonus_tiers": [{"min_amount":10,"bonus_percent":5},{"min_amount":50,"bonus_percent":8},{"min_amount":100,"bonus_percent":10}],
+					"payment_first_recharge_stack_mode": "best_of",
+					"payment_first_recharge_notice": "",
 					"payment_load_balance_strategy": "",
 					"payment_product_name_prefix": "",
 					"payment_product_name_suffix": "",
@@ -1684,6 +1720,7 @@ func newContractDeps(t *testing.T) *contractDeps {
 	t.Helper()
 
 	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	t.Cleanup(dto.SetNowFuncForTest(func() time.Time { return now }))
 
 	userRepo := &stubUserRepo{
 		users: map[int64]*service.User{

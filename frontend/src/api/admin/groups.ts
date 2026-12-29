@@ -238,6 +238,14 @@ export async function update(id: number, updates: UpdateGroupRequest): Promise<A
 }
 
 /**
+ * Cancel a group's timed discount immediately and restore original rate_multiplier.
+ */
+export async function clearDiscount(id: number): Promise<AdminGroup> {
+  const { data } = await apiClient.delete<AdminGroup>(`/admin/groups/${id}/discount`)
+  return data
+}
+
+/**
  * Delete group
  * @param id - Group ID
  * @returns Success confirmation
@@ -551,6 +559,7 @@ export const groupsAPI = {
   create,
   duplicate,
   update,
+  clearDiscount,
   delete: deleteGroup,
   toggleStatus,
   getStats,

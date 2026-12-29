@@ -155,6 +155,12 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		}
 	}
 
+	var authUserID int64
+	if subj, ok := middleware2.GetAuthSubjectFromContext(c); ok {
+		authUserID = subj.UserID
+	}
+	firstRechargeBonus := h.paymentService.BuildFirstRechargeCheckoutInfo(ctx, authUserID, cfg)
+
 	response.Success(c, checkoutInfoResponse{
 		Methods:                       limitsResp.Methods,
 		GlobalMin:                     limitsResp.GlobalMin,
@@ -167,6 +173,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		RechargeBonusTiers:            cfg.RechargeBonusTiers,
 		RechargeBonusMode:             cfg.RechargeBonusMode,
 		RechargeBonusNotice:           cfg.RechargeBonusNotice,
+		FirstRechargeBonus:            firstRechargeBonus,
 		HelpText:                      cfg.HelpText,
 		HelpImageURL:                  cfg.HelpImageURL,
 		StripePublishableKey:          cfg.StripePublishableKey,
@@ -184,10 +191,11 @@ type checkoutInfoResponse struct {
 	BalanceRechargeMultiplier     float64                         `json:"balance_recharge_multiplier"`
 	SubscriptionUSDToCNYRate      float64                         `json:"subscription_usd_to_cny_rate"`
 	RechargeFeeRate               float64                         `json:"recharge_fee_rate"`
-	RechargeBonusTiers            []service.RechargeBonusTier     `json:"recharge_bonus_tiers"`
-	RechargeBonusMode             string                          `json:"recharge_bonus_mode"`
-	RechargeBonusNotice           string                          `json:"recharge_bonus_notice"`
-	HelpText                      string                          `json:"help_text"`
+	RechargeBonusTiers            []service.RechargeBonusTier          `json:"recharge_bonus_tiers"`
+	RechargeBonusMode             string                               `json:"recharge_bonus_mode"`
+	RechargeBonusNotice           string                               `json:"recharge_bonus_notice"`
+	FirstRechargeBonus            *service.FirstRechargeCheckoutInfo   `json:"first_recharge_bonus,omitempty"`
+	HelpText                      string                               `json:"help_text"`
 	HelpImageURL                  string                          `json:"help_image_url"`
 	StripePublishableKey          string                          `json:"stripe_publishable_key"`
 	AlipayForceQRCode             bool                            `json:"alipay_force_qrcode"`
@@ -537,9 +545,12 @@ type PublicOrderResult struct {
 	OutTradeNo          string     `json:"out_trade_no"`
 	Amount              float64    `json:"amount"`
 	PayAmount           float64    `json:"pay_amount"`
-	FeeRate             float64    `json:"fee_rate"`
-	BonusAmount         float64    `json:"bonus_amount"`
-	Currency            string     `json:"currency"`
+	FeeRate                        float64    `json:"fee_rate"`
+	BonusAmount                    float64    `json:"bonus_amount"`
+	FirstRechargeBonusAmount       float64    `json:"first_recharge_bonus_amount"`
+	FirstRechargeBonusValidityDays int        `json:"first_recharge_bonus_validity_days"`
+	AppliedPromoSource             string     `json:"applied_promo_source"`
+	Currency                       string     `json:"currency"`
 	PaymentType         string     `json:"payment_type"`
 	OrderType           string     `json:"order_type"`
 	Status              string     `json:"status"`
@@ -569,15 +580,22 @@ type PublicOrderVerifyResult struct {
 }
 
 func buildPublicOrderResult(order *dbent.PaymentOrder) PublicOrderResult {
+	appliedSource := order.AppliedPromoSource
+	if appliedSource == "" {
+		appliedSource = service.PromoSourceNone
+	}
 	return PublicOrderResult{
-		PaymentSubtype:      service.PaymentOrderSubtype(order),
-		ID:                  order.ID,
-		OutTradeNo:          order.OutTradeNo,
-		Amount:              order.Amount,
-		PayAmount:           order.PayAmount,
-		FeeRate:             order.FeeRate,
-		BonusAmount:         order.BonusAmount,
-		Currency:            service.PaymentOrderCurrency(order),
+		PaymentSubtype:                 service.PaymentOrderSubtype(order),
+		ID:                             order.ID,
+		OutTradeNo:                     order.OutTradeNo,
+		Amount:                         order.Amount,
+		PayAmount:                      order.PayAmount,
+		FeeRate:                        order.FeeRate,
+		BonusAmount:                    order.BonusAmount,
+		FirstRechargeBonusAmount:       order.FirstRechargeBonusAmount,
+		FirstRechargeBonusValidityDays: order.FirstRechargeBonusValidityDays,
+		AppliedPromoSource:             appliedSource,
+		Currency:                       service.PaymentOrderCurrency(order),
 		PaymentType:         order.PaymentType,
 		OrderType:           order.OrderType,
 		Status:              order.Status,
@@ -689,9 +707,12 @@ type PaymentOrderResult struct {
 	UserID              int64                                  `json:"user_id"`
 	Amount              float64                                `json:"amount"`
 	PayAmount           float64                                `json:"pay_amount"`
-	FeeRate             float64                                `json:"fee_rate"`
-	BonusAmount         float64                                `json:"bonus_amount"`
-	Currency            string                                 `json:"currency"`
+	FeeRate                        float64                                `json:"fee_rate"`
+	BonusAmount                    float64                                `json:"bonus_amount"`
+	FirstRechargeBonusAmount       float64                                `json:"first_recharge_bonus_amount"`
+	FirstRechargeBonusValidityDays int                                    `json:"first_recharge_bonus_validity_days"`
+	AppliedPromoSource             string                                 `json:"applied_promo_source"`
+	Currency                       string                                 `json:"currency"`
 	PaymentType         string                                 `json:"payment_type"`
 	OutTradeNo          string                                 `json:"out_trade_no"`
 	Status              string                                 `json:"status"`
@@ -724,18 +745,25 @@ func sanitizePaymentOrderForResponse(order *dbent.PaymentOrder) *PaymentOrderRes
 	if order == nil {
 		return nil
 	}
+	appliedSource := order.AppliedPromoSource
+	if appliedSource == "" {
+		appliedSource = service.PromoSourceNone
+	}
 	return &PaymentOrderResult{
-		BinancePay:          service.PaymentOrderBinanceCustomerDetails(order),
-		OKXPay:              service.PaymentOrderOKXCustomerDetails(order),
-		Coupon:              service.PaymentOrderCoupon(order),
-		PaymentSubtype:      service.PaymentOrderSubtype(order),
-		ID:                  order.ID,
-		UserID:              order.UserID,
-		Amount:              order.Amount,
-		PayAmount:           order.PayAmount,
-		FeeRate:             order.FeeRate,
-		BonusAmount:         order.BonusAmount,
-		Currency:            service.PaymentOrderCurrency(order),
+		BinancePay:                     service.PaymentOrderBinanceCustomerDetails(order),
+		OKXPay:                         service.PaymentOrderOKXCustomerDetails(order),
+		Coupon:                         service.PaymentOrderCoupon(order),
+		PaymentSubtype:                 service.PaymentOrderSubtype(order),
+		ID:                             order.ID,
+		UserID:                         order.UserID,
+		Amount:                         order.Amount,
+		PayAmount:                      order.PayAmount,
+		FeeRate:                        order.FeeRate,
+		BonusAmount:                    order.BonusAmount,
+		FirstRechargeBonusAmount:       order.FirstRechargeBonusAmount,
+		FirstRechargeBonusValidityDays: order.FirstRechargeBonusValidityDays,
+		AppliedPromoSource:             appliedSource,
+		Currency:                       service.PaymentOrderCurrency(order),
 		PaymentType:         order.PaymentType,
 		OutTradeNo:          order.OutTradeNo,
 		Status:              order.Status,

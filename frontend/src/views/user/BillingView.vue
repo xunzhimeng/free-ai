@@ -28,6 +28,38 @@
                 <div class="flex gap-2"><dt>{{ t('billing.frozen') }}</dt><dd class="font-mono" data-testid="billing-frozen">{{ frozenBalance }}</dd></div>
                 <div class="flex gap-2"><dt>{{ t('billing.total') }}</dt><dd class="font-mono" data-testid="billing-total">{{ totalBalance }}</dd></div>
               </dl>
+              <div
+                v-if="showRebateSection"
+                class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-4 py-3.5 dark:border-emerald-800/50 dark:bg-emerald-950/25"
+                data-testid="billing-rebate-card"
+              >
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">{{ t('common.rebateBalance') }}</span>
+                    <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                      {{ t('affiliate.rebateWallet.nonWithdrawableBadge') }}
+                    </span>
+                  </div>
+                  <p v-if="rebateNextExpireAt" class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300" data-testid="billing-rebate-expire">
+                    {{ t('common.rebateNextExpire', { amount: formatMoney(rebateNextExpireAmount), time: formatDateTime(rebateNextExpireAt) }) }}
+                  </p>
+                  <p v-else class="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/80">
+                    {{ t('affiliate.rebateWallet.nonWithdrawableHint') }}
+                  </p>
+                  <p v-if="showRebateBreakdown" class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-emerald-800/80 dark:text-emerald-200/80">
+                    <span>{{ t('common.rebateBreakdownAffiliate') }}: {{ formatMoney(rebateBreakdown.affiliate) }}</span>
+                    <span>{{ t('common.rebateBreakdownFirstRecharge') }}: {{ formatMoney(rebateBreakdown.first_recharge) }}</span>
+                  </p>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span class="font-mono text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300" data-testid="billing-rebate-balance">
+                    {{ formatMoney(rebateBalance) }}
+                  </span>
+                  <RouterLink to="/affiliate" class="btn btn-secondary btn-sm shrink-0">
+                    {{ t('affiliate.rebateWallet.viewDetails') }}
+                  </RouterLink>
+                </div>
+              </div>
               <div class="mt-6 border-t border-gray-100 pt-5 dark:border-dark-700">
                 <h3 class="mb-3 text-sm text-gray-500 dark:text-dark-300">{{ t('billing.actions') }}</h3>
                 <nav class="grid gap-3 sm:grid-cols-2" :aria-label="t('billing.actions')">
@@ -82,6 +114,7 @@ import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
 import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 import { useCustomerSummary } from '@/composables/useCustomerSummary'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
+import { formatDateTime } from '@/utils/format'
 
 const UserOrdersView = defineAsyncComponent(() => import('./UserOrdersView.vue'))
 const RedeemView = defineAsyncComponent(() => import('./RedeemView.vue'))
@@ -98,6 +131,17 @@ const formatCost = (value: number | undefined) => typeof value === 'number' && N
 const balance = computed(() => formatMoney(authStore.user?.balance))
 const frozenBalance = computed(() => formatMoney(authStore.user ? authStore.user.frozen_balance ?? 0 : undefined))
 const totalBalance = computed(() => formatMoney(authStore.user ? authStore.user.balance + (authStore.user.frozen_balance ?? 0) : undefined))
+const rebateBalance = computed(() => Number(authStore.user?.rebate_balance ?? 0))
+const rebateNextExpireAmount = computed(() => Number(authStore.user?.rebate_next_expire_amount ?? 0))
+const rebateNextExpireAt = computed(() => authStore.user?.rebate_next_expire_at ?? null)
+const rebateBreakdown = computed(() => ({
+  affiliate: Number(authStore.user?.rebate_balance_breakdown?.affiliate ?? 0),
+  first_recharge: Number(authStore.user?.rebate_balance_breakdown?.first_recharge ?? 0),
+}))
+const showRebateBreakdown = computed(() => rebateBreakdown.value.first_recharge > 0)
+const showRebateSection = computed(
+  () => appStore.cachedPublicSettings?.affiliate_enabled === true || rebateBalance.value > 0 || Boolean(rebateNextExpireAt.value)
+)
 const tabs = computed(() => [
   ...(paymentEnabled.value ? [{ key: 'orders', label: t('billing.orders') }] : []),
   { key: 'redeem', label: t('billing.redeem') },

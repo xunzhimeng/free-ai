@@ -30,6 +30,12 @@ const (
 	FieldFeeRate = "fee_rate"
 	// FieldBonusAmount holds the string denoting the bonus_amount field in the database.
 	FieldBonusAmount = "bonus_amount"
+	// FieldFirstRechargeBonusAmount holds the string denoting the first_recharge_bonus_amount field in the database.
+	FieldFirstRechargeBonusAmount = "first_recharge_bonus_amount"
+	// FieldFirstRechargeBonusValidityDays holds the string denoting the first_recharge_bonus_validity_days field in the database.
+	FieldFirstRechargeBonusValidityDays = "first_recharge_bonus_validity_days"
+	// FieldAppliedPromoSource holds the string denoting the applied_promo_source field in the database.
+	FieldAppliedPromoSource = "applied_promo_source"
 	// FieldRechargeCode holds the string denoting the recharge_code field in the database.
 	FieldRechargeCode = "recharge_code"
 	// FieldOutTradeNo holds the string denoting the out_trade_no field in the database.
@@ -120,6 +126,9 @@ var Columns = []string{
 	FieldPayAmount,
 	FieldFeeRate,
 	FieldBonusAmount,
+	FieldFirstRechargeBonusAmount,
+	FieldFirstRechargeBonusValidityDays,
+	FieldAppliedPromoSource,
 	FieldRechargeCode,
 	FieldOutTradeNo,
 	FieldPaymentType,
@@ -174,6 +183,14 @@ var (
 	DefaultFeeRate float64
 	// DefaultBonusAmount holds the default value on creation for the "bonus_amount" field.
 	DefaultBonusAmount float64
+	// DefaultFirstRechargeBonusAmount holds the default value on creation for the "first_recharge_bonus_amount" field.
+	DefaultFirstRechargeBonusAmount float64
+	// DefaultFirstRechargeBonusValidityDays holds the default value on creation for the "first_recharge_bonus_validity_days" field.
+	DefaultFirstRechargeBonusValidityDays int
+	// DefaultAppliedPromoSource holds the default value on creation for the "applied_promo_source" field.
+	DefaultAppliedPromoSource string
+	// AppliedPromoSourceValidator is a validator for the "applied_promo_source" field. It is called by the builders before save.
+	AppliedPromoSourceValidator func(string) error
 	// RechargeCodeValidator is a validator for the "recharge_code" field. It is called by the builders before save.
 	RechargeCodeValidator func(string) error
 	// DefaultOutTradeNo holds the default value on creation for the "out_trade_no" field.
@@ -264,6 +281,21 @@ func ByFeeRate(opts ...sql.OrderTermOption) OrderOption {
 // ByBonusAmount orders the results by the bonus_amount field.
 func ByBonusAmount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBonusAmount, opts...).ToFunc()
+}
+
+// ByFirstRechargeBonusAmount orders the results by the first_recharge_bonus_amount field.
+func ByFirstRechargeBonusAmount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFirstRechargeBonusAmount, opts...).ToFunc()
+}
+
+// ByFirstRechargeBonusValidityDays orders the results by the first_recharge_bonus_validity_days field.
+func ByFirstRechargeBonusValidityDays(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFirstRechargeBonusValidityDays, opts...).ToFunc()
+}
+
+// ByAppliedPromoSource orders the results by the applied_promo_source field.
+func ByAppliedPromoSource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAppliedPromoSource, opts...).ToFunc()
 }
 
 // ByRechargeCode orders the results by the recharge_code field.

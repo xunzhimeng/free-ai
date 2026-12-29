@@ -306,6 +306,7 @@ POST	/api/v1/admin/groups/:id/composite-routes	write	admin	none	false	true	-
 DELETE	/api/v1/admin/groups/:id/composite-routes/:route_id	dangerous	admin	none	false	true	-
 PUT	/api/v1/admin/groups/:id/composite-routes/:route_id	write	admin	none	false	true	-
 POST	/api/v1/admin/groups/:id/composite-routes/preview	write	admin	none	false	true	-
+DELETE	/api/v1/admin/groups/:id/discount	dangerous	admin	none	false	true	-
 POST	/api/v1/admin/groups/:id/duplicate	write	admin	none	false	true	-
 GET	/api/v1/admin/groups/:id/model-allowlist-candidates	read	admin	none	false	true	groups.models.read,groups.read,models.defaults.read
 DELETE	/api/v1/admin/groups/:id/rate-multipliers	dangerous	admin	none	false	true	-

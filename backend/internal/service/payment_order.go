@@ -101,15 +101,24 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	orderAmount := req.Amount
 	limitAmount := req.Amount
 	bonusAmount := 0.0
+	req.appliedPromoSource = PromoSourceNone
+	firstRechargeEligible := false
+	if plan == nil && req.OrderType == payment.OrderTypeBalance {
+		firstRechargeEligible = s.isUserEligibleForFirstRecharge(ctx, user, cfg)
+	}
+	req.firstRechargeEligible = firstRechargeEligible
 	if plan != nil {
 		orderAmount = plan.Price
 		limitAmount = plan.Price
 	} else if req.OrderType == payment.OrderTypeBalance {
-		// 阈值按支付金额命中。赠金模式：到账 = 基数 + 赠送；折扣模式：到账 = 基数，实付基数按折扣减少。
-		quote := quoteRechargeBonus(cfg, req.Amount, methodCurrency)
-		limitAmount = quote.PayBase
-		bonusAmount = quote.Bonus
-		orderAmount = quote.Credited
+		// 按 stack_mode（默认 best_of 二选一取更优，相等优先常规）决策新人首充或常规充值优惠。
+		promo := resolveBalancePromoWithoutCoupon(cfg, req.Amount, methodCurrency, firstRechargeEligible)
+		limitAmount = promo.PayBase
+		bonusAmount = promo.CashBonus
+		orderAmount = promo.CreditedCash
+		req.firstRechargeBonusAmount = promo.FirstRechargeBonus
+		req.firstRechargeValidityDays = promo.FirstRechargeValidityDays
+		req.appliedPromoSource = promo.AppliedPromoSource
 	}
 	if req.CouponID != 0 {
 		if req.CouponID < 0 || req.OrderType != payment.OrderTypeBalance {
@@ -119,7 +128,7 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		if e != nil {
 			return nil, e
 		}
-		q, e := couponRechargeQuote(c, cfg, req.Amount, methodCurrency)
+		q, e := couponRechargeQuoteWithFirstRecharge(c, cfg, req.Amount, methodCurrency, firstRechargeEligible)
 		if e != nil {
 			return nil, e
 		}
@@ -127,6 +136,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		limitAmount = q.PayBase
 		bonusAmount = q.BonusAmount
 		orderAmount = q.Credited
+		req.firstRechargeBonusAmount = q.FirstRechargeBonusAmount
+		req.firstRechargeValidityDays = q.FirstRechargeBonusValidityDays
+		req.appliedPromoSource = q.AppliedPromoSource
 	}
 	payAmountStr, payAmount, err := calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, methodCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 	if err != nil {
@@ -393,6 +405,10 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		selectedInstanceID = strings.TrimSpace(sel.InstanceID)
 		selectedProviderKey = strings.TrimSpace(sel.ProviderKey)
 	}
+	appliedSource := req.appliedPromoSource
+	if appliedSource == "" {
+		appliedSource = PromoSourceNone
+	}
 	b := tx.PaymentOrder.Create().
 		SetUserID(req.UserID).
 		SetUserEmail(user.Email).
@@ -402,6 +418,9 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		SetPayAmount(payAmount).
 		SetFeeRate(feeRate).
 		SetBonusAmount(bonusAmount).
+		SetFirstRechargeBonusAmount(req.firstRechargeBonusAmount).
+		SetFirstRechargeBonusValidityDays(req.firstRechargeValidityDays).
+		SetAppliedPromoSource(appliedSource).
 		SetRechargeCode("").
 		SetOutTradeNo(outTradeNo).
 		SetPaymentType(req.PaymentType).
@@ -756,13 +775,16 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		return nil, fmt.Errorf("update order with payment details: %w", err)
 	}
 	s.writeAuditLog(ctx, order.ID, "ORDER_CREATED", fmt.Sprintf("user:%d", req.UserID), map[string]any{
-		"paymentAmount":  req.Amount,
-		"creditedAmount": order.Amount,
-		"bonusAmount":    order.BonusAmount,
-		"payAmount":      order.PayAmount,
-		"paymentType":    req.PaymentType,
-		"orderType":      req.OrderType,
-		"paymentSource":  NormalizePaymentSource(req.PaymentSource),
+		"paymentAmount":                  req.Amount,
+		"creditedAmount":                 order.Amount,
+		"bonusAmount":                    order.BonusAmount,
+		"firstRechargeBonusAmount":       order.FirstRechargeBonusAmount,
+		"firstRechargeBonusValidityDays": order.FirstRechargeBonusValidityDays,
+		"appliedPromoSource":             order.AppliedPromoSource,
+		"payAmount":                      order.PayAmount,
+		"paymentType":                    req.PaymentType,
+		"orderType":                      req.OrderType,
+		"paymentSource":                  NormalizePaymentSource(req.PaymentSource),
 	})
 	resultType := pr.ResultType
 	if resultType == "" {
@@ -885,11 +907,18 @@ func (s *PaymentService) buildWeChatOAuthRequiredResponse(ctx context.Context, r
 		return nil, err
 	}
 
+	appliedSource := req.appliedPromoSource
+	if appliedSource == "" {
+		appliedSource = PromoSourceNone
+	}
 	return &CreateOrderResponse{
-		Amount:      amount,
-		PayAmount:   payAmount,
-		FeeRate:     feeRate,
-		ResultType:  payment.CreatePaymentResultOAuthRequired,
+		Amount:                         amount,
+		PayAmount:                      payAmount,
+		FeeRate:                        feeRate,
+		FirstRechargeBonusAmount:       req.firstRechargeBonusAmount,
+		FirstRechargeBonusValidityDays: req.firstRechargeValidityDays,
+		AppliedPromoSource:             appliedSource,
+		ResultType:                     payment.CreatePaymentResultOAuthRequired,
 		PaymentType: req.PaymentType,
 		OAuth: &payment.WechatOAuthInfo{
 			AuthorizeURL: authorizeURL,
@@ -1031,14 +1060,21 @@ func buildCreateOrderResponse(order *dbent.PaymentOrder, req CreateOrderRequest,
 			paymentMode = "qrcode"
 		}
 	}
+	appliedSource := order.AppliedPromoSource
+	if appliedSource == "" {
+		appliedSource = PromoSourceNone
+	}
 	return &CreateOrderResponse{
-		PaymentSubtype:       PaymentOrderSubtype(order),
-		OrderID:              order.ID,
-		Amount:               order.Amount,
-		PayAmount:            payAmount,
-		FeeRate:              order.FeeRate,
-		BonusAmount:          order.BonusAmount,
-		Status:               OrderStatusPending,
+		PaymentSubtype:                 PaymentOrderSubtype(order),
+		OrderID:                        order.ID,
+		Amount:                         order.Amount,
+		PayAmount:                      payAmount,
+		FeeRate:                        order.FeeRate,
+		BonusAmount:                    order.BonusAmount,
+		FirstRechargeBonusAmount:       order.FirstRechargeBonusAmount,
+		FirstRechargeBonusValidityDays: order.FirstRechargeBonusValidityDays,
+		AppliedPromoSource:             appliedSource,
+		Status:                         OrderStatusPending,
 		ResultType:           resultType,
 		PaymentType:          req.PaymentType,
 		OutTradeNo:           order.OutTradeNo,

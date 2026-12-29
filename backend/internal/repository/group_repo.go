@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/group"
@@ -162,7 +163,17 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
-		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
+		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer).
+		SetDiscountEnabled(groupIn.DiscountEnabled)
+	if groupIn.DiscountRateMultiplier != nil {
+		builder = builder.SetDiscountRateMultiplier(*groupIn.DiscountRateMultiplier)
+	}
+	if groupIn.DiscountStartsAt != nil {
+		builder = builder.SetDiscountStartsAt(*groupIn.DiscountStartsAt)
+	}
+	if groupIn.DiscountExpiresAt != nil {
+		builder = builder.SetDiscountExpiresAt(*groupIn.DiscountExpiresAt)
+	}
 	if groupIn.DuplicateOperationID != "" {
 		builder = builder.SetDuplicateOperationID(groupIn.DuplicateOperationID)
 	}
@@ -397,7 +408,23 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
-		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
+		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer).
+		SetDiscountEnabled(groupIn.DiscountEnabled)
+	if groupIn.DiscountRateMultiplier != nil {
+		builder = builder.SetDiscountRateMultiplier(*groupIn.DiscountRateMultiplier)
+	} else {
+		builder = builder.ClearDiscountRateMultiplier()
+	}
+	if groupIn.DiscountStartsAt != nil {
+		builder = builder.SetDiscountStartsAt(*groupIn.DiscountStartsAt)
+	} else {
+		builder = builder.ClearDiscountStartsAt()
+	}
+	if groupIn.DiscountExpiresAt != nil {
+		builder = builder.SetDiscountExpiresAt(*groupIn.DiscountExpiresAt)
+	} else {
+		builder = builder.ClearDiscountExpiresAt()
+	}
 
 	// 显式处理可空字段：nil 需要 clear，非 nil 需要 set。
 	if groupIn.DailyLimitUSD != nil {
@@ -1312,4 +1339,44 @@ func (r *groupRepository) UpdateSortOrders(ctx context.Context, updates []servic
 		}
 	}
 	return nil
+}
+
+// ExpireEndedDiscounts 将已过期的分组限时打折自动置为 discount_enabled = FALSE，并写入调度快照事件。
+func (r *groupRepository) ExpireEndedDiscounts(ctx context.Context, now time.Time) ([]int64, error) {
+	rows, err := r.sql.QueryContext(ctx, `
+		UPDATE groups
+		SET discount_enabled = FALSE,
+		    updated_at = NOW()
+		WHERE deleted_at IS NULL
+		  AND discount_enabled = TRUE
+		  AND discount_expires_at IS NOT NULL
+		  AND discount_expires_at <= $1
+		RETURNING id
+	`, now)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		gid := id
+		if err := enqueueSchedulerOutbox(ctx, r.sql, service.SchedulerOutboxEventGroupChanged, nil, &gid, nil); err != nil {
+			logger.LegacyPrintf("repository.group", "[SchedulerOutbox] enqueue group discount expiry failed: group=%d err=%v", gid, err)
+		}
+	}
+	return ids, nil
 }

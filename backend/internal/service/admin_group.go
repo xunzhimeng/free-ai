@@ -516,6 +516,19 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		return nil, err
 	}
 
+	nowUTC := time.Now().UTC()
+	discountEnabled, discountRateMultiplier, discountStartsAt, discountExpiresAt := NormalizeGroupDiscountConfig(
+		input.DiscountEnabled,
+		input.DiscountRateMultiplier,
+		input.DiscountStartsAt,
+		input.DiscountExpiresAt,
+		nowUTC,
+		true,
+	)
+	if err := ValidateGroupDiscountConfig(input.RateMultiplier, discountEnabled, discountRateMultiplier, discountStartsAt, discountExpiresAt, nowUTC, discountEnabled); err != nil {
+		return nil, infraerrors.BadRequest("INVALID_GROUP_DISCOUNT_CONFIG", err.Error())
+	}
+
 	// 校验降级分组
 	if input.FallbackGroupID != nil {
 		if err := s.validateFallbackGroup(ctx, 0, *input.FallbackGroupID); err != nil {
@@ -615,6 +628,10 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		ProfitControlEnabled:            profitControlEnabled,
 		ProfitMinMargin:                 profitMinMargin,
 		ProfitSafetyBuffer:              profitSafetyBuffer,
+		DiscountEnabled:                 discountEnabled,
+		DiscountRateMultiplier:          discountRateMultiplier,
+		DiscountStartsAt:                discountStartsAt,
+		DiscountExpiresAt:               discountExpiresAt,
 		ImagePrice1K:                    imagePrice1K,
 		ImagePrice2K:                    imagePrice2K,
 		ImagePrice4K:                    imagePrice4K,
@@ -696,6 +713,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		group.AccountCount = int64(len(accountIDsToCopy))
 	}
 
+	s.invalidateGroupCatalogCaches()
 	return group, nil
 }
 
@@ -941,6 +959,45 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if err := ValidateProfitControlConfig(group.Platform, group.ProfitControlEnabled, group.ProfitMinMargin, group.ProfitSafetyBuffer); err != nil {
 		return nil, err
 	}
+	discountTouched := input.DiscountEnabled != nil ||
+		input.DiscountRateMultiplier != nil || input.ClearDiscountRateMultiplier ||
+		input.DiscountStartsAt != nil || input.ClearDiscountStartsAt ||
+		input.DiscountExpiresAt != nil || input.ClearDiscountExpiresAt
+	requireFutureDiscountExpiry := (input.DiscountEnabled != nil && *input.DiscountEnabled) ||
+		input.DiscountExpiresAt != nil
+	if input.DiscountEnabled != nil {
+		group.DiscountEnabled = *input.DiscountEnabled
+	}
+	if input.ClearDiscountRateMultiplier {
+		group.DiscountRateMultiplier = nil
+	} else if input.DiscountRateMultiplier != nil {
+		v := *input.DiscountRateMultiplier
+		group.DiscountRateMultiplier = &v
+	}
+	if input.ClearDiscountStartsAt {
+		group.DiscountStartsAt = nil
+	} else if input.DiscountStartsAt != nil {
+		t := input.DiscountStartsAt.UTC()
+		group.DiscountStartsAt = &t
+	}
+	if input.ClearDiscountExpiresAt {
+		group.DiscountExpiresAt = nil
+	} else if input.DiscountExpiresAt != nil {
+		t := input.DiscountExpiresAt.UTC()
+		group.DiscountExpiresAt = &t
+	}
+	nowUTC := time.Now().UTC()
+	group.DiscountEnabled, group.DiscountRateMultiplier, group.DiscountStartsAt, group.DiscountExpiresAt = NormalizeGroupDiscountConfig(
+		group.DiscountEnabled,
+		group.DiscountRateMultiplier,
+		group.DiscountStartsAt,
+		group.DiscountExpiresAt,
+		nowUTC,
+		discountTouched,
+	)
+	if err := ValidateGroupDiscountConfig(group.RateMultiplier, group.DiscountEnabled, group.DiscountRateMultiplier, group.DiscountStartsAt, group.DiscountExpiresAt, nowUTC, group.DiscountEnabled && requireFutureDiscountExpiry); err != nil {
+		return nil, infraerrors.BadRequest("INVALID_GROUP_DISCOUNT_CONFIG", err.Error())
+	}
 	if input.ImagePrice1K != nil {
 		group.ImagePrice1K = normalizePrice(input.ImagePrice1K)
 	}
@@ -1129,6 +1186,7 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if s.authCacheInvalidator != nil {
 		s.authCacheInvalidator.InvalidateAuthCacheByGroupID(ctx, id)
 	}
+	s.invalidateGroupCatalogCaches()
 
 	// 平台变了就失效渠道缓存：该缓存持有 groupID → platform，而渠道定价 / 模型映射 /
 	// 模型白名单都按平台严格隔离。不失效的话，缓存最长 10 分钟仍按旧平台匹配，
@@ -1282,6 +1340,7 @@ func (s *adminServiceImpl) deleteGroup(ctx context.Context, id int64, requireEmp
 	if err != nil {
 		return err
 	}
+	s.invalidateGroupCatalogCaches()
 	// 注意：user_group_rate_multipliers 表通过外键 ON DELETE CASCADE 自动清理
 
 	// 事务成功后，异步失效受影响用户的订阅缓存

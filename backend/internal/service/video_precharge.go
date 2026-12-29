@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -46,8 +47,12 @@ func (s *OpenAIGatewayService) QuoteVideo(ctx context.Context, task VideoTask, k
 	if s.cfg != nil {
 		rate = s.cfg.Default.RateMultiplier
 	}
+	pricingAt := task.CreatedAt
+	if pricingAt.IsZero() {
+		pricingAt = time.Now().UTC()
+	}
 	if key.GroupID != nil && key.Group != nil {
-		rate = s.ResolveUserGroupRateMultiplier(ctx, key.User.ID, *key.GroupID, key.Group.RateMultiplier)
+		rate = s.ResolveEffectiveGroupRateMultiplier(ctx, key.User.ID, key.Group, pricingAt)
 	}
 	rate = resolveVideoRateMultiplier(key, rate*account.UserGroupRateMultiplier())
 	sent := account.GetMappedModel(model)

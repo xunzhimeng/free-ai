@@ -2,6 +2,7 @@ package handler
 
 import (
 	"sort"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -56,8 +57,15 @@ type userAvailableGroup struct {
 	Name               string  `json:"name"`
 	Platform           string  `json:"platform"`
 	SubscriptionType   string  `json:"subscription_type"`
-	RateMultiplier     float64 `json:"rate_multiplier"`
-	PeakRateEnabled    bool    `json:"peak_rate_enabled"`
+	RateMultiplier          float64    `json:"rate_multiplier"`
+	EffectiveRateMultiplier float64    `json:"effective_rate_multiplier"`
+	DiscountEnabled         bool       `json:"discount_enabled"`
+	DiscountRateMultiplier  *float64   `json:"discount_rate_multiplier"`
+	DiscountStartsAt        *time.Time `json:"discount_starts_at"`
+	DiscountExpiresAt       *time.Time `json:"discount_expires_at"`
+	DiscountActive          bool       `json:"discount_active"`
+	ServerTime              string     `json:"server_time"`
+	PeakRateEnabled         bool       `json:"peak_rate_enabled"`
 	PeakStart          string  `json:"peak_start"`
 	PeakEnd            string  `json:"peak_end"`
 	PeakRateMultiplier float64 `json:"peak_rate_multiplier"`
@@ -266,18 +274,34 @@ func filterUserVisibleGroups(
 		if _, ok := allowed[g.ID]; !ok {
 			continue
 		}
+		nowUTC := time.Now().UTC()
+		groupRef := service.Group{
+			ID:                     g.ID,
+			RateMultiplier:         g.RateMultiplier,
+			DiscountEnabled:        g.DiscountEnabled,
+			DiscountRateMultiplier: g.DiscountRateMultiplier,
+			DiscountStartsAt:       g.DiscountStartsAt,
+			DiscountExpiresAt:      g.DiscountExpiresAt,
+		}
 		visible = append(visible, userAvailableGroup{
-			ID:                 g.ID,
-			Name:               g.Name,
-			i18n:               g.I18n,
-			Platform:           g.Platform,
-			SubscriptionType:   g.SubscriptionType,
-			RateMultiplier:     g.RateMultiplier,
-			PeakRateEnabled:    g.PeakRateEnabled,
-			PeakStart:          g.PeakStart,
-			PeakEnd:            g.PeakEnd,
-			PeakRateMultiplier: g.PeakRateMultiplier,
-			IsExclusive:        g.IsExclusive,
+			ID:                      g.ID,
+			Name:                    g.Name,
+			i18n:                    g.I18n,
+			Platform:                g.Platform,
+			SubscriptionType:        g.SubscriptionType,
+			RateMultiplier:          g.RateMultiplier,
+			EffectiveRateMultiplier: groupRef.EffectiveRateMultiplierAt(nowUTC),
+			DiscountEnabled:         g.DiscountEnabled,
+			DiscountRateMultiplier:  g.DiscountRateMultiplier,
+			DiscountStartsAt:        g.DiscountStartsAt,
+			DiscountExpiresAt:       g.DiscountExpiresAt,
+			DiscountActive:          groupRef.IsDiscountActiveAt(nowUTC),
+			ServerTime:              nowUTC.Format(time.RFC3339),
+			PeakRateEnabled:         g.PeakRateEnabled,
+			PeakStart:               g.PeakStart,
+			PeakEnd:                 g.PeakEnd,
+			PeakRateMultiplier:      g.PeakRateMultiplier,
+			IsExclusive:             g.IsExclusive,
 		})
 	}
 	return visible

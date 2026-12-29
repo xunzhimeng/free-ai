@@ -37,9 +37,17 @@ export interface PrivateUsageRank {
   rank: number
 }
 
+export interface SiteRankSummary {
+  period: string
+  rank: number | null
+  total_participants: number
+  percentile: number | null
+}
+
 export interface UserDashboardStats {
   usage_discount_ranks?: PrivateUsageRank[]
   yesterday_site_rank?: { day: string; rank: number }
+  site_rank_summary?: SiteRankSummary | null
   total_api_keys: number
   active_api_keys: number
   total_requests: number

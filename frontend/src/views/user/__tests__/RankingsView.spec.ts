@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+import { createPinia, setActivePinia } from 'pinia'
+import RankingsView from '../RankingsView.vue'
+import rankingsZh from '@/i18n/locales/zh/rankings'
+import { getSiteRankings } from '@/api/rankings'
+import { useAppStore } from '@/stores/app'
+
+vi.mock('@/api/rankings', () => ({
+  getSiteRankings: vi.fn(),
+}))
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'zh',
+  messages: {
+    zh: {
+      rankings: rankingsZh,
+      common: { refresh: '刷新', tryAgain: '重试' },
+    },
+  },
+})
+
+function mountView() {
+  return mount(RankingsView, {
+    global: {
+      plugins: [i18n],
+      stubs: {
+        AppLayout: { template: '<div><slot /></div>' },
+        Icon: true,
+      },
+    },
+  })
+}
+
+describe('RankingsView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    const appStore = useAppStore()
+    appStore.cachedPublicSettings = { rankings_enabled: true } as any
+  })
+
+  it('renders personal rank card and pins current user when outside top list', async () => {
+    vi.mocked(getSiteRankings).mockResolvedValue({
+      period: 'month',
+      available_periods: ['today', 'yesterday', 'week', 'month'],
+      timezone: 'Asia/Shanghai',
+      start_date: '2026-12-01',
+      end_date: '2026-12-29',
+      updated_at: '2026-12-29T10:00:00Z',
+      metric: 'actual_cost',
+      show_amount: true,
+      total_participants: 120,
+      me: { rank: 42, value: 12.5, requests: 300, tokens: 120000, percentile: 65, gap_to_prev: 0.8 },
+      items: [{ rank: 1, display_name: 'a***b', value: 220, requests: 5000, tokens: 3000000, is_me: false }],
+    })
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(getSiteRankings).toHaveBeenCalledWith({ period: 'month', limit: 20 }, expect.any(Object))
+    expect(wrapper.get('[data-testid="rankings-my-rank"]').text()).toContain('#42')
+    expect(wrapper.find('[data-testid="ranking-pinned-me"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('a***b')
+  })
+
+  it('hides peer amounts when show_amount is false', async () => {
+    vi.mocked(getSiteRankings).mockResolvedValue({
+      period: 'today',
+      available_periods: ['today', 'month'],
+      timezone: 'Asia/Shanghai',
+      start_date: '2026-12-29',
+      end_date: '2026-12-29',
+      updated_at: '2026-12-29T10:00:00Z',
+      metric: 'actual_cost',
+      show_amount: false,
+      total_participants: 10,
+      me: { rank: 1, value: 5, requests: 10, tokens: 5000, percentile: 100, gap_to_prev: null },
+      items: [{ rank: 1, display_name: 'm***e', value: 5, requests: 10, tokens: 5000, is_me: true }],
+    })
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="ranking-pinned-me"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="ranking-row-me"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="ranking-table"]').findAll('th').length).toBe(4)
+  })
+})

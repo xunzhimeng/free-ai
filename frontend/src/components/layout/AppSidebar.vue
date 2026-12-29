@@ -824,6 +824,7 @@ const purchaseNavLabel = computed(() => {
   }
 })
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
+const flagRankings = makeSidebarFlag(FeatureFlags.rankings)
 const flagAgentReseller = makeSidebarFlag(FeatureFlags.agentReseller)
 const flagAffiliateOrAgent = () => flagAffiliate() || flagAgentReseller()
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
@@ -850,6 +851,7 @@ function buildSelfNavSections(withDashboard: boolean): NavSection[] {
       items: [
         ...(withDashboard ? [{ path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon }] : []),
         { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
+        { path: '/rankings', label: t('nav.rankings'), icon: ChartIcon, hideInSimpleMode: true, featureFlag: flagRankings },
         ...customMenuItemsForUser.value.map((item): NavItem => ({
           path: `/custom/${item.id}`,
           label: getCustomMenuLabel(item, locale.value),

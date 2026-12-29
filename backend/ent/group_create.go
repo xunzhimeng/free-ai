@@ -1024,6 +1024,62 @@ func (_c *GroupCreate) SetNillableProfitSafetyBuffer(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (_c *GroupCreate) SetDiscountEnabled(v bool) *GroupCreate {
+	_c.mutation.SetDiscountEnabled(v)
+	return _c
+}
+
+// SetNillableDiscountEnabled sets the "discount_enabled" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDiscountEnabled(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetDiscountEnabled(*v)
+	}
+	return _c
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (_c *GroupCreate) SetDiscountRateMultiplier(v float64) *GroupCreate {
+	_c.mutation.SetDiscountRateMultiplier(v)
+	return _c
+}
+
+// SetNillableDiscountRateMultiplier sets the "discount_rate_multiplier" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDiscountRateMultiplier(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetDiscountRateMultiplier(*v)
+	}
+	return _c
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (_c *GroupCreate) SetDiscountStartsAt(v time.Time) *GroupCreate {
+	_c.mutation.SetDiscountStartsAt(v)
+	return _c
+}
+
+// SetNillableDiscountStartsAt sets the "discount_starts_at" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDiscountStartsAt(v *time.Time) *GroupCreate {
+	if v != nil {
+		_c.SetDiscountStartsAt(*v)
+	}
+	return _c
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (_c *GroupCreate) SetDiscountExpiresAt(v time.Time) *GroupCreate {
+	_c.mutation.SetDiscountExpiresAt(v)
+	return _c
+}
+
+// SetNillableDiscountExpiresAt sets the "discount_expires_at" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDiscountExpiresAt(v *time.Time) *GroupCreate {
+	if v != nil {
+		_c.SetDiscountExpiresAt(*v)
+	}
+	return _c
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_c *GroupCreate) AddAPIKeyIDs(ids ...int64) *GroupCreate {
 	_c.mutation.AddAPIKeyIDs(ids...)
@@ -1365,6 +1421,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultProfitSafetyBuffer
 		_c.mutation.SetProfitSafetyBuffer(v)
 	}
+	if _, ok := _c.mutation.DiscountEnabled(); !ok {
+		v := group.DefaultDiscountEnabled
+		_c.mutation.SetDiscountEnabled(v)
+	}
 	return nil
 }
 
@@ -1598,6 +1658,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.ProfitSafetyBuffer(); !ok {
 		return &ValidationError{Name: "profit_safety_buffer", err: errors.New(`ent: missing required field "Group.profit_safety_buffer"`)}
+	}
+	if _, ok := _c.mutation.DiscountEnabled(); !ok {
+		return &ValidationError{Name: "discount_enabled", err: errors.New(`ent: missing required field "Group.discount_enabled"`)}
 	}
 	return nil
 }
@@ -1925,6 +1988,22 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ProfitSafetyBuffer(); ok {
 		_spec.SetField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
 		_node.ProfitSafetyBuffer = value
+	}
+	if value, ok := _c.mutation.DiscountEnabled(); ok {
+		_spec.SetField(group.FieldDiscountEnabled, field.TypeBool, value)
+		_node.DiscountEnabled = value
+	}
+	if value, ok := _c.mutation.DiscountRateMultiplier(); ok {
+		_spec.SetField(group.FieldDiscountRateMultiplier, field.TypeFloat64, value)
+		_node.DiscountRateMultiplier = &value
+	}
+	if value, ok := _c.mutation.DiscountStartsAt(); ok {
+		_spec.SetField(group.FieldDiscountStartsAt, field.TypeTime, value)
+		_node.DiscountStartsAt = &value
+	}
+	if value, ok := _c.mutation.DiscountExpiresAt(); ok {
+		_spec.SetField(group.FieldDiscountExpiresAt, field.TypeTime, value)
+		_node.DiscountExpiresAt = &value
 	}
 	if nodes := _c.mutation.APIKeysIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -3243,6 +3322,78 @@ func (u *GroupUpsert) UpdateProfitSafetyBuffer() *GroupUpsert {
 // AddProfitSafetyBuffer adds v to the "profit_safety_buffer" field.
 func (u *GroupUpsert) AddProfitSafetyBuffer(v float64) *GroupUpsert {
 	u.Add(group.FieldProfitSafetyBuffer, v)
+	return u
+}
+
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (u *GroupUpsert) SetDiscountEnabled(v bool) *GroupUpsert {
+	u.Set(group.FieldDiscountEnabled, v)
+	return u
+}
+
+// UpdateDiscountEnabled sets the "discount_enabled" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDiscountEnabled() *GroupUpsert {
+	u.SetExcluded(group.FieldDiscountEnabled)
+	return u
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (u *GroupUpsert) SetDiscountRateMultiplier(v float64) *GroupUpsert {
+	u.Set(group.FieldDiscountRateMultiplier, v)
+	return u
+}
+
+// UpdateDiscountRateMultiplier sets the "discount_rate_multiplier" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDiscountRateMultiplier() *GroupUpsert {
+	u.SetExcluded(group.FieldDiscountRateMultiplier)
+	return u
+}
+
+// AddDiscountRateMultiplier adds v to the "discount_rate_multiplier" field.
+func (u *GroupUpsert) AddDiscountRateMultiplier(v float64) *GroupUpsert {
+	u.Add(group.FieldDiscountRateMultiplier, v)
+	return u
+}
+
+// ClearDiscountRateMultiplier clears the value of the "discount_rate_multiplier" field.
+func (u *GroupUpsert) ClearDiscountRateMultiplier() *GroupUpsert {
+	u.SetNull(group.FieldDiscountRateMultiplier)
+	return u
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (u *GroupUpsert) SetDiscountStartsAt(v time.Time) *GroupUpsert {
+	u.Set(group.FieldDiscountStartsAt, v)
+	return u
+}
+
+// UpdateDiscountStartsAt sets the "discount_starts_at" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDiscountStartsAt() *GroupUpsert {
+	u.SetExcluded(group.FieldDiscountStartsAt)
+	return u
+}
+
+// ClearDiscountStartsAt clears the value of the "discount_starts_at" field.
+func (u *GroupUpsert) ClearDiscountStartsAt() *GroupUpsert {
+	u.SetNull(group.FieldDiscountStartsAt)
+	return u
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (u *GroupUpsert) SetDiscountExpiresAt(v time.Time) *GroupUpsert {
+	u.Set(group.FieldDiscountExpiresAt, v)
+	return u
+}
+
+// UpdateDiscountExpiresAt sets the "discount_expires_at" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDiscountExpiresAt() *GroupUpsert {
+	u.SetExcluded(group.FieldDiscountExpiresAt)
+	return u
+}
+
+// ClearDiscountExpiresAt clears the value of the "discount_expires_at" field.
+func (u *GroupUpsert) ClearDiscountExpiresAt() *GroupUpsert {
+	u.SetNull(group.FieldDiscountExpiresAt)
 	return u
 }
 
@@ -4649,6 +4800,90 @@ func (u *GroupUpsertOne) AddProfitSafetyBuffer(v float64) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateProfitSafetyBuffer() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateProfitSafetyBuffer()
+	})
+}
+
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (u *GroupUpsertOne) SetDiscountEnabled(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountEnabled(v)
+	})
+}
+
+// UpdateDiscountEnabled sets the "discount_enabled" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDiscountEnabled() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountEnabled()
+	})
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (u *GroupUpsertOne) SetDiscountRateMultiplier(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountRateMultiplier(v)
+	})
+}
+
+// AddDiscountRateMultiplier adds v to the "discount_rate_multiplier" field.
+func (u *GroupUpsertOne) AddDiscountRateMultiplier(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddDiscountRateMultiplier(v)
+	})
+}
+
+// UpdateDiscountRateMultiplier sets the "discount_rate_multiplier" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDiscountRateMultiplier() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountRateMultiplier()
+	})
+}
+
+// ClearDiscountRateMultiplier clears the value of the "discount_rate_multiplier" field.
+func (u *GroupUpsertOne) ClearDiscountRateMultiplier() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDiscountRateMultiplier()
+	})
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (u *GroupUpsertOne) SetDiscountStartsAt(v time.Time) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountStartsAt(v)
+	})
+}
+
+// UpdateDiscountStartsAt sets the "discount_starts_at" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDiscountStartsAt() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountStartsAt()
+	})
+}
+
+// ClearDiscountStartsAt clears the value of the "discount_starts_at" field.
+func (u *GroupUpsertOne) ClearDiscountStartsAt() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDiscountStartsAt()
+	})
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (u *GroupUpsertOne) SetDiscountExpiresAt(v time.Time) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountExpiresAt(v)
+	})
+}
+
+// UpdateDiscountExpiresAt sets the "discount_expires_at" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDiscountExpiresAt() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountExpiresAt()
+	})
+}
+
+// ClearDiscountExpiresAt clears the value of the "discount_expires_at" field.
+func (u *GroupUpsertOne) ClearDiscountExpiresAt() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDiscountExpiresAt()
 	})
 }
 
@@ -6221,6 +6456,90 @@ func (u *GroupUpsertBulk) AddProfitSafetyBuffer(v float64) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateProfitSafetyBuffer() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateProfitSafetyBuffer()
+	})
+}
+
+// SetDiscountEnabled sets the "discount_enabled" field.
+func (u *GroupUpsertBulk) SetDiscountEnabled(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountEnabled(v)
+	})
+}
+
+// UpdateDiscountEnabled sets the "discount_enabled" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDiscountEnabled() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountEnabled()
+	})
+}
+
+// SetDiscountRateMultiplier sets the "discount_rate_multiplier" field.
+func (u *GroupUpsertBulk) SetDiscountRateMultiplier(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountRateMultiplier(v)
+	})
+}
+
+// AddDiscountRateMultiplier adds v to the "discount_rate_multiplier" field.
+func (u *GroupUpsertBulk) AddDiscountRateMultiplier(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddDiscountRateMultiplier(v)
+	})
+}
+
+// UpdateDiscountRateMultiplier sets the "discount_rate_multiplier" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDiscountRateMultiplier() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountRateMultiplier()
+	})
+}
+
+// ClearDiscountRateMultiplier clears the value of the "discount_rate_multiplier" field.
+func (u *GroupUpsertBulk) ClearDiscountRateMultiplier() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDiscountRateMultiplier()
+	})
+}
+
+// SetDiscountStartsAt sets the "discount_starts_at" field.
+func (u *GroupUpsertBulk) SetDiscountStartsAt(v time.Time) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountStartsAt(v)
+	})
+}
+
+// UpdateDiscountStartsAt sets the "discount_starts_at" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDiscountStartsAt() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountStartsAt()
+	})
+}
+
+// ClearDiscountStartsAt clears the value of the "discount_starts_at" field.
+func (u *GroupUpsertBulk) ClearDiscountStartsAt() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDiscountStartsAt()
+	})
+}
+
+// SetDiscountExpiresAt sets the "discount_expires_at" field.
+func (u *GroupUpsertBulk) SetDiscountExpiresAt(v time.Time) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDiscountExpiresAt(v)
+	})
+}
+
+// UpdateDiscountExpiresAt sets the "discount_expires_at" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDiscountExpiresAt() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDiscountExpiresAt()
+	})
+}
+
+// ClearDiscountExpiresAt clears the value of the "discount_expires_at" field.
+func (u *GroupUpsertBulk) ClearDiscountExpiresAt() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDiscountExpiresAt()
 	})
 }
 

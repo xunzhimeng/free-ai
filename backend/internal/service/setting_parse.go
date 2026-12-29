@@ -142,9 +142,14 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyDefaultConcurrency:                        strconv.Itoa(s.cfg.Default.UserConcurrency),
 		SettingKeyDefaultBalance:                            strconv.FormatFloat(s.cfg.Default.UserBalance, 'f', 8, 64),
 		SettingKeyAffiliateRebateRate:                       strconv.FormatFloat(AffiliateRebateRateDefault, 'f', 8, 64),
+		SettingKeyAffiliateRebateTiers:                      defaultAffiliateRebateTiersJSON,
+		SettingKeyAffiliateRebateValidityDays:               strconv.Itoa(AffiliateRebateValidityDaysDefault),
+		SettingKeyAffiliateTierQualification:                AffiliateTierQualificationDefault,
 		SettingKeyAffiliateRebateFreezeHours:                strconv.Itoa(AffiliateRebateFreezeHoursDefault),
 		SettingKeyAffiliateRebateDurationDays:               strconv.Itoa(AffiliateRebateDurationDaysDefault),
 		SettingKeyAffiliateRebatePerInviteeCap:              strconv.FormatFloat(AffiliateRebatePerInviteeCapDefault, 'f', 2, 64),
+		SettingKeyRankingsEnabled:                           strconv.FormatBool(RankingsEnabledDefault),
+		SettingKeyRankingsShowAmount:                        strconv.FormatBool(RankingsShowAmountDefault),
 		SettingKeyDefaultUserRPMLimit:                       "0",
 		SettingKeyDefaultSubscriptions:                      "[]",
 		SettingKeyAuthSourceDefaultEmailBalance:             "0",
@@ -494,6 +499,15 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	if perInviteeCap, err := strconv.ParseFloat(settings[SettingKeyAffiliateRebatePerInviteeCap], 64); err == nil && perInviteeCap >= 0 {
 		result.AffiliateRebatePerInviteeCap = perInviteeCap
 	}
+	result.AffiliateRebateTiers = ParseAffiliateRebateTiersOrDefault(settings[SettingKeyAffiliateRebateTiers])
+	if validityDays, err := strconv.Atoi(strings.TrimSpace(settings[SettingKeyAffiliateRebateValidityDays])); err == nil && validityDays > 0 {
+		result.AffiliateRebateValidityDays = ClampAffiliateRebateValidityDays(validityDays)
+	} else {
+		result.AffiliateRebateValidityDays = AffiliateRebateValidityDaysDefault
+	}
+	result.AffiliateTierQualification = NormalizeAffiliateTierQualification(settings[SettingKeyAffiliateTierQualification])
+	result.RankingsEnabled = !isFalseSettingValue(settings[SettingKeyRankingsEnabled])
+	result.RankingsShowAmount = !isFalseSettingValue(settings[SettingKeyRankingsShowAmount])
 	result.AdminRechargeRebateEnabled = settings[SettingKeyAffiliateAdminRechargeEnabled] == "true"
 	result.AgentResellerEnabled = settings[SettingKeyAgentResellerEnabled] == "true"
 	result.DefaultSubscriptions = parseDefaultSubscriptions(settings[SettingKeyDefaultSubscriptions])

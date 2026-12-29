@@ -86,6 +86,7 @@ type Handlers struct {
 	BatchImage       *BatchImageHandler
 	Team             *TeamHandler
 	Subsite          *SubsiteHandler
+	Ranking          *RankingHandler
 }
 
 // BuildInfo contains build-time information

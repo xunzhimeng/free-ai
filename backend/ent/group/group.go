@@ -166,6 +166,14 @@ const (
 	FieldProfitMinMargin = "profit_min_margin"
 	// FieldProfitSafetyBuffer holds the string denoting the profit_safety_buffer field in the database.
 	FieldProfitSafetyBuffer = "profit_safety_buffer"
+	// FieldDiscountEnabled holds the string denoting the discount_enabled field in the database.
+	FieldDiscountEnabled = "discount_enabled"
+	// FieldDiscountRateMultiplier holds the string denoting the discount_rate_multiplier field in the database.
+	FieldDiscountRateMultiplier = "discount_rate_multiplier"
+	// FieldDiscountStartsAt holds the string denoting the discount_starts_at field in the database.
+	FieldDiscountStartsAt = "discount_starts_at"
+	// FieldDiscountExpiresAt holds the string denoting the discount_expires_at field in the database.
+	FieldDiscountExpiresAt = "discount_expires_at"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
 	EdgeAPIKeys = "api_keys"
 	// EdgeRedeemCodes holds the string denoting the redeem_codes edge name in mutations.
@@ -316,6 +324,10 @@ var Columns = []string{
 	FieldProfitControlEnabled,
 	FieldProfitMinMargin,
 	FieldProfitSafetyBuffer,
+	FieldDiscountEnabled,
+	FieldDiscountRateMultiplier,
+	FieldDiscountStartsAt,
+	FieldDiscountExpiresAt,
 }
 
 var (
@@ -479,6 +491,8 @@ var (
 	DefaultProfitMinMargin float64
 	// DefaultProfitSafetyBuffer holds the default value on creation for the "profit_safety_buffer" field.
 	DefaultProfitSafetyBuffer float64
+	// DefaultDiscountEnabled holds the default value on creation for the "discount_enabled" field.
+	DefaultDiscountEnabled bool
 )
 
 // OrderOption defines the ordering options for the Group queries.
@@ -817,6 +831,26 @@ func ByProfitMinMargin(opts ...sql.OrderTermOption) OrderOption {
 // ByProfitSafetyBuffer orders the results by the profit_safety_buffer field.
 func ByProfitSafetyBuffer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProfitSafetyBuffer, opts...).ToFunc()
+}
+
+// ByDiscountEnabled orders the results by the discount_enabled field.
+func ByDiscountEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDiscountEnabled, opts...).ToFunc()
+}
+
+// ByDiscountRateMultiplier orders the results by the discount_rate_multiplier field.
+func ByDiscountRateMultiplier(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDiscountRateMultiplier, opts...).ToFunc()
+}
+
+// ByDiscountStartsAt orders the results by the discount_starts_at field.
+func ByDiscountStartsAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDiscountStartsAt, opts...).ToFunc()
+}
+
+// ByDiscountExpiresAt orders the results by the discount_expires_at field.
+func ByDiscountExpiresAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDiscountExpiresAt, opts...).ToFunc()
 }
 
 // ByAPIKeysCount orders the results by api_keys count.

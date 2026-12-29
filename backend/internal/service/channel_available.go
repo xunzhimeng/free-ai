@@ -6,6 +6,7 @@ import (
 	"maps"
 	"sort"
 	"strings"
+	"time"
 )
 
 // AvailableGroupRef 渠道视图中关联分组的简要信息。
@@ -19,8 +20,12 @@ type AvailableGroupRef struct {
 	I18n               GroupI18n
 	Platform           string
 	SubscriptionType   string
-	RateMultiplier     float64
-	PeakRateEnabled    bool
+	RateMultiplier         float64
+	DiscountEnabled        bool
+	DiscountRateMultiplier *float64
+	DiscountStartsAt       *time.Time
+	DiscountExpiresAt      *time.Time
+	PeakRateEnabled        bool
 	PeakStart          string
 	PeakEnd            string
 	PeakRateMultiplier float64
@@ -70,8 +75,12 @@ func (s *ChannelService) ListAvailable(ctx context.Context) ([]AvailableChannel,
 			I18n:               g.I18n,
 			Platform:           g.Platform,
 			SubscriptionType:   g.SubscriptionType,
-			RateMultiplier:     g.RateMultiplier,
-			PeakRateEnabled:    g.PeakRateEnabled,
+			RateMultiplier:         g.RateMultiplier,
+			DiscountEnabled:        g.DiscountEnabled,
+			DiscountRateMultiplier: g.DiscountRateMultiplier,
+			DiscountStartsAt:       g.DiscountStartsAt,
+			DiscountExpiresAt:      g.DiscountExpiresAt,
+			PeakRateEnabled:        g.PeakRateEnabled,
 			PeakStart:          g.PeakStart,
 			PeakEnd:            g.PeakEnd,
 			PeakRateMultiplier: g.PeakRateMultiplier,

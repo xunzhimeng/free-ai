@@ -4,6 +4,10 @@
     <div class="signal-actions-list">
       <button @click="router.push('/keys')"><Icon name="key" size="sm" /><span>{{ t('dashboard.createApiKey') }}</span></button>
       <button @click="router.push('/usage')"><Icon name="chart" size="sm" /><span>{{ t('dashboard.viewUsage') }}</span></button>
+      <button v-if="rankingsEnabled" type="button" data-testid="quick-action-rankings" @click="router.push('/rankings')">
+        <Icon name="trophy" size="sm" />
+        <span>{{ rankingsButtonLabel }}</span>
+      </button>
       <button v-if="hasYesterdayRank" type="button" aria-controls="dashboard-yesterday-rank" :aria-expanded="rankExpanded" @click="emit('toggle-yesterday-rank')"><Icon name="trophy" size="sm" /><span>{{ t('usageDiscount.viewYesterday') }}</span></button>
       <button v-if="canUseBatchImage" @click="router.push('/batch-image')"><Icon name="sparkles" size="sm" /><span>{{ t('dashboard.batchImageAgent') }}</span></button>
       <button @click="router.push('/billing?tab=redeem')"><Icon name="gift" size="sm" /><span>{{ t('dashboard.redeemCode') }}</span></button>
@@ -13,16 +17,24 @@
 
 <script setup lang="ts">
 import './signal-dashboard.css'
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-defineProps<{ hasYesterdayRank?: boolean; rankExpanded?: boolean }>()
+import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
+import type { SiteRankSummary } from '@/api/usage'
+const props = defineProps<{ hasYesterdayRank?: boolean; rankExpanded?: boolean; siteRankSummary?: SiteRankSummary | null }>()
 const emit = defineEmits<{ (e: 'toggle-yesterday-rank'): void }>()
 const router = useRouter()
 const { t } = useI18n()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const rankingsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.rankings))
+const rankingsButtonLabel = computed(() => {
+  const rank = props.siteRankSummary?.rank
+  if (rank && rank > 0) return t('rankings.quickActionWithRank', { rank })
+  return t('rankings.quickAction')
+})
 
 onMounted(() => {
   void refreshBatchImageAccess()

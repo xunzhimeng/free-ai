@@ -142,6 +142,11 @@ func RegisterUserRoutes(
 			channels.GET("/available", h.AvailableChannel.List)
 		}
 
+		// 站排名（消费排行榜，叠加重查询按用户限流）
+		if h.Ranking != nil {
+			authenticated.GET("/rankings", panelRateLimiter.Heavy(), h.Ranking.GetRankings)
+		}
+
 		// Video history is session-owned metadata, with bounded reads and no
 		// generation or billing action exposed through the panel.
 		videos := authenticated.Group("/video-tasks")

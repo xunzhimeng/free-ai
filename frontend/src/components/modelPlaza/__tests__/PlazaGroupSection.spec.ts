@@ -10,7 +10,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
+      t: (key: string) => key,
+      locale: { value: 'zh' }
     })
   }
 })
@@ -154,5 +155,47 @@ describe('PlazaGroupSection 高峰配置传递', () => {
   it('分组未启用高峰时窗口描述为空串', () => {
     const wrapper = mountSection(group())
     expect(wrapper.findComponent(PlazaModelPricingTable).props('peakWindow')).toBe('')
+  })
+})
+
+describe('PlazaGroupSection 限时打折传递与表格单价', () => {
+  it('applies active timed discount rate (min with user_rate) to pricing table props and note', () => {
+    const future = new Date(Date.now() + 3600_000).toISOString()
+    const wrapper = mountSection(
+      group({
+        rate_multiplier: 1,
+        user_rate_multiplier: 0.8,
+        discount_enabled: true,
+        discount_rate_multiplier: 0.6,
+        discount_expires_at: future,
+        discount_active: true,
+      })
+    )
+    const table = wrapper.findComponent(PlazaModelPricingTable)
+    expect(table.props('rateMultiplier')).toBe(0.8)
+    expect(table.props('userRateMultiplier')).toBe(0.6)
+    expect(table.props('discountActive')).toBe(true)
+    expect(wrapper.find('[data-testid="plaza-discount-note"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('renders discounted per-model price and strikethrough rate in PlazaModelPricingTable', () => {
+    const model = ladderModel(1)
+    const wrapper = mount(PlazaModelPricingTable, {
+      props: {
+        models: [model],
+        platform: 'openai',
+        rateMultiplier: 1,
+        userRateMultiplier: 0.6,
+        discountActive: true,
+        priceDisplay: { usdToCny: 7, settings: defaultPlazaCurrencySettings() },
+      },
+      global: { stubs: { Icon: true } },
+    })
+    // input_price 5e-6 * 1e6 = $5.00; at 0.6x = $3.00
+    expect(wrapper.text()).toContain('3.00')
+    expect(wrapper.get('[data-testid="plaza-row-discount-rate"]').text()).toBe('0.6x')
+    expect(wrapper.text()).toContain('1x')
+    wrapper.unmount()
   })
 })

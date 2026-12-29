@@ -67,9 +67,13 @@ func (r *usageBillingRepository) EffectiveBillingBalance(ctx context.Context, us
 	start := time.Now()
 	var balance float64
 	var pending int64
-	err := r.db.QueryRowContext(ctx, `SELECT u.balance-p.amount,p.events FROM users u
+	err := r.db.QueryRowContext(ctx, `SELECT u.balance-p.amount+r.rebate,p.events FROM users u
         CROSS JOIN (SELECT COALESCE(sum(amount_usd),0) AS amount, COALESCE(sum(event_count),0) AS events
             FROM billing_balance_pending WHERE user_id=$1) p
+        CROSS JOIN (SELECT COALESCE(sum(remaining_amount),0) AS rebate
+            FROM user_affiliate_rebate_grants
+            WHERE user_id=$1 AND status='active' AND remaining_amount>0
+              AND expires_at>NOW() AND (frozen_until IS NULL OR frozen_until<=NOW())) r
         WHERE u.id=$1 AND u.deleted_at IS NULL`, userID).Scan(&balance, &pending)
 	elapsed := time.Since(start)
 	if pending >= 1024 || elapsed >= 50*time.Millisecond {
@@ -185,34 +189,125 @@ func settleBalanceGroup(ctx context.Context, tx *sql.Tx, ids []int64, batch *ser
 	return err
 }
 
+type queuedBalanceSettlementEntry struct {
+	id        int64
+	userID    int64
+	apiKeyID  int64
+	requestID string
+	amount    decimal.Decimal
+}
+
 func applyBalanceGroup(ctx context.Context, tx *sql.Tx, ids []int64) ([]service.BalanceSettlementResult, error) {
-	// SUM(NUMERIC) never crosses float64. Only notification DTOs use floats.
-	rows, err := tx.QueryContext(ctx, `WITH totals AS (
-        SELECT user_id,sum(amount_usd) AS amount,max(id) AS last_id,count(*) AS n
-        FROM billing_balance_settlements WHERE id=ANY($1::bigint[]) GROUP BY user_id
-    ), debits AS (
-        UPDATE users u SET balance=u.balance-t.amount,updated_at=now()
-        FROM totals t WHERE u.id=t.user_id AND u.deleted_at IS NULL
-        RETURNING u.id,u.balance,u.balance_notify_enabled AND u.status='active' AS notify_user,t.amount,t.last_id,t.n
-    ) SELECT d.id,d.balance,d.notify_user,d.amount,d.n,s.api_key_id,s.request_id
-      FROM debits d JOIN billing_balance_settlements s ON s.id=d.last_id ORDER BY d.id`, pq.Array(ids))
+	entryRows, err := tx.QueryContext(ctx, `
+		SELECT id, user_id, api_key_id, request_id, amount_usd
+		FROM billing_balance_settlements
+		WHERE id = ANY($1::bigint[])
+		ORDER BY user_id ASC, id ASC
+	`, pq.Array(ids))
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	var results []service.BalanceSettlementResult
-	var applied int
-	for rows.Next() {
-		var item service.BalanceSettlementResult
-		var n int
-		if err = rows.Scan(&item.UserID, &item.NewBalance, &item.Notify, &item.Amount, &n, &item.LastKey.APIKeyID, &item.LastKey.RequestID); err != nil {
+	entriesByUser := make(map[int64][]queuedBalanceSettlementEntry)
+	var userIDs []int64
+	for entryRows.Next() {
+		var e queuedBalanceSettlementEntry
+		if err = entryRows.Scan(&e.id, &e.userID, &e.apiKeyID, &e.requestID, &e.amount); err != nil {
+			_ = entryRows.Close()
 			return nil, err
 		}
-		applied += n
-		results = append(results, item)
+		if _, ok := entriesByUser[e.userID]; !ok {
+			userIDs = append(userIDs, e.userID)
+		}
+		entriesByUser[e.userID] = append(entriesByUser[e.userID], e)
 	}
-	if err = rows.Err(); err != nil {
+	if err = entryRows.Err(); err != nil {
+		_ = entryRows.Close()
 		return nil, err
+	}
+	if err = entryRows.Close(); err != nil {
+		return nil, err
+	}
+
+	var results []service.BalanceSettlementResult
+	cashDebitedUsers := make(map[int64]bool, len(userIDs))
+	var applied int
+	for _, uid := range userIDs {
+		entries := entriesByUser[uid]
+		total := decimal.Zero
+		for _, e := range entries {
+			total = total.Add(e.amount)
+		}
+		var currentBalance decimal.Decimal
+		var notifyUser bool
+		err = tx.QueryRowContext(ctx, `
+			SELECT balance, balance_notify_enabled AND status='active'
+			FROM users
+			WHERE id = $1 AND deleted_at IS NULL
+			FOR NO KEY UPDATE
+		`, uid).Scan(&currentBalance, &notifyUser)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrUserNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		rebateConsumed, _, err := consumeAffiliateRebateGrantsTx(ctx, tx, uid, total)
+		if err != nil {
+			return nil, err
+		}
+		if rebateConsumed.IsPositive() {
+			remRebate := rebateConsumed
+			for _, e := range entries {
+				if !remRebate.IsPositive() {
+					break
+				}
+				take := e.amount
+				if take.GreaterThan(remRebate) {
+					take = remRebate
+				}
+				remRebate = remRebate.Sub(take)
+				if take.IsPositive() {
+					if _, err = tx.ExecContext(ctx, `
+						UPDATE usage_logs
+						SET rebate_cost = $1
+						WHERE request_id = $2 AND api_key_id = $3
+					`, take, e.requestID, e.apiKeyID); err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+
+		cashDebit := total.Sub(rebateConsumed)
+		newBal := currentBalance
+		if cashDebit.IsPositive() {
+			cashDebitedUsers[uid] = true
+			if err = tx.QueryRowContext(ctx, `
+				UPDATE users
+				SET balance = balance - $1, updated_at = now()
+				WHERE id = $2 AND deleted_at IS NULL
+				RETURNING balance
+			`, cashDebit, uid).Scan(&newBal); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return nil, service.ErrUserNotFound
+				}
+				return nil, err
+			}
+		}
+
+		lastEntry := entries[len(entries)-1]
+		results = append(results, service.BalanceSettlementResult{
+			UserID:     uid,
+			NewBalance: newBal.InexactFloat64(),
+			Notify:     notifyUser && cashDebit.IsPositive(),
+			Amount:     cashDebit.InexactFloat64(),
+			LastKey: service.UsageBillingEventKey{
+				APIKeyID:  lastEntry.apiKeyID,
+				RequestID: lastEntry.requestID,
+			},
+		})
+		applied += len(entries)
 	}
 	if applied != len(ids) {
 		return nil, service.ErrUserNotFound
@@ -241,7 +336,7 @@ func applyBalanceGroup(ctx context.Context, tx *sql.Tx, ids []int64) ([]service.
 	// Reuse its epoch, ledger, audit and outboxes while the wallet is locked.
 	for i := range results {
 		item := &results[i]
-		if !slices.Contains(configured, item.UserID) {
+		if !cashDebitedUsers[item.UserID] || !slices.Contains(configured, item.UserID) {
 			continue
 		}
 		triggers, err := settlementCreditTriggers(ctx, tx, ids, item)

@@ -66,6 +66,14 @@ export interface ModelPlazaGroup {
   rate_multiplier: number
   /** 登录且管理员为该用户配了专属倍率时返回；生效倍率 = user_rate ?? rate_multiplier。 */
   user_rate_multiplier?: number
+  /** 服务端计算的当前生效基础/用户倍率（若限时打折生效则取 min(user_rate, discount_rate)）。 */
+  effective_rate_multiplier?: number
+  discount_enabled?: boolean
+  discount_rate_multiplier?: number | null
+  discount_starts_at?: string | null
+  discount_expires_at?: string | null
+  discount_active?: boolean
+  server_time?: string
   peak_rate_enabled: boolean
   peak_start: string
   peak_end: string

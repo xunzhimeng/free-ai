@@ -415,6 +415,21 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.AdminRechargeRebateEnabled != after.AdminRechargeRebateEnabled {
 		changed = append(changed, "affiliate_admin_recharge_enabled")
 	}
+	if !service.EqualAffiliateRebateTiers(before.AffiliateRebateTiers, after.AffiliateRebateTiers) {
+		changed = append(changed, "affiliate_rebate_tiers")
+	}
+	if before.AffiliateRebateValidityDays != after.AffiliateRebateValidityDays {
+		changed = append(changed, "affiliate_rebate_validity_days")
+	}
+	if before.AffiliateTierQualification != after.AffiliateTierQualification {
+		changed = append(changed, "affiliate_tier_qualification")
+	}
+	if before.RankingsEnabled != after.RankingsEnabled {
+		changed = append(changed, "rankings_enabled")
+	}
+	if before.RankingsShowAmount != after.RankingsShowAmount {
+		changed = append(changed, "rankings_show_amount")
+	}
 	if !equalDefaultSubscriptions(before.DefaultSubscriptions, after.DefaultSubscriptions) {
 		changed = append(changed, "default_subscriptions")
 	}

@@ -266,6 +266,7 @@ func (r *usageBillingRepository) applyStagedUsageBillingOne(ctx context.Context,
 	if err = insertUsageBillingQuote(ctx, tx, cmd); err != nil {
 		return nil, err
 	}
+	recovered.Event.Usage.RebateCost = recovered.Result.RebateDeducted
 	if err = execUsageLogInsertNoResult(ctx, tx, prepareUsageLogInsert(&recovered.Event.Usage)); err != nil {
 		return nil, err
 	}

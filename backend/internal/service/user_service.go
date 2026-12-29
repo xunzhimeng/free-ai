@@ -300,14 +300,74 @@ type ChangePasswordRequest struct {
 	NewPassword     string `json:"new_password"`
 }
 
+// UserRebateWalletHydrator 可选扩展：为个人资料/登录用户信息填充独立邀请返现钱包字段。
+type UserRebateWalletHydrator interface {
+	GetUserRebateProfileFields(ctx context.Context, userID int64) (rebateBalance, rebateFrozenBalance, nextExpireAmount float64, nextExpireAt *time.Time, err error)
+}
+
+// UserRebateWalletSummaryHydrator 可选扩展：单次查询返回完整独立有效期钱包分项（邀请返现 vs 新人首充赠金）。
+type UserRebateWalletSummaryHydrator interface {
+	GetUserRebateWalletSummary(ctx context.Context, userID int64) (*AffiliateRebateWalletSummary, error)
+}
+
+// UserFirstRechargePromoHydrator 可选扩展：为个人资料/登录用户信息填充新人限时首充倒计时摘要。
+type UserFirstRechargePromoHydrator interface {
+	GetUserFirstRechargePromoSummary(ctx context.Context, user *User) (*FirstRechargePromoSummary, error)
+}
+
 // UserService 用户服务
 type UserService struct {
-	userRepo             UserRepository
-	settingRepo          SettingRepository
-	authCacheInvalidator APIKeyAuthCacheInvalidator
-	billingCache         BillingCache
-	lastActiveTouchL1    sync.Map
-	lastActiveTouchSF    singleflight.Group
+	userRepo                   UserRepository
+	settingRepo                SettingRepository
+	authCacheInvalidator       APIKeyAuthCacheInvalidator
+	billingCache               BillingCache
+	rebateWalletHydrator       UserRebateWalletHydrator
+	firstRechargePromoHydrator UserFirstRechargePromoHydrator
+	lastActiveTouchL1          sync.Map
+	lastActiveTouchSF          singleflight.Group
+}
+
+func (s *UserService) SetRebateWalletHydrator(hydrator UserRebateWalletHydrator) {
+	if s != nil {
+		s.rebateWalletHydrator = hydrator
+	}
+}
+
+func (s *UserService) SetFirstRechargePromoHydrator(hydrator UserFirstRechargePromoHydrator) {
+	if s != nil {
+		s.firstRechargePromoHydrator = hydrator
+	}
+}
+
+func (s *UserService) hydrateUserRebateWallet(ctx context.Context, user *User) {
+	if s == nil || user == nil || user.ID <= 0 {
+		return
+	}
+	if s.rebateWalletHydrator != nil {
+		if summaryHydrator, ok := s.rebateWalletHydrator.(UserRebateWalletSummaryHydrator); ok {
+			if summary, err := summaryHydrator.GetUserRebateWalletSummary(ctx, user.ID); err == nil && summary != nil {
+				user.RebateBalance = summary.RebateBalance
+				user.RebateBalanceBreakdown = RebateBalanceBreakdown{
+					Affiliate:     summary.AffiliateBalance,
+					FirstRecharge: summary.FirstRechargeBalance,
+				}
+				user.RebateFrozenBalance = summary.RebateFrozenBalance
+				user.RebateNextExpireAmount = summary.RebateNextExpireAmount
+				user.RebateNextExpireAt = summary.RebateNextExpireAt
+			}
+		} else if rebateBal, frozenBal, nextAmt, nextAt, err := s.rebateWalletHydrator.GetUserRebateProfileFields(ctx, user.ID); err == nil {
+			user.RebateBalance = rebateBal
+			user.RebateBalanceBreakdown = RebateBalanceBreakdown{Affiliate: rebateBal}
+			user.RebateFrozenBalance = frozenBal
+			user.RebateNextExpireAmount = nextAmt
+			user.RebateNextExpireAt = nextAt
+		}
+	}
+	if s.firstRechargePromoHydrator != nil {
+		if promo, err := s.firstRechargePromoHydrator.GetUserFirstRechargePromoSummary(ctx, user); err == nil {
+			user.FirstRechargePromo = promo
+		}
+	}
 }
 
 // NewUserService 创建用户服务实例
@@ -339,6 +399,7 @@ func (s *UserService) GetProfile(ctx context.Context, userID int64) (*User, erro
 	if err := s.hydrateUserAvatar(ctx, user); err != nil {
 		return nil, fmt.Errorf("get user avatar: %w", err)
 	}
+	s.hydrateUserRebateWallet(ctx, user)
 	return user, nil
 }
 
@@ -498,6 +559,7 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID int64, req Updat
 		if s.authCacheInvalidator != nil && updated != nil && updated.Concurrency != oldConcurrency {
 			s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 		}
+		s.hydrateUserRebateWallet(ctx, updated)
 		return updated, nil
 	}
 
@@ -508,6 +570,7 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID int64, req Updat
 	if s.authCacheInvalidator != nil && updated.Concurrency != oldConcurrency {
 		s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 	}
+	s.hydrateUserRebateWallet(ctx, updated)
 	return updated, nil
 }
 
@@ -1077,6 +1140,7 @@ func (s *UserService) GetByID(ctx context.Context, id int64) (*User, error) {
 	if err := s.hydrateUserAvatar(ctx, user); err != nil {
 		return nil, fmt.Errorf("get user avatar: %w", err)
 	}
+	s.hydrateUserRebateWallet(ctx, user)
 	return user, nil
 }
 

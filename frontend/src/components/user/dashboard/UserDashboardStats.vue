@@ -5,6 +5,25 @@
         <p class="signal-label"><Icon name="dollar" size="sm" />{{ t('dashboard.balance') }}</p>
         <p class="signal-value">${{ formatBalance(balance) }}</p>
         <p class="signal-detail">{{ t('common.available') }}</p>
+        <div v-if="showRebateRow" class="mt-2 border-t border-slate-900/[0.08] pt-2 dark:border-white/[0.1]" data-testid="dashboard-rebate-summary">
+          <p class="flex flex-wrap items-baseline justify-between gap-1 text-xs">
+            <router-link to="/affiliate" class="font-medium text-emerald-700 hover:underline dark:text-emerald-300">
+              {{ t('common.rebateBalance') }}
+            </router-link>
+            <span class="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+              ${{ formatBalance(rebateBalance) }}
+            </span>
+          </p>
+          <p v-if="showRebateBreakdown" class="mt-0.5 text-[11px] text-emerald-700/85 dark:text-emerald-200/85">
+            {{ t('common.rebateBreakdownAffiliate') }} ${{ formatBalance(rebateBreakdown.affiliate) }} · {{ t('common.rebateBreakdownFirstRecharge') }} ${{ formatBalance(rebateBreakdown.first_recharge) }}
+          </p>
+          <p v-if="rebateNextExpireAt" class="mt-0.5 text-[11px] text-amber-600 dark:text-amber-300">
+            {{ t('common.rebateNextExpire', { amount: `$${formatBalance(rebateNextExpireAmount)}`, time: formatExpiryTime(rebateNextExpireAt) }) }}
+          </p>
+          <p class="mt-0.5 text-[10px] text-gray-400 dark:text-dark-400">
+            {{ t('common.rebateNonWithdrawable') }}
+          </p>
+        </div>
       </div>
       <div class="signal-metric signal-metric--cost">
         <p class="signal-label"><Icon name="dollar" size="sm" />{{ t('dashboard.todayCost') }}</p>
@@ -116,7 +135,7 @@ import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import type { GroupPlatform } from '@/types'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
-import type { PlatformQuotaItem } from '@/types'
+import type { PlatformQuotaItem, RebateBalanceBreakdown } from '@/types'
 
 interface FusedPlatformCard {
   platform: string
@@ -131,10 +150,22 @@ interface FusedPlatformCard {
 const props = defineProps<{
   stats: UserStatsType
   balance: number
+  rebateBalance?: number
+  rebateNextExpireAmount?: number
+  rebateNextExpireAt?: string | null
+  rebateBreakdown?: RebateBalanceBreakdown | null
   isSimple: boolean
   platformQuotas?: PlatformQuotaItem[] | null
 }>()
 const { t } = useI18n()
+const rebateBalance = computed(() => Number(props.rebateBalance ?? 0))
+const rebateNextExpireAmount = computed(() => Number(props.rebateNextExpireAmount ?? 0))
+const rebateBreakdown = computed(() => ({
+  affiliate: Number(props.rebateBreakdown?.affiliate ?? 0),
+  first_recharge: Number(props.rebateBreakdown?.first_recharge ?? 0),
+}))
+const showRebateBreakdown = computed(() => rebateBreakdown.value.first_recharge > 0)
+const showRebateRow = computed(() => rebateBalance.value > 0 || Boolean(props.rebateNextExpireAt))
 
 const PLATFORM_LABELS: Record<string, string> = {
   anthropic: 'Claude',
@@ -266,6 +297,20 @@ function formatResetTime(iso: string | null | undefined): string {
   return d.toLocaleString(undefined, {
     month: 'numeric',
     day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
+function formatExpiryTime(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString(undefined, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,

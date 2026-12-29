@@ -336,6 +336,26 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(0).
 			Comment("安全缓冲，小数；与 margin 相加后从下游倍率中扣除，默认 0"),
+
+		// 分组限时打折（added by migration 455）
+		field.Bool("discount_enabled").
+			Default(false).
+			Comment("是否开启分组限时打折"),
+		field.Float("discount_rate_multiplier").
+			Optional().
+			Nillable().
+			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
+			Comment("限时打折活动目标倍率（不修改原 rate_multiplier）"),
+		field.Time("discount_starts_at").
+			Optional().
+			Nillable().
+			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}).
+			Comment("限时打折开始时间；NULL 表示开启即生效"),
+		field.Time("discount_expires_at").
+			Optional().
+			Nillable().
+			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}).
+			Comment("限时打折到期时间；到期后自动恢复原 rate_multiplier"),
 	}
 }
 

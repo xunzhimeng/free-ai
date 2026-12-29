@@ -48,6 +48,16 @@
               <p class="mt-0.5 text-sm font-medium text-green-600 dark:text-green-400">{{ t('payment.currentBalance') }}: {{ user?.balance?.toFixed(2) || '0.00' }}</p>
             </div>
             <LotteryRechargeNotice source="recharge" />
+            <FirstRechargePromoBanner
+              v-if="firstRechargeEligible && firstRechargeConfig"
+              :eligible="firstRechargeEligible"
+              :expires-at="firstRechargeConfig.expires_at"
+              :server-time="firstRechargeConfig.server_time"
+              :max-percent="firstRechargeMaxPercent"
+              :validity-days="firstRechargeConfig.validity_days"
+              :stack-mode="firstRechargeConfig.stack_mode"
+              :notice="firstRechargeConfig.notice"
+            />
             <div v-if="enabledMethods.length === 0" class="card py-16 text-center">
               <p class="text-gray-500 dark:text-gray-400">{{ t('payment.notAvailable') }}</p>
             </div>
@@ -67,9 +77,19 @@
                 :max="globalMaxAmount"
                 :bonus-tiers="rechargeBonusTiers"
                 :bonus-mode="rechargeBonusMode"
+                :first-recharge-tiers="firstRechargeTiers"
+                :first-recharge-eligible="firstRechargeEligible"
+                :first-recharge-stack-mode="firstRechargeStackMode"
                 :multiplier="balanceRechargeMultiplier"
                 :currency="selectedCurrency"
               />
+              <p
+                v-if="firstRechargeEligible && firstRechargeNextTier"
+                class="mt-2 text-xs font-medium text-orange-600 dark:text-orange-300"
+                data-testid="first-recharge-next-tier"
+              >
+                {{ t('payment.firstRecharge.nextTierHint', { remaining: formatSelectedPaymentAmount(firstRechargeNextTier.remainingAmount), percent: formatRechargeBonusNumber(firstRechargeNextTier.bonusPercent) }) }}
+              </p>
               <p v-if="amountError" class="mt-2 text-xs text-amber-600 dark:text-amber-300">{{ amountError }}</p>
             </div>
             <div v-if="enabledMethods.length >= 1" class="card p-6">
@@ -105,9 +125,18 @@
                   <span class="text-gray-500 dark:text-gray-400">{{ t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
                   <span class="font-medium text-red-600 dark:text-red-400">+${{ bonusQuote.bonus.toFixed(2) }}</span>
                 </div>
-                <div v-if="showCreditedBalance" class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay && !showBonusRow }" data-testid="recharge-credited-row">
+                <div v-if="showFirstRechargeRow" class="flex justify-between gap-2" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay && !showBonusRow }" data-testid="first-recharge-bonus-row">
+                  <span class="text-orange-700 dark:text-orange-300">
+                    {{ t('payment.firstRecharge.orderRowLabel', { percent: formatRechargeBonusNumber(effectiveFirstRechargePercent), days: effectiveFirstRechargeValidityDays }) }}
+                  </span>
+                  <span class="font-semibold text-orange-600 dark:text-orange-300">+${{ effectiveFirstRechargeBonusAmount.toFixed(2) }}</span>
+                </div>
+                <p v-if="showPromoSelectionHint" class="text-xs text-gray-500 dark:text-gray-400" data-testid="first-recharge-selection-hint">
+                  {{ promoSelectionHintText }}
+                </p>
+                <div v-if="showCreditedBalance" class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay && !showBonusRow && !showFirstRechargeRow }" data-testid="recharge-credited-row">
                   <span class="text-gray-500 dark:text-gray-400">{{ t('payment.creditedBalance') }}</span>
-                  <span :class="bonusQuote.percent > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-white'">${{ creditedAmount.toFixed(2) }}</span>
+                  <span :class="(promoDecision.useRegularBonus && bonusQuote.percent > 0) ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-white'">${{ creditedAmount.toFixed(2) }}</span>
                 </div>
                 <p v-if="balanceRechargeMultiplier !== 1" class="border-t border-gray-200 pt-2 text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400">
                   {{ t('payment.rechargeRatePreview', { currency: selectedCurrency, usd: formatBalanceRechargeMultiplier(balanceRechargeMultiplier) }) }}
@@ -351,6 +380,8 @@ import { isMobileDevice } from '@/utils/device'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFields } from '@/utils/peak-rate'
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType, SubscriptionRenewalMode } from '@/types/payment'
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
+import { nextFirstRechargeTier, normalizeFirstRechargeTiers, quoteFirstRechargeBonus, selectBestRechargePromo } from '@/utils/firstRechargeBonus'
+import FirstRechargePromoBanner from '@/components/payment/FirstRechargePromoBanner.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LotteryRechargeNotice from '@/components/lottery/LotteryRechargeNotice.vue'
 import RechargeCouponPicker from '@/components/payment/RechargeCouponPicker.vue'
@@ -658,6 +689,16 @@ const subscriptionUsdToCnyRate = computed(() => {
 })
 const rechargeBonusTiers = computed(() => normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers))
 const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode))
+const firstRechargeConfig = computed(() => checkout.value.first_recharge_bonus ?? null)
+const firstRechargeTiers = computed(() => normalizeFirstRechargeTiers(firstRechargeConfig.value?.tiers))
+const firstRechargeStackMode = computed(() => firstRechargeConfig.value?.stack_mode === 'exclusive' ? 'exclusive' : 'best_of')
+const firstRechargeEligible = computed(() => Boolean(firstRechargeConfig.value?.enabled && firstRechargeConfig.value?.eligible && firstRechargeTiers.value.length > 0))
+const firstRechargeMaxPercent = computed(() =>
+  firstRechargeTiers.value.reduce((max, tier) => Math.max(max, tier.bonus_percent), 0)
+)
+const firstRechargeNextTier = computed(() =>
+  firstRechargeEligible.value ? nextFirstRechargeTier(firstRechargeTiers.value, validAmount.value) : null
+)
 
 // Adaptive grid: center single card, 2-col for 2 plans, 3-col for 3+
 const planGridClass = computed(() => {
@@ -714,11 +755,23 @@ function methodAvailableForAmount(base: number, method: string): boolean {
 }
 
 function rechargeBaseForMethod(method: string): number {
-  return quoteRechargeBonus(rechargeBonusTiers.value, validAmount.value, {
+  const quote = quoteRechargeBonus(rechargeBonusTiers.value, validAmount.value, {
     multiplier: balanceRechargeMultiplier.value,
     mode: rechargeBonusMode.value,
     currencyDigits: currencyFractionDigits(normalizePaymentCurrency(visibleMethods.value[method]?.currency)),
-  }).payBase
+  })
+  const firstQuote = firstRechargeEligible.value
+    ? quoteFirstRechargeBonus(firstRechargeTiers.value, validAmount.value, balanceRechargeMultiplier.value)
+    : { percent: 0, bonus: 0, minAmount: 0, capped: false }
+  const decision = selectBestRechargePromo({
+    regularQuote: quote,
+    firstRechargeQuote: firstQuote,
+    eligibleFirstRecharge: firstRechargeEligible.value,
+    stackMode: firstRechargeStackMode.value,
+    couponSelected: false,
+    multiplier: balanceRechargeMultiplier.value,
+  })
+  return decision.useRegularBonus ? quote.payBase : validAmount.value
 }
 
 // Visible methods decide the amount range shown to users.
@@ -778,14 +831,60 @@ const bonusQuote = computed(() => quoteRechargeBonus(rechargeBonusTiers.value, v
   mode: rechargeBonusMode.value,
   currencyDigits: selectedCurrency.value === 'USDT' ? 2 : currencyFractionDigits(selectedCurrency.value),
 }))
+const firstRechargeQuote = computed(() =>
+  firstRechargeEligible.value
+    ? quoteFirstRechargeBonus(firstRechargeTiers.value, validAmount.value, balanceRechargeMultiplier.value)
+    : { percent: 0, bonus: 0, minAmount: 0, capped: false }
+)
 const selectedCouponId = ref(0), couponPending = ref(false), couponQuote = ref<CouponQuote | null>(null)
+const promoDecision = computed(() => selectBestRechargePromo({
+  regularQuote: bonusQuote.value,
+  firstRechargeQuote: firstRechargeQuote.value,
+  eligibleFirstRecharge: firstRechargeEligible.value,
+  stackMode: firstRechargeStackMode.value,
+  couponSelected: Boolean(selectedCouponId.value),
+  multiplier: balanceRechargeMultiplier.value,
+}))
 watch([selectedCurrency, selectedMethod], () => { selectedCouponId.value = 0; couponPending.value = false; couponQuote.value = null })
 function onCouponChange(id: number, quote: CouponQuote | null, pending: boolean) { selectedCouponId.value=id;couponQuote.value=quote;couponPending.value=pending }
-const payBaseAmount = computed(() => couponQuote.value?.pay_base ?? bonusQuote.value.payBase)
+const payBaseAmount = computed(() => couponQuote.value?.pay_base ?? (promoDecision.value.useRegularBonus ? bonusQuote.value.payBase : validAmount.value))
 const discountAmount = computed(() => roundPaymentAmount(validAmount.value - payBaseAmount.value, selectedCurrency.value))
-const creditedAmount = computed(() => couponQuote.value?.credited ?? bonusQuote.value.credited)
-const showBonusRow = computed(() => !selectedCouponId.value && bonusQuote.value.mode !== 'discount' && bonusQuote.value.bonus > 0)
-const showCreditedBalance = computed(() => !!selectedCouponId.value || balanceRechargeMultiplier.value !== 1 || bonusQuote.value.percent > 0)
+const creditedAmount = computed(() => couponQuote.value?.credited ?? (promoDecision.value.useRegularBonus ? bonusQuote.value.credited : roundPaymentAmount(validAmount.value * balanceRechargeMultiplier.value, 'USD')))
+const showBonusRow = computed(() => promoDecision.value.useRegularBonus && bonusQuote.value.mode !== 'discount' && bonusQuote.value.bonus > 0)
+const couponFirstRechargeBonus = computed(() =>
+  selectedCouponId.value && couponQuote.value
+    ? Math.max(0, Number(couponQuote.value.first_recharge_bonus_amount ?? 0))
+    : 0
+)
+const effectiveFirstRechargeBonusAmount = computed(() =>
+  selectedCouponId.value && couponQuote.value
+    ? couponFirstRechargeBonus.value
+    : promoDecision.value.firstRechargeBonusAmount
+)
+const effectiveFirstRechargeValidityDays = computed(() =>
+  (selectedCouponId.value && couponQuote.value?.first_recharge_bonus_validity_days) ||
+  firstRechargeConfig.value?.validity_days ||
+  30
+)
+const effectiveFirstRechargePercent = computed(() => firstRechargeQuote.value.percent)
+const showFirstRechargeRow = computed(() => effectiveFirstRechargeBonusAmount.value > 0)
+const showCreditedBalance = computed(() => !!selectedCouponId.value || balanceRechargeMultiplier.value !== 1 || (promoDecision.value.useRegularBonus && bonusQuote.value.percent > 0) || showFirstRechargeRow.value)
+const showPromoSelectionHint = computed(() =>
+  firstRechargeEligible.value && (firstRechargeQuote.value.bonus > 0 || bonusQuote.value.percent > 0 || Boolean(selectedCouponId.value))
+)
+const promoSelectionHintText = computed(() => {
+  if (selectedCouponId.value && couponQuote.value) {
+    return couponFirstRechargeBonus.value > 0
+      ? t('payment.firstRecharge.hintCouponStacked')
+      : t('payment.firstRecharge.hintCouponReplaced')
+  }
+  if (promoDecision.value.source === 'coupon') return t('payment.firstRecharge.hintCouponReplaced')
+  if (promoDecision.value.source === 'first_recharge') return t('payment.firstRecharge.hintFirstRechargeBest')
+  if (promoDecision.value.source === 'regular_bonus' && firstRechargeQuote.value.bonus > 0) {
+    return t('payment.firstRecharge.hintRegularBest')
+  }
+  return ''
+})
 
 const methodOptions = computed<PaymentMethodOption[]>(() =>
   enabledMethods.value.map((type) => {

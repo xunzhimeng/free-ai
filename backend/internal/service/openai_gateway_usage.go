@@ -146,6 +146,28 @@ func (s *OpenAIGatewayService) ResolveUserGroupRateMultiplier(ctx context.Contex
 	return resolver.Resolve(ctx, userID, groupID, groupDefaultMultiplier)
 }
 
+// ResolveEffectiveGroupRateMultiplier 结合分组限时打折与用户专属倍率（折上取优）解析指定时刻的基础倍率。
+func (s *OpenAIGatewayService) ResolveEffectiveGroupRateMultiplier(ctx context.Context, userID int64, group *Group, at time.Time) float64 {
+	if group == nil {
+		if s != nil && s.cfg != nil {
+			return s.cfg.Default.RateMultiplier
+		}
+		return 1.0
+	}
+	if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == group.ID {
+		return terms.CustomerRateMultiplier
+	}
+	effectiveDefault := group.EffectiveRateMultiplierAt(at)
+	if s == nil || userID <= 0 {
+		return effectiveDefault
+	}
+	resolver := s.userGroupRateResolver
+	if resolver == nil {
+		return effectiveDefault
+	}
+	return resolver.ResolveForGroup(ctx, userID, group, at)
+}
+
 // openAIUsagePricingAt 返回本次用量记录使用的定价时刻：优先请求级 PricingAt
 // （与利润门 D 同源同刻），未装配时回退记录时刻（既有行为）。
 func openAIUsagePricingAt(input *OpenAIRecordUsageInput) time.Time {
@@ -318,13 +340,14 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	// Keep candidate fallback, response-model selection and Free Fast on one policy snapshot.
 	ctx = withModelBillingConfig(ctx, s.settingService)
+	pricingAt := openAIUsagePricingAt(input)
 	// Get rate multiplier
 	multiplier := 1.0
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
+		multiplier = s.ResolveEffectiveGroupRateMultiplier(ctx, user.ID, apiKey.Group, pricingAt)
 	}
 	// Account-side group multiplier is independent from RateMultiplier (which
 	// only changes account cost statistics). A value of 5 offsets a 0.2x group
@@ -335,11 +358,10 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// 变价）；未装配 PricingAt 的路径回退记录时刻，保持既有行为。不并入上面的
 	// Resolve，以免污染 user:group 倍率缓存。
 	baseMultiplier := multiplier
-	pricingAt := openAIUsagePricingAt(input)
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
 	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
 	if result.MiniMaxH3BaseCost != nil && apiKey.Group != nil {
-		videoMultiplier = math.Max(0, apiKey.Group.RateMultiplier)
+		videoMultiplier = math.Max(0, apiKey.Group.EffectiveRateMultiplierAt(pricingAt))
 	}
 
 	var cost *CostBreakdown

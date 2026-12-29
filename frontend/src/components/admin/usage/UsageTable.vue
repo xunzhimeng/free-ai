@@ -556,6 +556,10 @@
             <span class="text-gray-400">{{ t('usage.userBilled') }}</span>
             <span class="font-semibold text-green-400">${{ tooltipData?.actual_cost?.toFixed(8) || '0.00000000' }}</span>
           </div>
+          <div v-if="(tooltipData?.rebate_cost ?? 0) > 0" class="flex items-center justify-between gap-6" data-testid="usage-tooltip-rebate-cost">
+            <span class="text-emerald-300">{{ t('common.rebateBalance') }}</span>
+            <span class="font-medium text-emerald-300">-${{ (tooltipData?.rebate_cost ?? 0).toFixed(8) }}</span>
+          </div>
           <!-- Account billing (separated from user billing) -->
           <template v-if="showAccountBilling">
             <div class="flex items-center justify-between gap-6 border-t border-gray-700 pt-1.5">

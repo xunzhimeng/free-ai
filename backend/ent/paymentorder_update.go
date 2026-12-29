@@ -175,6 +175,62 @@ func (_u *PaymentOrderUpdate) AddBonusAmount(v float64) *PaymentOrderUpdate {
 	return _u
 }
 
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdate) SetFirstRechargeBonusAmount(v float64) *PaymentOrderUpdate {
+	_u.mutation.ResetFirstRechargeBonusAmount()
+	_u.mutation.SetFirstRechargeBonusAmount(v)
+	return _u
+}
+
+// SetNillableFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableFirstRechargeBonusAmount(v *float64) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetFirstRechargeBonusAmount(*v)
+	}
+	return _u
+}
+
+// AddFirstRechargeBonusAmount adds value to the "first_recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdate) AddFirstRechargeBonusAmount(v float64) *PaymentOrderUpdate {
+	_u.mutation.AddFirstRechargeBonusAmount(v)
+	return _u
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (_u *PaymentOrderUpdate) SetFirstRechargeBonusValidityDays(v int) *PaymentOrderUpdate {
+	_u.mutation.ResetFirstRechargeBonusValidityDays()
+	_u.mutation.SetFirstRechargeBonusValidityDays(v)
+	return _u
+}
+
+// SetNillableFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableFirstRechargeBonusValidityDays(v *int) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetFirstRechargeBonusValidityDays(*v)
+	}
+	return _u
+}
+
+// AddFirstRechargeBonusValidityDays adds value to the "first_recharge_bonus_validity_days" field.
+func (_u *PaymentOrderUpdate) AddFirstRechargeBonusValidityDays(v int) *PaymentOrderUpdate {
+	_u.mutation.AddFirstRechargeBonusValidityDays(v)
+	return _u
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (_u *PaymentOrderUpdate) SetAppliedPromoSource(v string) *PaymentOrderUpdate {
+	_u.mutation.SetAppliedPromoSource(v)
+	return _u
+}
+
+// SetNillableAppliedPromoSource sets the "applied_promo_source" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableAppliedPromoSource(v *string) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetAppliedPromoSource(*v)
+	}
+	return _u
+}
+
 // SetRechargeCode sets the "recharge_code" field.
 func (_u *PaymentOrderUpdate) SetRechargeCode(v string) *PaymentOrderUpdate {
 	_u.mutation.SetRechargeCode(v)
@@ -813,6 +869,11 @@ func (_u *PaymentOrderUpdate) check() error {
 			return &ValidationError{Name: "user_name", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.user_name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.AppliedPromoSource(); ok {
+		if err := paymentorder.AppliedPromoSourceValidator(v); err != nil {
+			return &ValidationError{Name: "applied_promo_source", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.applied_promo_source": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.RechargeCode(); ok {
 		if err := paymentorder.RechargeCodeValidator(v); err != nil {
 			return &ValidationError{Name: "recharge_code", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.recharge_code": %w`, err)}
@@ -926,6 +987,21 @@ func (_u *PaymentOrderUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedBonusAmount(); ok {
 		_spec.AddField(paymentorder.FieldBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.FirstRechargeBonusAmount(); ok {
+		_spec.SetField(paymentorder.FieldFirstRechargeBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedFirstRechargeBonusAmount(); ok {
+		_spec.AddField(paymentorder.FieldFirstRechargeBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.FirstRechargeBonusValidityDays(); ok {
+		_spec.SetField(paymentorder.FieldFirstRechargeBonusValidityDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedFirstRechargeBonusValidityDays(); ok {
+		_spec.AddField(paymentorder.FieldFirstRechargeBonusValidityDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AppliedPromoSource(); ok {
+		_spec.SetField(paymentorder.FieldAppliedPromoSource, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.RechargeCode(); ok {
 		_spec.SetField(paymentorder.FieldRechargeCode, field.TypeString, value)
@@ -1284,6 +1360,62 @@ func (_u *PaymentOrderUpdateOne) SetNillableBonusAmount(v *float64) *PaymentOrde
 // AddBonusAmount adds value to the "bonus_amount" field.
 func (_u *PaymentOrderUpdateOne) AddBonusAmount(v float64) *PaymentOrderUpdateOne {
 	_u.mutation.AddBonusAmount(v)
+	return _u
+}
+
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdateOne) SetFirstRechargeBonusAmount(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.ResetFirstRechargeBonusAmount()
+	_u.mutation.SetFirstRechargeBonusAmount(v)
+	return _u
+}
+
+// SetNillableFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableFirstRechargeBonusAmount(v *float64) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetFirstRechargeBonusAmount(*v)
+	}
+	return _u
+}
+
+// AddFirstRechargeBonusAmount adds value to the "first_recharge_bonus_amount" field.
+func (_u *PaymentOrderUpdateOne) AddFirstRechargeBonusAmount(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.AddFirstRechargeBonusAmount(v)
+	return _u
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (_u *PaymentOrderUpdateOne) SetFirstRechargeBonusValidityDays(v int) *PaymentOrderUpdateOne {
+	_u.mutation.ResetFirstRechargeBonusValidityDays()
+	_u.mutation.SetFirstRechargeBonusValidityDays(v)
+	return _u
+}
+
+// SetNillableFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableFirstRechargeBonusValidityDays(v *int) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetFirstRechargeBonusValidityDays(*v)
+	}
+	return _u
+}
+
+// AddFirstRechargeBonusValidityDays adds value to the "first_recharge_bonus_validity_days" field.
+func (_u *PaymentOrderUpdateOne) AddFirstRechargeBonusValidityDays(v int) *PaymentOrderUpdateOne {
+	_u.mutation.AddFirstRechargeBonusValidityDays(v)
+	return _u
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (_u *PaymentOrderUpdateOne) SetAppliedPromoSource(v string) *PaymentOrderUpdateOne {
+	_u.mutation.SetAppliedPromoSource(v)
+	return _u
+}
+
+// SetNillableAppliedPromoSource sets the "applied_promo_source" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableAppliedPromoSource(v *string) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetAppliedPromoSource(*v)
+	}
 	return _u
 }
 
@@ -1938,6 +2070,11 @@ func (_u *PaymentOrderUpdateOne) check() error {
 			return &ValidationError{Name: "user_name", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.user_name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.AppliedPromoSource(); ok {
+		if err := paymentorder.AppliedPromoSourceValidator(v); err != nil {
+			return &ValidationError{Name: "applied_promo_source", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.applied_promo_source": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.RechargeCode(); ok {
 		if err := paymentorder.RechargeCodeValidator(v); err != nil {
 			return &ValidationError{Name: "recharge_code", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.recharge_code": %w`, err)}
@@ -2068,6 +2205,21 @@ func (_u *PaymentOrderUpdateOne) sqlSave(ctx context.Context) (_node *PaymentOrd
 	}
 	if value, ok := _u.mutation.AddedBonusAmount(); ok {
 		_spec.AddField(paymentorder.FieldBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.FirstRechargeBonusAmount(); ok {
+		_spec.SetField(paymentorder.FieldFirstRechargeBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedFirstRechargeBonusAmount(); ok {
+		_spec.AddField(paymentorder.FieldFirstRechargeBonusAmount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.FirstRechargeBonusValidityDays(); ok {
+		_spec.SetField(paymentorder.FieldFirstRechargeBonusValidityDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedFirstRechargeBonusValidityDays(); ok {
+		_spec.AddField(paymentorder.FieldFirstRechargeBonusValidityDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AppliedPromoSource(); ok {
+		_spec.SetField(paymentorder.FieldAppliedPromoSource, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.RechargeCode(); ok {
 		_spec.SetField(paymentorder.FieldRechargeCode, field.TypeString, value)

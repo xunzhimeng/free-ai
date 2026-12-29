@@ -21,6 +21,12 @@ func UserFromServiceShallow(u *service.User) *User {
 		Role:                       u.Role,
 		Balance:                    u.Balance,
 		FrozenBalance:              u.FrozenBalance,
+		RebateBalance:              u.RebateBalance,
+		RebateBalanceBreakdown:     u.RebateBalanceBreakdown,
+		RebateFrozenBalance:        u.RebateFrozenBalance,
+		RebateNextExpireAmount:     u.RebateNextExpireAmount,
+		RebateNextExpireAt:         u.RebateNextExpireAt,
+		FirstRechargePromo:         u.FirstRechargePromo,
 		Concurrency:                u.Concurrency,
 		Status:                     u.Status,
 		AllowedGroups:              u.AllowedGroups,
@@ -210,7 +216,19 @@ func GroupFromServiceAdmin(g *service.Group) *AdminGroup {
 	return out
 }
 
+var dtoNowUTC = func() time.Time { return time.Now().UTC() }
+
+// SetNowFuncForTest overrides the DTO clock for deterministic contract tests.
+func SetNowFuncForTest(fn func() time.Time) func() {
+	prev := dtoNowUTC
+	if fn != nil {
+		dtoNowUTC = fn
+	}
+	return func() { dtoNowUTC = prev }
+}
+
 func groupFromServiceBase(g *service.Group) Group {
+	nowUTC := dtoNowUTC().UTC()
 	return Group{
 		ID:                              g.ID,
 		Name:                            g.Name,
@@ -218,6 +236,13 @@ func groupFromServiceBase(g *service.Group) Group {
 		I18n:                            g.I18n,
 		Platform:                        g.Platform,
 		RateMultiplier:                  g.RateMultiplier,
+		EffectiveRateMultiplier:         g.EffectiveRateMultiplierAt(nowUTC),
+		DiscountEnabled:                 g.DiscountEnabled,
+		DiscountRateMultiplier:          g.DiscountRateMultiplier,
+		DiscountStartsAt:                g.DiscountStartsAt,
+		DiscountExpiresAt:               g.DiscountExpiresAt,
+		DiscountActive:                  g.IsDiscountActiveAt(nowUTC),
+		ServerTime:                      nowUTC.Format(time.RFC3339),
 		IsExclusive:                     g.IsExclusive,
 		Status:                          g.Status,
 		SubscriptionType:                g.SubscriptionType,
@@ -775,6 +800,7 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		CacheReadCost:             l.CacheReadCost,
 		TotalCost:                 l.TotalCost,
 		ActualCost:                l.ActualCost,
+		RebateCost:                l.RebateCost,
 		RateMultiplier:            l.RateMultiplier,
 		LongContextBillingApplied: l.LongContextBillingApplied,
 		BillingType:               l.BillingType,

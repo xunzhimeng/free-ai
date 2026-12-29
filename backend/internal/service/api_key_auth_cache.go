@@ -162,6 +162,12 @@ type APIKeyAuthGroupSnapshot struct {
 	ProfitControlEnabled bool    `json:"profit_control_enabled"`
 	ProfitMinMargin      float64 `json:"profit_min_margin"`
 	ProfitSafetyBuffer   float64 `json:"profit_safety_buffer"`
+
+	// 分组限时打折快照（必须在热路径透传以支持毫秒级生效/到期回切）
+	DiscountEnabled        bool       `json:"discount_enabled"`
+	DiscountRateMultiplier *float64   `json:"discount_rate_multiplier,omitempty"`
+	DiscountStartsAt       *time.Time `json:"discount_starts_at,omitempty"`
+	DiscountExpiresAt      *time.Time `json:"discount_expires_at,omitempty"`
 }
 
 // APIKeyAuthCacheEntry 缓存条目，支持负缓存

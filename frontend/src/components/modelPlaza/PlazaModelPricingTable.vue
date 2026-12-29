@@ -331,7 +331,12 @@
             >
             <template v-else-if="hasCustomRate">
               <span class="mr-1 text-[color:var(--v6-ink-3,#475569)] line-through opacity-90 dark:text-[color:var(--v6-ink-3,#B8C7DC)]">{{ rateMultiplier }}x</span>
-              <span class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200">{{ effectiveRate }}x</span>
+              <span
+                :class="discountActive
+                  ? 'inline-flex items-center rounded-md bg-orange-500 px-1.5 py-0.5 font-semibold text-white'
+                  : 'inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200'"
+                :data-testid="discountActive ? 'plaza-row-discount-rate' : undefined"
+              >{{ effectiveRate }}x</span>
             </template>
             <span v-else class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200">{{ effectiveRate }}x</span>
           </td>
@@ -379,6 +384,8 @@ const props = defineProps<{
   rateMultiplier: number
   /** 用户专属倍率;与默认不同,实付价按此计算并划线展示原倍率。 */
   userRateMultiplier?: number | null
+  /** 限时打折生效时高亮活动倍率徽章。 */
+  discountActive?: boolean
   /** 生图独立倍率:true 时图片计费模型的实付倍率取 imageRateMultiplier,不取分组/专属倍率。 */
   imageRateIndependent?: boolean
   imageRateMultiplier?: number | null

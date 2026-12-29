@@ -3,6 +3,7 @@ package handler
 import (
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -83,8 +84,15 @@ type modelPlazaGroup struct {
 	Description        string   `json:"description"`
 	Platform           string   `json:"platform"`
 	SubscriptionType   string   `json:"subscription_type"`
-	RateMultiplier     float64  `json:"rate_multiplier"`
-	UserRateMultiplier *float64 `json:"user_rate_multiplier,omitempty"`
+	RateMultiplier          float64    `json:"rate_multiplier"`
+	EffectiveRateMultiplier float64    `json:"effective_rate_multiplier"`
+	DiscountEnabled         bool       `json:"discount_enabled"`
+	DiscountRateMultiplier  *float64   `json:"discount_rate_multiplier"`
+	DiscountStartsAt        *time.Time `json:"discount_starts_at"`
+	DiscountExpiresAt       *time.Time `json:"discount_expires_at"`
+	DiscountActive          bool       `json:"discount_active"`
+	ServerTime              string     `json:"server_time"`
+	UserRateMultiplier      *float64   `json:"user_rate_multiplier,omitempty"`
 	PeakRateEnabled    bool     `json:"peak_rate_enabled"`
 	PeakStart          string   `json:"peak_start"`
 	PeakEnd            string   `json:"peak_end"`
@@ -328,6 +336,20 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64, de
 			TimePricing:      toModelPlazaTimePricing(m.TimePricing),
 		})
 	}
+	nowUTC := time.Now().UTC()
+	groupRef := service.Group{
+		ID:                     g.ID,
+		RateMultiplier:         g.RateMultiplier,
+		DiscountEnabled:        g.DiscountEnabled,
+		DiscountRateMultiplier: g.DiscountRateMultiplier,
+		DiscountStartsAt:       g.DiscountStartsAt,
+		DiscountExpiresAt:      g.DiscountExpiresAt,
+	}
+	var userOverride *float64
+	if rate, ok := userRates[g.ID]; ok {
+		r := rate
+		userOverride = &r
+	}
 	dto := modelPlazaGroup{
 		ID:                        g.ID,
 		Name:                      g.Name,
@@ -335,6 +357,14 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64, de
 		Platform:                  g.Platform,
 		SubscriptionType:          g.SubscriptionType,
 		RateMultiplier:            g.RateMultiplier,
+		EffectiveRateMultiplier:   groupRef.ResolveCustomerRateMultiplier(userOverride, nowUTC),
+		DiscountEnabled:           g.DiscountEnabled,
+		DiscountRateMultiplier:    g.DiscountRateMultiplier,
+		DiscountStartsAt:          g.DiscountStartsAt,
+		DiscountExpiresAt:         g.DiscountExpiresAt,
+		DiscountActive:            groupRef.IsDiscountActiveAt(nowUTC),
+		ServerTime:                nowUTC.Format(time.RFC3339),
+		UserRateMultiplier:        userOverride,
 		PeakRateEnabled:           g.PeakRateEnabled,
 		PeakStart:                 g.PeakStart,
 		PeakEnd:                   g.PeakEnd,
@@ -346,9 +376,6 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64, de
 		VideoRateMultiplier:       g.VideoRateMultiplier,
 		LongContextPricingEnabled: g.LongContextPricingEnabled,
 		Models:                    models,
-	}
-	if rate, ok := userRates[g.ID]; ok {
-		dto.UserRateMultiplier = &rate
 	}
 	return dto
 }

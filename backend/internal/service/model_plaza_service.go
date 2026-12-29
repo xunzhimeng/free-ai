@@ -325,8 +325,12 @@ type PlazaGroup struct {
 	I18n               GroupI18n
 	Platform           string
 	SubscriptionType   string
-	RateMultiplier     float64
-	PeakRateEnabled    bool
+	RateMultiplier         float64
+	DiscountEnabled        bool
+	DiscountRateMultiplier *float64
+	DiscountStartsAt       *time.Time
+	DiscountExpiresAt      *time.Time
+	PeakRateEnabled        bool
 	PeakStart          string
 	PeakEnd            string
 	PeakRateMultiplier float64
@@ -517,6 +521,10 @@ func (s *ModelPlazaService) loadGroups(ctx context.Context) ([]PlazaGroup, error
 			Platform:                  g.Platform,
 			SubscriptionType:          g.SubscriptionType,
 			RateMultiplier:            g.RateMultiplier,
+			DiscountEnabled:           g.DiscountEnabled,
+			DiscountRateMultiplier:    g.DiscountRateMultiplier,
+			DiscountStartsAt:          g.DiscountStartsAt,
+			DiscountExpiresAt:         g.DiscountExpiresAt,
 			PeakRateEnabled:           g.PeakRateEnabled,
 			PeakStart:                 g.PeakStart,
 			PeakEnd:                   g.PeakEnd,

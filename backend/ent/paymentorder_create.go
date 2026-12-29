@@ -95,6 +95,48 @@ func (_c *PaymentOrderCreate) SetNillableBonusAmount(v *float64) *PaymentOrderCr
 	return _c
 }
 
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (_c *PaymentOrderCreate) SetFirstRechargeBonusAmount(v float64) *PaymentOrderCreate {
+	_c.mutation.SetFirstRechargeBonusAmount(v)
+	return _c
+}
+
+// SetNillableFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableFirstRechargeBonusAmount(v *float64) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetFirstRechargeBonusAmount(*v)
+	}
+	return _c
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (_c *PaymentOrderCreate) SetFirstRechargeBonusValidityDays(v int) *PaymentOrderCreate {
+	_c.mutation.SetFirstRechargeBonusValidityDays(v)
+	return _c
+}
+
+// SetNillableFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableFirstRechargeBonusValidityDays(v *int) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetFirstRechargeBonusValidityDays(*v)
+	}
+	return _c
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (_c *PaymentOrderCreate) SetAppliedPromoSource(v string) *PaymentOrderCreate {
+	_c.mutation.SetAppliedPromoSource(v)
+	return _c
+}
+
+// SetNillableAppliedPromoSource sets the "applied_promo_source" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableAppliedPromoSource(v *string) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetAppliedPromoSource(*v)
+	}
+	return _c
+}
+
 // SetRechargeCode sets the "recharge_code" field.
 func (_c *PaymentOrderCreate) SetRechargeCode(v string) *PaymentOrderCreate {
 	_c.mutation.SetRechargeCode(v)
@@ -549,6 +591,18 @@ func (_c *PaymentOrderCreate) defaults() {
 		v := paymentorder.DefaultBonusAmount
 		_c.mutation.SetBonusAmount(v)
 	}
+	if _, ok := _c.mutation.FirstRechargeBonusAmount(); !ok {
+		v := paymentorder.DefaultFirstRechargeBonusAmount
+		_c.mutation.SetFirstRechargeBonusAmount(v)
+	}
+	if _, ok := _c.mutation.FirstRechargeBonusValidityDays(); !ok {
+		v := paymentorder.DefaultFirstRechargeBonusValidityDays
+		_c.mutation.SetFirstRechargeBonusValidityDays(v)
+	}
+	if _, ok := _c.mutation.AppliedPromoSource(); !ok {
+		v := paymentorder.DefaultAppliedPromoSource
+		_c.mutation.SetAppliedPromoSource(v)
+	}
 	if _, ok := _c.mutation.OutTradeNo(); !ok {
 		v := paymentorder.DefaultOutTradeNo
 		_c.mutation.SetOutTradeNo(v)
@@ -615,6 +669,20 @@ func (_c *PaymentOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.BonusAmount(); !ok {
 		return &ValidationError{Name: "bonus_amount", err: errors.New(`ent: missing required field "PaymentOrder.bonus_amount"`)}
+	}
+	if _, ok := _c.mutation.FirstRechargeBonusAmount(); !ok {
+		return &ValidationError{Name: "first_recharge_bonus_amount", err: errors.New(`ent: missing required field "PaymentOrder.first_recharge_bonus_amount"`)}
+	}
+	if _, ok := _c.mutation.FirstRechargeBonusValidityDays(); !ok {
+		return &ValidationError{Name: "first_recharge_bonus_validity_days", err: errors.New(`ent: missing required field "PaymentOrder.first_recharge_bonus_validity_days"`)}
+	}
+	if _, ok := _c.mutation.AppliedPromoSource(); !ok {
+		return &ValidationError{Name: "applied_promo_source", err: errors.New(`ent: missing required field "PaymentOrder.applied_promo_source"`)}
+	}
+	if v, ok := _c.mutation.AppliedPromoSource(); ok {
+		if err := paymentorder.AppliedPromoSourceValidator(v); err != nil {
+			return &ValidationError{Name: "applied_promo_source", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.applied_promo_source": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.RechargeCode(); !ok {
 		return &ValidationError{Name: "recharge_code", err: errors.New(`ent: missing required field "PaymentOrder.recharge_code"`)}
@@ -775,6 +843,18 @@ func (_c *PaymentOrderCreate) createSpec() (*PaymentOrder, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.BonusAmount(); ok {
 		_spec.SetField(paymentorder.FieldBonusAmount, field.TypeFloat64, value)
 		_node.BonusAmount = value
+	}
+	if value, ok := _c.mutation.FirstRechargeBonusAmount(); ok {
+		_spec.SetField(paymentorder.FieldFirstRechargeBonusAmount, field.TypeFloat64, value)
+		_node.FirstRechargeBonusAmount = value
+	}
+	if value, ok := _c.mutation.FirstRechargeBonusValidityDays(); ok {
+		_spec.SetField(paymentorder.FieldFirstRechargeBonusValidityDays, field.TypeInt, value)
+		_node.FirstRechargeBonusValidityDays = value
+	}
+	if value, ok := _c.mutation.AppliedPromoSource(); ok {
+		_spec.SetField(paymentorder.FieldAppliedPromoSource, field.TypeString, value)
+		_node.AppliedPromoSource = value
 	}
 	if value, ok := _c.mutation.RechargeCode(); ok {
 		_spec.SetField(paymentorder.FieldRechargeCode, field.TypeString, value)
@@ -1100,6 +1180,54 @@ func (u *PaymentOrderUpsert) UpdateBonusAmount() *PaymentOrderUpsert {
 // AddBonusAmount adds v to the "bonus_amount" field.
 func (u *PaymentOrderUpsert) AddBonusAmount(v float64) *PaymentOrderUpsert {
 	u.Add(paymentorder.FieldBonusAmount, v)
+	return u
+}
+
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (u *PaymentOrderUpsert) SetFirstRechargeBonusAmount(v float64) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldFirstRechargeBonusAmount, v)
+	return u
+}
+
+// UpdateFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateFirstRechargeBonusAmount() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldFirstRechargeBonusAmount)
+	return u
+}
+
+// AddFirstRechargeBonusAmount adds v to the "first_recharge_bonus_amount" field.
+func (u *PaymentOrderUpsert) AddFirstRechargeBonusAmount(v float64) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldFirstRechargeBonusAmount, v)
+	return u
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (u *PaymentOrderUpsert) SetFirstRechargeBonusValidityDays(v int) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldFirstRechargeBonusValidityDays, v)
+	return u
+}
+
+// UpdateFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateFirstRechargeBonusValidityDays() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldFirstRechargeBonusValidityDays)
+	return u
+}
+
+// AddFirstRechargeBonusValidityDays adds v to the "first_recharge_bonus_validity_days" field.
+func (u *PaymentOrderUpsert) AddFirstRechargeBonusValidityDays(v int) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldFirstRechargeBonusValidityDays, v)
+	return u
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (u *PaymentOrderUpsert) SetAppliedPromoSource(v string) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldAppliedPromoSource, v)
+	return u
+}
+
+// UpdateAppliedPromoSource sets the "applied_promo_source" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateAppliedPromoSource() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldAppliedPromoSource)
 	return u
 }
 
@@ -1814,6 +1942,62 @@ func (u *PaymentOrderUpsertOne) AddBonusAmount(v float64) *PaymentOrderUpsertOne
 func (u *PaymentOrderUpsertOne) UpdateBonusAmount() *PaymentOrderUpsertOne {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.UpdateBonusAmount()
+	})
+}
+
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertOne) SetFirstRechargeBonusAmount(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetFirstRechargeBonusAmount(v)
+	})
+}
+
+// AddFirstRechargeBonusAmount adds v to the "first_recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertOne) AddFirstRechargeBonusAmount(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddFirstRechargeBonusAmount(v)
+	})
+}
+
+// UpdateFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateFirstRechargeBonusAmount() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateFirstRechargeBonusAmount()
+	})
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (u *PaymentOrderUpsertOne) SetFirstRechargeBonusValidityDays(v int) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetFirstRechargeBonusValidityDays(v)
+	})
+}
+
+// AddFirstRechargeBonusValidityDays adds v to the "first_recharge_bonus_validity_days" field.
+func (u *PaymentOrderUpsertOne) AddFirstRechargeBonusValidityDays(v int) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddFirstRechargeBonusValidityDays(v)
+	})
+}
+
+// UpdateFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateFirstRechargeBonusValidityDays() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateFirstRechargeBonusValidityDays()
+	})
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (u *PaymentOrderUpsertOne) SetAppliedPromoSource(v string) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAppliedPromoSource(v)
+	})
+}
+
+// UpdateAppliedPromoSource sets the "applied_promo_source" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateAppliedPromoSource() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAppliedPromoSource()
 	})
 }
 
@@ -2781,6 +2965,62 @@ func (u *PaymentOrderUpsertBulk) AddBonusAmount(v float64) *PaymentOrderUpsertBu
 func (u *PaymentOrderUpsertBulk) UpdateBonusAmount() *PaymentOrderUpsertBulk {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.UpdateBonusAmount()
+	})
+}
+
+// SetFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertBulk) SetFirstRechargeBonusAmount(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetFirstRechargeBonusAmount(v)
+	})
+}
+
+// AddFirstRechargeBonusAmount adds v to the "first_recharge_bonus_amount" field.
+func (u *PaymentOrderUpsertBulk) AddFirstRechargeBonusAmount(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddFirstRechargeBonusAmount(v)
+	})
+}
+
+// UpdateFirstRechargeBonusAmount sets the "first_recharge_bonus_amount" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateFirstRechargeBonusAmount() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateFirstRechargeBonusAmount()
+	})
+}
+
+// SetFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field.
+func (u *PaymentOrderUpsertBulk) SetFirstRechargeBonusValidityDays(v int) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetFirstRechargeBonusValidityDays(v)
+	})
+}
+
+// AddFirstRechargeBonusValidityDays adds v to the "first_recharge_bonus_validity_days" field.
+func (u *PaymentOrderUpsertBulk) AddFirstRechargeBonusValidityDays(v int) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddFirstRechargeBonusValidityDays(v)
+	})
+}
+
+// UpdateFirstRechargeBonusValidityDays sets the "first_recharge_bonus_validity_days" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateFirstRechargeBonusValidityDays() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateFirstRechargeBonusValidityDays()
+	})
+}
+
+// SetAppliedPromoSource sets the "applied_promo_source" field.
+func (u *PaymentOrderUpsertBulk) SetAppliedPromoSource(v string) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAppliedPromoSource(v)
+	})
+}
+
+// UpdateAppliedPromoSource sets the "applied_promo_source" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateAppliedPromoSource() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAppliedPromoSource()
 	})
 }
 

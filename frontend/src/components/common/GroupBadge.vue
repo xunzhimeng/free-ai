@@ -11,7 +11,11 @@
     <span :class="truncate ? 'truncate' : 'min-w-0 whitespace-normal [overflow-wrap:anywhere]'">{{ name }}</span>
     <!-- Right side label -->
     <span v-if="showLabel" :class="labelClass">
-      <template v-if="hasCustomRate">
+      <template v-if="hasTimedDiscount">
+        <span class="line-through opacity-50 mr-0.5">{{ formatMultiplierValue(discountOriginalRate) }}x</span>
+        <span class="font-bold">{{ formatMultiplierValue(discountEffectiveRate) }}x</span>
+      </template>
+      <template v-else-if="hasCustomRate">
         <!-- 原倍率删除线 + 专属倍率高亮 -->
         <span class="line-through opacity-50 mr-0.5">{{ rateMultiplier }}x</span>
         <span class="font-bold">{{ userRateMultiplier }}x</span>
@@ -20,6 +24,22 @@
         {{ labelText }}
       </template>
     </span>
+    <span
+      v-if="hasTimedDiscount && discountFoldLabel"
+      class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white dark:bg-orange-500/90 tabular-nums"
+      :title="discountTooltip"
+      data-testid="group-discount-badge"
+    >
+      {{ discountFoldLabel }}<span v-if="discountCountdownText" class="ml-1 font-medium opacity-95">{{ discountCountdownText }}</span>
+    </span>
+    <span
+      v-else-if="isDiscountScheduled"
+      class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+      :title="discountTooltip"
+      data-testid="group-discount-scheduled"
+    >
+      {{ t('groupDiscount.scheduledBadge') }}
+    </span>
     <span v-if="hasPeakRate" :class="peakRateClass" :title="peakRateTitle">
       {{ peakRateText }}
     </span>
@@ -27,11 +47,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SubscriptionType, GroupPlatform } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import {
+  computeEffectiveMultiplier,
+  formatDiscountCountdown,
+  formatDiscountDateTime,
+  formatDiscountFold,
+  formatMultiplierValue,
+  getDiscountOriginalMultiplier,
+  parseServerOffsetMs,
+  resolveGroupDiscountState,
+} from '@/utils/group-discount'
 import PlatformIcon from './PlatformIcon.vue'
 
 interface Props {
@@ -40,6 +70,12 @@ interface Props {
   subscriptionType?: SubscriptionType
   rateMultiplier?: number
   userRateMultiplier?: number | null // 用户专属倍率
+  discountEnabled?: boolean
+  discountRateMultiplier?: number | null
+  discountStartsAt?: string | null
+  discountExpiresAt?: string | null
+  discountActive?: boolean
+  serverTime?: string | null
   peakRateEnabled?: boolean
   peakStart?: string
   peakEnd?: string
@@ -62,11 +98,83 @@ const props = withDefaults(defineProps<Props>(), {
   truncate: true,
   daysRemaining: null,
   userRateMultiplier: null,
+  discountEnabled: false,
+  discountRateMultiplier: null,
+  discountStartsAt: null,
+  discountExpiresAt: null,
+  discountActive: false,
+  serverTime: null,
   peakRateEnabled: false,
   alwaysShowRate: false
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+const nowMs = ref(Date.now())
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+
+const serverOffsetMs = computed(() => parseServerOffsetMs(props.serverTime))
+const adjustedNowMs = computed(() => nowMs.value + serverOffsetMs.value)
+
+const discountInput = computed(() => ({
+  rate_multiplier: props.rateMultiplier ?? 1,
+  user_rate_multiplier: props.userRateMultiplier,
+  discount_enabled: props.discountEnabled,
+  discount_rate_multiplier: props.discountRateMultiplier,
+  discount_starts_at: props.discountStartsAt,
+  discount_expires_at: props.discountExpiresAt,
+  discount_active: props.discountActive,
+  server_time: props.serverTime,
+}))
+
+const discountState = computed(() => resolveGroupDiscountState(discountInput.value, adjustedNowMs.value))
+const hasTimedDiscount = computed(() => Boolean(props.showRate && props.rateMultiplier !== undefined && discountState.value === 'active'))
+const isDiscountScheduled = computed(() => Boolean(props.showRate && props.rateMultiplier !== undefined && discountState.value === 'scheduled'))
+const discountOriginalRate = computed(() => getDiscountOriginalMultiplier(discountInput.value, adjustedNowMs.value))
+const discountEffectiveRate = computed(() => computeEffectiveMultiplier(discountInput.value, adjustedNowMs.value))
+const discountFoldLabel = computed(() =>
+  hasTimedDiscount.value ? formatDiscountFold(discountOriginalRate.value, discountEffectiveRate.value, locale.value) : ''
+)
+const discountCountdownText = computed(() =>
+  hasTimedDiscount.value ? formatDiscountCountdown(props.discountExpiresAt, adjustedNowMs.value, locale.value) : ''
+)
+const discountTooltip = computed(() => {
+  if (hasTimedDiscount.value && props.discountExpiresAt) {
+    return t('groupDiscount.activeTooltip', {
+      original: `${formatMultiplierValue(discountOriginalRate.value)}x`,
+      target: `${formatMultiplierValue(discountEffectiveRate.value)}x`,
+      expiresAt: formatDiscountDateTime(props.discountExpiresAt, locale.value),
+    })
+  }
+  if (isDiscountScheduled.value && props.discountStartsAt && props.discountExpiresAt) {
+    return t('groupDiscount.scheduledTooltip', {
+      startsAt: formatDiscountDateTime(props.discountStartsAt, locale.value),
+      expiresAt: formatDiscountDateTime(props.discountExpiresAt, locale.value),
+    })
+  }
+  return ''
+})
+
+function syncTimer(): void {
+  const needsTick = props.discountEnabled && (discountState.value === 'active' || discountState.value === 'scheduled')
+  if (needsTick && !countdownTimer) {
+    countdownTimer = setInterval(() => {
+      nowMs.value = Date.now()
+    }, 1000)
+  } else if (!needsTick && countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+}
+
+watch(() => [props.discountEnabled, props.discountExpiresAt, props.discountStartsAt, discountState.value], syncTimer)
+onMounted(syncTimer)
+onBeforeUnmount(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+})
 
 const isSubscription = computed(() => props.subscriptionType === 'subscription')
 

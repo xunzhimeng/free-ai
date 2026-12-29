@@ -20,6 +20,12 @@
               :subscription-type="(group.subscription_type || 'standard') as SubscriptionType"
               :rate-multiplier="group.rate_multiplier"
               :user-rate-multiplier="group.user_rate_multiplier ?? null"
+              :discount-enabled="group.discount_enabled"
+              :discount-rate-multiplier="group.discount_rate_multiplier ?? null"
+              :discount-starts-at="group.discount_starts_at ?? null"
+              :discount-expires-at="group.discount_expires_at ?? null"
+              :discount-active="group.discount_active"
+              :server-time="group.server_time ?? null"
               :peak-rate-enabled="group.peak_rate_enabled"
               :peak-start="group.peak_start"
               :peak-end="group.peak_end"
@@ -52,7 +58,15 @@
           <p v-if="isExpanded && group.description" class="line-clamp-2 text-xs text-[color:var(--v6-ink-3,#475569)] dark:text-[color:var(--v6-ink-3,#B8C7DC)]">
             {{ group.description }}
           </p>
-          <div v-if="isExpanded && (peakNote || longContextNote)" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div v-if="isExpanded && (discountNote || peakNote || longContextNote)" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p
+              v-if="discountNote"
+              class="inline-flex items-center gap-1 text-[11px] font-medium text-orange-600 dark:text-orange-300"
+              data-testid="plaza-discount-note"
+            >
+              <Icon name="clock" size="xs" class="h-3 w-3" />
+              {{ discountNote }}
+            </p>
             <p
               v-if="peakNote"
               class="inline-flex items-center gap-1 text-[11px] font-medium text-[#B45309] dark:text-[#FCD34D]"
@@ -86,8 +100,9 @@
         :models="group.models"
         :price-display="priceDisplay"
         :platform="group.platform"
-        :rate-multiplier="group.rate_multiplier"
-        :user-rate-multiplier="group.user_rate_multiplier ?? null"
+        :rate-multiplier="tableRateMultiplier"
+        :user-rate-multiplier="tableUserRateMultiplier"
+        :discount-active="hasTimedDiscount"
         :image-rate-independent="group.image_rate_independent"
         :image-rate-multiplier="group.image_rate_multiplier"
         :video-rate-independent="group.video_rate_independent"
@@ -112,6 +127,15 @@ import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { formatPlazaPrice, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
 import type { GroupPlatform, SubscriptionType } from '@/types'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import {
+  computeEffectiveMultiplier,
+  formatDiscountFold,
+  formatMultiplierValue,
+  getDiscountOriginalMultiplier,
+  parseServerOffsetMs,
+  resolveGroupDiscountState,
+} from '@/utils/group-discount'
+import { formatDateTime } from '@/utils/format'
 import { useAppStore } from '@/stores/app'
 
 const props = withDefaults(
@@ -129,7 +153,7 @@ const emit = defineEmits<{
   'update:expanded': [value: boolean]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 
 const isExpanded = ref(props.expanded)
@@ -146,7 +170,34 @@ function toggle() {
   emit('update:expanded', next)
 }
 
-const effectiveRate = computed(() => props.group.user_rate_multiplier ?? props.group.rate_multiplier)
+const discountNowMs = computed(() => Date.now() + parseServerOffsetMs(props.group.server_time))
+const discountState = computed(() => resolveGroupDiscountState(props.group, discountNowMs.value))
+const hasTimedDiscount = computed(() => discountState.value === 'active')
+const effectiveRate = computed(() => computeEffectiveMultiplier(props.group, discountNowMs.value))
+const discountOriginalRate = computed(() => getDiscountOriginalMultiplier(props.group, discountNowMs.value))
+const tableRateMultiplier = computed(() =>
+  hasTimedDiscount.value ? discountOriginalRate.value : props.group.rate_multiplier
+)
+const tableUserRateMultiplier = computed(() =>
+  hasTimedDiscount.value ? effectiveRate.value : (props.group.user_rate_multiplier ?? null)
+)
+const discountNote = computed(() => {
+  if (discountState.value === 'active' && props.group.discount_expires_at) {
+    return t('groupDiscount.plazaActiveNote', {
+      original: `${formatMultiplierValue(discountOriginalRate.value)}x`,
+      target: `${formatMultiplierValue(effectiveRate.value)}x`,
+      fold: formatDiscountFold(discountOriginalRate.value, effectiveRate.value, locale.value),
+      expiresAt: formatDateTime(props.group.discount_expires_at),
+    })
+  }
+  if (discountState.value === 'scheduled' && props.group.discount_starts_at && props.group.discount_expires_at) {
+    return t('groupDiscount.scheduledTooltip', {
+      startsAt: formatDateTime(props.group.discount_starts_at),
+      expiresAt: formatDateTime(props.group.discount_expires_at),
+    })
+  }
+  return ''
+})
 
 const minInputLabel = computed(() => {
   let minVal: number | null = null

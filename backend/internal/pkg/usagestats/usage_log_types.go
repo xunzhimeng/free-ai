@@ -220,11 +220,20 @@ type APIKeyDailyUsagePoint struct {
 	ActualCost       float64 `json:"actual_cost"` // 实际扣除
 }
 
+// SiteRankSummary 仪表盘消费榜名次摘要
+type SiteRankSummary struct {
+	Period            string   `json:"period"`
+	Rank              *int     `json:"rank"`
+	TotalParticipants int      `json:"total_participants"`
+	Percentile        *float64 `json:"percentile"`
+}
+
 // UserDashboardStats 用户仪表盘统计
 type UserDashboardStats struct {
 	// Only populated from a published snapshot, never from an admin simulation.
 	UsageDiscountRanks []PrivateUsageRank `json:"usage_discount_ranks,omitempty"`
 	YesterdaySiteRank  *PersonalSiteRank  `json:"yesterday_site_rank,omitempty"`
+	SiteRankSummary    *SiteRankSummary   `json:"site_rank_summary,omitempty"`
 	// API Key 统计
 	TotalAPIKeys  int64 `json:"total_api_keys"`
 	ActiveAPIKeys int64 `json:"active_api_keys"`

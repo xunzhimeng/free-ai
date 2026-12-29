@@ -90,6 +90,28 @@
               <span v-if="row.action === 'reverse'" class="badge badge-warning whitespace-nowrap">{{ t('admin.affiliates.records.refundReversal') }}</span>
             </div>
           </template>
+          <template #cell-source_type="{ row }">
+            <span
+              v-if="row.source_type === 'first_recharge_bonus'"
+              class="inline-flex rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-800 whitespace-nowrap dark:bg-orange-900/40 dark:text-orange-200"
+            >{{ rebateSourceLabel(row.source_type) }}</span>
+            <span v-else-if="row.source_type" class="text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{{ rebateSourceLabel(row.source_type) }}</span>
+            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+          </template>
+          <template #cell-rate_percent="{ row }">
+            <span v-if="row.rate_percent != null" class="tabular-nums text-sm text-gray-700 dark:text-gray-300">{{ formatPercent(row.rate_percent) }}%</span>
+            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+          </template>
+          <template #cell-remaining_amount="{ row }">
+            <NullableAmountText :value="row.remaining_amount" />
+          </template>
+          <template #cell-expires_at="{ row }">
+            <span class="whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(row.expires_at) }}</span>
+          </template>
+          <template #cell-grant_status="{ row }">
+            <span v-if="row.grant_status" :class="['inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap', grantStatusClass(row.grant_status)]">{{ grantStatusLabel(row.grant_status) }}</span>
+            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+          </template>
           <template #cell-action="{ row }">
             <span :class="['badge whitespace-nowrap', row.action === 'withdraw' ? 'badge-warning' : 'badge-primary']">
               {{ outflowTypeLabel(row.action) }}
@@ -211,6 +233,11 @@ const columns = computed<Column[]>(() => {
       { key: 'order_amount', label: t('admin.affiliates.records.orderAmount'), sortable: true },
       { key: 'pay_amount', label: t('admin.affiliates.records.payAmount'), sortable: true },
       { key: 'rebate_amount', label: t('admin.affiliates.records.rebateAmount') },
+      { key: 'source_type', label: t('affiliate.batches.columns.source') },
+      { key: 'rate_percent', label: t('affiliate.batches.columns.rate') },
+      { key: 'remaining_amount', label: t('affiliate.batches.columns.remaining') },
+      { key: 'expires_at', label: t('affiliate.batches.columns.expiresAt') },
+      { key: 'grant_status', label: t('affiliate.batches.columns.status') },
       { key: 'payment_type', label: t('admin.affiliates.records.paymentType'), sortable: true },
       { key: 'order_status', label: t('admin.affiliates.records.orderStatus'), sortable: true },
       { key: 'created_at', label: t('admin.affiliates.records.rebatedAt'), sortable: true },
@@ -327,6 +354,40 @@ function outflowTypeLabel(action: string | null | undefined): string {
   return action === 'withdraw'
     ? t('admin.affiliates.outflowTypes.withdraw')
     : t('admin.affiliates.outflowTypes.transfer')
+}
+
+function rebateSourceLabel(sourceType: string): string {
+  switch (sourceType) {
+    case 'recharge': return t('affiliate.batches.sources.recharge')
+    case 'redeem': return t('affiliate.batches.sources.redeem')
+    case 'admin': return t('affiliate.batches.sources.admin')
+    case 'legacy_migration': return t('affiliate.batches.sources.legacyMigration')
+    case 'first_recharge_bonus': return t('affiliate.batches.sources.firstRechargeBonus')
+    default: return sourceType
+  }
+}
+
+function grantStatusLabel(status: string): string {
+  switch (status) {
+    case 'active': return t('affiliate.batches.statuses.active')
+    case 'exhausted': return t('affiliate.batches.statuses.exhausted')
+    case 'expired': return t('affiliate.batches.statuses.expired')
+    case 'reversed': return t('affiliate.batches.statuses.reversed')
+    default: return status
+  }
+}
+
+function grantStatusClass(status: string): string {
+  switch (status) {
+    case 'active':
+      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+    case 'expired':
+      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+    case 'reversed':
+      return 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200'
+    default:
+      return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
+  }
 }
 
 function formatAmount(value: number | null | undefined): string {

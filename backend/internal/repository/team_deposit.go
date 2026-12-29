@@ -105,7 +105,7 @@ func readPersonalDepositFunds(ctx context.Context, tx *sql.Tx, userID int64) (pe
             + coalesce((SELECT sum(amount) FROM auto_credit_ledger WHERE user_id=u.id AND status='pending'),0)
             + coalesce((SELECT sum(amount_usd) FROM billing_balance_pending WHERE user_id=u.id),0),
             x.reserved, x.active, x.waiting, x.review + (SELECT count(*) FROM staged WHERE NOT valid),
-            u.frozen_balance <> coalesce((SELECT sum(hold_amount) FROM batch_image_money_holds
+            u.frozen_balance <> coalesce((SELECT sum(hold_amount - coalesce((SELECT sum((elem->>'amount')::numeric) FROM jsonb_array_elements(coalesce(rebate_hold_detail, '[]'::jsonb)) AS elem), 0)) FROM batch_image_money_holds
                WHERE user_id=u.id AND team_id IS NULL AND state='held'),0)
           FROM users u CROSS JOIN exposure x
          WHERE u.id=$1 AND u.deleted_at IS NULL AND u.status='active'`, userID).

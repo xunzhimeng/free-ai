@@ -38,6 +38,8 @@ import mcp from './mcp'
 import landing from './landing'
 import common from './common'
 import dashboard from './dashboard'
+import rankings from './rankings'
+import groupDiscount from './groupDiscount'
 import channelMonitorV3 from './channelMonitorV3'
 import supportTickets from './supportTickets'
 import batchImage from './batchImage'
@@ -281,6 +283,8 @@ export default {
   ...landing,
   ...common,
   ...dashboard,
+  rankings,
+  groupDiscount,
   ...channelMonitorV3,
   ...supportTickets,
   ...batchImage,

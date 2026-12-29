@@ -20,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/payment/provider"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
+	"github.com/shopspring/decimal"
 )
 
 // --- Refund Flow ---
@@ -176,7 +177,15 @@ func (s *PaymentService) RequestRefund(ctx context.Context, oid, uid int64, reas
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
 	}
-	if available < o.Amount {
+	consumedFirstBonus, err := s.getProportionalConsumedFirstRechargeBonus(ctx, o, o.Amount)
+	if err != nil {
+		return err
+	}
+	requiredBalance := decimal.NewFromFloat(o.Amount).Add(decimal.NewFromFloat(consumedFirstBonus)).Round(2).InexactFloat64()
+	if available+1e-9 < requiredBalance {
+		if consumedFirstBonus > 0 {
+			return infraerrors.BadRequest("BALANCE_NOT_ENOUGH", "refund amount plus consumed first-recharge bonus exceeds balance")
+		}
 		return infraerrors.BadRequest("BALANCE_NOT_ENOUGH", "refund amount exceeds balance")
 	}
 	nr := strings.TrimSpace(reason)
@@ -290,10 +299,18 @@ func (s *PaymentService) prepDeduct(ctx context.Context, o *dbent.PaymentOrder, 
 		return nil
 	}
 	p.DeductionType = payment.DeductionTypeBalance
-	if available < p.RefundAmount && !force {
+	consumedFirstBonus, bonusErr := s.getProportionalConsumedFirstRechargeBonus(ctx, o, p.RefundAmount)
+	if bonusErr != nil && !force {
+		return &RefundResult{Success: false, Warning: "cannot inspect first-recharge bonus usage, use force", RequireForce: true}
+	}
+	requiredDeduction := decimal.NewFromFloat(p.RefundAmount).Add(decimal.NewFromFloat(consumedFirstBonus)).Round(2).InexactFloat64()
+	if available+1e-9 < requiredDeduction && !force {
+		if consumedFirstBonus > 0 {
+			return &RefundResult{Success: false, Warning: "user balance is insufficient for refund plus consumed first-recharge bonus, use force", RequireForce: true}
+		}
 		return &RefundResult{Success: false, Warning: "user balance is insufficient for deduction, use force", RequireForce: true}
 	}
-	p.BalanceToDeduct = math.Max(0, math.Min(p.RefundAmount, available))
+	p.BalanceToDeduct = math.Max(0, math.Min(requiredDeduction, available))
 	return nil
 }
 
@@ -572,6 +589,7 @@ func (s *PaymentService) finalizePendingRefundSuccess(ctx context.Context, p *Re
 	if !p.deductionHeld && p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		s.invalidateRefundBalanceCache(ctx, p.Order.UserID)
 	}
+	s.reverseFirstRechargeBonusForRefund(ctx, p)
 	s.reverseAffiliateRebateForRefund(ctx, p)
 	return result, nil
 }
@@ -840,6 +858,7 @@ func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*Refu
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
+		s.reverseFirstRechargeBonusForRefund(ctx, p)
 		s.reverseAffiliateRebateForRefund(ctx, p)
 		return result, nil
 	}
@@ -853,6 +872,7 @@ func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*Refu
 		return nil, fmt.Errorf("mark refund: %w", err)
 	}
 	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
+	s.reverseFirstRechargeBonusForRefund(ctx, p)
 	s.reverseAffiliateRebateForRefund(ctx, p)
 	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
 }

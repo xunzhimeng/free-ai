@@ -106,20 +106,29 @@ func reserveBatchImageBalanceHold(ctx context.Context, repo UsageBillingReposito
 }
 
 func captureBatchImageBalanceHold(ctx context.Context, repo UsageBillingRepository, job *BatchImageJob, actualAmount float64, payloadHash string) error {
+	_, err := captureBatchImageBalanceHoldWithResult(ctx, repo, job, actualAmount, payloadHash)
+	return err
+}
+
+func captureBatchImageBalanceHoldWithResult(ctx context.Context, repo UsageBillingRepository, job *BatchImageJob, actualAmount float64, payloadHash string) (float64, error) {
 	if repo == nil {
-		return ErrBatchImageSettlementBillingFailed.WithCause(errors.New("batch image billing repository is not configured"))
+		return 0, ErrBatchImageSettlementBillingFailed.WithCause(errors.New("batch image billing repository is not configured"))
 	}
 	cmd, err := buildBatchImageHoldCommand(job, BatchImageCaptureRequestID(job.BatchID), actualAmount, payloadHash)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if handled, err := confirmAmbiguousBatchImageRetry(ctx, repo, cmd); handled {
-		return err
+		return 0, err
 	}
-	if _, err := repo.CaptureBatchImageBalance(ctx, cmd); err != nil {
-		return ErrBatchImageSettlementBillingFailed.WithCause(err)
+	res, err := repo.CaptureBatchImageBalance(ctx, cmd)
+	if err != nil {
+		return 0, ErrBatchImageSettlementBillingFailed.WithCause(err)
 	}
-	return nil
+	if res == nil {
+		return 0, nil
+	}
+	return res.RebateDeducted, nil
 }
 
 func releaseBatchImageBalanceHold(ctx context.Context, repo UsageBillingRepository, job *BatchImageJob, payloadHash string) error {

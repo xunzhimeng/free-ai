@@ -278,10 +278,35 @@
             </div>
           </template>
 
-          <template #cell-rate_multiplier="{ value }">
-            <span class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200"
-              >{{ value }}x</span
-            >
+          <template #cell-rate_multiplier="{ value, row }">
+            <div class="inline-flex flex-wrap items-center gap-1.5">
+              <span
+                class="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/[0.09] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/15 dark:text-indigo-200"
+                :class="{ 'line-through opacity-50': isAdminGroupDiscountActive(row) }"
+              >{{ value }}x</span>
+              <span
+                v-if="isAdminGroupDiscountActive(row)"
+                class="inline-flex items-center gap-1 rounded-md bg-orange-500 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+                :title="formatAdminDiscountTitle(row)"
+                data-testid="admin-group-discount-tag"
+              >
+                {{ formatMultiplierValue(row.discount_rate_multiplier ?? value) }}x
+                <span class="opacity-90">{{ formatDiscountFold(value, row.discount_rate_multiplier ?? value, locale) }}</span>
+              </span>
+              <span
+                v-else-if="isAdminGroupDiscountScheduled(row)"
+                class="inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                :title="formatAdminDiscountTitle(row)"
+              >
+                {{ t('groupDiscount.scheduledBadge') }}
+              </span>
+              <span
+                v-else-if="isAdminGroupDiscountExpired(row)"
+                class="inline-flex items-center rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-dark-700 dark:text-dark-400"
+              >
+                {{ t('groupDiscount.expiredBadge') }}
+              </span>
+            </div>
           </template>
 
           <template #cell-is_exclusive="{ value }">
@@ -1312,6 +1337,15 @@
             </div>
           </div>
         </div>
+
+        <!-- 限时打折配置（独立字段，不覆盖原倍率，到期自动切回） -->
+        <GroupDiscountFields
+          v-model:enabled="createForm.discount_enabled"
+          v-model:rate-multiplier="createForm.discount_rate_multiplier"
+          v-model:starts-at="createForm.discount_starts_at"
+          v-model:expires-at="createForm.discount_expires_at"
+          :base-rate-multiplier="Number(createForm.rate_multiplier) || 0"
+        />
 
         <!-- 分组利润控制（五个平台 token 请求） -->
         <div v-if="isProfitControlPlatform(createForm.platform)" class="border-t pt-4">
@@ -3017,6 +3051,18 @@
           </div>
         </div>
 
+        <!-- 限时打折配置（独立字段，不覆盖原倍率，到期自动切回） -->
+        <GroupDiscountFields
+          v-model:enabled="editForm.discount_enabled"
+          v-model:rate-multiplier="editForm.discount_rate_multiplier"
+          v-model:starts-at="editForm.discount_starts_at"
+          v-model:expires-at="editForm.discount_expires_at"
+          :base-rate-multiplier="Number(editForm.rate_multiplier) || 0"
+          :show-cancel-button="Boolean(editingGroup?.discount_enabled)"
+          :canceling="cancelingDiscount"
+          @cancel="handleCancelGroupDiscount"
+        />
+
         <!-- 分组利润控制（五个平台 token 请求） -->
         <div v-if="isProfitControlPlatform(editForm.platform)" class="border-t pt-4">
           <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -4483,6 +4529,8 @@ import { useOnboardingStore } from "@/stores/onboarding";
 import { adminAPI } from "@/api/admin";
 import type {
   AdminGroup,
+  CreateGroupRequest,
+  UpdateGroupRequest,
   CodexModelsManifestConfig,
   CompositeModelRoute,
   CompositeModelRouteInput,
@@ -4523,7 +4571,17 @@ import GroupAntiDistillationSettings from "@/components/admin/group/GroupAntiDis
 import NewFeatureBadge from "@/components/common/NewFeatureBadge.vue";
 import { NEW_FEATURE_NOTICES } from "@/constants/newFeatureNotices";
 import GroupUserDeniedModelsModal from "@/components/admin/group/GroupUserDeniedModelsModal.vue";
+import GroupDiscountFields from "@/components/admin/groups/GroupDiscountFields.vue";
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
+import { formatDateTime } from "@/utils/format";
+import {
+  formatDiscountFold,
+  formatMultiplierValue,
+  fromDatetimeLocalValue,
+  parseServerOffsetMs,
+  resolveGroupDiscountState,
+  toDatetimeLocalValue,
+} from "@/utils/group-discount";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
 import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
@@ -4721,7 +4779,7 @@ const groupPricingToAPI = (
   return entries;
 };
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const onboardingStore = useOnboardingStore();
@@ -5261,6 +5319,11 @@ const createForm = reactive({
   peak_start: "",
   peak_end: "",
   peak_rate_multiplier: 1.0,
+  // 限时打折配置
+  discount_enabled: false,
+  discount_rate_multiplier: null as number | null,
+  discount_starts_at: "",
+  discount_expires_at: "",
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
   profit_control_enabled: false,
   profit_min_margin_percent: 0,
@@ -5636,6 +5699,11 @@ const editForm = reactive({
   peak_start: "",
   peak_end: "",
   peak_rate_multiplier: 1.0,
+  // 限时打折配置
+  discount_enabled: false,
+  discount_rate_multiplier: null as number | null,
+  discount_starts_at: "",
+  discount_expires_at: "",
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
   profit_control_enabled: false,
   profit_min_margin_percent: 0,
@@ -6126,6 +6194,10 @@ const closeCreateModal = () => {
   createForm.peak_start = "";
   createForm.peak_end = "";
   createForm.peak_rate_multiplier = 1.0;
+  createForm.discount_enabled = false;
+  createForm.discount_rate_multiplier = null;
+  createForm.discount_starts_at = "";
+  createForm.discount_expires_at = "";
   createForm.profit_control_enabled = false;
   createForm.profit_min_margin_percent = 0;
   createForm.profit_safety_buffer_percent = 0;
@@ -6362,14 +6434,26 @@ const handleCreateGroup = async () => {
     requestData.peak_rate_multiplier = normalizeRateMultiplier(
       createForm.peak_rate_multiplier,
     );
-    const payload = authStore.isSimpleMode
+    const payload: CreateGroupRequest = authStore.isSimpleMode
       ? {
           name: createForm.name,
           description: createForm.description,
           i18n: createForm.i18n,
           platform: createForm.platform,
         }
-      : requestData;
+      : {
+          ...requestData,
+          discount_enabled: createForm.discount_enabled,
+          discount_rate_multiplier: createForm.discount_enabled
+            ? createForm.discount_rate_multiplier
+            : null,
+          discount_starts_at: createForm.discount_enabled
+            ? fromDatetimeLocalValue(createForm.discount_starts_at)
+            : null,
+          discount_expires_at: createForm.discount_enabled
+            ? fromDatetimeLocalValue(createForm.discount_expires_at)
+            : null,
+        };
     await adminAPI.groups.create(payload);
     appStore.showSuccess(t("admin.groups.groupCreated"));
     closeCreateModal();
@@ -6447,6 +6531,10 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.peak_start = group.peak_start ?? "";
   editForm.peak_end = group.peak_end ?? "";
   editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? 1.0;
+  editForm.discount_enabled = group.discount_enabled ?? false;
+  editForm.discount_rate_multiplier = group.discount_rate_multiplier ?? null;
+  editForm.discount_starts_at = toDatetimeLocalValue(group.discount_starts_at);
+  editForm.discount_expires_at = toDatetimeLocalValue(group.discount_expires_at);
   editForm.profit_control_enabled = group.profit_control_enabled ?? false;
   editForm.profit_min_margin_percent = decimalToPercent(
     group.profit_min_margin ?? 0,
@@ -6544,6 +6632,10 @@ const closeEditModal = () => {
   editForm.peak_start = "";
   editForm.peak_end = "";
   editForm.peak_rate_multiplier = 1.0;
+  editForm.discount_enabled = false;
+  editForm.discount_rate_multiplier = null;
+  editForm.discount_starts_at = "";
+  editForm.discount_expires_at = "";
   editForm.profit_control_enabled = false;
   editForm.profit_min_margin_percent = 0;
   editForm.profit_safety_buffer_percent = 0;
@@ -6754,13 +6846,25 @@ const handleUpdateGroup = async () => {
     payload.peak_rate_multiplier = normalizeRateMultiplier(
       editForm.peak_rate_multiplier,
     );
-    const requestData = authStore.isSimpleMode
+    const requestData: UpdateGroupRequest = authStore.isSimpleMode
       ? {
           name: editForm.name,
           description: editForm.description,
           i18n: editForm.i18n,
         }
-      : payload;
+      : {
+          ...payload,
+          discount_enabled: editForm.discount_enabled,
+          discount_rate_multiplier: editForm.discount_enabled
+            ? editForm.discount_rate_multiplier
+            : null,
+          discount_starts_at: editForm.discount_enabled
+            ? fromDatetimeLocalValue(editForm.discount_starts_at)
+            : null,
+          discount_expires_at: editForm.discount_enabled
+            ? fromDatetimeLocalValue(editForm.discount_expires_at)
+            : null,
+        };
     await adminAPI.groups.update(editingGroup.value.id, requestData);
     appStore.showSuccess(t("admin.groups.groupUpdated"));
     closeEditModal();
@@ -6772,6 +6876,36 @@ const handleUpdateGroup = async () => {
     console.error("Error updating group:", error);
   } finally {
     submitting.value = false;
+  }
+};
+
+const cancelingDiscount = ref(false);
+const adminGroupDiscountState = (group: AdminGroup) =>
+  resolveGroupDiscountState(group, Date.now() + parseServerOffsetMs(group.server_time));
+const isAdminGroupDiscountActive = (group: AdminGroup) => adminGroupDiscountState(group) === "active";
+const isAdminGroupDiscountScheduled = (group: AdminGroup) => adminGroupDiscountState(group) === "scheduled";
+const isAdminGroupDiscountExpired = (group: AdminGroup) => adminGroupDiscountState(group) === "expired";
+const formatAdminDiscountTitle = (group: AdminGroup) => {
+  const start = group.discount_starts_at ? formatDateTime(group.discount_starts_at) : "-";
+  const end = group.discount_expires_at ? formatDateTime(group.discount_expires_at) : "-";
+  return `${start} ~ ${end}`;
+};
+const handleCancelGroupDiscount = async () => {
+  if (!editingGroup.value || cancelingDiscount.value) return;
+  cancelingDiscount.value = true;
+  try {
+    const updated = await adminAPI.groups.clearDiscount(editingGroup.value.id);
+    editingGroup.value = updated;
+    editForm.discount_enabled = false;
+    editForm.discount_rate_multiplier = null;
+    editForm.discount_starts_at = "";
+    editForm.discount_expires_at = "";
+    appStore.showSuccess(t("groupDiscount.admin.canceled"));
+    loadGroups();
+  } catch (error: any) {
+    appStore.showError(extractApiErrorMessage(error, t("groupDiscount.admin.cancelFailed")));
+  } finally {
+    cancelingDiscount.value = false;
   }
 };
 

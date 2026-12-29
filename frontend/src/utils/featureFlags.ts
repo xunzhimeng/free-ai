@@ -141,6 +141,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Affiliate',
   }),
+  rankings: defineFlag({
+    key: 'rankings_enabled',
+    mode: 'opt-out',
+    label: 'Site Rankings',
+  }),
   agentReseller: defineFlag({
     key: 'agent_reseller_enabled',
     mode: 'opt-in',

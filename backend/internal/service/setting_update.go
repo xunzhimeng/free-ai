@@ -472,6 +472,26 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	}
 	updates[SettingKeyAffiliateRebatePerInviteeCap] = strconv.FormatFloat(settings.AffiliateRebatePerInviteeCap, 'f', 8, 64)
 	updates[SettingKeyAffiliateAdminRechargeEnabled] = strconv.FormatBool(settings.AdminRechargeRebateEnabled)
+	if len(settings.AffiliateRebateTiers) == 0 {
+		settings.AffiliateRebateTiers = DefaultAffiliateRebateTiers()
+	} else {
+		normalizedTiers, tierErr := ValidateAndNormalizeAffiliateRebateTiers(settings.AffiliateRebateTiers)
+		if tierErr != nil {
+			return nil, tierErr
+		}
+		settings.AffiliateRebateTiers = normalizedTiers
+	}
+	tiersJSON, err := json.Marshal(settings.AffiliateRebateTiers)
+	if err != nil {
+		return nil, fmt.Errorf("marshal affiliate rebate tiers: %w", err)
+	}
+	updates[SettingKeyAffiliateRebateTiers] = string(tiersJSON)
+	settings.AffiliateRebateValidityDays = ClampAffiliateRebateValidityDays(settings.AffiliateRebateValidityDays)
+	updates[SettingKeyAffiliateRebateValidityDays] = strconv.Itoa(settings.AffiliateRebateValidityDays)
+	settings.AffiliateTierQualification = NormalizeAffiliateTierQualification(settings.AffiliateTierQualification)
+	updates[SettingKeyAffiliateTierQualification] = settings.AffiliateTierQualification
+	updates[SettingKeyRankingsEnabled] = strconv.FormatBool(settings.RankingsEnabled)
+	updates[SettingKeyRankingsShowAmount] = strconv.FormatBool(settings.RankingsShowAmount)
 	updates[SettingKeyDefaultUserRPMLimit] = strconv.Itoa(settings.DefaultUserRPMLimit)
 	defaultSubsJSON, err := json.Marshal(settings.DefaultSubscriptions)
 	if err != nil {

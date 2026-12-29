@@ -69,6 +69,14 @@ export interface AffiliateRebateRecord {
   rebate_amount: number
   payment_type: string
   order_status: string
+  grant_id?: number | null
+  rate_percent?: number | null
+  remaining_amount?: number | null
+  used_amount?: number | null
+  expired_amount?: number | null
+  expires_at?: string | null
+  grant_status?: string | null
+  source_type?: string | null
   created_at: string
 }
 

@@ -37,6 +37,28 @@ export interface RechargeBonusTier {
   bonus_percent: number
 }
 
+export type FirstRechargeStackMode = 'best_of' | 'exclusive'
+export type AppliedPromoSource = 'first_recharge' | 'regular_bonus' | 'coupon' | 'none'
+
+/** 新人限时首充赠金档位（支持可选单笔封顶 max_bonus_amount USD） */
+export interface FirstRechargeBonusTier {
+  min_amount: number
+  bonus_percent: number
+  max_bonus_amount?: number | null
+}
+
+export interface FirstRechargeBonusConfig {
+  enabled: boolean
+  eligible: boolean
+  expires_at: string | null
+  server_time: string
+  window_hours: number
+  validity_days: number
+  stack_mode: FirstRechargeStackMode
+  notice?: string
+  tiers: FirstRechargeBonusTier[]
+}
+
 export interface PaymentConfig {
   payment_enabled: boolean
   min_amount: number
@@ -96,6 +118,8 @@ export interface CheckoutInfoResponse {
   recharge_bonus_mode?: string
   /** 充值页金额区顶部的 Markdown 活动文案；空 = 不展示 */
   recharge_bonus_notice?: string
+  /** 新人限时首充阶梯赠金配置与当前用户资格 */
+  first_recharge_bonus?: FirstRechargeBonusConfig
   help_text: string
   help_image_url: string
   stripe_publishable_key: string
@@ -120,6 +144,10 @@ export interface PaymentOrder {
   fee_rate: number
   /** 充值赠送额度（USD），已计入 amount */
   bonus_amount?: number
+  /** 新人首充独立赠金额度（USD，进独立有效期钱包，不计入 amount） */
+  first_recharge_bonus_amount?: number
+  first_recharge_bonus_validity_days?: number
+  applied_promo_source?: AppliedPromoSource
   payment_type: string
   out_trade_no: string
   status: OrderStatus

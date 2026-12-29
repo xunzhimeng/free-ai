@@ -193,6 +193,7 @@ type UsageBillingApplyResult struct {
 	APIKeyQuotaExhausted bool
 	PlatformQuotaApplied bool               // durable SQL effect; do not replay legacy cache/DB increments
 	NewBalance           *float64           // post-deduction balance (nil = no balance deduction)
+	RebateDeducted       float64            // amount covered by expiring invite rebate grants
 	BalanceOverdrafted   bool               // true when the sufficient-balance guard missed and debt was still recorded
 	QuotaState           *AccountQuotaState // post-increment quota state (nil = no quota increment)
 }
@@ -249,9 +250,10 @@ func buildBatchImageBalanceHoldFingerprint(c *BatchImageBalanceHoldCommand) stri
 }
 
 type BatchImageBalanceHoldResult struct {
-	Applied       bool
-	NewBalance    *float64
-	FrozenBalance *float64
+	Applied        bool
+	NewBalance     *float64
+	FrozenBalance  *float64
+	RebateDeducted float64
 }
 
 type UsageBillingRepository interface {

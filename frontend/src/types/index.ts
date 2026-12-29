@@ -86,8 +86,14 @@ export interface User {
   wechat_bound?: boolean
   qq_bound?: boolean
   role: 'admin' | 'user' | 'observer' // User role for authorization
-  balance: number // User balance for API usage
+  balance: number // User cash balance for API usage (strictly separated from rebate balance)
   frozen_balance?: number // Balance currently held by async batch jobs
+  rebate_balance?: number // Available separate bonus/rebate balance (non-withdrawable, non-refundable, expires)
+  rebate_frozen_balance?: number // Pending thaw affiliate rebate balance
+  rebate_next_expire_amount?: number // Remaining amount expiring at rebate_next_expire_at
+  rebate_next_expire_at?: string | null // Earliest expiration timestamp across active rebate/bonus grants
+  rebate_balance_breakdown?: RebateBalanceBreakdown
+  first_recharge_promo?: FirstRechargePromoSummary | null
   concurrency: number // Allowed concurrent requests
   rpm_limit?: number // User-level RPM cap (0 = unlimited, still counted); enforced alongside group limits
   status: 'active' | 'disabled' // Account status
@@ -164,24 +170,91 @@ export interface RegisterRequest {
   aff_code?: string
 }
 
+export interface RebateBalanceBreakdown {
+  affiliate: number
+  first_recharge: number
+}
+
+export interface FirstRechargePromoSummary {
+  eligible: boolean
+  expires_at: string | null
+  max_percent: number
+  validity_days: number
+  server_time: string
+}
+
+export type AffiliateTierQualification = 'paid' | 'registered'
+
+export interface AffiliateRebateTier {
+  min_invites: number
+  max_invites: number | null
+  rate_percent: number
+}
+
+export interface AffiliateRebateNextTier {
+  min_invites: number
+  rate_percent: number
+  remaining_invites: number
+}
+
+export type AffiliateRebateBatchStatus = 'active' | 'exhausted' | 'expired' | 'reversed'
+
+export interface AffiliateRebateBatch {
+  id: number
+  source_type: string
+  invitee_label: string
+  base_amount: number
+  rate_percent: number
+  initial_amount: number
+  remaining_amount: number
+  used_amount: number
+  reversed_amount: number
+  expired_amount: number
+  frozen_until?: string | null
+  created_at: string
+  expires_at: string
+  status: AffiliateRebateBatchStatus
+}
+
 export interface AffiliateInvitee {
   user_id: number
   email: string
   username: string
   created_at?: string
   total_rebate: number
+  qualified?: boolean
 }
 
 export interface UserAffiliateDetail {
   user_id: number
   aff_code: string
   inviter_id?: number | null
+  balance?: number
+  rebate_balance?: number
+  rebate_frozen_balance?: number
+  rebate_debt_amount?: number
+  rebate_used_total?: number
+  rebate_expired_total?: number
+  rebate_history_total?: number
+  rebate_next_expire_amount?: number
+  rebate_next_expire_at?: string | null
+  rebate_balance_breakdown?: RebateBalanceBreakdown
+  rebate_validity_days?: number
+  rebate_withdrawable?: boolean
+  rebate_refundable?: boolean
+  rebate_unlimited?: boolean
   aff_count: number
+  qualified_invite_count?: number
+  tier_qualification?: AffiliateTierQualification
   aff_quota: number
   aff_frozen_quota: number
   aff_history_quota: number
-  /** 当前用户作为邀请人时实际生效的返利比例（专属覆盖全局）。0-100。 */
+  /** 当前用户作为邀请人时实际生效的返利比例（专属或阶梯）。0-100。 */
   effective_rebate_rate_percent: number
+  rebate_rate_custom?: boolean
+  tiers?: AffiliateRebateTier[]
+  next_tier?: AffiliateRebateNextTier | null
+  batches?: AffiliateRebateBatch[]
   is_agent?: boolean
   invitees: AffiliateInvitee[]
 }
@@ -326,6 +399,13 @@ export interface PublicSettings {
   lottery_enabled?: boolean
   service_quota_enabled: boolean
   affiliate_enabled: boolean
+  affiliate_rebate_tiers?: AffiliateRebateTier[]
+  affiliate_tiers?: AffiliateRebateTier[]
+  affiliate_rebate_validity_days?: number
+  affiliate_validity_days?: number
+  affiliate_tier_qualification?: AffiliateTierQualification
+  rankings_enabled?: boolean
+  rankings_show_amount?: boolean
   agent_reseller_enabled?: boolean
   allow_user_view_error_requests?: boolean
   /** Usage 表中长上下文计费 x2 徽标的展示开关（后端默认开启，缺失时按开启处理） */
@@ -673,6 +753,14 @@ export interface Group {
   peak_start: string
   peak_end: string
   peak_rate_multiplier: number
+  // 限时打折配置（不覆盖原 rate_multiplier）
+  effective_rate_multiplier?: number
+  discount_enabled?: boolean
+  discount_rate_multiplier?: number | null
+  discount_starts_at?: string | null
+  discount_expires_at?: string | null
+  discount_active?: boolean
+  server_time?: string
   // Claude Code 客户端限制
   claude_code_only: boolean
   fallback_group_id: number | null
@@ -936,6 +1024,10 @@ export interface CreateGroupRequest {
   peak_start?: string
   peak_end?: string
   peak_rate_multiplier?: number
+  discount_enabled?: boolean
+  discount_rate_multiplier?: number | null
+  discount_starts_at?: string | null
+  discount_expires_at?: string | null
   // 分组利润控制（五个 token 平台；margin/buffer 为小数）
   profit_control_enabled?: boolean
   profit_min_margin?: number
@@ -1011,6 +1103,10 @@ export interface UpdateGroupRequest {
   peak_start?: string
   peak_end?: string
   peak_rate_multiplier?: number
+  discount_enabled?: boolean
+  discount_rate_multiplier?: number | null
+  discount_starts_at?: string | null
+  discount_expires_at?: string | null
   // 分组利润控制（五个 token 平台；margin/buffer 为小数）
   profit_control_enabled?: boolean
   profit_min_margin?: number
@@ -2167,6 +2263,7 @@ export interface UsageLog {
   cache_read_cost: number
   total_cost: number
   actual_cost: number
+  rebate_cost?: number
   rate_multiplier: number
   long_context_billing_applied: boolean
   billing_type: number

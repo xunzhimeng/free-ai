@@ -101,6 +101,12 @@
                     :subscription-type="(g.subscription_type || 'standard') as SubscriptionType"
                     :rate-multiplier="g.rate_multiplier"
                     :user-rate-multiplier="userGroupRates[g.id] ?? null"
+                    :discount-enabled="(g as any).discount_enabled"
+                    :discount-rate-multiplier="(g as any).discount_rate_multiplier ?? null"
+                    :discount-starts-at="(g as any).discount_starts_at ?? null"
+                    :discount-expires-at="(g as any).discount_expires_at ?? null"
+                    :discount-active="(g as any).discount_active"
+                    :server-time="(g as any).server_time ?? null"
                     always-show-rate
                   />
                   <span
@@ -135,6 +141,12 @@
                     :subscription-type="(g.subscription_type || 'standard') as SubscriptionType"
                     :rate-multiplier="g.rate_multiplier"
                     :user-rate-multiplier="userGroupRates[g.id] ?? null"
+                    :discount-enabled="(g as any).discount_enabled"
+                    :discount-rate-multiplier="(g as any).discount_rate_multiplier ?? null"
+                    :discount-starts-at="(g as any).discount_starts_at ?? null"
+                    :discount-expires-at="(g as any).discount_expires_at ?? null"
+                    :discount-active="(g as any).discount_active"
+                    :server-time="(g as any).server_time ?? null"
                     always-show-rate
                   />
                   <span

@@ -69,11 +69,15 @@ func generateRandomString(n int) string {
 }
 
 type CreateOrderRequest struct {
-	binanceQuote    *BinancePaymentQuote
-	okxQuote        *OKXPaymentQuote
-	CouponID        int64
-	couponQuote     *CouponQuote
-	UserID          int64
+	binanceQuote              *BinancePaymentQuote
+	okxQuote                  *OKXPaymentQuote
+	CouponID                  int64
+	couponQuote               *CouponQuote
+	firstRechargeEligible     bool
+	firstRechargeBonusAmount  float64
+	firstRechargeValidityDays int
+	appliedPromoSource        string
+	UserID                    int64
 	Amount          float64
 	PaymentType     string
 	PaymentSubtype  string
@@ -98,6 +102,9 @@ type CreateOrderResponse struct {
 	PayAmount                     float64                         `json:"pay_amount"`
 	FeeRate                       float64                         `json:"fee_rate"`
 	BonusAmount                   float64                         `json:"bonus_amount"`
+	FirstRechargeBonusAmount      float64                         `json:"first_recharge_bonus_amount"`
+	FirstRechargeBonusValidityDays int                            `json:"first_recharge_bonus_validity_days"`
+	AppliedPromoSource            string                          `json:"applied_promo_source"`
 	Status                        string                          `json:"status"`
 	ResultType                    payment.CreatePaymentResultType `json:"result_type,omitempty"`
 	PaymentType                   string                          `json:"payment_type"`

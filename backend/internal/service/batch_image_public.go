@@ -1033,19 +1033,17 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 		if !group.AllowBatchImageGeneration {
 			return nil, ErrBatchImageGroupDisabled
 		}
-		groupDefaultMultiplier := group.RateMultiplier
-		if groupDefaultMultiplier < 0 {
-			groupDefaultMultiplier = 0
-		}
-		effectiveGroupMultiplier := groupDefaultMultiplier
+		var userRate *float64
 		if s.UserGroupRateRepo != nil {
-			userRate, rateErr := s.UserGroupRateRepo.GetByUserAndGroup(ctx, owner.UserID, group.ID)
+			var rateErr error
+			userRate, rateErr = s.UserGroupRateRepo.GetByUserAndGroup(ctx, owner.UserID, group.ID)
 			if rateErr != nil {
 				return nil, ErrBatchImageSettlementPricingMissing
 			}
-			if userRate != nil {
-				effectiveGroupMultiplier = *userRate
-			}
+		}
+		effectiveGroupMultiplier := group.ResolveCustomerRateMultiplier(userRate, time.Now().UTC())
+		if effectiveGroupMultiplier < 0 {
+			effectiveGroupMultiplier = 0
 		}
 		groupMultiplier = effectiveGroupMultiplier
 		if group.ImageRateIndependent {

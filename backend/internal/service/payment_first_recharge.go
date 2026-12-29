@@ -752,16 +752,19 @@ func (s *PaymentService) applyFirstRechargeBonusForOrder(ctx context.Context, o 
 		_ = existingRows.Close()
 
 		if claimedOrderID != o.ID {
-			// 极端并发下用户另一笔订单已先行完成首充认领：跳过首充赠金，并在事务外兜底评估补发常规满赠（若满足门槛），
-			// 避免用户因并发双单同时命中首充而既拿不到首充赠金又损失常规满赠。
-			_ = createPaymentAuditLogTx(txCtx, txClient, o.ID, "FIRST_RECHARGE_BONUS_SKIPPED_CONCURRENT", map[string]any{
-				"claimedByOrderID":   claimedOrderID,
-				"skippedBonusAmount": o.FirstRechargeBonusAmount,
-			})
+			// 极端并发下用户另一笔订单已先行完成首充认领：先提交只读校验事务释放行锁，
+			// 再在事务外幂等记录审计日志（避免重试时 payment_audit_logs 唯一冲突导致 PG 事务进入 aborted 状态），
+			// 并兜底评估补发常规满赠（若满足门槛），避免用户因并发双单同时命中首充而既拿不到首充赠金又损失常规满赠。
 			if err := tx.Commit(); err != nil {
 				return fmt.Errorf("commit skipped first recharge claim: %w", err)
 			}
 			committed = true
+			if !s.hasAuditLog(ctx, o.ID, "FIRST_RECHARGE_BONUS_SKIPPED_CONCURRENT") {
+				s.writeAuditLog(ctx, o.ID, "FIRST_RECHARGE_BONUS_SKIPPED_CONCURRENT", "system", map[string]any{
+					"claimedByOrderID":   claimedOrderID,
+					"skippedBonusAmount": o.FirstRechargeBonusAmount,
+				})
+			}
 			return s.applyConcurrentFirstRechargeRegularBonusFallback(ctx, o, claimedOrderID)
 		}
 		if existingGrantID.Valid && existingGrantID.Int64 > 0 {
@@ -908,14 +911,19 @@ func (s *PaymentService) applyConcurrentFirstRechargeRegularBonusFallback(ctx co
 	if err != nil {
 		return fmt.Errorf("resolve first-recharge fallback redeem action: %w", err)
 	}
+	fallbackBonus := regQuote.Bonus
+	if existing != nil && existing.Value > 0 {
+		fallbackBonus = existing.Value
+	}
 	switch action {
 	case redeemActionSkipCompleted:
-		return nil
+		// 即使兑换码已在前一次中断尝试中核销，仍须幂等对齐 payment_orders.amount/bonus_amount，
+		// 防止在“核销成功 -> 更新订单金额”之间崩溃导致退款漏扣补发的现金赠金。
 	case redeemActionCreate:
 		rc := &RedeemCode{
 			Code:   fallbackCode,
 			Type:   RedeemTypeBalance,
-			Value:  regQuote.Bonus,
+			Value:  fallbackBonus,
 			Status: StatusUnused,
 			Notes:  fmt.Sprintf("Regular recharge bonus fallback for concurrent first-recharge order #%d", o.ID),
 		}
@@ -926,16 +934,57 @@ func (s *PaymentService) applyConcurrentFirstRechargeRegularBonusFallback(ctx co
 		// Code exists unused from a previous interrupted attempt; proceed to redeem.
 	}
 
-	if _, err := s.redeemService.redeemForPaymentFulfillment(contextSkipLotteryRecharge(ctx), o.UserID, fallbackCode); err != nil {
-		return fmt.Errorf("redeem first-recharge fallback bonus: %w", err)
+	if action != redeemActionSkipCompleted {
+		if _, err := s.redeemService.redeemForPaymentFulfillment(contextSkipLotteryRecharge(ctx), o.UserID, fallbackCode); err != nil {
+			return fmt.Errorf("redeem first-recharge fallback bonus: %w", err)
+		}
+	}
+
+	skippedBonusAmount := o.FirstRechargeBonusAmount
+	if err := s.syncConcurrentFirstRechargeFallbackOrderAmount(ctx, o, fallbackBonus); err != nil {
+		return err
 	}
 	if !s.hasAuditLog(ctx, o.ID, "FIRST_RECHARGE_BONUS_FALLBACK_REGULAR") {
 		s.writeAuditLog(ctx, o.ID, "FIRST_RECHARGE_BONUS_FALLBACK_REGULAR", "system", map[string]any{
 			"claimedByOrderID":     claimedOrderID,
-			"skippedBonusAmount":   o.FirstRechargeBonusAmount,
-			"fallbackRegularBonus": regQuote.Bonus,
+			"skippedBonusAmount":   skippedBonusAmount,
+			"fallbackRegularBonus": fallbackBonus,
 			"fallbackRedeemCode":   fallbackCode,
 		})
+	}
+	return nil
+}
+
+// syncConcurrentFirstRechargeFallbackOrderAmount 在并发次单补发常规现金满赠 FRFB_<orderID> 后，
+// 原子且幂等地将补发金额回写到 payment_orders.amount 与 bonus_amount，确保后续全额/部分退款按实际到账现金总额扣回。
+// 注意：刻意不更新 updated_at，以保持 doBalance 持有并由 markCompleted 校验的 lease.version 乐观锁有效。
+func (s *PaymentService) syncConcurrentFirstRechargeFallbackOrderAmount(ctx context.Context, o *dbent.PaymentOrder, bonus float64) error {
+	if s == nil || s.entClient == nil || o == nil || bonus <= 0 {
+		return nil
+	}
+	bonusDec := decimal.NewFromFloat(bonus).Round(2)
+	if !bonusDec.IsPositive() {
+		return nil
+	}
+	res, err := s.entClient.ExecContext(ctx, `
+		UPDATE payment_orders
+		SET amount = ROUND((amount + $1)::numeric, 2),
+		    bonus_amount = ROUND((bonus_amount + $1)::numeric, 2),
+		    applied_promo_source = $2,
+		    first_recharge_bonus_amount = 0,
+		    first_recharge_bonus_validity_days = 0
+		WHERE id = $3
+		  AND first_recharge_bonus_amount > 0
+	`, bonusDec, PromoSourceRegularBonus, o.ID)
+	if err != nil {
+		return fmt.Errorf("sync first-recharge fallback order amount: %w", err)
+	}
+	if rowsAffected, raErr := res.RowsAffected(); raErr == nil && rowsAffected > 0 {
+		o.Amount = decimal.NewFromFloat(o.Amount).Add(bonusDec).Round(2).InexactFloat64()
+		o.BonusAmount = decimal.NewFromFloat(o.BonusAmount).Add(bonusDec).Round(2).InexactFloat64()
+		o.AppliedPromoSource = PromoSourceRegularBonus
+		o.FirstRechargeBonusAmount = 0
+		o.FirstRechargeBonusValidityDays = 0
 	}
 	return nil
 }

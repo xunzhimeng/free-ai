@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -638,7 +639,9 @@ func ensureGeminiFunctionCallIDs(body []byte) []byte {
 	}
 
 	var payload map[string]any
-	if err := json.Unmarshal(body, &payload); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	if err := dec.Decode(&payload); err != nil {
 		return body
 	}
 	contentsAny, ok := payload["contents"].([]any)
@@ -661,16 +664,31 @@ func ensureGeminiFunctionCallIDs(body []byte) []byte {
 			// Only calls from the latest model turn can still be answered.
 			pending = map[string][]string{}
 		}
+		// Collect explicit functionResponse IDs in this turn so id-less responses
+		// do not claim an ID that another response in the same turn already carries.
+		claimedResponseIDs := map[string]struct{}{}
+		for _, p := range partsAny {
+			pm, ok := p.(map[string]any)
+			if !ok {
+				continue
+			}
+			if fr, ok := pm["functionResponse"].(map[string]any); ok {
+				if id, _ := fr["id"].(string); strings.TrimSpace(id) != "" {
+					claimedResponseIDs[strings.TrimSpace(id)] = struct{}{}
+				}
+			}
+		}
 		for pi, p := range partsAny {
 			pm, ok := p.(map[string]any)
 			if !ok {
 				continue
 			}
 			if fc, ok := pm["functionCall"].(map[string]any); ok {
+				name, _ := fc["name"].(string)
 				if id, _ := fc["id"].(string); strings.TrimSpace(id) != "" {
+					pending[name] = append(pending[name], strings.TrimSpace(id))
 					continue
 				}
-				name, _ := fc["name"].(string)
 				id := fmt.Sprintf("call_%d_%d", ci, pi)
 				fc["id"] = id
 				pending[name] = append(pending[name], id)
@@ -678,14 +696,26 @@ func ensureGeminiFunctionCallIDs(body []byte) []byte {
 				continue
 			}
 			if fr, ok := pm["functionResponse"].(map[string]any); ok {
+				name, _ := fr["name"].(string)
 				if id, _ := fr["id"].(string); strings.TrimSpace(id) != "" {
+					trimmed := strings.TrimSpace(id)
+					if queue := pending[name]; len(queue) > 0 {
+						if idx := slices.Index(queue, trimmed); idx >= 0 {
+							pending[name] = append(queue[:idx], queue[idx+1:]...)
+						}
+					}
 					continue
 				}
-				name, _ := fr["name"].(string)
 				if queue := pending[name]; len(queue) > 0 {
-					fr["id"] = queue[0]
-					pending[name] = queue[1:]
-					modified = true
+					for idx, candidate := range queue {
+						if _, claimed := claimedResponseIDs[candidate]; claimed {
+							continue
+						}
+						fr["id"] = candidate
+						pending[name] = append(queue[:idx], queue[idx+1:]...)
+						modified = true
+						break
+					}
 				}
 			}
 		}

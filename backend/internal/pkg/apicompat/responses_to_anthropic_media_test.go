@@ -155,3 +155,21 @@ func TestChatAnthropicToolMediaPreservesParallelAndStringOutputs(t *testing.T) {
 	require.Equal(t, "call_C", blocks[2].ToolUseID)
 	require.Equal(t, "synthetic", parseContentBlocks(blocks[2].Content)[0].Source.Data)
 }
+
+func TestResponsesToAnthropicMediaTrimsWhitespaceBeforeDataPrefix(t *testing.T) {
+	encoded := base64.StdEncoding.EncodeToString([]byte("synthetic png"))
+	validInput := json.RawMessage(`[{"role":"user","content":[{"type":"input_image","image_url":"  data:image/png;base64,` + encoded + `  "}]}]`)
+	out, err := ResponsesToAnthropicRequestWithOptions(&ResponsesRequest{Model: "claude-sonnet-4-5", Input: validInput}, ResponsesToAnthropicOptions{StrictMedia: true})
+	require.NoError(t, err)
+	require.Len(t, out.Messages, 1)
+	blocks := parseContentBlocks(out.Messages[0].Content)
+	require.Len(t, blocks, 1)
+	require.Equal(t, "image", blocks[0].Type)
+	require.Equal(t, &AnthropicImageSource{Type: "base64", MediaType: "image/png", Data: encoded}, blocks[0].Source)
+
+	invalidInput := json.RawMessage(`[{"role":"user","content":[{"type":"input_image","image_url":"  data:video/mp4;base64,cHJpdmF0ZQ==  "}]}]`)
+	out, err = ResponsesToAnthropicRequestWithOptions(&ResponsesRequest{Model: "claude-sonnet-4-5", Input: invalidInput}, ResponsesToAnthropicOptions{StrictMedia: true})
+	require.Nil(t, out)
+	var mediaErr *AnthropicMediaError
+	require.ErrorAs(t, err, &mediaErr)
+}

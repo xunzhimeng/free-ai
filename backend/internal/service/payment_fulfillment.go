@@ -609,6 +609,28 @@ func validatePaymentRedeemCode(o *dbent.PaymentOrder, code *RedeemCode) error {
 	return nil
 }
 
+func (s *PaymentService) validatePaymentRedeemCodeForFulfillment(ctx context.Context, o *dbent.PaymentOrder, code *RedeemCode) error {
+	err := validatePaymentRedeemCode(o, code)
+	if err == nil {
+		return nil
+	}
+	// 并发次单首充降级补发常规满赠（FRFB_<orderID>）会同步累加 payment_orders.amount；
+	// 若后续 markCompleted 失败触发重试，主充值码金额 + 已核销 FRFB 码金额 == o.Amount 即合法。
+	if o == nil || code == nil || !code.IsUsed() || s == nil || s.redeemService == nil {
+		return err
+	}
+	fallback, fbErr := s.redeemService.GetByCode(ctx, firstRechargeFallbackCode(o.ID))
+	if fbErr != nil || fallback == nil || fallback.Type != RedeemTypeBalance || !fallback.IsUsed() || fallback.UsedBy == nil || *fallback.UsedBy != o.UserID {
+		return err
+	}
+	adjusted := *o
+	adjusted.Amount = decimal.NewFromFloat(o.Amount).Sub(decimal.NewFromFloat(fallback.Value)).Round(2).InexactFloat64()
+	if validatePaymentRedeemCode(&adjusted, code) == nil {
+		return nil
+	}
+	return err
+}
+
 func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, lease *paymentFulfillmentLease) error {
 	// Idempotency: check if redeem code already exists (from a previous partial run)
 	existing, lookupErr := s.redeemService.GetByCode(ctx, o.RechargeCode)
@@ -617,7 +639,7 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 		return err
 	}
 	if existing != nil {
-		if err := validatePaymentRedeemCode(o, existing); err != nil {
+		if err := s.validatePaymentRedeemCodeForFulfillment(ctx, o, existing); err != nil {
 			return err
 		}
 	}

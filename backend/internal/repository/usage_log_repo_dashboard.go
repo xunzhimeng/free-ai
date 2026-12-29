@@ -96,11 +96,22 @@ func (r *usageLogRepository) GetDashboardStats(ctx context.Context) (*DashboardS
 	if err := r.fillDashboardEntityStats(ctx, stats, todayStart, now); err != nil {
 		return nil, err
 	}
-	if service.AdminSubsiteScopeFromContext(ctx).IsScoped() {
-		if err := r.fillDashboardUsageStatsFromUsageLogs(ctx, stats, time.Time{}, now, todayStart, now); err != nil {
+	switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			if err := r.fillDashboardUsageStatsFromUsageLogs(ctx, stats, time.Time{}, now, todayStart, now); err != nil {
+				return nil, err
+			}
+		} else {
+			if err := r.fillDashboardUsageStatsAggregated(ctx, stats, todayStart, now); err != nil {
+				return nil, err
+			}
+		}
+	case service.AdminSubsiteScopeMain:
+		if err := r.fillDashboardUsageStatsMainFromAggregated(ctx, stats, todayStart, now); err != nil {
 			return nil, err
 		}
-	} else {
+	default:
 		if err := r.fillDashboardUsageStatsAggregated(ctx, stats, todayStart, now); err != nil {
 			return nil, err
 		}
@@ -265,6 +276,11 @@ func (r *usageLogRepository) fillDashboardEntityStats(ctx context.Context, stats
 }
 
 func (r *usageLogRepository) fillDashboardUsageStatsAggregated(ctx context.Context, stats *DashboardStats, todayUTC, now time.Time) error {
+	_, err := r.fillDashboardUsageStatsAggregatedWithDuration(ctx, stats, todayUTC, now)
+	return err
+}
+
+func (r *usageLogRepository) fillDashboardUsageStatsAggregatedWithDuration(ctx context.Context, stats *DashboardStats, todayUTC, now time.Time) (int64, error) {
 	totalStatsQuery := `
 		SELECT
 			COALESCE(SUM(total_requests), 0) as total_requests,
@@ -294,7 +310,7 @@ func (r *usageLogRepository) fillDashboardUsageStatsAggregated(ctx context.Conte
 		&stats.TotalAccountCost,
 		&totalDurationMs,
 	); err != nil {
-		return err
+		return 0, err
 	}
 	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
 	if stats.TotalRequests > 0 {
@@ -331,7 +347,7 @@ func (r *usageLogRepository) fillDashboardUsageStatsAggregated(ctx context.Conte
 		&stats.ActiveUsers,
 	); err != nil {
 		if err != sql.ErrNoRows {
-			return err
+			return 0, err
 		}
 	}
 	stats.TodayTokens = stats.TodayInputTokens + stats.TodayOutputTokens + stats.TodayCacheCreationTokens + stats.TodayCacheReadTokens
@@ -344,32 +360,109 @@ func (r *usageLogRepository) fillDashboardUsageStatsAggregated(ctx context.Conte
 	hourStart := now.In(timezone.Location()).Truncate(time.Hour)
 	if err := scanSingleRow(ctx, r.sql, hourlyActiveQuery, []any{hourStart}, &stats.HourlyActiveUsers); err != nil {
 		if err != sql.ErrNoRows {
-			return err
+			return 0, err
 		}
 	}
 
+	return totalDurationMs, nil
+}
+
+// fillDashboardUsageStatsMainFromAggregated 通过「全站预聚合 - 全部子站明细」计算主站统计，
+// 利用 users.subsite_id 部分索引 (idx_users_subsite) 仅扫描体量极小的子站用户用量行，
+// 避免主站视图绕过 usage_dashboard_daily 触发 usage_logs 全历史全表扫描。
+func (r *usageLogRepository) fillDashboardUsageStatsMainFromAggregated(ctx context.Context, stats *DashboardStats, todayUTC, now time.Time) error {
+	allDurationMs, err := r.fillDashboardUsageStatsAggregatedWithDuration(ctx, stats, todayUTC, now)
+	if err != nil {
+		return err
+	}
+	subsiteStats := &DashboardStats{}
+	subDurationMs, err := r.fillDashboardUsageStatsFromUsageLogsWithMode(ctx, subsiteStats, time.Time{}, now, todayUTC, now, dashboardUsageScopeAllSubsites)
+	if err != nil {
+		return err
+	}
+
+	stats.TotalRequests = clampNonNegativeInt64(stats.TotalRequests - subsiteStats.TotalRequests)
+	stats.TotalInputTokens = clampNonNegativeInt64(stats.TotalInputTokens - subsiteStats.TotalInputTokens)
+	stats.TotalOutputTokens = clampNonNegativeInt64(stats.TotalOutputTokens - subsiteStats.TotalOutputTokens)
+	stats.TotalCacheCreationTokens = clampNonNegativeInt64(stats.TotalCacheCreationTokens - subsiteStats.TotalCacheCreationTokens)
+	stats.TotalCacheReadTokens = clampNonNegativeInt64(stats.TotalCacheReadTokens - subsiteStats.TotalCacheReadTokens)
+	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
+	stats.TotalCost = clampNonNegativeFloat64(stats.TotalCost - subsiteStats.TotalCost)
+	stats.TotalActualCost = clampNonNegativeFloat64(stats.TotalActualCost - subsiteStats.TotalActualCost)
+	stats.TotalAccountCost = clampNonNegativeFloat64(stats.TotalAccountCost - subsiteStats.TotalAccountCost)
+
+	mainDurationMs := clampNonNegativeInt64(allDurationMs - subDurationMs)
+	if stats.TotalRequests > 0 {
+		stats.AverageDurationMs = float64(mainDurationMs) / float64(stats.TotalRequests)
+	} else {
+		stats.AverageDurationMs = 0
+	}
+
+	stats.TodayRequests = clampNonNegativeInt64(stats.TodayRequests - subsiteStats.TodayRequests)
+	stats.TodayInputTokens = clampNonNegativeInt64(stats.TodayInputTokens - subsiteStats.TodayInputTokens)
+	stats.TodayOutputTokens = clampNonNegativeInt64(stats.TodayOutputTokens - subsiteStats.TodayOutputTokens)
+	stats.TodayCacheCreationTokens = clampNonNegativeInt64(stats.TodayCacheCreationTokens - subsiteStats.TodayCacheCreationTokens)
+	stats.TodayCacheReadTokens = clampNonNegativeInt64(stats.TodayCacheReadTokens - subsiteStats.TodayCacheReadTokens)
+	stats.TodayTokens = stats.TodayInputTokens + stats.TodayOutputTokens + stats.TodayCacheCreationTokens + stats.TodayCacheReadTokens
+	stats.TodayCost = clampNonNegativeFloat64(stats.TodayCost - subsiteStats.TodayCost)
+	stats.TodayActualCost = clampNonNegativeFloat64(stats.TodayActualCost - subsiteStats.TodayActualCost)
+	stats.TodayAccountCost = clampNonNegativeFloat64(stats.TodayAccountCost - subsiteStats.TodayAccountCost)
+
+	stats.ActiveUsers = clampNonNegativeInt64(stats.ActiveUsers - subsiteStats.ActiveUsers)
+	stats.HourlyActiveUsers = clampNonNegativeInt64(stats.HourlyActiveUsers - subsiteStats.HourlyActiveUsers)
 	return nil
 }
 
+func clampNonNegativeInt64(v int64) int64 {
+	if v < 0 {
+		return 0
+	}
+	return v
+}
+
+func clampNonNegativeFloat64(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	return v
+}
+
+type dashboardUsageScopeMode int
+
+const (
+	dashboardUsageScopeFromContext dashboardUsageScopeMode = iota
+	dashboardUsageScopeAllSubsites
+)
+
 func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Context, stats *DashboardStats, startUTC, endUTC, todayUTC, now time.Time) error {
+	_, err := r.fillDashboardUsageStatsFromUsageLogsWithMode(ctx, stats, startUTC, endUTC, todayUTC, now, dashboardUsageScopeFromContext)
+	return err
+}
+
+func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogsWithMode(ctx context.Context, stats *DashboardStats, startUTC, endUTC, todayUTC, now time.Time, mode dashboardUsageScopeMode) (int64, error) {
 	todayEnd := todayUTC.Add(24 * time.Hour)
 	allTime := startUTC.IsZero()
 	if allTime {
 		startUTC = time.Unix(0, 0).UTC()
 	}
-	scope := service.AdminSubsiteScopeFromContext(ctx)
+	hourStart := now.In(timezone.Location()).Truncate(time.Hour)
+	hourEnd := hourStart.Add(time.Hour)
 	scopeFilter := ""
 	combinedArgs := []any{startUTC, endUTC, todayUTC, todayEnd}
-	activeArgs := []any{todayUTC, todayEnd, now.UTC().Truncate(time.Hour), now.UTC().Truncate(time.Hour).Add(time.Hour)}
-	switch scope.Kind {
-	case service.AdminSubsiteScopeSubsite:
-		if scope.SubsiteID > 0 {
-			scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id = $5)"
-			combinedArgs = append(combinedArgs, scope.SubsiteID)
-			activeArgs = append(activeArgs, scope.SubsiteID)
+	activeArgs := []any{todayUTC, todayEnd, hourStart, hourEnd}
+	if mode == dashboardUsageScopeAllSubsites {
+		scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id IS NOT NULL)"
+	} else {
+		switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+		case service.AdminSubsiteScopeSubsite:
+			if scope.SubsiteID > 0 {
+				scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id = $5)"
+				combinedArgs = append(combinedArgs, scope.SubsiteID)
+				activeArgs = append(activeArgs, scope.SubsiteID)
+			}
+		case service.AdminSubsiteScopeMain:
+			scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id IS NULL)"
 		}
-	case service.AdminSubsiteScopeMain:
-		scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id IS NULL)"
 	}
 	timePredicate := "created_at >= LEAST($1::timestamptz, $3::timestamptz) AND created_at < GREATEST($2::timestamptz, $4::timestamptz)"
 	if allTime {
@@ -434,7 +527,7 @@ func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Co
 		&stats.TodayActualCost,
 		&stats.TodayAccountCost,
 	); err != nil {
-		return err
+		return 0, err
 	}
 	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
 	if stats.TotalRequests > 0 {
@@ -456,10 +549,10 @@ func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Co
 		FROM scoped
 	`
 	if err := scanSingleRow(ctx, r.sql, activeUsersQuery, activeArgs, &stats.ActiveUsers, &stats.HourlyActiveUsers); err != nil {
-		return err
+		return 0, err
 	}
 
-	return nil
+	return totalDurationMs, nil
 }
 
 // UserDashboardStats 用户仪表盘统计

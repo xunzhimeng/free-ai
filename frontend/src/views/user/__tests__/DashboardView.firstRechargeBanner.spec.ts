@@ -166,4 +166,31 @@ describe('DashboardView first-recharge banner gating', () => {
     expect(wrapper.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('waits for public settings before showing banner so payment-disabled sites never flash', async () => {
+    const appStore = useAppStore()
+    appStore.cachedPublicSettings = null
+    appStore.publicSettingsLoaded = false
+
+    const wrapper = mountDashboard()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(false)
+
+    // Arriving with payment_balance_disabled keeps banner hidden
+    appStore.cachedPublicSettings = {
+      payment_enabled: true,
+      payment_balance_disabled: true,
+    } as any
+    await flushPromises()
+    expect(wrapper.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(false)
+
+    // Arriving with payment enabled & balance enabled reveals banner
+    appStore.cachedPublicSettings = {
+      payment_enabled: true,
+      payment_balance_disabled: false,
+    } as any
+    await flushPromises()
+    expect(wrapper.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })

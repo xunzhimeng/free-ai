@@ -59,9 +59,6 @@ ALTER TABLE payment_orders
     ADD COLUMN IF NOT EXISTS first_recharge_bonus_validity_days INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS applied_promo_source VARCHAR(32) NOT NULL DEFAULT 'none';
 
-CREATE INDEX IF NOT EXISTS idx_payment_orders_user_type_status
-    ON payment_orders (user_id, order_type, status);
-
 -- 5. 预置新人限时首充默认参数（开关默认关闭 false，预填默认 72h / 30天有效期 / 5%-8%-10% 三档 / best_of 取优）
 INSERT INTO settings (key, value, updated_at)
 VALUES

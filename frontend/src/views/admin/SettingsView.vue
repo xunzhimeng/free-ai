@@ -9975,6 +9975,7 @@ import {
   DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS,
   DEFAULT_FIRST_RECHARGE_WINDOW_HOURS,
   normalizeFirstRechargeTiers,
+  parseFirstRechargeTiersForEditor,
   validateFirstRechargeTiers,
 } from "@/utils/firstRechargeBonus";
 import {
@@ -12207,7 +12208,7 @@ async function loadSettings() {
         ? Math.max(1, Math.floor(settings.payment_first_recharge_bonus_validity_days))
         : DEFAULT_FIRST_RECHARGE_VALIDITY_DAYS;
     form.payment_first_recharge_bonus_tiers = Array.isArray(settings.payment_first_recharge_bonus_tiers)
-      ? normalizeFirstRechargeTiers(settings.payment_first_recharge_bonus_tiers)
+      ? parseFirstRechargeTiersForEditor(settings.payment_first_recharge_bonus_tiers)
       : DEFAULT_FIRST_RECHARGE_TIERS.map((tier) => ({ ...tier }));
     form.payment_first_recharge_stack_mode =
       settings.payment_first_recharge_stack_mode === "exclusive" ? "exclusive" : "best_of";
@@ -12546,7 +12547,7 @@ async function saveSettings() {
       form.forwarded_client_ip_headers,
     );
 
-    if (form.payment_enabled && (form.payment_first_recharge_enabled || form.payment_first_recharge_bonus_tiers.length > 0)) {
+    if (form.payment_first_recharge_enabled || form.payment_first_recharge_bonus_tiers.length > 0) {
       const firstRechargeTierError = validateFirstRechargeTiers(
         form.payment_first_recharge_bonus_tiers,
         { requireAtLeastOne: form.payment_first_recharge_enabled },

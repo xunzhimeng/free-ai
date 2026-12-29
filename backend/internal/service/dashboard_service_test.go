@@ -393,3 +393,132 @@ func TestDashboardService_AggDisabled_UsesUsageLogsFallback(t *testing.T) {
 	require.False(t, repo.rangeEnd.IsZero())
 	require.Equal(t, truncateToDayUTC(repo.rangeEnd.AddDate(0, 0, -7)), repo.rangeStart)
 }
+
+func TestDashboardService_AdminSubsiteScopeIsolationAndAsyncRefresh(t *testing.T) {
+	var mu sync.Mutex
+	store := map[string]string{}
+	cache := &dashboardCacheStub{
+		get: func(ctx context.Context) (string, error) {
+			key := AdminSubsiteScopeFromContext(ctx).CacheKey()
+			mu.Lock()
+			defer mu.Unlock()
+			if val, ok := store[key]; ok {
+				return val, nil
+			}
+			return "", ErrDashboardStatsCacheMiss
+		},
+		set: func(ctx context.Context, data string, ttl time.Duration) error {
+			key := AdminSubsiteScopeFromContext(ctx).CacheKey()
+			mu.Lock()
+			store[key] = data
+			mu.Unlock()
+			return nil
+		},
+		del: func(ctx context.Context) error {
+			key := AdminSubsiteScopeFromContext(ctx).CacheKey()
+			mu.Lock()
+			delete(store, key)
+			mu.Unlock()
+			return nil
+		},
+	}
+
+	var repoMu sync.Mutex
+	seenScopes := []string{}
+	repo := &scopedDashboardUsageRepoStub{
+		fetch: func(ctx context.Context) (*usagestats.DashboardStats, error) {
+			scopeKey := AdminSubsiteScopeFromContext(ctx).CacheKey()
+			repoMu.Lock()
+			seenScopes = append(seenScopes, scopeKey)
+			repoMu.Unlock()
+			switch scopeKey {
+			case "main":
+				return &usagestats.DashboardStats{TotalUsers: 80}, nil
+			case "subsite:7":
+				return &usagestats.DashboardStats{TotalUsers: 20}, nil
+			default:
+				return &usagestats.DashboardStats{TotalUsers: 100}, nil
+			}
+		},
+	}
+	aggRepo := &dashboardAggregationRepoStub{watermark: time.Now().UTC()}
+	cfg := &config.Config{
+		Dashboard: config.DashboardCacheConfig{
+			Enabled:              true,
+			StatsFreshTTLSeconds: 15,
+			StatsTTLSeconds:      60,
+		},
+		DashboardAgg: config.DashboardAggregationConfig{Enabled: true},
+	}
+	svc := NewDashboardService(repo, aggRepo, cache, cfg)
+
+	ctxAll := WithAdminSubsiteScope(context.Background(), AdminSubsiteScope{Kind: AdminSubsiteScopeAll})
+	ctxMain := WithAdminSubsiteScope(context.Background(), AdminSubsiteScope{Kind: AdminSubsiteScopeMain})
+	ctxSub7 := WithAdminSubsiteScope(context.Background(), AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: 7})
+
+	gotAll, err := svc.GetDashboardStats(ctxAll)
+	require.NoError(t, err)
+	require.Equal(t, int64(100), gotAll.TotalUsers)
+
+	gotMain, err := svc.GetDashboardStats(ctxMain)
+	require.NoError(t, err)
+	require.Equal(t, int64(80), gotMain.TotalUsers)
+
+	gotSub7, err := svc.GetDashboardStats(ctxSub7)
+	require.NoError(t, err)
+	require.Equal(t, int64(20), gotSub7.TotalUsers)
+
+	// Re-reading each scope hits its own isolated cache key.
+	gotAllCached, err := svc.GetDashboardStats(ctxAll)
+	require.NoError(t, err)
+	require.Equal(t, int64(100), gotAllCached.TotalUsers)
+	gotMainCached, err := svc.GetDashboardStats(ctxMain)
+	require.NoError(t, err)
+	require.Equal(t, int64(80), gotMainCached.TotalUsers)
+	gotSub7Cached, err := svc.GetDashboardStats(ctxSub7)
+	require.NoError(t, err)
+	require.Equal(t, int64(20), gotSub7Cached.TotalUsers)
+
+	repoMu.Lock()
+	require.Equal(t, []string{"all", "main", "subsite:7"}, seenScopes)
+	repoMu.Unlock()
+
+	// Make subsite:7 cache entry stale and trigger async refresh: must refresh subsite:7, NOT "all"!
+	stalePayload, err := json.Marshal(dashboardStatsCacheEntry{
+		Stats:     &usagestats.DashboardStats{TotalUsers: 19},
+		UpdatedAt: time.Now().Add(-time.Minute).Unix(),
+	})
+	require.NoError(t, err)
+	mu.Lock()
+	store["subsite:7"] = string(stalePayload)
+	mu.Unlock()
+
+	gotStale, err := svc.GetDashboardStats(ctxSub7)
+	require.NoError(t, err)
+	require.Equal(t, int64(19), gotStale.TotalUsers)
+
+	require.Eventually(t, func() bool {
+		mu.Lock()
+		raw := store["subsite:7"]
+		mu.Unlock()
+		var entry dashboardStatsCacheEntry
+		return json.Unmarshal([]byte(raw), &entry) == nil && entry.Stats != nil && entry.Stats.TotalUsers == 20
+	}, time.Second, 10*time.Millisecond)
+
+	// "all" cache entry must still hold 100 (unpolluted by subsite:7 async refresh).
+	mu.Lock()
+	allRaw := store["all"]
+	mu.Unlock()
+	var allEntry dashboardStatsCacheEntry
+	require.NoError(t, json.Unmarshal([]byte(allRaw), &allEntry))
+	require.Equal(t, int64(100), allEntry.Stats.TotalUsers)
+}
+
+type scopedDashboardUsageRepoStub struct {
+	UsageLogRepository
+	fetch func(ctx context.Context) (*usagestats.DashboardStats, error)
+}
+
+func (s *scopedDashboardUsageRepoStub) GetDashboardStats(ctx context.Context) (*usagestats.DashboardStats, error) {
+	return s.fetch(ctx)
+}

@@ -142,6 +142,9 @@ watch(
     if (isAuthenticated) {
       void claimLotteryInvitation()
       if (authStore.isAdmin) {
+        if (authStore.user?.subsite_id == null) {
+          appStore.syncDefaultAdminSiteScope()
+        }
         adminComplianceStore.fetchStatus().catch((error) => {
           console.error('Failed to fetch admin compliance status:', error)
         })

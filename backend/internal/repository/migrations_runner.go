@@ -69,6 +69,10 @@ const usageLogsAPIKeyCostIndex = "idx_usage_logs_api_key_created_cost"
 const usageLogsPlatformIndexMigration = "344_usage_log_platform_index_notx.sql"
 const usageLogsPlatformIndex = "idx_usage_logs_platform_created"
 const perfHotReadIndexesMigration = "433_perf_hot_read_indexes_notx.sql"
+const rankingsUsageLogIndexMigration = "457_rankings_usage_log_index_notx.sql"
+const rankingsUsageLogIndex = "idx_usage_logs_created_at_user_id"
+const paymentOrdersUserTypeStatusIndexMigration = "460_payment_orders_user_type_status_index_notx.sql"
+const paymentOrdersUserTypeStatusIndex = "idx_payment_orders_user_type_status"
 
 var perfHotReadIndexes = []string{
 	"idx_usage_logs_user_id_desc",
@@ -508,6 +512,10 @@ func prepareNonTransactionalMigration(ctx context.Context, db migrationConnectio
 			}
 		}
 		return nil
+	case rankingsUsageLogIndexMigration:
+		return dropInvalidIndexIfPresent(ctx, db, rankingsUsageLogIndex)
+	case paymentOrdersUserTypeStatusIndexMigration:
+		return dropInvalidIndexIfPresent(ctx, db, paymentOrdersUserTypeStatusIndex)
 	default:
 		return nil
 	}

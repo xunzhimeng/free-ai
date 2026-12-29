@@ -32,36 +32,84 @@ export interface NextFirstRechargeTierHint {
 
 function hasAtMostTwoDecimals(value: number): boolean {
   if (!Number.isFinite(value)) return false
-  return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6
+  return Math.abs(roundRechargeAmount(value) - value) < AMOUNT_EPSILON
+}
+
+function parseRawNumber(raw: unknown): number {
+  if (raw === null || raw === undefined) return NaN
+  if (typeof raw === 'string' && raw.trim() === '') return NaN
+  return Number(raw)
+}
+
+function isBlankCap(raw: unknown): boolean {
+  return raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '')
+}
+
+/**
+ * Preserves raw tier rows (including tiny/invalid caps, out-of-range percents,
+ * >2 decimal values, and duplicate min_amount rows) when hydrating the admin
+ * editor from server settings so `validateFirstRechargeTiers` surfaces dirty
+ * data instead of silently dropping or coercing it.
+ */
+export function parseFirstRechargeTiersForEditor(raw: unknown): FirstRechargeBonusTier[] {
+  if (!Array.isArray(raw)) return []
+  const out: FirstRechargeBonusTier[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const obj = entry as Record<string, unknown>
+    out.push({
+      min_amount: parseRawNumber(obj.min_amount),
+      bonus_percent: parseRawNumber(obj.bonus_percent),
+      max_bonus_amount: isBlankCap(obj.max_bonus_amount) ? null : parseRawNumber(obj.max_bonus_amount),
+    })
+  }
+  return out
 }
 
 export function normalizeFirstRechargeTiers(
   raw: unknown
 ): FirstRechargeBonusTier[] {
   if (!Array.isArray(raw)) return []
-  const byMin = new Map<number, FirstRechargeBonusTier>()
+  const seen = new Set<string>()
+  const out: FirstRechargeBonusTier[] = []
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue
     const obj = entry as Record<string, unknown>
-    const min = roundRechargeAmount(Number(obj.min_amount))
-    const pct = roundRechargeAmount(Number(obj.bonus_percent))
-    if (!Number.isFinite(min) || min < 0.01 || !Number.isFinite(pct) || pct < 0.01 || pct > 100) {
+    const rawMin = parseRawNumber(obj.min_amount)
+    const rawPct = parseRawNumber(obj.bonus_percent)
+    if (
+      !Number.isFinite(rawMin) ||
+      rawMin < 0.01 ||
+      !hasAtMostTwoDecimals(rawMin) ||
+      !Number.isFinite(rawPct) ||
+      rawPct < 0.01 ||
+      rawPct > 100 ||
+      !hasAtMostTwoDecimals(rawPct)
+    ) {
       continue
     }
     const rawCap = obj.max_bonus_amount
-    const cap =
-      rawCap === null || rawCap === undefined || rawCap === ''
-        ? null
-        : roundRechargeAmount(Number(rawCap))
-    byMin.set(min, {
+    let cap: number | null = null
+    if (!isBlankCap(rawCap)) {
+      const rawCapNum = parseRawNumber(rawCap)
+      // Fail closed: never coerce tiny positive caps (0 < cap < 0.01) or invalid
+      // caps into `null` (unlimited bonus); reject the malformed tier instead.
+      if (!Number.isFinite(rawCapNum) || rawCapNum < 0.01 || !hasAtMostTwoDecimals(rawCapNum)) {
+        continue
+      }
+      cap = roundRechargeAmount(rawCapNum)
+    }
+    const min = roundRechargeAmount(rawMin)
+    const key = min.toFixed(2)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
       min_amount: min,
-      bonus_percent: pct,
-      ...(cap !== null && Number.isFinite(cap) && cap >= 0.01
-        ? { max_bonus_amount: cap }
-        : { max_bonus_amount: null }),
+      bonus_percent: roundRechargeAmount(rawPct),
+      max_bonus_amount: cap,
     })
   }
-  return [...byMin.values()].sort((a, b) => a.min_amount - b.min_amount)
+  return out.sort((a, b) => a.min_amount - b.min_amount)
 }
 
 export function quoteFirstRechargeBonus(

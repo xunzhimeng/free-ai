@@ -26,6 +26,8 @@ func TestClampReasoningEffortToAccepted(t *testing.T) {
 		{"ultra", []string{"max", "xhigh"}, "max"},
 		{"minimal", []string{"medium", "low"}, "low"},
 		{"high", []string{"high", "max"}, "high"},
+		{"none", []string{"low", "medium", "high"}, ""},
+		{"disabled", []string{"low", "medium", "high"}, ""},
 		{"max", nil, ""}, {"", []string{"other"}, ""},
 	} {
 		got, ok := ClampReasoningEffortToAccepted(test.input, test.accepted)
@@ -158,4 +160,26 @@ func TestReasoningEffortFallbackCache(t *testing.T) {
 	}
 	require.Len(t, cache.entries, 4096)
 	require.Equal(t, "medium", normalizeFallbackEffort("bad"))
+}
+
+func TestReasoningEffortFallbackDoesNotUpgradeExplicitNoneOrDisabled(t *testing.T) {
+	for _, explicit := range []string{"none", "disabled"} {
+		t.Run(explicit, func(t *testing.T) {
+			var cache effortFallbackCache
+			key := effortFallbackKey{accountID: 7, model: "gpt-6.3"}
+			cache.learn(key, []string{"low", "medium", "high"})
+
+			attempt := effortFallbackAttempt{
+				cache:     &cache,
+				settings:  effortFallbackSettings{enabled: true, effort: "medium"},
+				accountID: 7,
+			}
+			body := []byte(`{"model":"gpt-6.3","reasoning":{"effort":"` + explicit + `","experimental":{"persistent":true}}}`)
+
+			// Neither cached proactive rewrite nor 400 retry rewrite may upgrade "none"/"disabled" to "medium".
+			require.Nil(t, attempt.rewrite(context.Background(), body, []string{"low", "medium", "high"}, false))
+			require.Nil(t, attempt.rewrite(context.Background(), body, []string{"low", "medium", "high"}, true))
+			require.Nil(t, attempt.rewrite(context.Background(), body, nil, true))
+		})
+	}
 }

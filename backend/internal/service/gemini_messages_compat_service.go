@@ -1694,8 +1694,12 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	streamFinished := false
 	var groundingQueries geminiGroundingQueries
 	var observeGrounding func([]byte)
+	var reqCtx context.Context
+	if c != nil && c.Request != nil {
+		reqCtx = c.Request.Context()
+	}
 	if action != "countTokens" && account.Platform == PlatformGemini &&
-		configuredGeminiGroundingPrice(getAPIKeyFromContext(c)) != nil {
+		configuredGeminiGroundingPrice(reqCtx, getAPIKeyFromContext(c), account) != nil {
 		observeGrounding = groundingQueries.observe
 	}
 
@@ -3462,7 +3466,9 @@ func (c *geminiUsageCounters) observe(data []byte) *ClaudeUsage {
 	}
 
 	if prompt.Type != gjson.Null {
-		c.prompt = int(prompt.Int())
+		if v := int(prompt.Int()); v > 0 || c.prompt == 0 {
+			c.prompt = v
+		}
 	}
 	if cand.Type != gjson.Null {
 		c.candidates = int(cand.Int())

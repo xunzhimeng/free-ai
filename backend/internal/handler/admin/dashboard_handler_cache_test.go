@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -16,8 +17,21 @@ import (
 
 type dashboardUsageRepoCacheProbe struct {
 	service.UsageLogRepository
+	statsCalls      atomic.Int32
 	trendCalls      atomic.Int32
 	usersTrendCalls atomic.Int32
+}
+
+func (r *dashboardUsageRepoCacheProbe) GetDashboardStats(ctx context.Context) (*usagestats.DashboardStats, error) {
+	r.statsCalls.Add(1)
+	switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+	case service.AdminSubsiteScopeMain:
+		return &usagestats.DashboardStats{TotalUsers: 80}, nil
+	case service.AdminSubsiteScopeSubsite:
+		return &usagestats.DashboardStats{TotalUsers: scope.SubsiteID}, nil
+	default:
+		return &usagestats.DashboardStats{TotalUsers: 100}, nil
+	}
 }
 
 func (r *dashboardUsageRepoCacheProbe) GetUsageTrendWithFilters(
@@ -132,4 +146,79 @@ func TestDashboardHandler_GetUserUsageTrend_UsesCache(t *testing.T) {
 		require.Equal(t, tc.cache, rec.Header().Get("X-Snapshot-Cache"))
 		require.Equal(t, tc.calls, repo.usersTrendCalls.Load())
 	}
+}
+
+func TestDashboardHandler_GetSnapshotV2_AdminSubsiteScopeCacheAndVary(t *testing.T) {
+	t.Cleanup(resetDashboardReadCachesForTest)
+	resetDashboardReadCachesForTest()
+
+	gin.SetMode(gin.TestMode)
+	repo := &dashboardUsageRepoCacheProbe{}
+	dashboardSvc := service.NewDashboardService(repo, nil, nil, nil)
+	handler := NewDashboardHandler(dashboardSvc, nil)
+	router := gin.New()
+	router.GET("/admin/dashboard/snapshot-v2", func(c *gin.Context) {
+		scope := service.ParseAdminSubsiteScope(c.GetHeader(service.AdminSubsiteScopeHeader), nil)
+		c.Request = c.Request.WithContext(service.WithAdminSubsiteScope(c.Request.Context(), scope))
+		handler.GetSnapshotV2(c)
+	})
+
+	call := func(scopeHeader, ifNoneMatch string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/admin/dashboard/snapshot-v2?include_stats=true&include_trend=false&include_model_stats=false", nil)
+		if scopeHeader != "" {
+			req.Header.Set(service.AdminSubsiteScopeHeader, scopeHeader)
+		}
+		if ifNoneMatch != "" {
+			req.Header.Set("If-None-Match", ifNoneMatch)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	parseUsers := func(t *testing.T, body []byte) int64 {
+		t.Helper()
+		var env struct {
+			Data struct {
+				Stats struct {
+					TotalUsers int64 `json:"total_users"`
+				} `json:"stats"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(body, &env))
+		return env.Data.Stats.TotalUsers
+	}
+
+	recAll := call("all", "")
+	require.Equal(t, http.StatusOK, recAll.Code)
+	require.Equal(t, "miss", recAll.Header().Get("X-Snapshot-Cache"))
+	require.Contains(t, recAll.Header().Get("Vary"), service.AdminSubsiteScopeHeader)
+	require.Equal(t, int64(100), parseUsers(t, recAll.Body.Bytes()))
+	etagAll := recAll.Header().Get("ETag")
+	require.NotEmpty(t, etagAll)
+
+	recMain := call("main", "")
+	require.Equal(t, http.StatusOK, recMain.Code)
+	require.Equal(t, "miss", recMain.Header().Get("X-Snapshot-Cache"))
+	require.Contains(t, recMain.Header().Get("Vary"), service.AdminSubsiteScopeHeader)
+	require.Equal(t, int64(80), parseUsers(t, recMain.Body.Bytes()))
+	etagMain := recMain.Header().Get("ETag")
+	require.NotEqual(t, etagAll, etagMain)
+
+	recSub7 := call("7", "")
+	require.Equal(t, http.StatusOK, recSub7.Code)
+	require.Equal(t, "miss", recSub7.Header().Get("X-Snapshot-Cache"))
+	require.Equal(t, int64(7), parseUsers(t, recSub7.Body.Bytes()))
+	etagSub7 := recSub7.Header().Get("ETag")
+	require.NotEqual(t, etagMain, etagSub7)
+
+	// Passing "all" ETag with "main" scope must NOT 304; passing "main" ETag with "main" scope DOES 304.
+	recMismatch := call("main", etagAll)
+	require.Equal(t, http.StatusOK, recMismatch.Code)
+	require.Equal(t, "hit", recMismatch.Header().Get("X-Snapshot-Cache"))
+	require.Equal(t, int64(80), parseUsers(t, recMismatch.Body.Bytes()))
+
+	recNotModified := call("main", etagMain)
+	require.Equal(t, http.StatusNotModified, recNotModified.Code)
+	require.Equal(t, int32(3), repo.statsCalls.Load())
 }

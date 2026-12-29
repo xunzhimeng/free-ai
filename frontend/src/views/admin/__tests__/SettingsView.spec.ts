@@ -3766,4 +3766,51 @@ describe("admin SettingsView platform quota matrix", () => {
     await flushPromises();
     expect(updateSettings).not.toHaveBeenCalled();
   });
+
+  it("blocks saving payment_first_recharge_enabled=true with empty or invalid tiers even when payment_enabled is false", async () => {
+    getSettings.mockReset().mockResolvedValue({
+      ...baseSettingsResponse,
+      payment_enabled: false,
+      payment_first_recharge_enabled: true,
+      payment_first_recharge_bonus_tiers: [],
+    });
+    updateSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    showError.mockClear();
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(showError).toHaveBeenCalled();
+
+    // Dirty tiny cap (< 0.01) or duplicate min_amount loaded from server must also be caught, not coerced/hidden
+    for (const dirtyTiers of [
+      [{ min_amount: 10, bonus_percent: 5, max_bonus_amount: 0.004 }],
+      [
+        { min_amount: 50, bonus_percent: 5 },
+        { min_amount: 50, bonus_percent: 8 },
+      ],
+    ]) {
+      getSettings.mockReset().mockResolvedValue({
+        ...baseSettingsResponse,
+        payment_enabled: false,
+        payment_first_recharge_enabled: true,
+        payment_first_recharge_bonus_tiers: dirtyTiers,
+      });
+      updateSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+      showError.mockClear();
+
+      const dirtyWrapper = mountView();
+      await flushPromises();
+      await dirtyWrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenCalled();
+      dirtyWrapper.unmount();
+    }
+  });
 });

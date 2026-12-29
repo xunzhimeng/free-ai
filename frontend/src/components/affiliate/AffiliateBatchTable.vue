@@ -83,17 +83,49 @@
 </template>
 
 <script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AffiliateRebateBatch, AffiliateRebateBatchStatus } from '@/types'
 import { formatDateTime } from '@/utils/format'
 import { computeRebateHoursRemaining, rebateExpirySeverity } from '@/utils/group-discount'
+import { getServerNowMs } from '@/utils/serverClock'
 
-defineProps<{
+const props = defineProps<{
   batches: AffiliateRebateBatch[]
   validityDays: number
 }>()
 
 const { t } = useI18n()
+
+const nowMs = ref(Date.now())
+let clockTimer: ReturnType<typeof setInterval> | null = null
+
+const adjustedNowMs = computed(() => getServerNowMs(nowMs.value))
+
+const hasActiveTimedBatches = computed(() =>
+  props.batches.some((batch) => batch.status === 'active' && Boolean(batch.expires_at || batch.frozen_until))
+)
+
+function syncClockTimer(): void {
+  if (hasActiveTimedBatches.value && !clockTimer) {
+    nowMs.value = Date.now()
+    clockTimer = setInterval(() => {
+      nowMs.value = Date.now()
+    }, 30_000)
+  } else if (!hasActiveTimedBatches.value && clockTimer) {
+    clearInterval(clockTimer)
+    clockTimer = null
+  }
+}
+
+watch(hasActiveTimedBatches, syncClockTimer)
+onMounted(syncClockTimer)
+onUnmounted(() => {
+  if (clockTimer) {
+    clearInterval(clockTimer)
+    clockTimer = null
+  }
+})
 
 function formatMoney(value: number): string {
   return `$${Number(value ?? 0).toFixed(4)}`
@@ -143,19 +175,19 @@ function statusClass(status: AffiliateRebateBatchStatus): string {
 function isFrozen(batch: AffiliateRebateBatch): boolean {
   if (!batch.frozen_until || batch.status !== 'active') return false
   const ms = Date.parse(batch.frozen_until)
-  return Number.isFinite(ms) && ms > Date.now()
+  return Number.isFinite(ms) && ms > adjustedNowMs.value
 }
 
 function expiryTextClass(batch: AffiliateRebateBatch): string {
   if (batch.status !== 'active') return 'text-gray-500 dark:text-dark-400'
-  const severity = rebateExpirySeverity(batch.expires_at)
+  const severity = rebateExpirySeverity(batch.expires_at, adjustedNowMs.value)
   if (severity === 'critical' || severity === 'expired') return 'text-rose-600 dark:text-rose-400'
   if (severity === 'warning') return 'text-amber-600 dark:text-amber-400'
   return 'text-gray-700 dark:text-gray-300'
 }
 
 function expiryCountdownText(batch: AffiliateRebateBatch): string {
-  const hours = computeRebateHoursRemaining(batch.expires_at)
+  const hours = computeRebateHoursRemaining(batch.expires_at, adjustedNowMs.value)
   if (hours === null || hours <= 0) return ''
   if (hours < 24) {
     return t('affiliate.batches.expiresInHours', { hours: Math.max(1, Math.ceil(hours)) })

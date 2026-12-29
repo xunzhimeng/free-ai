@@ -57,7 +57,7 @@ func (s *GatewayService) ResolveEffectiveGroupRateMultiplier(ctx context.Context
 	if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == group.ID {
 		return terms.CustomerRateMultiplier
 	}
-	if SubsiteIDFromContext(ctx) != nil {
+	if isSubsiteTimedDiscountSuppressed(ctx, nil, nil) {
 		return s.getUserGroupRateMultiplier(ctx, userID, group.ID, group.RateMultiplier)
 	}
 	effectiveDefault := group.EffectiveRateMultiplierAt(at)
@@ -1038,6 +1038,9 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
+	if isSubsiteTimedDiscountSuppressed(ctx, user, apiKey) {
+		ctx = withSubsiteDiscountSuppressed(ctx)
+	}
 	if apiKey.GroupID != nil && apiKey.Group != nil {
 		multiplier = s.ResolveEffectiveGroupRateMultiplier(ctx, user.ID, apiKey.Group, pricingAt)
 	}
@@ -1066,7 +1069,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		input.BillingModelSource,
 		result.UpstreamResponseModel,
 		result.UpstreamResponseModelConflict,
-		result.ImageCount > 0 || result.AudioUsage != nil || result.SearchCount > 0 || result.CacheStorageTokenHours > 0,
+		result.ImageCount > 0 || result.AudioUsage != nil || result.SearchCount > 0 || result.geminiGroundingQueryCount > 0 || result.CacheStorageTokenHours > 0,
 	); responseModel != "" && !strings.EqualFold(responseModel, strings.TrimSpace(billingModel)) {
 		if identified, responseChannelPriced := s.hasIdentifiedResponseModelPricing(ctx, responseModel, apiKey); identified &&
 			(!accountServesHostedModels(account) || !strings.Contains(strings.ToLower(responseModel), "claude") || responseChannelPriced) {
@@ -1081,7 +1084,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		}
 	}
 
-	if subscription == nil && result.ImageCount == 0 && result.AudioUsage == nil && result.SearchCount == 0 && result.CacheStorageTokenHours == 0 && !result.ProbePenaltyEligible && s.resolver != nil {
+	if subscription == nil && result.ImageCount == 0 && result.AudioUsage == nil && result.SearchCount == 0 && result.geminiGroundingQueryCount == 0 && result.CacheStorageTokenHours == 0 && !result.ProbePenaltyEligible && s.resolver != nil {
 		multiplier = applyUsageDiscount(ctx, s.usageLogRepo, s.cfg, apiKey, user, account, pricingAt, cost, multiplier, func() bool { return s.resolveChannelPricing(ctx, billingModel, apiKey) != nil })
 	}
 
@@ -1186,9 +1189,16 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 		multiplier = s.cfg.Default.RateMultiplier
 	}
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		multiplier = apiKey.Group.EffectiveRateMultiplierAt(pricingAt)
+		if isSubsiteTimedDiscountSuppressed(ctx, user, apiKey) {
+			ctx = withSubsiteDiscountSuppressed(ctx)
+			multiplier = apiKey.Group.RateMultiplier
+		} else {
+			multiplier = apiKey.Group.EffectiveRateMultiplierAt(pricingAt)
+		}
 		if user != nil {
 			multiplier = s.ResolveEffectiveGroupRateMultiplier(ctx, user.ID, apiKey.Group, pricingAt)
+		} else if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == apiKey.Group.ID {
+			multiplier = terms.CustomerRateMultiplier
 		}
 	}
 	if len(accounts) > 0 && accounts[0] != nil {
@@ -1290,7 +1300,7 @@ func isCacheStorageOnlyResult(result *ForwardResult) bool {
 	u := result.Usage
 	return result.CacheStorageTokenHours > 0 && u.InputTokens == 0 && u.OutputTokens == 0 &&
 		u.CacheCreationInputTokens == 0 && u.CacheReadInputTokens == 0 && u.ImageOutputTokens == 0 &&
-		result.ImageCount == 0 && result.AudioUsage == nil && result.SearchCount == 0
+		result.ImageCount == 0 && result.AudioUsage == nil && result.SearchCount == 0 && result.geminiGroundingQueryCount == 0
 }
 
 // CacheStoragePriced 判断 RecordUsage 对 input.Result 采用的计费模型（含回退候选）是否配置了显式缓存存储单价。
@@ -1303,6 +1313,12 @@ func (s *GatewayService) CacheStoragePriced(ctx context.Context, input *RecordUs
 func (s *GatewayService) QuoteUsageCost(ctx context.Context, input *RecordUsageInput) float64 {
 	if input.APIKey != nil && input.APIKey.AgentPricing != nil {
 		ctx = WithAgentBillingTerms(ctx, input.APIKey.AgentPricing)
+	}
+	if input.APIKey != nil && input.APIKey.Group != nil && input.APIKey.Group.Platform == PlatformComposite &&
+		input.Account != nil && strings.TrimSpace(input.Account.Platform) != "" {
+		if _, ok := ResolvedTargetPlatformFromContext(ctx); !ok {
+			ctx = usagePricingContext(ctx, input.APIKey, input.Account.Platform)
+		}
 	}
 	ctx = withModelBillingConfig(ctx, s.settingService)
 	user := input.User
@@ -1402,7 +1418,7 @@ func (s *GatewayService) calculateRecordUsageCost(
 	if searchCount > 0 {
 		price = groupSearchPricePer1kFromAPIKey(apiKey)
 	} else if result.geminiGroundingQueryCount > 0 {
-		price = configuredGeminiGroundingPrice(apiKey)
+		price = configuredGeminiGroundingPrice(ctx, apiKey, nil)
 		if price != nil {
 			searchCount = result.geminiGroundingQueryCount
 		}

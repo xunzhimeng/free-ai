@@ -37,6 +37,7 @@ type SubsiteTenant = Subsite
 func (s *Subsite) IsActive() bool { return s != nil && s.Status == "active" }
 
 type subsiteContextKey struct{}
+type subsiteDiscountSuppressedContextKey struct{}
 type mainSiteContextKey struct{}
 type subsiteRequestOriginContextKey struct{}
 type adminSubsiteScopeContextKey struct{}
@@ -60,6 +61,18 @@ type AdminSubsiteScope struct {
 
 func (s AdminSubsiteScope) IsScoped() bool {
 	return s.Kind == AdminSubsiteScopeMain || (s.Kind == AdminSubsiteScopeSubsite && s.SubsiteID > 0)
+}
+
+func (s AdminSubsiteScope) CacheKey() string {
+	switch s.Kind {
+	case AdminSubsiteScopeMain:
+		return "main"
+	case AdminSubsiteScopeSubsite:
+		if s.SubsiteID > 0 {
+			return fmt.Sprintf("subsite:%d", s.SubsiteID)
+		}
+	}
+	return "all"
 }
 
 func ParseAdminSubsiteScope(raw string, tenant *Subsite) AdminSubsiteScope {
@@ -140,6 +153,31 @@ func SubsiteIDFromContext(ctx context.Context) *int64 {
 		return &id
 	}
 	return nil
+}
+
+func withSubsiteDiscountSuppressed(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, subsiteDiscountSuppressedContextKey{}, true)
+}
+
+func isSubsiteTimedDiscountSuppressed(ctx context.Context, user *User, apiKey *APIKey) bool {
+	if SubsiteIDFromContext(ctx) != nil {
+		return true
+	}
+	if ctx != nil {
+		if suppressed, _ := ctx.Value(subsiteDiscountSuppressedContextKey{}).(bool); suppressed {
+			return true
+		}
+	}
+	if user != nil && user.SubsiteID != nil {
+		return true
+	}
+	if apiKey != nil && apiKey.User != nil && apiKey.User.SubsiteID != nil {
+		return true
+	}
+	return false
 }
 func CheckSubsiteUser(ctx context.Context, u *User) error {
 	if u == nil {

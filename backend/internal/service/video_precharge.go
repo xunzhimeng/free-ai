@@ -43,6 +43,9 @@ func (s *OpenAIGatewayService) QuoteVideo(ctx context.Context, task VideoTask, k
 	if key.AgentPricing != nil {
 		ctx = WithAgentBillingTerms(ctx, key.AgentPricing)
 	}
+	if isSubsiteTimedDiscountSuppressed(ctx, key.User, key) {
+		ctx = withSubsiteDiscountSuppressed(ctx)
+	}
 	rate := 1.0
 	if s.cfg != nil {
 		rate = s.cfg.Default.RateMultiplier

@@ -6,6 +6,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, readonly, watch } from 'vue'
 import {setViewCacheScope} from '@/utils/viewCache'
+import { clearAdminSiteScope } from '@/utils/adminSiteScope'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
 import { getStoredUserID } from '@/api/tokenRefresh'
 import type {
@@ -358,6 +359,14 @@ export const useAuthStore = defineStore('auth', () => {
       runMode.value = response.user.run_mode
     }
     const { run_mode: _run_mode, ...userData } = response.user
+    const prevUserId = user.value?.id
+    if (
+      (prevUserId != null && prevUserId !== userData.id) ||
+      userData.role !== 'admin' ||
+      userData.subsite_id != null
+    ) {
+      clearAdminSiteScope()
+    }
     user.value = userData
 
     // Persist to localStorage
@@ -407,6 +416,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Note: Don't clear localStorage here as OAuth callback may have set refresh_token
     stopAutoRefresh()
     stopTokenRefresh()
+    clearAdminSiteScope()
     token.value = null
     user.value = null
 
@@ -549,6 +559,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(AUTH_USER_KEY)
     localStorage.removeItem(REFRESH_TOKEN_KEY)
     localStorage.removeItem(TOKEN_EXPIRES_AT_KEY)
+    clearAdminSiteScope()
 
     if (options?.preservePendingAuthSession) {
       pendingAuthSession.value = getPersistedPendingAuthSession()

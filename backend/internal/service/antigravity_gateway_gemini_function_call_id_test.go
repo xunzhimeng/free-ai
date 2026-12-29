@@ -89,6 +89,68 @@ func TestEnsureGeminiFunctionCallIDs_NoFunctionCallUnchanged(t *testing.T) {
 	require.Equal(t, string(body), string(ensureGeminiFunctionCallIDs(body)))
 }
 
+func TestEnsureGeminiFunctionCallIDs_PreservesLargeIntegersAndMixedIDOrdering(t *testing.T) {
+	t.Run("UseNumber preserves >2^53 integers in args without float64 corruption", func(t *testing.T) {
+		body := []byte(`{"contents":[
+			{"role":"model","parts":[{"functionCall":{"name":"get_order","args":{"snowflake_id":9007199254740993,"ts_ns":1735475656123456789}}}]},
+			{"role":"user","parts":[{"functionResponse":{"name":"get_order","response":{"id":9007199254740995}}}]}
+		]}`)
+		out := string(ensureGeminiFunctionCallIDs(body))
+		require.Contains(t, out, "9007199254740993")
+		require.Contains(t, out, "1735475656123456789")
+		require.Contains(t, out, "9007199254740995")
+	})
+
+	t.Run("mixed id and no-id calls pair FIFO when responses drop both ids", func(t *testing.T) {
+		body := []byte(`{"contents":[
+			{"role":"model","parts":[
+				{"functionCall":{"id":"existing_1","name":"run_command","args":{"cmd":"ls"}}},
+				{"functionCall":{"name":"run_command","args":{"cmd":"pwd"}}}
+			]},
+			{"role":"user","parts":[
+				{"functionResponse":{"name":"run_command","response":{"out":"ls_out"}}},
+				{"functionResponse":{"name":"run_command","response":{"out":"pwd_out"}}}
+			]}
+		]}`)
+		parts := geminiPartsOf(t, ensureGeminiFunctionCallIDs(body))
+		call1 := idOf(parts[0][0], "functionCall")
+		call2 := idOf(parts[0][1], "functionCall")
+		require.Equal(t, "existing_1", call1)
+		require.NotEmpty(t, call2)
+		require.NotEqual(t, call1, call2)
+		require.Equal(t, call1, idOf(parts[1][0], "functionResponse"))
+		require.Equal(t, call2, idOf(parts[1][1], "functionResponse"))
+	})
+
+	t.Run("mixed responses where second carries existing id do not duplicate ids", func(t *testing.T) {
+		body := []byte(`{"contents":[
+			{"role":"model","parts":[
+				{"functionCall":{"id":"existing_1","name":"run_command","args":{"cmd":"ls"}}},
+				{"functionCall":{"name":"run_command","args":{"cmd":"pwd"}}}
+			]},
+			{"role":"user","parts":[
+				{"functionResponse":{"name":"run_command","response":{"out":"pwd_out"}}},
+				{"functionResponse":{"id":"existing_1","name":"run_command","response":{"out":"ls_out"}}}
+			]}
+		]}`)
+		parts := geminiPartsOf(t, ensureGeminiFunctionCallIDs(body))
+		call2 := idOf(parts[0][1], "functionCall")
+		require.NotEmpty(t, call2)
+		require.Equal(t, call2, idOf(parts[1][0], "functionResponse"))
+		require.Equal(t, "existing_1", idOf(parts[1][1], "functionResponse"))
+	})
+
+	t.Run("extractOpenAISSEDataLine with TrimSpace handles padded SSE data line", func(t *testing.T) {
+		payload, ok := extractOpenAISSEDataLine(strings.TrimSpace("  data: {\"response\":{\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":3}}}\r\n"))
+		require.True(t, ok)
+		var counters geminiUsageCounters
+		usage := counters.observeEnvelope([]byte(payload))
+		require.NotNil(t, usage)
+		require.Equal(t, 12, usage.InputTokens)
+		require.Equal(t, 3, usage.OutputTokens)
+	})
+}
+
 func TestAntigravityGatewayService_ForwardGemini_FillsMissingFunctionCallIDs(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	body := []byte(`{"contents":[

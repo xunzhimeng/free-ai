@@ -381,7 +381,7 @@ import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFi
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType, SubscriptionRenewalMode } from '@/types/payment'
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import { nextFirstRechargeTier, normalizeFirstRechargeTiers, quoteFirstRechargeBonus, selectBestRechargePromo } from '@/utils/firstRechargeBonus'
-import { getServerNowMs, recordServerTime } from '@/utils/serverClock'
+import { getServerNowMs } from '@/utils/serverClock'
 import FirstRechargePromoBanner from '@/components/payment/FirstRechargePromoBanner.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LotteryRechargeNotice from '@/components/lottery/LotteryRechargeNotice.vue'
@@ -1492,7 +1492,6 @@ async function resumeWechatPaymentFromQuery() {
 onMounted(async () => {
   try {
     const res = await paymentAPI.getCheckoutInfo()
-    recordServerTime(res.data?.first_recharge_bonus?.server_time)
     promoNowMs.value = Date.now()
     checkout.value = res.data
     if (enabledMethods.value.length) {

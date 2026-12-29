@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  clearAdminSiteScope,
   formatAdminSiteScope,
   getAdminSiteScopeHeader,
+  hasActiveAdminSession,
   parseAdminSiteScope,
   readSavedAdminSiteScope,
+  registerAdminSiteScopeResetHandler,
   saveAdminSiteScope,
   setRuntimeAdminSiteScopeHeader,
   shouldAttachAdminSiteScope,
@@ -11,6 +14,7 @@ import {
 
 describe('adminSiteScope', () => {
   beforeEach(() => {
+    localStorage.clear()
     sessionStorage.clear()
     setRuntimeAdminSiteScopeHeader(null)
   })
@@ -29,7 +33,10 @@ describe('adminSiteScope', () => {
     expect(formatAdminSiteScope(42)).toBe('42')
   })
 
-  it('persists and reads runtime and sessionStorage scope', () => {
+  it('persists, reads, and clears runtime and sessionStorage scope', () => {
+    const resetSpy = vi.fn()
+    registerAdminSiteScopeResetHandler(resetSpy)
+
     expect(getAdminSiteScopeHeader()).toBeNull()
     saveAdminSiteScope(7)
     expect(readSavedAdminSiteScope()).toBe(7)
@@ -37,6 +44,37 @@ describe('adminSiteScope', () => {
 
     setRuntimeAdminSiteScopeHeader('main')
     expect(getAdminSiteScopeHeader()).toBe('main')
+
+    clearAdminSiteScope()
+    expect(sessionStorage.getItem('admin_site_scope')).toBeNull()
+    expect(readSavedAdminSiteScope()).toBeNull()
+    expect(getAdminSiteScopeHeader()).toBeNull()
+    expect(resetSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('detects active platform admin session strictly', () => {
+    expect(hasActiveAdminSession()).toBe(false)
+
+    localStorage.setItem('auth_token', 'tok')
+    expect(hasActiveAdminSession()).toBe(false)
+
+    localStorage.setItem('auth_user', JSON.stringify({ id: 1, role: 'user', subsite_id: null }))
+    expect(hasActiveAdminSession()).toBe(false)
+
+    localStorage.setItem('auth_user', JSON.stringify({ id: 2, role: 'observer', subsite_id: null }))
+    expect(hasActiveAdminSession()).toBe(false)
+
+    localStorage.setItem('auth_user', JSON.stringify({ id: 3, role: 'admin', subsite_id: 5 }))
+    expect(hasActiveAdminSession()).toBe(false)
+
+    localStorage.setItem('auth_user', JSON.stringify({ id: 4, role: 'admin', subsite_id: null }))
+    expect(hasActiveAdminSession()).toBe(true)
+
+    localStorage.setItem('auth_user', JSON.stringify({ id: 4, role: 'admin' }))
+    expect(hasActiveAdminSession()).toBe(true)
+
+    localStorage.removeItem('auth_token')
+    expect(hasActiveAdminSession()).toBe(false)
   })
 
   it('attaches scope header for admin, monitor v3, and model plaza paths regardless of /api/v1 prefix', () => {

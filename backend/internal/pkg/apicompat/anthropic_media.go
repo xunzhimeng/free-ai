@@ -177,10 +177,10 @@ func (source AnthropicImageSource) MarshalJSON() ([]byte, error) {
 }
 
 func responsesMediaPartToAnthropicBlock(part ResponsesContentPart, opts ResponsesToAnthropicOptions) (*AnthropicContentBlock, error) {
-	uri := part.ImageURL
+	uri := strings.TrimSpace(part.ImageURL)
 	blockType := "image"
 	if part.Type == "input_file" {
-		uri, blockType = part.FileData, "document"
+		uri, blockType = strings.TrimSpace(part.FileData), "document"
 	}
 	if opts.PreserveFileIDs && part.FileID != "" {
 		return &AnthropicContentBlock{Type: blockType, Source: &AnthropicImageSource{Type: "file", FileID: part.FileID}}, nil
@@ -220,6 +220,7 @@ func responsesMediaPartToAnthropicBlock(part ResponsesContentPart, opts Response
 // OpenAI field name. Only the existing data:<mime>;base64,<data> policy is
 // supported; non-data URLs and file IDs remain unconverted, without fetching.
 func dataURIToAnthropicMediaBlock(uri string) (*AnthropicContentBlock, error) {
+	uri = strings.TrimSpace(uri)
 	if !strings.HasPrefix(uri, "data:") {
 		return nil, nil
 	}

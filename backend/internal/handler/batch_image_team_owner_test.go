@@ -20,14 +20,19 @@ func TestBatchImageOwnerPreservesFundingScope(t *testing.T) {
 	c.Set(string(middleware.ContextKeyAPIKey), (*service.APIKey)(nil))
 	require.NotPanics(t, func() { _, ok = batchImageOwnerFromContext(c) })
 	require.False(t, ok)
-	team, group := int64(7), int64(9)
+	team, group, subsite := int64(7), int64(9), int64(13)
 	terms := &service.AgentBillingSnapshot{GroupID: group, SellMultiplier: 1.2}
-	c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{ID: 3, UserID: 5, TeamID: &team, GroupID: &group, AgentPricing: terms})
+	c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{
+		ID: 3, UserID: 5, TeamID: &team, GroupID: &group, AgentPricing: terms,
+		User: &service.User{ID: 5, SubsiteID: &subsite},
+	})
 	owner, ok = batchImageOwnerFromContext(c)
 	require.True(t, ok)
 	require.Equal(t, int64(3), owner.APIKeyID)
 	require.Equal(t, int64(5), owner.UserID)
 	require.Equal(t, &team, owner.TeamID)
+	require.NotNil(t, owner.SubsiteID)
+	require.Equal(t, subsite, *owner.SubsiteID)
 	require.Equal(t, &group, owner.GroupID)
 	require.Same(t, terms, owner.AgentPricing)
 }

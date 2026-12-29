@@ -88,6 +88,7 @@ const appStore = useAppStore()
 const user = computed(() => authStore.user)
 const showFirstRechargeBanner = computed(() =>
   !authStore.isSimpleMode &&
+  Boolean(appStore.cachedPublicSettings) &&
   isFeatureFlagEnabled(FeatureFlags.payment) &&
   !appStore.cachedPublicSettings?.payment_balance_disabled &&
   Boolean(user.value?.first_recharge_promo?.eligible)

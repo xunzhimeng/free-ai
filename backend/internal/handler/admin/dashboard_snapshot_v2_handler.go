@@ -51,6 +51,7 @@ type dashboardSnapshotV2Filters struct {
 }
 
 type dashboardSnapshotV2CacheKey struct {
+	SubsiteScope          string `json:"subsite_scope"`
 	Platform              string `json:"platform"`
 	StartTime             string `json:"start_time"`
 	EndTime               string `json:"end_time"`
@@ -102,7 +103,9 @@ func (h *DashboardHandler) GetSnapshotV2(c *gin.Context) {
 		return
 	}
 
+	scopeKey := service.AdminSubsiteScopeFromContext(c.Request.Context()).CacheKey()
 	keyRaw, _ := json.Marshal(dashboardSnapshotV2CacheKey{
+		SubsiteScope:          scopeKey,
 		StartTime:             startTime.UTC().Format(time.RFC3339Nano),
 		EndTime:               endTime.UTC().Format(time.RFC3339Nano),
 		Granularity:           granularity,
@@ -146,15 +149,26 @@ func (h *DashboardHandler) GetSnapshotV2(c *gin.Context) {
 		return
 	}
 	if cached.ETag != "" {
-		c.Header("ETag", cached.ETag)
-		c.Header("Vary", "If-None-Match")
-		if ifNoneMatchMatched(c.GetHeader("If-None-Match"), cached.ETag) {
+		etag := scopedSnapshotETag(cached.ETag, scopeKey)
+		c.Header("ETag", etag)
+		c.Header("Vary", "If-None-Match, "+service.AdminSubsiteScopeHeader)
+		if ifNoneMatchMatched(c.GetHeader("If-None-Match"), etag) {
 			c.Status(http.StatusNotModified)
 			return
 		}
+	} else {
+		c.Header("Vary", service.AdminSubsiteScopeHeader)
 	}
 	c.Header("X-Snapshot-Cache", cacheStatusValue(hit))
 	response.Success(c, cached.Payload)
+}
+
+func scopedSnapshotETag(etag, scopeKey string) string {
+	if etag == "" || scopeKey == "" || scopeKey == "all" {
+		return etag
+	}
+	trimmed := strings.Trim(etag, `"`)
+	return `"` + scopeKey + ":" + trimmed + `"`
 }
 
 func (h *DashboardHandler) buildSnapshotV2Response(

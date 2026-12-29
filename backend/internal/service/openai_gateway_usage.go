@@ -157,7 +157,7 @@ func (s *OpenAIGatewayService) ResolveEffectiveGroupRateMultiplier(ctx context.C
 	if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == group.ID {
 		return terms.CustomerRateMultiplier
 	}
-	if SubsiteIDFromContext(ctx) != nil {
+	if isSubsiteTimedDiscountSuppressed(ctx, nil, nil) {
 		return s.ResolveUserGroupRateMultiplier(ctx, userID, group.ID, group.RateMultiplier)
 	}
 	effectiveDefault := group.EffectiveRateMultiplierAt(at)
@@ -349,6 +349,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
+	if isSubsiteTimedDiscountSuppressed(ctx, user, apiKey) {
+		ctx = withSubsiteDiscountSuppressed(ctx)
+	}
 	if apiKey.GroupID != nil && apiKey.Group != nil {
 		multiplier = s.ResolveEffectiveGroupRateMultiplier(ctx, user.ID, apiKey.Group, pricingAt)
 	}
@@ -364,7 +367,13 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
 	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
 	if result.MiniMaxH3BaseCost != nil && apiKey.Group != nil {
-		videoMultiplier = math.Max(0, apiKey.Group.EffectiveRateMultiplierAt(pricingAt))
+		miniMaxRate := apiKey.Group.EffectiveRateMultiplierAt(pricingAt)
+		if terms := AgentBillingTermsFromContext(ctx); terms != nil && terms.GroupID == apiKey.Group.ID {
+			miniMaxRate = terms.CustomerRateMultiplier
+		} else if isSubsiteTimedDiscountSuppressed(ctx, user, apiKey) {
+			miniMaxRate = apiKey.Group.RateMultiplier
+		}
+		videoMultiplier = math.Max(0, miniMaxRate)
 	}
 
 	var cost *CostBreakdown

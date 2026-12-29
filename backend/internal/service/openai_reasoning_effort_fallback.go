@@ -25,7 +25,17 @@ func normalizeFallbackEffort(raw string) string {
 }
 
 func ClampReasoningEffortToAccepted(effort string, accepted []string) (string, bool) {
-	target, _ := reasoningEffortRank(normalizeFallbackEffort(effort))
+	trimmed := strings.TrimSpace(effort)
+	var target int
+	if trimmed == "" {
+		target, _ = reasoningEffortRank(defaultFallbackEffort)
+	} else {
+		var ok bool
+		target, ok = reasoningEffortRank(trimmed)
+		if !ok {
+			return "", false
+		}
+	}
 	best, distance := 0, len(openAIReasoningEffortValues)
 	for _, candidate := range accepted {
 		rank, ok := reasoningEffortRank(candidate)
@@ -219,6 +229,8 @@ func (attempt effortFallbackAttempt) rewrite(ctx context.Context, body []byte, a
 	target := current
 	if current == "" {
 		target = attempt.settings.effort
+	} else if _, ok := reasoningEffortRank(current); !ok {
+		return nil
 	}
 	policy, ok := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy)
 	if !ok {

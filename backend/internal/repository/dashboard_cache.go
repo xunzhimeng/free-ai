@@ -32,7 +32,7 @@ func NewDashboardCache(rdb *redis.Client, cfg *config.Config) service.DashboardS
 }
 
 func (c *dashboardCache) GetDashboardStats(ctx context.Context) (string, error) {
-	val, err := c.rdb.Get(ctx, c.buildKey()).Result()
+	val, err := c.rdb.Get(ctx, c.buildKey(ctx)).Result()
 	if err != nil {
 		if err == redis.Nil {
 			return "", service.ErrDashboardStatsCacheMiss
@@ -43,18 +43,22 @@ func (c *dashboardCache) GetDashboardStats(ctx context.Context) (string, error) 
 }
 
 func (c *dashboardCache) SetDashboardStats(ctx context.Context, data string, ttl time.Duration) error {
-	return c.rdb.Set(ctx, c.buildKey(), data, ttl).Err()
+	return c.rdb.Set(ctx, c.buildKey(ctx), data, ttl).Err()
 }
 
-func (c *dashboardCache) buildKey() string {
-	if c.keyPrefix == "" {
-		return dashboardStatsCacheKey
+func (c *dashboardCache) buildKey(ctx context.Context) string {
+	key := dashboardStatsCacheKey
+	if scopeKey := service.AdminSubsiteScopeFromContext(ctx).CacheKey(); scopeKey != "all" {
+		key += ":" + scopeKey
 	}
-	return c.keyPrefix + dashboardStatsCacheKey
+	if c.keyPrefix == "" {
+		return key
+	}
+	return c.keyPrefix + key
 }
 
 func (c *dashboardCache) DeleteDashboardStats(ctx context.Context) error {
-	return c.rdb.Del(ctx, c.buildKey()).Err()
+	return c.rdb.Del(ctx, c.buildKey(ctx)).Err()
 }
 
 func (c *dashboardCache) GetJSON(ctx context.Context, key string) (string, error) {

@@ -215,7 +215,7 @@ function parseNullableNumber(event: Event): number | null {
   const raw = (event.target as HTMLInputElement).value.trim()
   if (raw === '') return null
   const n = Number(raw)
-  return Number.isFinite(n) ? n : null
+  return Number.isFinite(n) ? n : Number.NaN
 }
 
 function onWindowHoursInput(event: Event): void {

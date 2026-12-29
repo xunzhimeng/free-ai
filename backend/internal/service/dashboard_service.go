@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -58,7 +58,7 @@ type DashboardService struct {
 	cacheFreshTTL  time.Duration
 	cacheTTL       time.Duration
 	refreshTimeout time.Duration
-	refreshing     int32
+	refreshing     sync.Map
 	aggEnabled     bool
 	aggInterval    time.Duration
 	aggLookback    time.Duration
@@ -120,7 +120,7 @@ func (s *DashboardService) GetDashboardStats(ctx context.Context) (*usagestats.D
 		if err == nil && cached != nil {
 			s.refreshAggregationStaleness(cached)
 			if !fresh {
-				s.refreshDashboardStatsAsync()
+				s.refreshDashboardStatsAsync(ctx)
 			}
 			return cached, nil
 		}
@@ -136,10 +136,14 @@ func (s *DashboardService) GetDashboardStats(ctx context.Context) (*usagestats.D
 	return stats, nil
 }
 
-func dashboardQueryCacheKey(namespace string, payload any) string {
+func dashboardQueryCacheKey(ctx context.Context, namespace string, payload any) string {
 	raw, _ := json.Marshal(payload)
 	sum := sha256.Sum256(raw)
-	return "dashboard:q:v1:" + namespace + ":" + hex.EncodeToString(sum[:12])
+	scopeKey := AdminSubsiteScopeFromContext(ctx).CacheKey()
+	if scopeKey == "all" {
+		return "dashboard:q:v1:" + namespace + ":" + hex.EncodeToString(sum[:12])
+	}
+	return "dashboard:q:v1:" + namespace + ":" + scopeKey + ":" + hex.EncodeToString(sum[:12])
 }
 
 func getOrLoadDashboardQuery[T any](s *DashboardService, ctx context.Context, namespace string, keyPayload any, loader func(context.Context) (T, error)) (T, error) {
@@ -151,7 +155,7 @@ func getOrLoadDashboardQuery[T any](s *DashboardService, ctx context.Context, na
 		var zero T
 		return zero, err
 	}
-	key := dashboardQueryCacheKey(namespace, keyPayload)
+	key := dashboardQueryCacheKey(ctx, namespace, keyPayload)
 	if raw, err := qCache.GetJSON(ctx, key); err == nil {
 		var cached T
 		if json.Unmarshal([]byte(raw), &cached) == nil {
@@ -176,7 +180,7 @@ func getOrLoadDashboardQuery[T any](s *DashboardService, ctx context.Context, na
 			return nil, lErr
 		}
 		if raw, mErr := json.Marshal(val); mErr == nil {
-			cacheCtx, cacheCancel := s.cacheOperationContext()
+			cacheCtx, cacheCancel := s.cacheOperationContext(ctx)
 			defer cacheCancel()
 			_ = qCache.SetJSON(cacheCtx, key, string(raw), defaultDashboardQueryCacheTTL)
 		}
@@ -365,11 +369,11 @@ func (s *DashboardService) getCachedDashboardStats(ctx context.Context) (*usages
 
 	var entry dashboardStatsCacheEntry
 	if err := json.Unmarshal([]byte(data), &entry); err != nil {
-		s.evictDashboardStatsCache(err)
+		s.evictDashboardStatsCache(ctx, err)
 		return nil, false, ErrDashboardStatsCacheMiss
 	}
 	if entry.Stats == nil {
-		s.evictDashboardStatsCache(errors.New("仪表盘缓存缺少统计数据"))
+		s.evictDashboardStatsCache(ctx, errors.New("仪表盘缓存缺少统计数据"))
 		return nil, false, ErrDashboardStatsCacheMiss
 	}
 
@@ -383,34 +387,40 @@ func (s *DashboardService) refreshDashboardStats(ctx context.Context) (*usagesta
 		return nil, err
 	}
 	s.applyAggregationStatus(ctx, stats)
-	cacheCtx, cancel := s.cacheOperationContext()
+	cacheCtx, cancel := s.cacheOperationContext(ctx)
 	defer cancel()
 	s.saveDashboardStatsCache(cacheCtx, stats)
 	return stats, nil
 }
 
-func (s *DashboardService) refreshDashboardStatsAsync() {
+func (s *DashboardService) refreshDashboardStatsAsync(ctx context.Context) {
 	if s.cache == nil {
 		return
 	}
-	if !atomic.CompareAndSwapInt32(&s.refreshing, 0, 1) {
+	scope, hasScope := AdminSubsiteScopeInContext(ctx)
+	scopeKey := scope.CacheKey()
+	if _, loaded := s.refreshing.LoadOrStore(scopeKey, struct{}{}); loaded {
 		return
 	}
 
 	go func() {
-		defer atomic.StoreInt32(&s.refreshing, 0)
+		defer s.refreshing.Delete(scopeKey)
 
-		ctx, cancel := context.WithTimeout(context.Background(), s.refreshTimeout)
+		bgBase := context.Background()
+		if hasScope {
+			bgBase = WithAdminSubsiteScope(bgBase, scope)
+		}
+		refreshCtx, cancel := context.WithTimeout(bgBase, s.refreshTimeout)
 		defer cancel()
 
-		stats, err := s.fetchDashboardStats(ctx)
+		stats, err := s.fetchDashboardStats(refreshCtx)
 		if err != nil {
 			logger.LegacyPrintf("service.dashboard", "[Dashboard] 仪表盘缓存异步刷新失败: %v", err)
 			return
 		}
-		s.applyAggregationStatus(ctx, stats)
-		cacheCtx, cancel := s.cacheOperationContext()
-		defer cancel()
+		s.applyAggregationStatus(refreshCtx, stats)
+		cacheCtx, cacheCancel := s.cacheOperationContext(refreshCtx)
+		defer cacheCancel()
 		s.saveDashboardStatsCache(cacheCtx, stats)
 	}()
 }
@@ -446,11 +456,11 @@ func (s *DashboardService) saveDashboardStatsCache(ctx context.Context, stats *u
 	}
 }
 
-func (s *DashboardService) evictDashboardStatsCache(reason error) {
+func (s *DashboardService) evictDashboardStatsCache(ctx context.Context, reason error) {
 	if s.cache == nil {
 		return
 	}
-	cacheCtx, cancel := s.cacheOperationContext()
+	cacheCtx, cancel := s.cacheOperationContext(ctx)
 	defer cancel()
 
 	if err := s.cache.DeleteDashboardStats(cacheCtx); err != nil {
@@ -461,8 +471,12 @@ func (s *DashboardService) evictDashboardStatsCache(reason error) {
 	}
 }
 
-func (s *DashboardService) cacheOperationContext() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), s.refreshTimeout)
+func (s *DashboardService) cacheOperationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	base := context.Background()
+	if scope, ok := AdminSubsiteScopeInContext(ctx); ok {
+		base = WithAdminSubsiteScope(base, scope)
+	}
+	return context.WithTimeout(base, s.refreshTimeout)
 }
 
 func (s *DashboardService) applyAggregationStatus(ctx context.Context, stats *usagestats.DashboardStats) {

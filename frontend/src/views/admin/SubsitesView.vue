@@ -78,7 +78,10 @@
             {{ t('admin.subsites.showAllSites') }}
           </button>
         </div>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div v-if="displayedSubsites.length === 0" class="card p-10 text-center text-sm text-gray-500 dark:text-gray-400">
+          {{ t('admin.subsites.empty') }}
+        </div>
+        <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div
           v-for="site in displayedSubsites"
           :key="site.id"
@@ -554,8 +557,7 @@ const activeCustomers = ref<SubsiteCustomer[]>([])
 
 const displayedSubsites = computed(() => {
   if (typeof appStore.adminSiteScope === 'number') {
-    const matched = subsites.value.filter((s) => s.id === appStore.adminSiteScope)
-    if (matched.length > 0) return matched
+    return subsites.value.filter((s) => s.id === appStore.adminSiteScope)
   }
   return subsites.value
 })

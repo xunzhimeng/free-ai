@@ -14,7 +14,9 @@ import {
 } from './adminUIRequest'
 import {
   ADMIN_SITE_SCOPE_HEADER,
+  clearAdminSiteScope,
   getAdminSiteScopeHeader,
+  hasActiveAdminSession,
   shouldAttachAdminSiteScope,
 } from '@/utils/adminSiteScope'
 import { refreshAuthTokens } from './tokenRefresh'
@@ -94,7 +96,7 @@ apiClient.interceptors.request.use(
         config.headers[USER_UI_REQUEST_HEADER] = '1'
       }
       const adminSiteScope = getAdminSiteScopeHeader()
-      if (adminSiteScope && shouldAttachAdminSiteScope(requestURL)) {
+      if (adminSiteScope && token && hasActiveAdminSession() && shouldAttachAdminSiteScope(requestURL)) {
         config.headers[ADMIN_SITE_SCOPE_HEADER] = adminSiteScope
       }
     }
@@ -266,6 +268,7 @@ apiClient.interceptors.response.use(
             localStorage.removeItem('refresh_token')
             localStorage.removeItem('auth_user')
             localStorage.removeItem('token_expires_at')
+            clearAdminSiteScope()
             sessionStorage.setItem('auth_expired', '1')
 
             if (!window.location.pathname.includes('/login')) {
@@ -295,6 +298,7 @@ apiClient.interceptors.response.use(
         localStorage.removeItem('refresh_token')
         localStorage.removeItem('auth_user')
         localStorage.removeItem('token_expires_at')
+        clearAdminSiteScope()
         if ((hasToken || sentAuth) && !isAuthEndpoint) {
           sessionStorage.setItem('auth_expired', '1')
         }

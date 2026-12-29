@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { getPublicSettings } from '@/api/auth'
+import { clearAdminSiteScope, getAdminSiteScopeHeader } from '@/utils/adminSiteScope'
 import type { PublicSettings } from '@/types'
 
 function createDeferred<T>() {
@@ -80,6 +81,8 @@ describe('useAppStore', () => {
     setActivePinia(createPinia())
     vi.useFakeTimers()
     localStorage.clear()
+    sessionStorage.clear()
+    clearAdminSiteScope()
     vi.mocked(getPublicSettings).mockReset()
     // 清除 window.__APP_CONFIG__
     delete (window as any).__APP_CONFIG__
@@ -476,6 +479,39 @@ describe('useAppStore', () => {
       expect((window as any).__APP_CONFIG__.table_page_size_options).toEqual([20, 100, 1000])
       expect(localStorage.getItem('table-page-size')).toBeNull()
       expect(localStorage.getItem('table-page-size-source')).toBeNull()
+    })
+
+    it('分站域名下 applySettings 写入默认 subsite_id 时递增 adminSiteScopeVersion，避免早发首屏不重拉', async () => {
+      const store = useAppStore()
+      expect(store.adminSiteScope).toBe('all')
+      expect(store.adminSiteScopeVersion).toBe(0)
+
+      vi.mocked(getPublicSettings).mockResolvedValueOnce(
+        createPublicSettings({ subsite_id: 5 })
+      )
+      await store.fetchPublicSettings()
+
+      expect(store.adminSiteScope).toBe(5)
+      expect(getAdminSiteScopeHeader()).toBe('5')
+      expect(store.adminSiteScopeVersion).toBe(1)
+
+      // Repeated refresh with the same subsite_id does not redundantly bump version
+      vi.mocked(getPublicSettings).mockResolvedValueOnce(
+        createPublicSettings({ subsite_id: 5 })
+      )
+      await store.fetchPublicSettings(true)
+      expect(store.adminSiteScope).toBe(5)
+      expect(store.adminSiteScopeVersion).toBe(1)
+
+      // Explicit admin choice is preserved when public settings refresh
+      store.setAdminSiteScope('all')
+      expect(store.adminSiteScopeVersion).toBe(2)
+      vi.mocked(getPublicSettings).mockResolvedValueOnce(
+        createPublicSettings({ subsite_id: 5 })
+      )
+      await store.fetchPublicSettings(true)
+      expect(store.adminSiteScope).toBe('all')
+      expect(store.adminSiteScopeVersion).toBe(2)
     })
   })
 })

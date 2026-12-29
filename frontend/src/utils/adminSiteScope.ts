@@ -1,9 +1,12 @@
 export const ADMIN_SITE_SCOPE_HEADER = 'X-Admin-Subsite-Scope'
 const STORAGE_KEY = 'admin_site_scope'
+const AUTH_TOKEN_KEY = 'auth_token'
+const AUTH_USER_KEY = 'auth_user'
 
 export type AdminSiteScope = 'all' | 'main' | number
 
 let activeScopeHeader: string | null = null
+let resetStoreHandler: (() => void) | null = null
 
 export function formatAdminSiteScope(scope: AdminSiteScope): string {
   if (scope === 'all' || scope === 'main') return scope
@@ -45,6 +48,36 @@ export function saveAdminSiteScope(scope: AdminSiteScope): void {
 
 export function setRuntimeAdminSiteScopeHeader(scope: AdminSiteScope | null): void {
   activeScopeHeader = scope === null ? null : formatAdminSiteScope(scope)
+}
+
+export function registerAdminSiteScopeResetHandler(handler: () => void): void {
+  resetStoreHandler = handler
+}
+
+export function clearAdminSiteScope(): void {
+  activeScopeHeader = null
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage failures in restricted contexts.
+  }
+  resetStoreHandler?.()
+}
+
+export function hasActiveAdminSession(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false
+    const token = localStorage.getItem(AUTH_TOKEN_KEY)
+    if (!token) return false
+    const rawUser = localStorage.getItem(AUTH_USER_KEY)
+    if (!rawUser) return false
+    const parsed = JSON.parse(rawUser) as { role?: unknown; subsite_id?: unknown } | null
+    return parsed?.role === 'admin' && (parsed.subsite_id === null || parsed.subsite_id === undefined)
+  } catch {
+    return false
+  }
 }
 
 export function getAdminSiteScopeHeader(): string | null {

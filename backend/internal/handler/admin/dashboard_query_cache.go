@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 var (
@@ -18,6 +19,7 @@ var (
 )
 
 type dashboardTrendCacheKey struct {
+	SubsiteScope          string `json:"subsite_scope"`
 	Platform              string `json:"platform"`
 	StartTime             string `json:"start_time"`
 	EndTime               string `json:"end_time"`
@@ -35,6 +37,7 @@ type dashboardTrendCacheKey struct {
 }
 
 type dashboardModelGroupCacheKey struct {
+	SubsiteScope          string `json:"subsite_scope"`
 	Model                 string `json:"model"`
 	Platform              string `json:"platform"`
 	StartTime             string `json:"start_time"`
@@ -52,7 +55,8 @@ type dashboardModelGroupCacheKey struct {
 }
 
 type dashboardEntityTrendCacheKey struct {
-	StartTime   string `json:"start_time"`
+	SubsiteScope string `json:"subsite_scope"`
+	StartTime    string `json:"start_time"`
 	EndTime     string `json:"end_time"`
 	Granularity string `json:"granularity"`
 	Limit       int    `json:"limit"`
@@ -97,6 +101,7 @@ func (h *DashboardHandler) getUsageTrendCached(
 	platform string,
 ) ([]usagestats.TrendDataPoint, bool, error) {
 	key := mustMarshalDashboardCacheKey(dashboardTrendCacheKey{
+		SubsiteScope:          service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
 		StartTime:             startTime.UTC().Format(time.RFC3339Nano),
 		EndTime:               endTime.UTC().Format(time.RFC3339Nano),
 		Granularity:           granularity,
@@ -140,6 +145,7 @@ func (h *DashboardHandler) getModelStatsCached(
 	platform, model string,
 ) ([]usagestats.ModelStat, bool, error) {
 	key := mustMarshalDashboardCacheKey(dashboardModelGroupCacheKey{
+		SubsiteScope:          service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
 		Model:                 model,
 		StartTime:             startTime.UTC().Format(time.RFC3339Nano),
 		EndTime:               endTime.UTC().Format(time.RFC3339Nano),
@@ -184,6 +190,7 @@ func (h *DashboardHandler) getGroupStatsCached(
 	platform, model string,
 ) ([]usagestats.GroupStat, bool, error) {
 	key := mustMarshalDashboardCacheKey(dashboardModelGroupCacheKey{
+		SubsiteScope:          service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
 		Model:                 model,
 		StartTime:             startTime.UTC().Format(time.RFC3339Nano),
 		EndTime:               endTime.UTC().Format(time.RFC3339Nano),
@@ -217,7 +224,8 @@ func (h *DashboardHandler) getGroupStatsCached(
 
 func (h *DashboardHandler) getAPIKeyUsageTrendCached(ctx context.Context, startTime, endTime time.Time, granularity string, limit int) ([]usagestats.APIKeyUsageTrendPoint, bool, error) {
 	key := mustMarshalDashboardCacheKey(dashboardEntityTrendCacheKey{
-		StartTime:   startTime.UTC().Format(time.RFC3339Nano),
+		SubsiteScope: service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
+		StartTime:    startTime.UTC().Format(time.RFC3339Nano),
 		EndTime:     endTime.UTC().Format(time.RFC3339Nano),
 		Granularity: granularity,
 		Limit:       limit,
@@ -234,7 +242,8 @@ func (h *DashboardHandler) getAPIKeyUsageTrendCached(ctx context.Context, startT
 
 func (h *DashboardHandler) getUserUsageTrendCached(ctx context.Context, startTime, endTime time.Time, granularity string, limit int, metric string) ([]usagestats.UserUsageTrendPoint, bool, error) {
 	key := mustMarshalDashboardCacheKey(dashboardEntityTrendCacheKey{
-		StartTime:   startTime.UTC().Format(time.RFC3339Nano),
+		SubsiteScope: service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
+		StartTime:    startTime.UTC().Format(time.RFC3339Nano),
 		EndTime:     endTime.UTC().Format(time.RFC3339Nano),
 		Granularity: granularity,
 		Limit:       limit,

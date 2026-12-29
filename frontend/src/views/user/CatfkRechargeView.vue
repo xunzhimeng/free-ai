@@ -101,6 +101,7 @@ const qrImage = ref('')
 const qrFailed = ref(false)
 const checkoutLoading = ref(false)
 let checkoutGeneration = 0
+let checkGeneration = 0
 const checking = ref(false)
 const checkError = ref(false)
 const paused = ref(false)
@@ -196,44 +197,59 @@ function resume() {
 }
 
 async function check() {
+  const currentTrade = trade.value
+  if (!currentTrade) return
+  const alreadyPaid = paid.value
+  const generation = ++checkGeneration
+  const isCurrent = () => generation === checkGeneration && trade.value === currentTrade
   checking.value = true
   checkError.value = false
   try {
-    let order = await catfk.check(trade.value, paid.value)
+    let order = await catfk.check(currentTrade, alreadyPaid)
     // Restore checkout details on the first pending result, not on every poll.
-    if (order.status === 'pending' && !payment.value && !qrFailed.value && !paused.value) void loadCheckout()
-    if (order.status === 'paid' && !paid.value) {
-      paid.value = true
+    if (order.status === 'pending' && isCurrent() && !payment.value && !qrFailed.value && !paused.value && !disposed) {
+      void loadCheckout()
+    }
+    if (order.status === 'paid' && !alreadyPaid) {
+      if (isCurrent()) paid.value = true
       // Finish crediting even if the user just left the page or stopped polling.
-      order = await catfk.check(trade.value, true)
+      order = await catfk.check(currentTrade, true)
     }
     if (order.status === 'redeemed') {
-      credited.value = order.amount
-      forgetTrade()
+      forgetTrade(currentTrade)
+      if (isCurrent()) {
+        credited.value = order.amount
+      } else if (previousTrade.value === currentTrade) {
+        previousTrade.value = ''
+      }
       void auth.refreshUser().catch(() => undefined)
       return
     }
   } catch {
-    checkError.value = true
+    if (isCurrent()) checkError.value = true
   } finally {
-    checking.value = false
+    if (generation === checkGeneration) checking.value = false
   }
-  if (disposed || paused.value) return
+  if (!isCurrent() || disposed || paused.value) return
   if (Date.now() >= deadline) pause()
   else timer = setTimeout(check, checkError.value ? 10000 : 3000)
 }
 
-function forgetTrade() {
+function forgetTrade(targetTrade = trade.value) {
+  if (!targetTrade) return
   try {
-    if (sessionStorage.getItem(storageKey) === trade.value) sessionStorage.removeItem(storageKey)
+    if (sessionStorage.getItem(storageKey) === targetTrade) sessionStorage.removeItem(storageKey)
   } catch { return }
 }
 
 function backToShop() {
   pause()
+  checkGeneration++
+  checking.value = false
+  checkError.value = false
   checkoutGeneration++
   checkoutLoading.value = false
-  forgetTrade()
+  forgetTrade(trade.value)
   previousTrade.value = credited.value === null ? trade.value : ''
   trade.value = ''
   payment.value = undefined

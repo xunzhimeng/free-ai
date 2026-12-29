@@ -148,4 +148,48 @@ describe('Catfk top-up', () => {
     await vi.advanceTimersByTimeAsync(30000)
     expect(api.check).toHaveBeenCalledTimes(2)
   })
+
+  it('prevents stale in-flight paid->redeemed response from overwriting credited after backToShop and forgets the trade', async () => {
+    let resolvePaid!: (value: { status: string }) => void
+    let resolveRedeemed!: (value: { status: string; amount: number }) => void
+    await open()
+    await view.get('article button').trigger('click')
+    await flushPromises()
+    expect(sessionStorage.getItem('catfk:trade:42')).toBe('trade')
+
+    api.check
+      .mockReturnValueOnce(new Promise(resolve => { resolvePaid = resolve }))
+      .mockReturnValueOnce(new Promise(resolve => { resolveRedeemed = resolve }))
+    await vi.advanceTimersByTimeAsync(3000)
+
+    // User pauses while check is in flight, then triggers backToShop (e.g. programmatically or right as state transitions)
+    await view.findAll('section button').find(button => button.text() === 'billing.catfk.stop')!.trigger('click')
+    ;(view.vm as unknown as { backToShop: () => void }).backToShop()
+    await flushPromises()
+    expect(sessionStorage.getItem('catfk:trade:42')).toBeNull()
+
+    // Simulate a leftover storage entry for the old trade to verify forgetTrade(currentTrade) clears it even with trade === ''
+    sessionStorage.setItem('catfk:trade:42', 'trade')
+
+    // Stale in-flight response settles as paid -> redeemed
+    resolvePaid({ status: 'paid' })
+    await flushPromises()
+    expect(api.check).toHaveBeenLastCalledWith('trade', true)
+
+    resolveRedeemed({ status: 'redeemed', amount: 15 })
+    await flushPromises()
+
+    // Must NOT overwrite credited or leak into a newly opened order, and MUST forget the old trade from sessionStorage
+    expect(sessionStorage.getItem('catfk:trade:42')).toBeNull()
+    expect(view.text()).not.toContain('$15.0000')
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+
+    // Creating a new order immediately after works cleanly with untouched credited state
+    api.create.mockResolvedValueOnce({ trade_no: 'trade-2', total_amount: 19.8, payurl: 'https://pay.example.org', qrcode: 'https://qr.alipay.com/fixture' })
+    api.check.mockResolvedValue({ status: 'pending' })
+    await view.get('article button').trigger('click')
+    await flushPromises()
+    expect(view.text()).toContain('trade-2')
+    expect(view.text()).not.toContain('$15.0000')
+  })
 })

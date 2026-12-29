@@ -72,6 +72,7 @@ func parseOptionalBoolDashboardFilter(c *gin.Context, name string) (*bool, error
 // GetStats handles getting dashboard statistics
 // GET /api/v1/admin/dashboard/stats
 func (h *DashboardHandler) GetStats(c *gin.Context) {
+	c.Header("Vary", service.AdminSubsiteScopeHeader)
 	stats, err := h.dashboardService.GetDashboardStats(c.Request.Context())
 	if err != nil {
 		response.Error(c, 500, "Failed to get dashboard statistics")
@@ -579,11 +580,15 @@ func (h *DashboardHandler) GetUserSpendingRanking(c *gin.Context) {
 	}
 	limit := parseRankingLimit(c.DefaultQuery("limit", "12"))
 
+	scopeKey := service.AdminSubsiteScopeFromContext(c.Request.Context()).CacheKey()
+	c.Header("Vary", service.AdminSubsiteScopeHeader)
 	keyRaw, _ := json.Marshal(struct {
+		Scope string `json:"scope"`
 		Start string `json:"start"`
 		End   string `json:"end"`
 		Limit int    `json:"limit"`
 	}{
+		Scope: scopeKey,
 		Start: startTime.UTC().Format(time.RFC3339Nano),
 		End:   endTime.UTC().Format(time.RFC3339Nano),
 		Limit: limit,

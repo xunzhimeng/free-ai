@@ -1162,7 +1162,7 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 
 			lastDataAt = time.Now()
 			observeLine(ev.line)
-			if payload, ok := extractOpenAISSEDataLine(ev.line); ok {
+			if payload, ok := extractOpenAISSEDataLine(strings.TrimSpace(ev.line)); ok {
 				if observed := counters.observeEnvelope([]byte(payload)); observed != nil {
 					cumulativeUsage = observed
 				}

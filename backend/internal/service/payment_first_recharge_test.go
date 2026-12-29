@@ -614,25 +614,37 @@ func TestFirstRechargeConcurrentDoubleOrderFallbackRegularBonus(t *testing.T) {
 		ID:                             1002,
 		UserID:                         88,
 		OrderType:                      payment.OrderTypeBalance,
+		RechargeCode:                   "PAY_1002",
 		Amount:                         100,
+		BonusAmount:                    0,
 		FirstRechargeBonusAmount:       10,
 		FirstRechargeBonusValidityDays: 30,
+		AppliedPromoSource:             PromoSourceFirstRecharge,
 	}
 
-	// 1. Concurrent losing order falls back to deterministic regular recharge bonus code FRFB_1002 (6% of $100 = $6.00).
+	// 1. Concurrent losing order commits read tx FIRST (no audit insert inside tx), records
+	// FIRST_RECHARGE_BONUS_SKIPPED_CONCURRENT outside tx, credits deterministic FRFB_1002 ($6),
+	// and syncs payment_orders.amount/bonus_amount (without touching updated_at!).
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO user_first_recharge_claims`).
 		WillReturnRows(sqlmock.NewRows([]string{"order_id"})) // conflict: user 88 claimed by order 1001
 	mock.ExpectQuery(`SELECT order_id, grant_id FROM user_first_recharge_claims`).
 		WithArgs(int64(88)).
 		WillReturnRows(sqlmock.NewRows([]string{"order_id", "grant_id"}).AddRow(int64(1001), int64(501)))
-	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9002)))
 	mock.ExpectCommit()
 
-	// Fallback redeem tx + audit log
+	// Skipped audit log outside tx
+	mock.ExpectQuery(`SELECT COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9002)))
+
+	// Fallback redeem tx + payment_orders amount/bonus_amount sync + fallback audit log
 	mock.ExpectBegin()
 	mock.ExpectCommit()
+	mock.ExpectExec(`(?s)UPDATE payment_orders\s+SET amount = ROUND\(\(amount \+ \$1\)::numeric, 2\),\s+bonus_amount = ROUND\(\(bonus_amount \+ \$1\)::numeric, 2\),\s+applied_promo_source = \$2,\s+first_recharge_bonus_amount = 0,\s+first_recharge_bonus_validity_days = 0\s+WHERE id = \$3\s+AND first_recharge_bonus_amount > 0`).
+		WithArgs(decimal.NewFromFloat(6.0).Round(2), PromoSourceRegularBonus, int64(1002)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`SELECT COUNT`).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
@@ -645,21 +657,111 @@ func TestFirstRechargeConcurrentDoubleOrderFallbackRegularBonus(t *testing.T) {
 	require.NotNil(t, fallbackCode, "expected deterministic fallback redeem code FRFB_1002")
 	require.Equal(t, StatusUsed, fallbackCode.Status)
 	require.InDelta(t, 6.0, fallbackCode.Value, 1e-9)
+	require.InDelta(t, 106.0, secondOrder.Amount, 1e-9)
+	require.InDelta(t, 6.0, secondOrder.BonusAmount, 1e-9)
+	require.Equal(t, 0.0, secondOrder.FirstRechargeBonusAmount)
+	require.Equal(t, PromoSourceRegularBonus, secondOrder.AppliedPromoSource)
 
-	// 2. Retry after fallback completed is idempotent and does NOT double-credit.
+	// 2. Retry on stale snapshot where FIRST_RECHARGE_BONUS_SKIPPED_CONCURRENT already exists:
+	// tx commits cleanly without any INSERT inside tx (preventing PG pq.ErrInFailedTransaction),
+	// skipped audit log sees existing count=1 (no duplicate insert), FRFB_1002 is already used,
+	// and UPDATE payment_orders affects 0 rows -> NO double-credit and NO double-add!
+	staleCopy := &dbent.PaymentOrder{
+		ID:                             1002,
+		UserID:                         88,
+		OrderType:                      payment.OrderTypeBalance,
+		RechargeCode:                   "PAY_1002",
+		Amount:                         106,
+		BonusAmount:                    6,
+		FirstRechargeBonusAmount:       10,
+		FirstRechargeBonusValidityDays: 30,
+		AppliedPromoSource:             PromoSourceFirstRecharge,
+	}
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO user_first_recharge_claims`).
 		WillReturnRows(sqlmock.NewRows([]string{"order_id"}))
 	mock.ExpectQuery(`SELECT order_id, grant_id FROM user_first_recharge_claims`).
 		WithArgs(int64(88)).
 		WillReturnRows(sqlmock.NewRows([]string{"order_id", "grant_id"}).AddRow(int64(1001), int64(501)))
-	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9004)))
 	mock.ExpectCommit()
+	mock.ExpectQuery(`SELECT COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1)) // already recorded -> no duplicate INSERT
+	mock.ExpectExec(`UPDATE payment_orders`).
+		WithArgs(decimal.NewFromFloat(6.0).Round(2), PromoSourceRegularBonus, int64(1002)).
+		WillReturnResult(sqlmock.NewResult(0, 0)) // already synced -> 0 rows affected
+	mock.ExpectQuery(`SELECT COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1)) // fallback audit already recorded
 
-	require.NoError(t, svc.applyFirstRechargeBonusForOrder(context.Background(), secondOrder))
+	require.NoError(t, svc.applyFirstRechargeBonusForOrder(context.Background(), staleCopy))
 	require.InDelta(t, 6.0, credited, 1e-9)
 	require.Equal(t, 1, redeemRepo.createCalls)
+	require.InDelta(t, 106.0, staleCopy.Amount, 1e-9)
+	require.InDelta(t, 6.0, staleCopy.BonusAmount, 1e-9)
+
+	// 3. Crash-recovery retry: FRFB_1002 was redeemed before crash, but payment_orders was NOT yet synced.
+	// Retry sees redeemActionSkipCompleted and STILL heals payment_orders.amount/bonus_amount!
+	unsyncedRetry := &dbent.PaymentOrder{
+		ID:                             1002,
+		UserID:                         88,
+		OrderType:                      payment.OrderTypeBalance,
+		RechargeCode:                   "PAY_1002",
+		Amount:                         100,
+		BonusAmount:                    0,
+		FirstRechargeBonusAmount:       10,
+		FirstRechargeBonusValidityDays: 30,
+		AppliedPromoSource:             PromoSourceFirstRecharge,
+	}
+	mock.ExpectBegin()
+	mock.ExpectQuery(`INSERT INTO user_first_recharge_claims`).
+		WillReturnRows(sqlmock.NewRows([]string{"order_id"}))
+	mock.ExpectQuery(`SELECT order_id, grant_id FROM user_first_recharge_claims`).
+		WithArgs(int64(88)).
+		WillReturnRows(sqlmock.NewRows([]string{"order_id", "grant_id"}).AddRow(int64(1001), int64(501)))
+	mock.ExpectCommit()
+	mock.ExpectQuery(`SELECT COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+	mock.ExpectExec(`UPDATE payment_orders`).
+		WithArgs(decimal.NewFromFloat(6.0).Round(2), PromoSourceRegularBonus, int64(1002)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`SELECT COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`INSERT INTO "payment_audit_logs"`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(9004)))
+
+	require.NoError(t, svc.applyFirstRechargeBonusForOrder(context.Background(), unsyncedRetry))
+	require.InDelta(t, 6.0, credited, 1e-9)
+	require.InDelta(t, 106.0, unsyncedRetry.Amount, 1e-9)
+	require.InDelta(t, 6.0, unsyncedRetry.BonusAmount, 1e-9)
+
+	// 4. doBalance retry validation: synced order amount ($106) matches main redeem code ($100) + used FRFB_1002 ($6).
+	usedBy := int64(88)
+	mainCode := &RedeemCode{
+		Code:   "PAY_1002",
+		Type:   RedeemTypeBalance,
+		Value:  100,
+		Status: StatusUsed,
+		UsedBy: &usedBy,
+	}
+	require.NoError(t, svc.validatePaymentRedeemCodeForFulfillment(context.Background(), secondOrder, mainCode))
+
+	// 5. Full refund after fallback deducts synced Amount ($106 = $100 principal + $6 cash bonus), not just $100.
+	refundSvcInsufficient := &PaymentService{
+		entClient: client,
+		userRepo:  stubRefundBalanceRepo{balance: 100.0},
+	}
+	planInsufficient := &RefundPlan{OrderID: 1002, Order: secondOrder, RefundAmount: secondOrder.Amount}
+	resInsufficient := refundSvcInsufficient.prepDeduct(context.Background(), secondOrder, planInsufficient, false)
+	require.NotNil(t, resInsufficient)
+	require.True(t, resInsufficient.RequireForce)
+
+	refundSvcSufficient := &PaymentService{
+		entClient: client,
+		userRepo:  stubRefundBalanceRepo{balance: 106.0},
+	}
+	planFull := &RefundPlan{OrderID: 1002, Order: secondOrder, RefundAmount: secondOrder.Amount}
+	require.Nil(t, refundSvcSufficient.prepDeduct(context.Background(), secondOrder, planFull, false))
+	require.InDelta(t, 106.0, planFull.BalanceToDeduct, 1e-9)
+
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

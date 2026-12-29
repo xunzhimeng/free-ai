@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import { getAdminSiteScopeHeader, saveAdminSiteScope } from '@/utils/adminSiteScope'
 
 // Mock authAPI
 const mockLogin = vi.fn()
@@ -66,6 +68,7 @@ describe('useAuthStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
+    sessionStorage.clear()
     vi.useFakeTimers()
     vi.clearAllMocks()
   })
@@ -166,6 +169,36 @@ describe('useAuthStore', () => {
       expect(localStorage.getItem('auth_user')).toBeNull()
       expect(localStorage.getItem('refresh_token')).toBeNull()
       expect(localStorage.getItem('token_expires_at')).toBeNull()
+    })
+
+    it('注销及 401 清理时清除 admin_site_scope 防止跨会话泄漏', async () => {
+      mockLogin.mockResolvedValue({ ...fakeAuthResponse, user: { ...fakeAdminUser } })
+      mockLogout.mockResolvedValue(undefined)
+      const authStore = useAuthStore()
+      const appStore = useAppStore()
+
+      await authStore.login({ email: 'admin@example.com', password: '123456' })
+      appStore.setAdminSiteScope(5)
+      expect(sessionStorage.getItem('admin_site_scope')).toBe('5')
+      expect(getAdminSiteScopeHeader()).toBe('5')
+      expect(appStore.adminSiteScope).toBe(5)
+
+      await authStore.logout()
+
+      expect(sessionStorage.getItem('admin_site_scope')).toBeNull()
+      expect(getAdminSiteScopeHeader()).toBeNull()
+      expect(appStore.adminSiteScope).toBe('all')
+
+      // 401 in refreshUser also clears persisted & runtime admin scope
+      await authStore.login({ email: 'admin@example.com', password: '123456' })
+      saveAdminSiteScope(9)
+      appStore.setAdminSiteScope(9)
+      mockGetCurrentUser.mockRejectedValueOnce({ status: 401 })
+      await expect(authStore.refreshUser()).rejects.toMatchObject({ status: 401 })
+
+      expect(sessionStorage.getItem('admin_site_scope')).toBeNull()
+      expect(getAdminSiteScopeHeader()).toBeNull()
+      expect(appStore.adminSiteScope).toBe('all')
     })
   })
 

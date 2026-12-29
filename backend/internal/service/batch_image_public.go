@@ -79,6 +79,7 @@ type BatchImageReferenceInput struct {
 
 type BatchImageOwner struct {
 	TeamID       *int64
+	SubsiteID    *int64
 	AgentPricing *AgentBillingSnapshot
 	UserID       int64
 	APIKeyID     int64
@@ -1048,7 +1049,7 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 			}
 		}
 		groupForRate := *group
-		if owner.AgentPricing != nil || SubsiteIDFromContext(ctx) != nil {
+		if owner.AgentPricing != nil || owner.SubsiteID != nil || SubsiteIDFromContext(ctx) != nil {
 			groupForRate = groupForRate.WithoutTimedDiscount()
 		}
 		effectiveGroupMultiplier := groupForRate.ResolveCustomerRateMultiplier(userRate, time.Now().UTC())

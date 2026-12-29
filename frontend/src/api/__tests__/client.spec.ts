@@ -328,6 +328,43 @@ describe('API Client', () => {
       expect(config.headers.get('X-Admin-UI-Request')).toBe('1')
       expect(config.headers.get('X-User-UI-Request')).toBe('1')
     })
+
+    it('仅在活跃平台管理员会话下附加 X-Admin-Subsite-Scope 头', async () => {
+      const { saveAdminSiteScope, clearAdminSiteScope } = await import('@/utils/adminSiteScope')
+      saveAdminSiteScope(5)
+      const adapter = vi.fn().mockResolvedValue({
+        status: 200,
+        data: { code: 0, data: {} },
+        headers: {},
+        config: {},
+        statusText: 'OK',
+      })
+      apiClient.defaults.adapter = adapter
+
+      // Anonymous / logged out: must NOT attach header
+      await apiClient.get('/model-plaza')
+      expect(adapter.mock.calls[0][0].headers.get('X-Admin-Subsite-Scope')).toBeFalsy()
+
+      // Regular user: must NOT attach header
+      localStorage.setItem('auth_token', 'user-token')
+      localStorage.setItem('auth_user', JSON.stringify({ id: 1, role: 'user', subsite_id: null }))
+      await apiClient.get('/channel-monitor-v3/status')
+      expect(adapter.mock.calls[1][0].headers.get('X-Admin-Subsite-Scope')).toBeFalsy()
+
+      // Subsite-bound admin: must NOT attach header
+      localStorage.setItem('auth_user', JSON.stringify({ id: 2, role: 'admin', subsite_id: 5 }))
+      await apiClient.get('/admin/users')
+      expect(adapter.mock.calls[2][0].headers.get('X-Admin-Subsite-Scope')).toBeFalsy()
+
+      // Platform super-admin: MUST attach header on scoped paths
+      localStorage.setItem('auth_user', JSON.stringify({ id: 3, role: 'admin', subsite_id: null }))
+      await apiClient.get('/admin/users')
+      expect(adapter.mock.calls[3][0].headers.get('X-Admin-Subsite-Scope')).toBe('5')
+      await apiClient.get('/model-plaza')
+      expect(adapter.mock.calls[4][0].headers.get('X-Admin-Subsite-Scope')).toBe('5')
+
+      clearAdminSiteScope()
+    })
   })
 
   // --- 响应拦截器 ---
@@ -438,8 +475,10 @@ describe('API Client', () => {
       }
     )
 
-    it('无 refresh_token 时 401 清除 localStorage', async () => {
+    it('无 refresh_token 时 401 清除 localStorage 和 admin_site_scope', async () => {
+      const { saveAdminSiteScope, getAdminSiteScopeHeader } = await import('@/utils/adminSiteScope')
       localStorage.setItem('auth_token', 'expired-token')
+      saveAdminSiteScope(5)
       // 不设置 refresh_token
 
       // Mock window.location
@@ -465,6 +504,8 @@ describe('API Client', () => {
       await expect(apiClient.get('/test')).rejects.toBeDefined()
 
       expect(localStorage.getItem('auth_token')).toBeNull()
+      expect(sessionStorage.getItem('admin_site_scope')).toBeNull()
+      expect(getAdminSiteScopeHeader()).toBeNull()
 
       // 恢复 location
       Object.defineProperty(window, 'location', {

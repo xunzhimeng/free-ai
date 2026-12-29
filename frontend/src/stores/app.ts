@@ -15,7 +15,9 @@ import {
 import { getPublicSettings as fetchPublicSettingsAPI } from '@/api/auth'
 import {
   type AdminSiteScope,
+  clearAdminSiteScope,
   readSavedAdminSiteScope,
+  registerAdminSiteScopeResetHandler,
   saveAdminSiteScope,
   setRuntimeAdminSiteScopeHeader
 } from '@/utils/adminSiteScope'
@@ -76,6 +78,26 @@ export const useAppStore = defineStore('app', () => {
     if (changed) {
       adminSiteScopeVersion.value++
     }
+  }
+
+  function syncDefaultAdminSiteScope(targetSubsiteId: number | null = subsiteId.value): void {
+    if (!adminSiteScopeExplicit.value && targetSubsiteId && targetSubsiteId > 0) {
+      const changed = adminSiteScope.value !== targetSubsiteId
+      adminSiteScope.value = targetSubsiteId
+      setRuntimeAdminSiteScopeHeader(targetSubsiteId)
+      if (changed) {
+        adminSiteScopeVersion.value++
+      }
+    }
+  }
+
+  registerAdminSiteScopeResetHandler(() => {
+    adminSiteScope.value = 'all'
+    adminSiteScopeExplicit.value = false
+  })
+
+  function resetAdminSiteScope(): void {
+    clearAdminSiteScope()
   }
 
   const loadingCount = ref<number>(0)
@@ -329,10 +351,7 @@ export const useAppStore = defineStore('app', () => {
     publicSettingsLoaded.value = true
     // On subsite domains, automatically default admin view to the current subsite
     // unless the admin has explicitly switched scope in this tab.
-    if (!adminSiteScopeExplicit.value && config.subsite_id && config.subsite_id > 0) {
-      adminSiteScope.value = config.subsite_id
-      setRuntimeAdminSiteScopeHeader(config.subsite_id)
-    }
+    syncDefaultAdminSiteScope(config.subsite_id ?? null)
   }
 
   /**
@@ -512,6 +531,8 @@ export const useAppStore = defineStore('app', () => {
     adminSiteScope,
     adminSiteScopeVersion,
     setAdminSiteScope,
+    syncDefaultAdminSiteScope,
+    resetAdminSiteScope,
 
     // Actions
     toggleSidebar,

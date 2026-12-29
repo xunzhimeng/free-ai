@@ -317,8 +317,14 @@ func batchImageOwnerFromContext(c *gin.Context) (service.BatchImageOwner, bool) 
 	if !ok || apiKey == nil || apiKey.ID <= 0 || apiKey.UserID <= 0 {
 		return service.BatchImageOwner{}, false
 	}
+	var subsiteID *int64
+	if apiKey.User != nil && apiKey.User.SubsiteID != nil {
+		id := *apiKey.User.SubsiteID
+		subsiteID = &id
+	}
 	return service.BatchImageOwner{
 		TeamID:       apiKey.TeamID,
+		SubsiteID:    subsiteID,
 		AgentPricing: apiKey.AgentPricing,
 		UserID:       apiKey.UserID,
 		APIKeyID:     apiKey.ID,

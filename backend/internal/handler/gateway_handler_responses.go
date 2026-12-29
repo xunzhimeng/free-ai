@@ -200,7 +200,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		if retryAfter > 0 {
 			c.Header("Retry-After", strconv.Itoa(retryAfter))
 		}
-		h.responsesErrorResponse(c, status, code, message)
+		h.responsesStreamingAwareError(c, status, code, message, streamStarted)
 		return
 	}
 
@@ -212,7 +212,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		if retryAfter > 0 {
 			c.Header("Retry-After", strconv.Itoa(retryAfter))
 		}
-		h.responsesErrorResponse(c, status, code, message)
+		h.responsesStreamingAwareError(c, status, code, message, streamStarted)
 		return
 	}
 	defer inflightRelease()
@@ -267,8 +267,8 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		// generic 池只承接已校验并固定原账号的 Gemini 历史。OpenAI 续链
 		// 由独立 handler 处理；未知响应不能退化为新的无状态请求。
 		if previousID != "" && service.GeminiResponsesContinuationAccount(requestCtx) <= 0 {
-			h.responsesErrorResponse(c, http.StatusBadRequest, "invalid_request_error",
-				"previous_response_id is not supported for this composite model; resend the full conversation without previous_response_id")
+			h.responsesStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error",
+				"previous_response_id is not supported for this composite model; resend the full conversation without previous_response_id", streamStarted)
 			return
 		}
 		if h.rejectCompositePoolCyberSessionBlocked(c, apiKey, body, reqModel, cyberBlockFormatResponses) {
@@ -781,6 +781,10 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 
 // responsesErrorResponse writes an error in OpenAI Responses API format.
 func (h *GatewayHandler) responsesErrorResponse(c *gin.Context, status int, code, message string) {
+	if securityAuditStreamCommitted(c) {
+		h.handleStreamingAwareError(c, status, code, message, true)
+		return
+	}
 	c.JSON(status, gin.H{
 		"error": gin.H{
 			"code":    code,

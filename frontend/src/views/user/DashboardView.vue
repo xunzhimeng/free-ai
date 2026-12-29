@@ -90,8 +90,6 @@ const showFirstRechargeBanner = computed(() =>
   !authStore.isSimpleMode &&
   isFeatureFlagEnabled(FeatureFlags.payment) &&
   !appStore.cachedPublicSettings?.payment_balance_disabled &&
-  !appStore.cachedPublicSettings?.subsite_id &&
-  !user.value?.subsite_id &&
   Boolean(user.value?.first_recharge_promo?.eligible)
 )
 const { stats, loading, error, refresh } = useCustomerSummary()

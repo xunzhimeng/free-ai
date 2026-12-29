@@ -502,7 +502,7 @@ export default {
       siteLogo: 'Site Logo',
       logoUrlPlaceholder: 'Or paste an HTTPS image URL (PNG/JPEG/WebP)',
       contactInfo: 'Contact Info / Link',
-      contactPlaceholder: 'e.g. support@newdomain.com',
+      contactPlaceholder: "e.g. support{'@'}newdomain.com",
       footerText: 'Footer Text',
       footerPlaceholder: 'Optional footer notice',
       proxySnippetTitle: 'Reverse Proxy Config Example (must preserve Host header)',

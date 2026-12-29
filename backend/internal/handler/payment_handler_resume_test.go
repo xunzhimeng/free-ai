@@ -15,6 +15,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/enttest"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
+	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -396,4 +397,33 @@ func TestVerifyOrderPublicRejectsBlankOutTradeNo(t *testing.T) {
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &resp))
 	require.Equal(t, http.StatusBadRequest, resp.Code)
 	require.Equal(t, "INVALID_OUT_TRADE_NO", resp.Reason)
+}
+
+func TestCreateOrderSubsiteRejectsSubscriptionViaWeChatResumeToken(t *testing.T) {
+	t.Setenv("PAYMENT_RESUME_SIGNING_KEY", "test-subsite-resume-signing-key-32b")
+	gin.SetMode(gin.TestMode)
+
+	token, err := service.NewPaymentResumeService([]byte("test-subsite-resume-signing-key-32b")).CreateWeChatPaymentResumeToken(service.WeChatPaymentResumeClaims{
+		OpenID:      "openid-subsite",
+		PaymentType: payment.TypeWxpay,
+		Amount:      "29.90",
+		OrderType:   payment.OrderTypeSubscription,
+		PlanID:      9,
+	})
+	require.NoError(t, err)
+
+	paymentSvc := service.NewPaymentService(nil, payment.NewRegistry(), nil, nil, nil, nil, nil, nil, nil)
+	h := NewPaymentHandler(paymentSvc, nil)
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	body := `{"amount":29.9,"payment_type":"wxpay","order_type":"balance","wechat_resume_token":"` + token + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/payment/orders", bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(service.WithSubsiteTenant(req.Context(), &service.Subsite{ID: 77, Status: service.StatusActive}))
+	c.Request = req
+	c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 42})
+
+	h.CreateOrder(c)
+	require.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
 }

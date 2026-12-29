@@ -108,7 +108,7 @@ func jwtAuth(
 		c.Set(string(ContextKeyUserRole), user.Role)
 		c.Set(ContextKeyAuthEmail, user.Email)
 		c.Set(ContextKeySessionID, claims.SessionID)
-		if user.IsAdmin() {
+		if user.IsAdmin() && user.SubsiteID == nil {
 			tenant, _ := service.SubsiteTenantFromContext(c.Request.Context())
 			scope := service.ParseAdminSubsiteScope(c.GetHeader(service.AdminSubsiteScopeHeader), tenant)
 			c.Request = c.Request.WithContext(service.WithAdminSubsiteScope(c.Request.Context(), scope))

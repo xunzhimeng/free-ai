@@ -464,11 +464,20 @@ func (s plazaDiscountRateRepoStub) GetAgentBillingTerms(context.Context, int64, 
 
 type plazaDiscountSubsiteRepoStub struct {
 	service.SubsiteRepository
-	groups []service.SubsiteGroup
+	groups      []service.SubsiteGroup
+	allGroupIDs []int64
+}
+
+func (s plazaDiscountSubsiteRepoStub) Get(_ context.Context, id int64) (*service.Subsite, error) {
+	return &service.Subsite{ID: id, Status: service.StatusActive, SiteName: "Subsite"}, nil
 }
 
 func (s plazaDiscountSubsiteRepoStub) Groups(context.Context, int64) ([]service.SubsiteGroup, error) {
 	return s.groups, nil
+}
+
+func (s plazaDiscountSubsiteRepoStub) AllGroupIDs(context.Context) ([]int64, error) {
+	return s.allGroupIDs, nil
 }
 
 func TestPlazaHandler_SubsiteAndAgentSuppressTimedDiscount(t *testing.T) {
@@ -564,4 +573,87 @@ func TestPlazaHandler_SubsiteAndAgentSuppressTimedDiscount(t *testing.T) {
 	require.False(t, gSub.DiscountActive)
 	require.Nil(t, gSub.DiscountRateMultiplier)
 	require.InDelta(t, 1.2, gSub.EffectiveRateMultiplier, 1e-9)
+}
+
+func TestPlazaHandler_AdminSubsiteScopeSwitching(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	now := time.Now().UTC()
+	starts := now.Add(-time.Hour)
+	expires := now.Add(time.Hour)
+	discRate := 0.5
+	groups := []service.Group{
+		{
+			ID: 1, Name: "subsite-group", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+			RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+			DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+		},
+		{
+			ID: 2, Name: "main-group", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+			RateMultiplier: 1.0, DiscountEnabled: true, DiscountRateMultiplier: &discRate,
+			DiscountStartsAt: &starts, DiscountExpiresAt: &expires,
+		},
+	}
+	channels := []service.Channel{
+		{
+			ID: 10, Name: "ch", Status: service.StatusActive, GroupIDs: []int64{1, 2},
+			ModelPricing: []service.ChannelModelPricing{{Platform: service.PlatformAnthropic, Models: []string{"claude-sonnet-4-6"}}},
+		},
+	}
+
+	settingSvc := service.NewSettingService(plazaDiscountSettingRepoStub{}, &config.Config{})
+	plazaSvc := service.NewModelPlazaService(availChanChannelRepoStub{channels: channels}, plazaDiscountGroupRepoStub{groups: groups}, nil, nil, nil, nil)
+	apiKeySvc := service.NewAPIKeyService(
+		nil,
+		availChanUserRepoStub{user: &service.User{ID: 1, Role: service.RoleAdmin}},
+		plazaDiscountGroupRepoStub{groups: groups},
+		availChanSubRepoStub{},
+		plazaDiscountRateRepoStub{},
+		nil,
+		&config.Config{},
+	)
+	subsiteSvc := service.NewSubsiteService(plazaDiscountSubsiteRepoStub{
+		groups:      []service.SubsiteGroup{{GroupID: 1, Enabled: true, DisplayName: "Tenant-G1", SellMultiplier: 1.3}},
+		allGroupIDs: []int64{1},
+	}, settingSvc)
+	apiKeySvc.SetCollaboration(nil, subsiteSvc)
+
+	h := NewModelPlazaHandler(plazaSvc, apiKeySvc, settingSvc)
+	tenant := &service.Subsite{ID: 77, Status: service.StatusActive, SiteName: "Tenant"}
+
+	callAsAdmin := func(scope service.AdminSubsiteScope) []modelPlazaGroup {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/model-plaza", nil)
+		ctx := service.WithSubsiteTenant(req.Context(), tenant)
+		ctx = service.WithAdminSubsiteScope(ctx, scope)
+		c.Request = req.WithContext(ctx)
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 1})
+		c.Set(string(middleware.ContextKeyUserRole), service.RoleAdmin)
+		h.Get(c)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var resp struct {
+			Data modelPlazaResponse `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		return resp.Data.Groups
+	}
+
+	// Explicit "all" scope on a subsite domain must NOT be trapped in subsite catalog.
+	allGroups := callAsAdmin(service.AdminSubsiteScope{Kind: service.AdminSubsiteScopeAll})
+	require.Len(t, allGroups, 2)
+
+	// "main" scope excludes subsite-bound group 1 and shows main group 2 with its timed discount.
+	mainGroups := callAsAdmin(service.AdminSubsiteScope{Kind: service.AdminSubsiteScopeMain})
+	require.Len(t, mainGroups, 1)
+	require.Equal(t, int64(2), mainGroups[0].ID)
+	require.True(t, mainGroups[0].DiscountEnabled)
+
+	// "subsite" scope shows ONLY subsite group 1 with subsite display name & suppressed main-site discount.
+	subGroups := callAsAdmin(service.AdminSubsiteScope{Kind: service.AdminSubsiteScopeSubsite, SubsiteID: 77})
+	require.Len(t, subGroups, 1)
+	require.Equal(t, int64(1), subGroups[0].ID)
+	require.Equal(t, "Tenant-G1", subGroups[0].Name)
+	require.False(t, subGroups[0].DiscountEnabled)
+	require.InDelta(t, 1.3, subGroups[0].EffectiveRateMultiplier, 1e-9)
 }

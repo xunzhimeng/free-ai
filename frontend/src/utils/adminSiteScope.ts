@@ -57,8 +57,28 @@ export function getAdminSiteScopeHeader(): string | null {
   return null
 }
 
+function normalizeScopeRequestPath(requestURL: string): string {
+  const raw = requestURL.trim()
+  if (!raw) return ''
+  let path = raw.split(/[?#]/, 1)[0] || ''
+  try {
+    if (/^https?:\/\//i.test(raw)) {
+      path = new URL(raw).pathname
+    }
+  } catch {
+    // Keep split path fallback.
+  }
+  if (!path.startsWith('/')) {
+    path = `/${path}`
+  }
+  if (path === '/api/v1' || path.startsWith('/api/v1/')) {
+    path = path.slice('/api/v1'.length) || '/'
+  }
+  return path
+}
+
 export function shouldAttachAdminSiteScope(requestURL: string): boolean {
-  const path = requestURL.split('?')[0] || ''
+  const path = normalizeScopeRequestPath(requestURL)
   return (
     path === '/admin' ||
     path.startsWith('/admin/') ||

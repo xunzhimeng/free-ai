@@ -279,12 +279,6 @@ func (h *PaymentHandler) CreateOrder(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
-	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
-		if req.OrderType == "subscription" || req.PlanID > 0 {
-			response.Forbidden(c, "Subscription plans are not available on this site")
-			return
-		}
-	}
 	if strings.TrimSpace(req.WechatResumeToken) != "" {
 		claims, err := h.paymentService.ParseWeChatPaymentResumeToken(req.WechatResumeToken)
 		if err != nil {
@@ -293,6 +287,12 @@ func (h *PaymentHandler) CreateOrder(c *gin.Context) {
 		}
 		if err := applyWeChatPaymentResumeClaims(&req, claims); err != nil {
 			response.ErrorFrom(c, err)
+			return
+		}
+	}
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		if strings.EqualFold(strings.TrimSpace(req.OrderType), payment.OrderTypeSubscription) || req.PlanID > 0 {
+			response.Forbidden(c, "Subscription plans are not available on this site")
 			return
 		}
 	}

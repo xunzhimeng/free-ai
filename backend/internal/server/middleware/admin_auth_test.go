@@ -324,3 +324,58 @@ func TestAdminAuthRejectsObserverUsageAndCleanup(t *testing.T) {
 		require.False(t, called)
 	}
 }
+
+func TestAdminAuthRejectsSubsiteBoundAdminAndSetsScopeForSuperAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{JWT: config.JWTConfig{Secret: "subsite-admin-scope-test", ExpireHour: 1}}
+	auth := service.NewAuthService(nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil, nil, nil, nil)
+
+	subID := int64(9)
+	users := map[int64]*service.User{
+		1: {ID: 1, Email: "super@test.com", Role: service.RoleAdmin, Status: service.StatusActive, SubsiteID: nil},
+		2: {ID: 2, Email: "subadmin@test.com", Role: service.RoleAdmin, Status: service.StatusActive, SubsiteID: &subID},
+	}
+	repo := &stubUserRepo{getByID: func(_ context.Context, id int64) (*service.User, error) {
+		if u, ok := users[id]; ok {
+			cp := *u
+			return &cp, nil
+		}
+		return nil, service.ErrUserNotFound
+	}}
+	userSvc := service.NewUserService(repo, nil, nil, nil)
+
+	var observedScope service.AdminSubsiteScope
+	var observedHasScope bool
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(service.WithSubsiteTenant(c.Request.Context(), &service.Subsite{ID: 9, Status: service.StatusActive}))
+		c.Next()
+	})
+	router.Use(gin.HandlerFunc(NewAdminAuthMiddleware(auth, userSvc, nil, nil)))
+	router.GET("/api/v1/admin/dashboard/stats", func(c *gin.Context) {
+		observedScope, observedHasScope = service.AdminSubsiteScopeInContext(c.Request.Context())
+		c.Status(http.StatusOK)
+	})
+
+	// Subsite-bound admin must be rejected from platform admin endpoints.
+	subTok, err := auth.GenerateToken(context.Background(), users[2])
+	require.NoError(t, err)
+	wSub := httptest.NewRecorder()
+	reqSub := httptest.NewRequest(http.MethodGet, "/api/v1/admin/dashboard/stats", nil)
+	reqSub.Header.Set("Authorization", "Bearer "+subTok)
+	reqSub.Header.Set(service.AdminSubsiteScopeHeader, "all")
+	router.ServeHTTP(wSub, reqSub)
+	require.Equal(t, http.StatusForbidden, wSub.Code)
+
+	// Platform super-admin receives parsed explicit scope on a subsite domain.
+	superTok, err := auth.GenerateToken(context.Background(), users[1])
+	require.NoError(t, err)
+	wSuper := httptest.NewRecorder()
+	reqSuper := httptest.NewRequest(http.MethodGet, "/api/v1/admin/dashboard/stats", nil)
+	reqSuper.Header.Set("Authorization", "Bearer "+superTok)
+	reqSuper.Header.Set(service.AdminSubsiteScopeHeader, "all")
+	router.ServeHTTP(wSuper, reqSuper)
+	require.Equal(t, http.StatusOK, wSuper.Code)
+	require.True(t, observedHasScope)
+	require.Equal(t, service.AdminSubsiteScope{Kind: service.AdminSubsiteScopeAll}, observedScope)
+}

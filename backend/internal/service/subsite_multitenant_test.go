@@ -247,6 +247,15 @@ func TestParseAdminSubsiteScope(t *testing.T) {
 	// Malformed value falls back cleanly.
 	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: 2}, ParseAdminSubsiteScope("invalid", site))
 	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, ParseAdminSubsiteScope("invalid", nil))
+
+	// AdminSubsiteScopeInContext distinguishes absent scope from explicit "all".
+	scope, ok := AdminSubsiteScopeInContext(context.Background())
+	require.False(t, ok)
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, scope)
+	explicitCtx := WithAdminSubsiteScope(context.Background(), AdminSubsiteScope{Kind: AdminSubsiteScopeAll})
+	scope, ok = AdminSubsiteScopeInContext(explicitCtx)
+	require.True(t, ok)
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, scope)
 }
 
 func TestSubsiteBrandingPopulatesOwnAPIBaseURL(t *testing.T) {

@@ -89,14 +89,19 @@ func WithAdminSubsiteScope(ctx context.Context, scope AdminSubsiteScope) context
 	return context.WithValue(ctx, adminSubsiteScopeContextKey{}, scope)
 }
 
-func AdminSubsiteScopeFromContext(ctx context.Context) AdminSubsiteScope {
+func AdminSubsiteScopeInContext(ctx context.Context) (AdminSubsiteScope, bool) {
 	if ctx == nil {
-		return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+		return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, false
 	}
 	if s, ok := ctx.Value(adminSubsiteScopeContextKey{}).(AdminSubsiteScope); ok && s.Kind != "" {
-		return s
+		return s, true
 	}
-	return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+	return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, false
+}
+
+func AdminSubsiteScopeFromContext(ctx context.Context) AdminSubsiteScope {
+	s, _ := AdminSubsiteScopeInContext(ctx)
+	return s
 }
 
 func WithSubsiteTenant(ctx context.Context, site *Subsite) context.Context {

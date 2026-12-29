@@ -531,10 +531,7 @@ func hasUserPriorBalanceRecharge(ctx context.Context, client *dbent.Client, user
 // EvaluateFirstRechargeEligibility 判断用户在 now 时刻是否具备新人限时首充资格。
 func EvaluateFirstRechargeEligibility(ctx context.Context, client *dbent.Client, cfg *PaymentConfig, user *User, now time.Time) (bool, *time.Time, error) {
 	expiresAt := computeFirstRechargeWindowExpiry(cfg, user)
-	if cfg == nil || !cfg.FirstRechargeEnabled || len(cfg.FirstRechargeBonusTiers) == 0 || user == nil || user.ID <= 0 {
-		return false, expiresAt, nil
-	}
-	if user.SubsiteID != nil || SubsiteIDFromContext(ctx) != nil {
+	if cfg == nil || !cfg.Enabled || cfg.BalanceDisabled || !cfg.FirstRechargeEnabled || len(cfg.FirstRechargeBonusTiers) == 0 || user == nil || user.ID <= 0 {
 		return false, expiresAt, nil
 	}
 	if expiresAt != nil && !expiresAt.After(now) {
@@ -550,12 +547,9 @@ func EvaluateFirstRechargeEligibility(ctx context.Context, client *dbent.Client,
 	return !hasPrior, expiresAt, nil
 }
 
-// GetUserFirstRechargePromoSummary 实现 UserFirstRechargePromoHydrator，仅当在线充值与活动均开启、非子站且用户具备未过期资格时返回对象。
+// GetUserFirstRechargePromoSummary 实现 UserFirstRechargePromoHydrator，仅当在线余额充值与活动均开启且用户具备未过期资格时返回对象（子站继承主站在线充值开关）。
 func (s *PaymentConfigService) GetUserFirstRechargePromoSummary(ctx context.Context, user *User) (*FirstRechargePromoSummary, error) {
 	if s == nil || user == nil || user.ID <= 0 {
-		return nil, nil
-	}
-	if user.SubsiteID != nil || SubsiteIDFromContext(ctx) != nil {
 		return nil, nil
 	}
 	cfg, err := s.GetPaymentConfig(ctx)

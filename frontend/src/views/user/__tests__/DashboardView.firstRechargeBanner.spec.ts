@@ -123,24 +123,40 @@ describe('DashboardView first-recharge banner gating', () => {
     wrapper.unmount()
   })
 
-  it('hides first-recharge banner for subsite users (user.subsite_id or publicSettings.subsite_id)', async () => {
+  it('shows first-recharge banner for eligible subsite users when inherited online recharge is enabled', async () => {
     authState.user = { ...authState.user!, subsite_id: 7 } as any
-    const wrapper = mountDashboard()
-    await flushPromises()
-    expect(wrapper.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(false)
-    wrapper.unmount()
-
-    authState.user = { ...authState.user!, subsite_id: null } as any
     const appStore = useAppStore()
     appStore.cachedPublicSettings = {
       payment_enabled: true,
       payment_balance_disabled: false,
       subsite_id: 7,
     } as any
+    const wrapper = mountDashboard()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(true)
+    wrapper.unmount()
+
+    // Disabling balance recharge hides the banner on subsites too.
+    appStore.cachedPublicSettings = {
+      payment_enabled: true,
+      payment_balance_disabled: true,
+      subsite_id: 7,
+    } as any
     const wrapper2 = mountDashboard()
     await flushPromises()
     expect(wrapper2.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(false)
     wrapper2.unmount()
+
+    // Disabling payment hides the banner on subsites too.
+    appStore.cachedPublicSettings = {
+      payment_enabled: false,
+      payment_balance_disabled: false,
+      subsite_id: 7,
+    } as any
+    const wrapper3 = mountDashboard()
+    await flushPromises()
+    expect(wrapper3.find('[data-testid="first-recharge-banner-stub"]').exists()).toBe(false)
+    wrapper3.unmount()
   })
 
   it('hides first-recharge banner in simple mode', async () => {

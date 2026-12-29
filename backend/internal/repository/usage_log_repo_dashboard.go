@@ -24,6 +24,16 @@ func (r *usageLogRepository) getPerformanceStats(ctx context.Context, userID int
 	if userID > 0 {
 		query += " AND user_id = $2"
 		args = append(args, userID)
+	} else {
+		switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+		case service.AdminSubsiteScopeSubsite:
+			if scope.SubsiteID > 0 {
+				query += " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id = $2)"
+				args = append(args, scope.SubsiteID)
+			}
+		case service.AdminSubsiteScopeMain:
+			query += " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id IS NULL)"
+		}
 	}
 
 	var requestCount int64

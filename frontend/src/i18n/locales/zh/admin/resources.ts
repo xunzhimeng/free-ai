@@ -499,7 +499,7 @@ export default {
       siteLogo: '网站 Logo',
       logoUrlPlaceholder: '也可直接粘贴 HTTPS 图片地址（支持 PNG/JPEG/WebP）',
       contactInfo: '联系信息 / 客服链接',
-      contactPlaceholder: '例如：support@newdomain.com 或客服链接',
+      contactPlaceholder: "例如：support{'@'}newdomain.com 或客服链接",
       footerText: '页脚文案',
       footerPlaceholder: '选填，自定义底部版权或说明文字',
       proxySnippetTitle: '反向代理参考配置（需透传 Host 头）',

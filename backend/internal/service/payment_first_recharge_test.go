@@ -463,21 +463,57 @@ func TestFirstRechargePromoSummary_SubsiteAndDisabledPaymentGates(t *testing.T) 
 		require.Nil(t, summary)
 	})
 
-	t.Run("subsite user returns nil without DB query", func(t *testing.T) {
+	t.Run("EvaluateFirstRechargeEligibility respects disabled payment and balance flags", func(t *testing.T) {
+		eligible, _, err := EvaluateFirstRechargeEligibility(context.Background(), client, &PaymentConfig{
+			Enabled:                 false,
+			BalanceDisabled:         false,
+			FirstRechargeEnabled:    true,
+			FirstRechargeBonusTiers: DefaultFirstRechargeBonusTiers(),
+		}, user, now)
+		require.NoError(t, err)
+		require.False(t, eligible)
+
+		eligible, _, err = EvaluateFirstRechargeEligibility(context.Background(), client, &PaymentConfig{
+			Enabled:                 true,
+			BalanceDisabled:         true,
+			FirstRechargeEnabled:    true,
+			FirstRechargeBonusTiers: DefaultFirstRechargeBonusTiers(),
+		}, user, now)
+		require.NoError(t, err)
+		require.False(t, eligible)
+	})
+
+	t.Run("subsite user inherits online balance recharge and is eligible when enabled", func(t *testing.T) {
 		subID := int64(77)
 		subUser := &User{ID: 42, CreatedAt: regAt, SubsiteID: &subID}
 		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: baseVals()}, nil)
+		mock.ExpectQuery(`SELECT EXISTS`).
+			WithArgs(int64(42)).
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 		summary, err := cfgSvc.GetUserFirstRechargePromoSummary(context.Background(), subUser)
 		require.NoError(t, err)
-		require.Nil(t, summary)
+		require.NotNil(t, summary)
+		require.True(t, summary.Eligible)
 	})
 
-	t.Run("subsite request context returns nil without DB query", func(t *testing.T) {
-		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: baseVals()}, nil)
+	t.Run("subsite request context inherits online balance recharge and respects disabled flags", func(t *testing.T) {
 		subCtx := WithSubsiteTenant(context.Background(), &Subsite{ID: 77, Status: StatusActive})
+
+		cfgSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: baseVals()}, nil)
+		mock.ExpectQuery(`SELECT EXISTS`).
+			WithArgs(int64(42)).
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 		summary, err := cfgSvc.GetUserFirstRechargePromoSummary(subCtx, user)
 		require.NoError(t, err)
-		require.Nil(t, summary)
+		require.NotNil(t, summary)
+		require.True(t, summary.Eligible)
+
+		disabledVals := baseVals()
+		disabledVals[SettingBalancePayDisabled] = "true"
+		disabledSvc := NewPaymentConfigService(client, &memPaymentSettingRepo{vals: disabledVals}, nil)
+		summaryDisabled, err := disabledSvc.GetUserFirstRechargePromoSummary(subCtx, user)
+		require.NoError(t, err)
+		require.Nil(t, summaryDisabled)
 	})
 
 	require.NoError(t, mock.ExpectationsWereMet())

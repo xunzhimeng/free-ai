@@ -153,7 +153,7 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	var adminExcludedGroups map[int64]bool
 	role, _ := middleware.GetUserRoleFromContext(c)
 	isAdmin := role == service.RoleAdmin
-	adminScope := service.AdminSubsiteScopeFromContext(c.Request.Context())
+	adminScope, hasAdminScope := service.AdminSubsiteScopeInContext(c.Request.Context())
 	if isAdmin && adminScope.Kind == service.AdminSubsiteScopeSubsite && adminScope.SubsiteID > 0 {
 		subsiteCatalog, err = h.apiKeyService.GetSubsiteCatalog(c.Request.Context(), adminScope.SubsiteID)
 		if err != nil {
@@ -167,13 +167,15 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			response.ErrorFrom(c, err)
 			return
 		}
-	} else if tenant, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
-		subsiteCatalog, err = h.apiKeyService.GetSubsiteCatalog(c.Request.Context(), tenant.ID)
-		if err != nil {
-			response.ErrorFrom(c, err)
-			return
+	} else if !(isAdmin && hasAdminScope && adminScope.Kind == service.AdminSubsiteScopeAll) {
+		if tenant, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+			subsiteCatalog, err = h.apiKeyService.GetSubsiteCatalog(c.Request.Context(), tenant.ID)
+			if err != nil {
+				response.ErrorFrom(c, err)
+				return
+			}
+			rt.Description = ""
 		}
-		rt.Description = ""
 	}
 	if subsiteCatalog != nil && (!authed || isAdmin) {
 		allowedGroups = make(map[int64]struct{}, len(subsiteCatalog))
@@ -265,6 +267,9 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 		videoCatalog = nil
 	}
 	visibleVideo := filterPlazaVideoCatalog(videoCatalog, allowedGroups, restrictPublicGroups, deniedModels)
+	if visibleVideo != nil && len(adminExcludedGroups) > 0 && adminExcludedGroups[visibleVideo.GroupID] {
+		visibleVideo = nil
+	}
 
 	response.Success(c, modelPlazaResponse{
 		Description:  rt.Description,

@@ -27,6 +27,11 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if req.OrderType == "" {
 		req.OrderType = payment.OrderTypeBalance
 	}
+	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		if strings.EqualFold(strings.TrimSpace(req.OrderType), payment.OrderTypeSubscription) || req.PlanID > 0 {
+			return nil, infraerrors.Forbidden("SUBSCRIPTION_NOT_AVAILABLE", "Subscription plans are not available on this site")
+		}
+	}
 	if normalized := NormalizeVisibleMethod(req.PaymentType); normalized != "" {
 		req.PaymentType = normalized
 	}

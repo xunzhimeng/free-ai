@@ -66,9 +66,9 @@ func TestEmailVerifyDisabledKeepsOtherCodeFlows(t *testing.T) {
 
 	_, err := auth.SendPendingOAuthVerifyCode(ctx, "oauth@example.org")
 	require.NoError(t, err)
-	_, err = auth.SendEmailIdentityBindCode(ctx, 17, "rebind@example.org")
+	err = auth.SendEmailIdentityBindCode(ctx, 17, "rebind@example.org")
 	require.NoError(t, err)
-	_, err = (&UserService{}).SendNotifyEmailCode(ctx, 17, "notify@example.org", auth.emailService, auth.emailService.cache)
+	err = (&UserService{}).SendNotifyEmailCode(ctx, 17, "notify@example.org", auth.emailService, auth.emailService.cache)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, delivered.Load())
 }
@@ -84,7 +84,7 @@ func registrationCodeGateService(t *testing.T, repo *userRepoStub, registration,
 	if emailVerify != "" {
 		settings[SettingKeyEmailVerifyEnabled] = emailVerify
 	}
-	mailer := ProvideEmailService(&settingRepoStub{values: settings}, &emailCacheStub{}, resendTestEncryptor{}, nil)
+	mailer := ProvideEmailService(&settingRepoStub{values: settings}, &emailCacheStub{}, resendTestEncryptor{})
 	mailer.SetResendHTTPTransport(resendRoundTripperFunc(func(*http.Request) (*http.Response, error) {
 		delivered.Add(1)
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":"mock"}`))}, nil

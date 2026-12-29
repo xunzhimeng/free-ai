@@ -100,7 +100,7 @@ func isPelicanBenchmarkRun(ctx context.Context) bool {
 		return false
 	}
 	if isQualityObservation(ctx) || modelTraceRequested(ctx) || isCialloRequest(ctx) ||
-		lowCostProbe(ctx) || isOAuth429Execution(ctx) {
+		isOAuth429Execution(ctx) {
 		return false
 	}
 	probe, _ := ctx.Value(aiOpsRecoveryProbeKey{}).(bool)

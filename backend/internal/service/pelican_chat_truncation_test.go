@@ -178,7 +178,8 @@ func TestPelicanChatCompletionsClaudeBudgetAndProbeIsolation(t *testing.T) {
 		})
 		svc, upstream := adaptiveCNAccountTestService(account, chatSSEOKResponse(pelicanClaudeTestHTML, "stop"))
 
-		res, err := svc.RunPelicanBackground(context.Background(), account.ID, "claude-opus-5-6", &PelicanTestConfig{
+		ctx := context.WithValue(context.Background(), pelicanTestUsageKey{}, &pelicanTestUsageCollector{model: "claude-opus-5-6"})
+		res, err := svc.RunPelicanBackground(ctx, account.ID, "claude-opus-5-6", &PelicanTestConfig{
 			QuestionKind:    "pelican",
 			Prompt:          "draw a pelican",
 			ReasoningEffort: "high",
@@ -269,14 +270,6 @@ func TestPelicanChatCompletionsClaudeBudgetAndProbeIsolation(t *testing.T) {
 					ctx = context.WithValue(ctx, cialloContextKey{}, true)
 					return withPelicanTestOptions(ctx, pelicanTestOptions{reasoningEffort: "high"})
 				},
-			},
-			{
-				name: "lowCostProbe",
-				wrapCtx: func(ctx context.Context) context.Context {
-					ctx = context.WithValue(ctx, accountProbeKey{}, true)
-					return withPelicanTestOptions(ctx, pelicanTestOptions{reasoningEffort: "high"})
-				},
-				wantMax: 128,
 			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {

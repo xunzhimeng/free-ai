@@ -230,6 +230,32 @@ func stripOpenAIInvalidEncryptedContentItems(reqBody map[string]any, invalid map
 		}
 		reqBody["input"] = filtered
 		return stripped
+	case []map[string]any:
+		filtered := input[:0]
+		for _, item := range input {
+			nextItem, changed, keep := stripItem(item)
+			if changed {
+				stripped++
+			}
+			if !keep {
+				continue
+			}
+			nextMap, ok := nextItem.(map[string]any)
+			if !ok {
+				filtered = append(filtered, item)
+				continue
+			}
+			filtered = append(filtered, nextMap)
+		}
+		if stripped == 0 {
+			return 0
+		}
+		if len(filtered) == 0 {
+			delete(reqBody, "input")
+			return stripped
+		}
+		reqBody["input"] = filtered
+		return stripped
 	case map[string]any:
 		nextItem, changed, keep := stripItem(input)
 		if !changed {

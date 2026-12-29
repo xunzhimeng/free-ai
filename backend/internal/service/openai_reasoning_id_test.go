@@ -158,6 +158,7 @@ func TestOpenAIPreserveReasoningIDWSIngress(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			resetGatewayForwardingSettingsCacheForTest(t)
 			cfg := newWSFailLoudTestConfig()
+			cfg.Gateway.OpenAIWS.ModeRouterV2Enabled = true
 			upstream := &httpUpstreamRecorder{resp: newStreamLineageSSEResponse(streamLineageDoneEvent)}
 			ws := &openAIWSCaptureConn{events: [][]byte{[]byte(`{"type":"response.completed","response":{"id":"resp_done","model":"gpt-5.1","usage":{"input_tokens":1,"output_tokens":1}}}`)}}
 			pool := newOpenAIWSConnPool(cfg)
@@ -170,8 +171,11 @@ func TestOpenAIPreserveReasoningIDWSIngress(t *testing.T) {
 				settingService: NewSettingService(&gatewayTTLSettingRepo{data: map[string]string{SettingKeyOpenAIPreserveReasoningID: "true"}}, cfg),
 			}
 			account := newStreamLineageHTTPAccount()
-			account.Extra = map[string]any{"responses_websockets_v2_enabled": true}
-			server, done := startPassthroughLifecycleServer(t, t.Context(), svc, account, &OpenAIWSIngressHooks{ForceHTTPBridge: mode == "http_bridge"})
+			account.Extra = map[string]any{
+				"responses_websockets_v2_enabled":            true,
+				"openai_apikey_responses_websockets_v2_mode": mode,
+			}
+			server, done := startPassthroughLifecycleServer(t, t.Context(), svc, account)
 			defer server.Close()
 			client := dialPassthroughLifecycleClientWithPayload(t, server, frame)
 			defer func() { _ = client.CloseNow() }()

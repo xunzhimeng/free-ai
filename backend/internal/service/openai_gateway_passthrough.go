@@ -155,12 +155,6 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 ) (*OpenAIForwardResult, error) {
 	ctx = withOpenAITransportMode(ctx, "passthrough")
 	requestedModel := reqModel
-	upstreamPassthroughModel := ""
-	if account != nil && account.IsSIWCEnabled() {
-		if bodyModel := strings.TrimSpace(gjson.GetBytes(body, "model").String()); bodyModel != "" && bodyModel != reqModel {
-			upstreamPassthroughModel = bodyModel
-		}
-	}
 	// Gateway accounts retain explicit portable mappings even though their
 	// transport uses passthrough. Legacy passthrough keeps its original contract.
 	if account != nil && account.gatewayProtocolSource != nil {
@@ -171,7 +165,6 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 				return nil, fmt.Errorf("set gateway passthrough model: %w", setErr)
 			}
 			body = nextBody
-			upstreamPassthroughModel = mappedModel
 			attemptImageIntentInvalidated = true
 		}
 	}
@@ -586,11 +579,10 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 				return nil, handleOpenAIHTTPPhaseError(c, account, phaseErr)
 			}
 			if handleErr != nil {
-				if retryBody, fallbackModel, retry := s.applyOpenAIPassthroughCompactFallbackFromSignal(
+				if retryBody, _, retry := s.applyOpenAIPassthroughCompactFallbackFromSignal(
 					c, account, requestedModel, body, handleErr, compactModelFallbackRetried, resp,
 				); retry {
 					body = retryBody
-					upstreamPassthroughModel = fallbackModel
 					compactModelFallbackRetried = true
 					continue
 				}
@@ -639,7 +631,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 					_ = resp.Body.Close()
 					return metered.result(c, resp, reqModel, upstreamPassthroughModel, "", extractOpenAIServiceTierFromBody(body), reasoningEffort, startTime), handleErr
 				}
-				if retryBody, fallbackModel, retry := s.applyOpenAIPassthroughCompactFallbackFromSignal(
+				if retryBody, _, retry := s.applyOpenAIPassthroughCompactFallbackFromSignal(
 					c, account, requestedModel, body, handleErr, compactModelFallbackRetried, resp,
 				); retry {
 					body = retryBody

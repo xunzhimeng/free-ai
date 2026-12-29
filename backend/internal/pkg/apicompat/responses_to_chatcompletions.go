@@ -98,15 +98,14 @@ func ResponsesToChatCompletions(resp *ResponsesResponse, model string) *ChatComp
 	if len(annotations) > 0 {
 		msg.Annotations = annotations
 	}
+	finishReason := responsesStatusToChatFinishReason(resp.Status, resp.IncompleteDetails, toolCalls)
 	if len(contentParts) > 0 {
 		raw, _ := json.Marshal(strings.Join(contentParts, ""))
 		msg.Content = raw
-	} else {
+	} else if finishReason != "content_filter" || len(resp.Output) > 0 {
 		// Emit an explicit null for a buffered assistant message with no text.
 		msg.Content = json.RawMessage("null")
 	}
-
-	finishReason := responsesStatusToChatFinishReason(resp.Status, resp.IncompleteDetails, toolCalls)
 
 	out.Choices = []ChatChoice{{
 		Index:        0,

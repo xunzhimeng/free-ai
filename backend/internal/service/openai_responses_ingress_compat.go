@@ -26,6 +26,7 @@ func normalizeOpenAIResponsesLegacyIngress(body []byte) ([]byte, bool, error) {
 
 type legacyResponsesIngressOptions struct {
 	minOutputTokens int
+	upstreamModel   string
 	// If set, capture a legacy Chat token limit that was raised during normalization.
 	originalMaxOutputTokens *int
 }
@@ -96,7 +97,7 @@ func normalizeResponsesLegacyIngress(body []byte, opts legacyResponsesIngressOpt
 	if hasMessages {
 		messages, messagesAreArray := messagesValue.([]any)
 		if messagesAreArray && len(messages) > 0 {
-			legacy, err := convertLegacyResponsesMessages(body)
+			legacy, err := convertLegacyResponsesMessages(body, opts.upstreamModel)
 			if err != nil {
 				return body, false, err
 			}
@@ -192,11 +193,14 @@ type convertedLegacyResponsesMessages struct {
 	hasReasoningEffort bool
 }
 
-func convertLegacyResponsesMessages(body []byte) (convertedLegacyResponsesMessages, error) {
+func convertLegacyResponsesMessages(body []byte, upstreamModel ...string) (convertedLegacyResponsesMessages, error) {
 	var converted convertedLegacyResponsesMessages
 	var chatRequest apicompat.ChatCompletionsRequest
 	if err := json.Unmarshal(body, &chatRequest); err != nil {
 		return converted, fmt.Errorf("normalize legacy Responses messages: %w", err)
+	}
+	if len(upstreamModel) > 0 && rejectsVisibleHistoryReasoning(upstreamModel[0]) {
+		dropChatHistoryReasoning(chatRequest.Messages)
 	}
 	responsesRequest, err := apicompat.ChatCompletionsToResponsesWithMinOutputTokens(&chatRequest, 0)
 	if err == nil && len(deepseekFileIDs(body, APIProtocolChatCompletions)) > 0 {

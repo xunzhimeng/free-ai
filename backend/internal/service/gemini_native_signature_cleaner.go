@@ -7,6 +7,15 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 )
 
+func isClaudeModelName(models ...string) bool {
+	for _, m := range models {
+		if strings.Contains(strings.ToLower(strings.TrimSpace(m)), "claude") {
+			return true
+		}
+	}
+	return false
+}
+
 // GeminiNativeAllowsDummyThoughtSignature 判断当前账号最终映射的模型是否允许使用
 // Gemini 的 dummy thoughtSignature（Claude 模型不接受该值，需保留原始签名）。
 func GeminiNativeAllowsDummyThoughtSignature(account *Account, requestedModel string, body []byte) bool {

@@ -345,24 +345,11 @@ describe('usage reasoning effort page display', () => {
       total: 1,
       pages: 1,
     })
-    const adminWrapper = mount(AdminUsageView, {
-      global: {
-        stubs: {
-          ...sharedPageStubs,
-          UsageFilters: adminFiltersStub,
-          UsageExportProgress: true,
-          UsageCleanupDialog: true,
-          UserBalanceHistoryModal: true,
-          UserTokenRanking: true,
-          OpsErrorLogTable: true,
-          OpsErrorDetailModal: true,
-        },
-      },
-    })
+    const adminWrapper = mountAdminUsage()
     await flushPromises()
-    await adminWrapper.get('[data-testid="usage-column-settings"]').trigger('click')
-    await adminWrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
-    await flushPromises()
+    // Fork keeps the reasoning_effort column visible by default (see the
+    // 'by default' case above); upstream hides it by default, so its
+    // toggle-to-show step is omitted here — toggling would hide the column.
 
     const adminCell = reasoningCellText(adminWrapper)
     expect(adminCell).toContain('Persistent')

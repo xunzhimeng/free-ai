@@ -169,6 +169,28 @@ func normalizeChannelMonitorV3IdleProbe(probe *ChannelMonitorV3IdleProbe) error 
 	return nil
 }
 
+type channelMonitorV3SharedProbeGroupResolver interface {
+	SharedProbedGroups(ctx context.Context, groupIDs, configuredGroupIDs []int64) ([]int64, error)
+}
+
+func (s *ChannelMonitorV3Service) resolveProbedGroups(ctx context.Context, probe ChannelMonitorV3IdleProbe, groupIDs []int64) ([]int64, error) {
+	if !probe.Enabled || len(probe.Groups) == 0 || len(groupIDs) == 0 {
+		return nil, nil
+	}
+	if resolver, ok := s.repo.(channelMonitorV3SharedProbeGroupResolver); ok {
+		configured := make([]int64, 0, len(probe.Groups))
+		for _, g := range probe.Groups {
+			if g.GroupID > 0 {
+				configured = append(configured, g.GroupID)
+			}
+		}
+		if len(configured) > 0 {
+			return resolver.SharedProbedGroups(ctx, groupIDs, configured)
+		}
+	}
+	return probe.probedGroups(groupIDs), nil
+}
+
 // attachProbes adds the finished probes of the probed groups to facts.
 func (s *ChannelMonitorV3Service) attachProbes(ctx context.Context, facts *ChannelMonitorV3Facts, groups []int64, from, to time.Time, interval time.Duration) error {
 	if facts == nil || len(groups) == 0 {

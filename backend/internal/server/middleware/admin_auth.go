@@ -218,6 +218,10 @@ func validateJWTForAdmin(
 	} else if !user.IsAdmin() {
 		AbortWithError(c, 403, "FORBIDDEN", "Admin access required")
 		return false
+	} else {
+		tenant, _ := service.SubsiteTenantFromContext(c.Request.Context())
+		scope := service.ParseAdminSubsiteScope(c.GetHeader(service.AdminSubsiteScopeHeader), tenant)
+		c.Request = c.Request.WithContext(service.WithAdminSubsiteScope(c.Request.Context(), scope))
 	}
 
 	c.Set(string(ContextKeyUser), AuthSubject{

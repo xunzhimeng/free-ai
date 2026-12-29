@@ -98,6 +98,12 @@ function onVisibilityChange() {
   }
 }
 
+// Remount active view when admin switches site scope so every admin page
+// reloads immediately with the new X-Admin-Subsite-Scope header.
+const routerViewKey = computed(() =>
+  authStore.isAdmin ? `admin-scope-${appStore.adminSiteScopeVersion}` : 'default'
+)
+
 // Public settings may arrive after login; fetch the ticket badge once they say the feature is on.
 watch(
   () => appStore.cachedPublicSettings?.support_ticket_enabled,
@@ -210,7 +216,7 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <RouterView />
+  <RouterView :key="routerViewKey" />
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog />

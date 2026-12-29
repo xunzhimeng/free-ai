@@ -73,3 +73,11 @@ func (s *APIKeyService) IsSubsiteGroupAllowed(ctx context.Context, user *User, g
 	_, ok := groups[groupID]
 	return ok
 }
+
+// GetAllSubsiteGroupIDs returns the set of all group IDs bound to any subsite.
+func (s *APIKeyService) GetAllSubsiteGroupIDs(ctx context.Context) (map[int64]bool, error) {
+	if s == nil || s.subsites == nil {
+		return nil, nil
+	}
+	return s.subsites.AllSubsiteGroupIDs(ctx)
+}

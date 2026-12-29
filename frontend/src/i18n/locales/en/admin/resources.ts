@@ -517,7 +517,12 @@ export default {
       colBalance: 'Balance',
       colCreatedAt: 'Created At',
       noGroupsYet: 'No groups assigned yet. Users on this site cannot bind API keys until groups are assigned.',
-      noCustomersYet: 'No registered users on this site yet.'
+      noCustomersYet: 'No registered users on this site yet.',
+      switchSite: 'Switch Site View',
+      allSites: 'All Sites',
+      mainSite: 'Main Site',
+      scopedNotice: 'Showing the selected site only. Use the top bar switcher to change sites.',
+      showAllSites: 'Show All Sites'
     },
 
     // Promo Codes

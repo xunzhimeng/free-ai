@@ -357,6 +357,8 @@ type ChannelMonitorV3Viewer struct {
 	StrictGroups bool
 	// AllowedGroups are the groups the user may bind keys to.
 	AllowedGroups map[int64]bool
+	// ExcludedGroups hides specific groups even for admin views (e.g. main-site admin scope).
+	ExcludedGroups map[int64]bool
 	// GroupRates are the user's own multipliers, shown instead of the group's.
 	GroupRates map[int64]float64
 	// GroupDisplayNames overrides GroupName per group (e.g. subsite display names).
@@ -367,6 +369,12 @@ type ChannelMonitorV3Viewer struct {
 // still see them, flagged as unavailable on the settings page.
 func (v ChannelMonitorV3Viewer) canSee(c ChannelMonitorV3Component) bool {
 	if v.Admin {
+		if v.StrictGroups {
+			return v.AllowedGroups[c.GroupID]
+		}
+		if len(v.ExcludedGroups) > 0 && v.ExcludedGroups[c.GroupID] {
+			return false
+		}
 		return true
 	}
 	if c.GroupDeleted || (c.GroupStatus != "" && c.GroupStatus != StatusActive) {
@@ -782,7 +790,10 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 	if err != nil {
 		return nil, err
 	}
-	probed := cfg.IdleProbe.probedGroups(groupIDs)
+	probed, err := s.resolveProbedGroups(ctx, cfg.IdleProbe, groupIDs)
+	if err != nil {
+		return nil, err
+	}
 	status.IdleProbe = len(probed) > 0
 	if err := s.attachProbes(ctx, facts, probed, first, window.End, interval); err != nil {
 		return nil, err
@@ -827,7 +838,11 @@ func (s *ChannelMonitorV3Service) Status(ctx context.Context, viewer ChannelMoni
 					if latestFacts, err = s.repo.SlotFacts(ctx, []int64{component.GroupID}, latestFirst, latestEnd, interval, true); err != nil {
 						return nil, err
 					}
-					if err := s.attachProbes(ctx, latestFacts, cfg.IdleProbe.probedGroups([]int64{component.GroupID}), latestFirst, latestEnd, interval); err != nil {
+					featuredProbed, err := s.resolveProbedGroups(ctx, cfg.IdleProbe, []int64{component.GroupID})
+					if err != nil {
+						return nil, err
+					}
+					if err := s.attachProbes(ctx, latestFacts, featuredProbed, latestFirst, latestEnd, interval); err != nil {
 						return nil, err
 					}
 					if reader, ok := s.repo.(channelMonitorV3CacheWindowReader); ok {
@@ -1495,7 +1510,11 @@ func (s *ChannelMonitorV3Service) Incidents(ctx context.Context, viewer ChannelM
 	if err != nil {
 		return nil, err
 	}
-	if err := s.attachProbes(ctx, facts, cfg.IdleProbe.probedGroups(groupIDs), first, end, interval); err != nil {
+	probed, err := s.resolveProbedGroups(ctx, cfg.IdleProbe, groupIDs)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.attachProbes(ctx, facts, probed, first, end, interval); err != nil {
 		return nil, err
 	}
 	all := []ChannelMonitorV3Incident{}

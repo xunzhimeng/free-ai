@@ -34,12 +34,54 @@ func NewChannelMonitorV3Handler(svc *service.ChannelMonitorV3Service, apiKeyServ
 	return &ChannelMonitorV3Handler{service: svc, access: apiKeyService, keyGroups: apiKeyService, settings: settingService}
 }
 
+func (h *ChannelMonitorV3Handler) adminViewer(c *gin.Context) (service.ChannelMonitorV3Viewer, bool) {
+	viewer := service.ChannelMonitorV3Viewer{Admin: true}
+	scope := service.AdminSubsiteScopeFromContext(c.Request.Context())
+	switch scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID <= 0 {
+			return viewer, true
+		}
+		if reader, ok := h.access.(interface {
+			GetSubsiteCatalog(context.Context, int64) (map[int64]service.SubsiteGroup, error)
+		}); ok {
+			catalog, err := reader.GetSubsiteCatalog(c.Request.Context(), scope.SubsiteID)
+			if err != nil {
+				response.ErrorFrom(c, err)
+				return service.ChannelMonitorV3Viewer{}, false
+			}
+			viewer.StrictGroups = true
+			viewer.AllowedGroups = make(map[int64]bool, len(catalog))
+			viewer.GroupDisplayNames = make(map[int64]string, len(catalog))
+			for gid, sg := range catalog {
+				viewer.AllowedGroups[gid] = true
+				if sg.DisplayName != "" {
+					viewer.GroupDisplayNames[gid] = sg.DisplayName
+				}
+			}
+		}
+	case service.AdminSubsiteScopeMain:
+		if reader, ok := h.access.(interface {
+			GetAllSubsiteGroupIDs(context.Context) (map[int64]bool, error)
+		}); ok {
+			excluded, err := reader.GetAllSubsiteGroupIDs(c.Request.Context())
+			if err != nil {
+				response.ErrorFrom(c, err)
+				return service.ChannelMonitorV3Viewer{}, false
+			}
+			viewer.ExcludedGroups = excluded
+		}
+	}
+	return viewer, true
+}
+
 // viewer derives what the caller may see from the server side only: admins see
-// every enabled component with diagnostics, users see public components and
-// those of groups they can use, priced at their own multiplier.
+// every enabled component with diagnostics (scoped to their selected site view
+// when X-Admin-Subsite-Scope or a subsite domain is active), users see public
+// components and those of groups they can use, priced at their own multiplier.
 func (h *ChannelMonitorV3Handler) viewer(c *gin.Context) (service.ChannelMonitorV3Viewer, bool) {
 	if channelMonitorV2IsAdmin(c) {
-		return service.ChannelMonitorV3Viewer{Admin: true}, true
+		return h.adminViewer(c)
 	}
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok || subject.UserID <= 0 {
@@ -172,6 +214,24 @@ func (h *ChannelMonitorV3Handler) GetSettings(c *gin.Context) {
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
+	}
+	scope := service.AdminSubsiteScopeFromContext(c.Request.Context())
+	if scope.IsScoped() {
+		viewer, ok := h.adminViewer(c)
+		if !ok {
+			return
+		}
+		filtered := make([]service.ChannelMonitorV3Component, 0, len(settings.Components))
+		for _, comp := range settings.Components {
+			if viewer.StrictGroups && !viewer.AllowedGroups[comp.GroupID] {
+				continue
+			}
+			if len(viewer.ExcludedGroups) > 0 && viewer.ExcludedGroups[comp.GroupID] {
+				continue
+			}
+			filtered = append(filtered, comp)
+		}
+		settings.Components = filtered
 	}
 	response.Success(c, settings)
 }

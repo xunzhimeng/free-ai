@@ -602,6 +602,15 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 
 	q := r.client.User.Query()
 
+	switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			q = q.Where(dbuser.SubsiteIDEQ(scope.SubsiteID))
+		}
+	case service.AdminSubsiteScopeMain:
+		q = q.Where(dbuser.SubsiteIDIsNil())
+	}
+
 	if filters.Status != "" {
 		q = q.Where(dbuser.StatusEQ(filters.Status))
 	}

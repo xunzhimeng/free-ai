@@ -12,6 +12,11 @@ import {
   shouldMarkAdminUIRequest,
   shouldMarkUserUIRequest,
 } from './adminUIRequest'
+import {
+  ADMIN_SITE_SCOPE_HEADER,
+  getAdminSiteScopeHeader,
+  shouldAttachAdminSiteScope,
+} from '@/utils/adminSiteScope'
 import { refreshAuthTokens } from './tokenRefresh'
 import { getAPIBaseURL } from './url'
 export { buildApiUrl, buildGatewayUrl } from './url'
@@ -86,6 +91,10 @@ apiClient.interceptors.request.use(
       }
       if (shouldMarkUserUIRequest(requestURL)) {
         config.headers[USER_UI_REQUEST_HEADER] = '1'
+      }
+      const adminSiteScope = getAdminSiteScopeHeader()
+      if (adminSiteScope && shouldAttachAdminSiteScope(requestURL)) {
+        config.headers[ADMIN_SITE_SCOPE_HEADER] = adminSiteScope
       }
     }
 

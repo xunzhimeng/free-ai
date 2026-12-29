@@ -514,7 +514,12 @@ export default {
       colBalance: '余额',
       colCreatedAt: '注册时间',
       noGroupsYet: '暂未分配分组，该分站用户当前无法创建绑定分组的 API Key。',
-      noCustomersYet: '该分站暂无注册用户。'
+      noCustomersYet: '该分站暂无注册用户。',
+      switchSite: '切换站点视图',
+      allSites: '全站总览',
+      mainSite: '主站',
+      scopedNotice: '当前仅显示所选分站配置，可通过顶栏切换其他站点。',
+      showAllSites: '查看全部分站'
     },
 
     // Promo Codes

@@ -150,7 +150,24 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	var agentRates map[int64]float64
 	var deniedModels map[int64][]string
 	var subsiteCatalog map[int64]service.SubsiteGroup
-	if tenant, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+	var adminExcludedGroups map[int64]bool
+	role, _ := middleware.GetUserRoleFromContext(c)
+	isAdmin := role == service.RoleAdmin
+	adminScope := service.AdminSubsiteScopeFromContext(c.Request.Context())
+	if isAdmin && adminScope.Kind == service.AdminSubsiteScopeSubsite && adminScope.SubsiteID > 0 {
+		subsiteCatalog, err = h.apiKeyService.GetSubsiteCatalog(c.Request.Context(), adminScope.SubsiteID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		rt.Description = ""
+	} else if isAdmin && adminScope.Kind == service.AdminSubsiteScopeMain {
+		adminExcludedGroups, err = h.apiKeyService.GetAllSubsiteGroupIDs(c.Request.Context())
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	} else if tenant, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
 		subsiteCatalog, err = h.apiKeyService.GetSubsiteCatalog(c.Request.Context(), tenant.ID)
 		if err != nil {
 			response.ErrorFrom(c, err)
@@ -158,7 +175,23 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 		}
 		rt.Description = ""
 	}
-	if authed {
+	if subsiteCatalog != nil && (!authed || isAdmin) {
+		allowedGroups = make(map[int64]struct{}, len(subsiteCatalog))
+		agentRates = make(map[int64]float64, len(subsiteCatalog))
+		userRates = make(map[int64]float64, len(subsiteCatalog))
+		restrictPublicGroups = true
+		for gid, sg := range subsiteCatalog {
+			allowedGroups[gid] = struct{}{}
+			if sg.SellMultiplier > 0 && sg.SellMultiplier != 1 {
+				agentRates[gid] = sg.SellMultiplier
+			}
+		}
+		for i := range groups {
+			if factor, ok := agentRates[groups[i].ID]; ok {
+				userRates[groups[i].ID] = groups[i].RateMultiplier * factor
+			}
+		}
+	} else if authed {
 		allowedGroups, restrictPublicGroups, err = h.apiKeyService.GetUserGroupVisibility(c.Request.Context(), subject.UserID)
 		if err != nil {
 			// 可见性数据拿不到时不能静默降级成匿名视图（会错漏专属分组），直接报错。
@@ -182,25 +215,18 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			slog.Warn("model_plaza_user_denied_models_failed", "error", err, "user_id", subject.UserID)
 			deniedModels = nil
 		}
-	} else if subsiteCatalog != nil {
-		allowedGroups = make(map[int64]struct{}, len(subsiteCatalog))
-		agentRates = make(map[int64]float64, len(subsiteCatalog))
-		userRates = make(map[int64]float64, len(subsiteCatalog))
-		restrictPublicGroups = true
-		for gid, sg := range subsiteCatalog {
-			allowedGroups[gid] = struct{}{}
-			if sg.SellMultiplier > 0 && sg.SellMultiplier != 1 {
-				agentRates[gid] = sg.SellMultiplier
-			}
-		}
-		for i := range groups {
-			if factor, ok := agentRates[groups[i].ID]; ok {
-				userRates[groups[i].ID] = groups[i].RateMultiplier * factor
-			}
-		}
 	}
 
 	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
+	if len(adminExcludedGroups) > 0 {
+		filtered := make([]service.PlazaGroup, 0, len(visible))
+		for i := range visible {
+			if !adminExcludedGroups[visible[i].ID] {
+				filtered = append(filtered, visible[i])
+			}
+		}
+		visible = filtered
+	}
 	if subsiteCatalog != nil {
 		for i := range visible {
 			if sg, ok := subsiteCatalog[visible[i].ID]; ok && sg.DisplayName != "" {

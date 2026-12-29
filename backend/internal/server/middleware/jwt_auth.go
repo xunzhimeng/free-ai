@@ -108,6 +108,11 @@ func jwtAuth(
 		c.Set(string(ContextKeyUserRole), user.Role)
 		c.Set(ContextKeyAuthEmail, user.Email)
 		c.Set(ContextKeySessionID, claims.SessionID)
+		if user.IsAdmin() {
+			tenant, _ := service.SubsiteTenantFromContext(c.Request.Context())
+			scope := service.ParseAdminSubsiteScope(c.GetHeader(service.AdminSubsiteScopeHeader), tenant)
+			c.Request = c.Request.WithContext(service.WithAdminSubsiteScope(c.Request.Context(), scope))
+		}
 		if activityToucher != nil {
 			activityToucher.TouchLastActiveForUser(c.Request.Context(), user)
 		}

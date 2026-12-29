@@ -23,7 +23,14 @@ func SubsiteTenant(s *service.SubsiteService) gin.HandlerFunc {
 			return
 		}
 		if known {
-			c.Request = c.Request.WithContext(service.WithSubsiteTenant(c.Request.Context(), site))
+			scheme := "https"
+			if c.Request.TLS == nil && strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "http") &&
+				(host == "localhost" || host == "127.0.0.1" || host == "::1") {
+				scheme = "http"
+			}
+			ctx := service.WithSubsiteTenant(c.Request.Context(), site)
+			ctx = service.WithSubsiteRequestOrigin(ctx, scheme+"://"+host)
+			c.Request = c.Request.WithContext(ctx)
 		} else {
 			c.Request = c.Request.WithContext(service.WithMainSiteTenant(c.Request.Context()))
 		}

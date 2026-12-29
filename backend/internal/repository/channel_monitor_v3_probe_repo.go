@@ -27,28 +27,101 @@ func (r *channelMonitorV3Repository) UpdateIdleProbe(ctx context.Context, probe 
 }
 
 // SuccessCounts mirrors V2's success count: distinct requests with a charge,
-// leaving out the request types V2 leaves out.
+// leaving out the request types V2 leaves out. Groups with bound accounts count
+// requests handled by those accounts so idle prober shares real traffic awareness.
 func (r *channelMonitorV3Repository) SuccessCounts(ctx context.Context, groupIDs []int64, from, to time.Time) ([]service.ChannelMonitorV3Fact, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT ul.group_id, `+channelMonitorV2ModelSQL+`,
-		       COUNT(DISTINCT COALESCE(NULLIF(ul.request_id, ''), 'usage:' || ul.id::text))
-		FROM usage_logs ul
-		WHERE ul.group_id = ANY($1) AND ul.created_at >= $2 AND ul.created_at < $3
-		  AND COALESCE(ul.request_type, 0) NOT IN (4, 6) AND `+usageLogSuccessFilterUL+`
-		GROUP BY 1, 2`, pq.Array(groupIDs), from, to)
+	bindings, err := r.loadGroupAccountBindings(ctx, groupIDs)
 	if err != nil {
-		return nil, fmt.Errorf("count channel monitor v3 idle traffic: %w", err)
+		return nil, err
 	}
 	out := []service.ChannelMonitorV3Fact{}
+	if len(bindings.boundGroups) > 0 {
+		rows, err := r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			)
+			SELECT ga.group_id, `+channelMonitorV2ModelSQL+`,
+			       COUNT(DISTINCT COALESCE(NULLIF(ul.request_id, ''), 'usage:' || ul.id::text))
+			FROM ga
+			JOIN usage_logs ul ON ul.account_id = ga.account_id
+			WHERE ul.created_at >= $2 AND ul.created_at < $3
+			  AND COALESCE(ul.request_type, 0) NOT IN (4, 6) AND `+usageLogSuccessFilterUL+`
+			GROUP BY 1, 2`, pq.Array(bindings.boundGroups), from, to)
+		if err != nil {
+			return nil, fmt.Errorf("count channel monitor v3 account idle traffic: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var f service.ChannelMonitorV3Fact
+			if err := rows.Scan(&f.GroupID, &f.Model, &f.Success); err != nil {
+				return err
+			}
+			out = append(out, f)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if len(bindings.unboundGroups) > 0 {
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT ul.group_id, `+channelMonitorV2ModelSQL+`,
+			       COUNT(DISTINCT COALESCE(NULLIF(ul.request_id, ''), 'usage:' || ul.id::text))
+			FROM usage_logs ul
+			WHERE ul.group_id = ANY($1) AND ul.created_at >= $2 AND ul.created_at < $3
+			  AND COALESCE(ul.request_type, 0) NOT IN (4, 6) AND `+usageLogSuccessFilterUL+`
+			GROUP BY 1, 2`, pq.Array(bindings.unboundGroups), from, to)
+		if err != nil {
+			return nil, fmt.Errorf("count channel monitor v3 idle traffic: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var f service.ChannelMonitorV3Fact
+			if err := rows.Scan(&f.GroupID, &f.Model, &f.Success); err != nil {
+				return err
+			}
+			out = append(out, f)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// SharedProbedGroups expands the list of visible groups that should read idle
+// probes to include groups sharing at least one non-deleted account with any
+// configured probed group.
+func (r *channelMonitorV3Repository) SharedProbedGroups(ctx context.Context, groupIDs, configuredGroupIDs []int64) ([]int64, error) {
+	if len(groupIDs) == 0 || len(configuredGroupIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT candidate.group_id
+		FROM unnest($1::bigint[]) AS candidate(group_id)
+		WHERE candidate.group_id = ANY($2)
+		   OR EXISTS (
+			SELECT 1
+			FROM account_groups ag1
+			JOIN accounts a ON a.id = ag1.account_id
+			JOIN account_groups ag2 ON ag2.account_id = ag1.account_id
+			WHERE ag1.group_id = candidate.group_id
+			  AND ag2.group_id = ANY($2)
+			  AND a.deleted_at IS NULL
+		   )`, pq.Array(groupIDs), pq.Array(configuredGroupIDs))
+	if err != nil {
+		return nil, fmt.Errorf("resolve shared probed groups: %w", err)
+	}
+	var out []int64
 	err = scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
-		var f service.ChannelMonitorV3Fact
-		if err := rows.Scan(&f.GroupID, &f.Model, &f.Success); err != nil {
+		var gid int64
+		if err := rows.Scan(&gid); err != nil {
 			return err
 		}
-		out = append(out, f)
+		out = append(out, gid)
 		return nil
 	})
 	return out, err
@@ -95,26 +168,18 @@ func (r *channelMonitorV3Repository) ProbeFacts(ctx context.Context, groupIDs []
 	if len(groupIDs) == 0 {
 		return nil, nil
 	}
+	bindings, err := r.loadGroupAccountBindings(ctx, groupIDs)
+	if err != nil {
+		return nil, err
+	}
 	slot := `NULL::timestamptz`
-	args := []any{pq.Array(groupIDs), from, to}
+	intervalArg := ""
 	if interval > 0 {
 		slot = `date_bin($4::interval, ` + channelMonitorV3ProbeAtSQL + `, ` + channelMonitorV2DateBinOrigin + `)`
-		args = append(args, fmt.Sprintf("%d seconds", int(interval.Seconds())))
-	}
-	// Slots are at most an hour long, so the slot_start bound keeps the index usable.
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT p.group_id, p.model, `+slot+`, p.error_category, COUNT(*),
-		       COALESCE(percentile_disc(0.5) WITHIN GROUP (ORDER BY p.latency_ms), 0)
-		FROM channel_monitor_v3_probe_results p
-		WHERE p.group_id = ANY($1) AND p.outcome <> 'running'
-		  AND p.slot_start >= $2::timestamptz - INTERVAL '1 hour' AND p.slot_start < $3
-		  AND `+channelMonitorV3ProbeAtSQL+` >= $2 AND `+channelMonitorV3ProbeAtSQL+` < $3
-		GROUP BY 1, 2, 3, 4`, args...)
-	if err != nil {
-		return nil, fmt.Errorf("load channel monitor v3 probes: %w", err)
+		intervalArg = fmt.Sprintf("%d seconds", int(interval.Seconds()))
 	}
 	out := []service.ChannelMonitorV3ProbeFact{}
-	err = scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+	scanProbe := func(rows *sql.Rows) error {
 		var f service.ChannelMonitorV3ProbeFact
 		var at sql.NullTime
 		if err := rows.Scan(&f.GroupID, &f.Model, &at, &f.Category, &f.Count, &f.LatencyP50Ms); err != nil {
@@ -125,8 +190,68 @@ func (r *channelMonitorV3Repository) ProbeFacts(ctx context.Context, groupIDs []
 		}
 		out = append(out, f)
 		return nil
-	})
-	return out, err
+	}
+
+	if len(bindings.boundGroups) > 0 {
+		args := []any{pq.Array(bindings.boundGroups), from, to}
+		if interval > 0 {
+			args = append(args, intervalArg)
+		}
+		rows, err := r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			),
+			matched AS (
+				SELECT DISTINCT ga.group_id, p.id, p.model, p.slot_start, p.slot_minutes, p.error_category, p.latency_ms
+				FROM ga
+				JOIN channel_monitor_v3_probe_results p ON p.account_id = ga.account_id
+				WHERE p.outcome <> 'running'
+				  AND p.slot_start >= $2::timestamptz - INTERVAL '1 hour' AND p.slot_start < $3
+				  AND `+channelMonitorV3ProbeAtSQL+` >= $2 AND `+channelMonitorV3ProbeAtSQL+` < $3
+				UNION
+				SELECT p.group_id, p.id, p.model, p.slot_start, p.slot_minutes, p.error_category, p.latency_ms
+				FROM channel_monitor_v3_probe_results p
+				WHERE p.account_id IS NULL AND p.group_id = ANY($1) AND p.outcome <> 'running'
+				  AND p.slot_start >= $2::timestamptz - INTERVAL '1 hour' AND p.slot_start < $3
+				  AND `+channelMonitorV3ProbeAtSQL+` >= $2 AND `+channelMonitorV3ProbeAtSQL+` < $3
+			)
+			SELECT p.group_id, p.model, `+slot+`, p.error_category, COUNT(*),
+			       COALESCE(percentile_disc(0.5) WITHIN GROUP (ORDER BY p.latency_ms), 0)
+			FROM matched p
+			GROUP BY 1, 2, 3, 4`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account probes: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, scanProbe); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(bindings.unboundGroups) > 0 {
+		args := []any{pq.Array(bindings.unboundGroups), from, to}
+		if interval > 0 {
+			args = append(args, intervalArg)
+		}
+		// Slots are at most an hour long, so the slot_start bound keeps the index usable.
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT p.group_id, p.model, `+slot+`, p.error_category, COUNT(*),
+			       COALESCE(percentile_disc(0.5) WITHIN GROUP (ORDER BY p.latency_ms), 0)
+			FROM channel_monitor_v3_probe_results p
+			WHERE p.group_id = ANY($1) AND p.outcome <> 'running'
+			  AND p.slot_start >= $2::timestamptz - INTERVAL '1 hour' AND p.slot_start < $3
+			  AND `+channelMonitorV3ProbeAtSQL+` >= $2 AND `+channelMonitorV3ProbeAtSQL+` < $3
+			GROUP BY 1, 2, 3, 4`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 probes: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, scanProbe); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (r *channelMonitorV3Repository) ProbeStats(ctx context.Context, since time.Time) ([]service.ChannelMonitorV3IdleProbeStat, error) {

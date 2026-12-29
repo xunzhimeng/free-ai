@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -252,12 +253,206 @@ func (r *channelMonitorV3Repository) Reorder(ctx context.Context, categoryIDs, c
 // intervals that divide a day.
 const channelMonitorV3SlotSQL = `date_bin($4::interval, %s.bucket_start, ` + channelMonitorV2DateBinOrigin + `)`
 
+type channelMonitorV3GroupAccounts struct {
+	boundGroups   []int64
+	unboundGroups []int64
+	byGroup       map[int64][]int64
+	byAccount     map[int64][]int64
+	accountIDs    []int64
+}
+
+// loadGroupAccountBindings resolves the non-deleted upstream accounts bound to
+// each requested group. Groups with bound accounts aggregate status from those
+// accounts (sharing real health across subsites that reuse the same account);
+// groups with no bound accounts fall back to legacy group-keyed V2 facts.
+func (r *channelMonitorV3Repository) loadGroupAccountBindings(ctx context.Context, groupIDs []int64) (*channelMonitorV3GroupAccounts, error) {
+	out := &channelMonitorV3GroupAccounts{
+		byGroup:   make(map[int64][]int64, len(groupIDs)),
+		byAccount: make(map[int64][]int64),
+	}
+	if len(groupIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT ag.group_id, ag.account_id
+		FROM account_groups ag
+		JOIN accounts a ON a.id = ag.account_id
+		WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+		ORDER BY ag.group_id, ag.account_id`, pq.Array(groupIDs))
+	if err != nil {
+		return nil, fmt.Errorf("load channel monitor v3 group accounts: %w", err)
+	}
+	seenAccount := make(map[int64]struct{})
+	if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+		var gid, aid int64
+		if err := rows.Scan(&gid, &aid); err != nil {
+			return err
+		}
+		out.byGroup[gid] = append(out.byGroup[gid], aid)
+		out.byAccount[aid] = append(out.byAccount[aid], gid)
+		if _, ok := seenAccount[aid]; !ok {
+			seenAccount[aid] = struct{}{}
+			out.accountIDs = append(out.accountIDs, aid)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	seenGroup := make(map[int64]struct{}, len(groupIDs))
+	for _, gid := range groupIDs {
+		if _, dup := seenGroup[gid]; dup {
+			continue
+		}
+		seenGroup[gid] = struct{}{}
+		if len(out.byGroup[gid]) > 0 {
+			out.boundGroups = append(out.boundGroups, gid)
+		} else {
+			out.unboundGroups = append(out.unboundGroups, gid)
+		}
+	}
+	return out, nil
+}
+
 func (r *channelMonitorV3Repository) SlotFacts(ctx context.Context, groupIDs []int64, from, to time.Time, interval time.Duration, withLatency bool) (*service.ChannelMonitorV3Facts, error) {
 	facts := &service.ChannelMonitorV3Facts{}
 	if len(groupIDs) == 0 {
 		return facts, nil
 	}
-	args := []any{pq.Array(groupIDs), from, to, fmt.Sprintf("%d seconds", int(interval.Seconds()))}
+	bindings, err := r.loadGroupAccountBindings(ctx, groupIDs)
+	if err != nil {
+		return nil, err
+	}
+	intervalArg := fmt.Sprintf("%d seconds", int(interval.Seconds()))
+
+	if len(bindings.boundGroups) > 0 {
+		args := []any{pq.Array(bindings.boundGroups), from, to, intervalArg, service.ChannelMonitorV2TaxonomyVersion}
+		rows, err := r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			),
+			acct_metrics AS (
+				SELECT ga.group_id, m.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "m")+` AS slot,
+				       m.success_requests, m.error_requests,
+				       m.input_tokens, m.output_tokens, m.cache_creation_tokens, m.cache_read_tokens,
+				       m.ttft_sum_ms, m.ttft_count, m.duration_sum_ms, m.duration_count
+				FROM ga
+				JOIN channel_monitor_v2_account_metrics_1m m ON m.account_id = ga.account_id
+				WHERE m.bucket_start >= $2 AND m.bucket_start < $3
+			),
+			pool_errors AS (
+				SELECT e.group_id, e.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "e")+` AS slot,
+				       0::bigint AS success_requests, e.error_requests,
+				       0::bigint AS input_tokens, 0::bigint AS output_tokens,
+				       0::bigint AS cache_creation_tokens, 0::bigint AS cache_read_tokens,
+				       0::bigint AS ttft_sum_ms, 0::bigint AS ttft_count,
+				       0::bigint AS duration_sum_ms, 0::bigint AS duration_count
+				FROM channel_monitor_v2_error_metrics_1m e
+				WHERE e.group_id = ANY($1) AND e.bucket_start >= $2 AND e.bucket_start < $3
+				  AND e.taxonomy_version = $5 AND e.error_category = 'account_pool_unavailable'
+			)
+			SELECT group_id, model, slot,
+			       SUM(success_requests), SUM(error_requests),
+			       COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
+			       COALESCE(SUM(cache_creation_tokens), 0), COALESCE(SUM(cache_read_tokens), 0),
+			       COALESCE(SUM(ttft_sum_ms), 0), COALESCE(SUM(ttft_count), 0),
+			       COALESCE(SUM(duration_sum_ms), 0), COALESCE(SUM(duration_count), 0)
+			FROM (SELECT * FROM acct_metrics UNION ALL SELECT * FROM pool_errors) combined
+			GROUP BY 1, 2, 3`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account metrics: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var f service.ChannelMonitorV3Fact
+			if err := rows.Scan(
+				&f.GroupID, &f.Model, &f.Slot,
+				&f.Success, &f.Errors,
+				&f.InputTokens, &f.OutputTokens,
+				&f.CacheCreationTokens, &f.CacheReadTokens,
+				&f.TTFTSumMs, &f.TTFTCount,
+				&f.DurationSumMs, &f.DurationCount,
+			); err != nil {
+				return err
+			}
+			facts.Metrics = append(facts.Metrics, f)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+
+		rows, err = r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			),
+			acct_errors AS (
+				SELECT ga.group_id, e.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "e")+` AS slot,
+				       e.error_category, e.error_requests
+				FROM ga
+				JOIN channel_monitor_v2_account_error_metrics_1m e ON e.account_id = ga.account_id
+				WHERE e.bucket_start >= $2 AND e.bucket_start < $3 AND e.taxonomy_version = $5
+			),
+			pool_errors AS (
+				SELECT e.group_id, e.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "e")+` AS slot,
+				       e.error_category, e.error_requests
+				FROM channel_monitor_v2_error_metrics_1m e
+				WHERE e.group_id = ANY($1) AND e.bucket_start >= $2 AND e.bucket_start < $3
+				  AND e.taxonomy_version = $5 AND e.error_category = 'account_pool_unavailable'
+			)
+			SELECT group_id, model, slot, error_category, SUM(error_requests)
+			FROM (SELECT * FROM acct_errors UNION ALL SELECT * FROM pool_errors) combined
+			GROUP BY 1, 2, 3, 4`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account errors: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var f service.ChannelMonitorV3ErrorFact
+			if err := rows.Scan(&f.GroupID, &f.Model, &f.Slot, &f.Category, &f.Errors); err != nil {
+				return err
+			}
+			facts.Errors = append(facts.Errors, f)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+
+		if withLatency {
+			rows, err = r.db.QueryContext(ctx, `
+				WITH ga AS (
+					SELECT ag.group_id, ag.account_id
+					FROM account_groups ag
+					JOIN accounts a ON a.id = ag.account_id
+					WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+				)
+				SELECT ga.group_id, h.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "h")+`, h.upper_bound_ms, SUM(h.sample_count)
+				FROM ga
+				JOIN channel_monitor_v2_account_latency_histograms_1m h ON h.account_id = ga.account_id
+				WHERE h.bucket_start >= $2 AND h.bucket_start < $3 AND h.metric = 'ttft'
+				GROUP BY 1, 2, 3, 4`, pq.Array(bindings.boundGroups), from, to, intervalArg)
+			if err != nil {
+				return nil, fmt.Errorf("load channel monitor v3 account latency: %w", err)
+			}
+			if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+				var f service.ChannelMonitorV3LatencyFact
+				if err := rows.Scan(&f.GroupID, &f.Model, &f.Slot, &f.UpperBound, &f.Count); err != nil {
+					return err
+				}
+				facts.Latency = append(facts.Latency, f)
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	if len(bindings.unboundGroups) == 0 {
+		return facts, nil
+	}
+	args := []any{pq.Array(bindings.unboundGroups), from, to, intervalArg}
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT m.group_id, m.model, `+fmt.Sprintf(channelMonitorV3SlotSQL, "m")+`,
 		       SUM(m.success_requests), SUM(m.error_requests),
@@ -337,7 +532,90 @@ func (r *channelMonitorV3Repository) RangeFacts(ctx context.Context, groupIDs []
 	if len(groupIDs) == 0 {
 		return facts, nil
 	}
-	args := []any{pq.Array(groupIDs), from, to}
+	bindings, err := r.loadGroupAccountBindings(ctx, groupIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(bindings.boundGroups) > 0 {
+		args := []any{pq.Array(bindings.boundGroups), from, to, service.ChannelMonitorV2TaxonomyVersion}
+		rows, err := r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			),
+			acct_totals AS (
+				SELECT ga.group_id, m.model, m.success_requests, m.error_requests
+				FROM ga
+				JOIN channel_monitor_v2_account_metrics_rollup m ON m.account_id = ga.account_id
+				WHERE m.bucket_seconds = 3600 AND m.bucket_start >= $2 AND m.bucket_start < $3
+			),
+			pool_errors AS (
+				SELECT e.group_id, e.model, 0::bigint AS success_requests, e.error_requests
+				FROM channel_monitor_v2_error_metrics_rollup e
+				WHERE e.bucket_seconds = 3600 AND e.group_id = ANY($1)
+				  AND e.bucket_start >= $2 AND e.bucket_start < $3
+				  AND e.taxonomy_version = $4 AND e.error_category = 'account_pool_unavailable'
+			)
+			SELECT group_id, model, SUM(success_requests), SUM(error_requests)
+			FROM (SELECT * FROM acct_totals UNION ALL SELECT * FROM pool_errors) combined
+			GROUP BY 1, 2`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account totals: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var f service.ChannelMonitorV3Fact
+			if err := rows.Scan(&f.GroupID, &f.Model, &f.Success, &f.Errors); err != nil {
+				return err
+			}
+			facts.Metrics = append(facts.Metrics, f)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		rows, err = r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			),
+			acct_errors AS (
+				SELECT ga.group_id, e.model, e.error_category, e.error_requests
+				FROM ga
+				JOIN channel_monitor_v2_account_error_metrics_rollup e ON e.account_id = ga.account_id
+				WHERE e.bucket_seconds = 3600 AND e.bucket_start >= $2 AND e.bucket_start < $3
+				  AND e.taxonomy_version = $4
+			),
+			pool_errors AS (
+				SELECT e.group_id, e.model, e.error_category, e.error_requests
+				FROM channel_monitor_v2_error_metrics_rollup e
+				WHERE e.bucket_seconds = 3600 AND e.group_id = ANY($1)
+				  AND e.bucket_start >= $2 AND e.bucket_start < $3
+				  AND e.taxonomy_version = $4 AND e.error_category = 'account_pool_unavailable'
+			)
+			SELECT group_id, model, error_category, SUM(error_requests)
+			FROM (SELECT * FROM acct_errors UNION ALL SELECT * FROM pool_errors) combined
+			GROUP BY 1, 2, 3`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account error totals: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var f service.ChannelMonitorV3ErrorFact
+			if err := rows.Scan(&f.GroupID, &f.Model, &f.Category, &f.Errors); err != nil {
+				return err
+			}
+			facts.Errors = append(facts.Errors, f)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if len(bindings.unboundGroups) == 0 {
+		return facts, nil
+	}
+	args := []any{pq.Array(bindings.unboundGroups), from, to}
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT m.group_id, m.model, SUM(m.success_requests), SUM(m.error_requests)
 		FROM channel_monitor_v2_metrics_rollup m
@@ -379,10 +657,14 @@ func (r *channelMonitorV3Repository) RangeFacts(ctx context.Context, groupIDs []
 }
 
 // CacheWindowFacts computes 30m/1h/2h/6h/24h cache token & sample totals in a
-// single indexed scan over channel_monitor_v2_metrics_1m.
+// single indexed scan over V2 1-minute metrics (account-level for bound groups).
 func (r *channelMonitorV3Repository) CacheWindowFacts(ctx context.Context, groupIDs []int64, end time.Time) ([]service.ChannelMonitorV3CacheFact, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
+	}
+	bindings, err := r.loadGroupAccountBindings(ctx, groupIDs)
+	if err != nil {
+		return nil, err
 	}
 	cut30m := end.Add(-30 * time.Minute)
 	cut1h := end.Add(-time.Hour)
@@ -390,8 +672,24 @@ func (r *channelMonitorV3Repository) CacheWindowFacts(ctx context.Context, group
 	cut6h := end.Add(-6 * time.Hour)
 	cut24h := end.Add(-24 * time.Hour)
 
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.group_id, m.model,
+	var out []service.ChannelMonitorV3CacheFact
+	scanCacheFact := func(rows *sql.Rows) error {
+		var f service.ChannelMonitorV3CacheFact
+		if err := rows.Scan(
+			&f.GroupID, &f.Model,
+			&f.Windows[0].InputTokens, &f.Windows[0].CacheCreationTokens, &f.Windows[0].CacheReadTokens, &f.Windows[0].CacheSamples,
+			&f.Windows[1].InputTokens, &f.Windows[1].CacheCreationTokens, &f.Windows[1].CacheReadTokens, &f.Windows[1].CacheSamples,
+			&f.Windows[2].InputTokens, &f.Windows[2].CacheCreationTokens, &f.Windows[2].CacheReadTokens, &f.Windows[2].CacheSamples,
+			&f.Windows[3].InputTokens, &f.Windows[3].CacheCreationTokens, &f.Windows[3].CacheReadTokens, &f.Windows[3].CacheSamples,
+			&f.Windows[4].InputTokens, &f.Windows[4].CacheCreationTokens, &f.Windows[4].CacheReadTokens, &f.Windows[4].CacheSamples,
+		); err != nil {
+			return err
+		}
+		out = append(out, f)
+		return nil
+	}
+
+	const cacheSelectAggs = `
 		       COALESCE(SUM(m.input_tokens) FILTER (WHERE m.bucket_start >= $2), 0),
 		       COALESCE(SUM(m.cache_creation_tokens) FILTER (WHERE m.bucket_start >= $2), 0),
 		       COALESCE(SUM(m.cache_read_tokens) FILTER (WHERE m.bucket_start >= $2), 0),
@@ -411,93 +709,186 @@ func (r *channelMonitorV3Repository) CacheWindowFacts(ctx context.Context, group
 		       COALESCE(SUM(m.input_tokens), 0),
 		       COALESCE(SUM(m.cache_creation_tokens), 0),
 		       COALESCE(SUM(m.cache_read_tokens), 0),
-		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0), 0)
-		FROM channel_monitor_v2_metrics_1m m
-		WHERE m.group_id = ANY($1) AND m.bucket_start >= $6 AND m.bucket_start < $7
-		GROUP BY 1, 2`,
-		pq.Array(groupIDs), cut30m, cut1h, cut2h, cut6h, cut24h, end)
-	if err != nil {
-		return nil, fmt.Errorf("load channel monitor v3 cache windows: %w", err)
-	}
-	var out []service.ChannelMonitorV3CacheFact
-	if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
-		var f service.ChannelMonitorV3CacheFact
-		if err := rows.Scan(
-			&f.GroupID, &f.Model,
-			&f.Windows[0].InputTokens, &f.Windows[0].CacheCreationTokens, &f.Windows[0].CacheReadTokens, &f.Windows[0].CacheSamples,
-			&f.Windows[1].InputTokens, &f.Windows[1].CacheCreationTokens, &f.Windows[1].CacheReadTokens, &f.Windows[1].CacheSamples,
-			&f.Windows[2].InputTokens, &f.Windows[2].CacheCreationTokens, &f.Windows[2].CacheReadTokens, &f.Windows[2].CacheSamples,
-			&f.Windows[3].InputTokens, &f.Windows[3].CacheCreationTokens, &f.Windows[3].CacheReadTokens, &f.Windows[3].CacheSamples,
-			&f.Windows[4].InputTokens, &f.Windows[4].CacheCreationTokens, &f.Windows[4].CacheReadTokens, &f.Windows[4].CacheSamples,
-		); err != nil {
-			return err
+		       COALESCE(SUM(m.success_requests) FILTER (WHERE m.cache_read_tokens > 0 OR m.cache_creation_tokens > 0), 0)`
+
+	if len(bindings.boundGroups) > 0 {
+		rows, err := r.db.QueryContext(ctx, `
+			WITH ga AS (
+				SELECT ag.group_id, ag.account_id
+				FROM account_groups ag
+				JOIN accounts a ON a.id = ag.account_id
+				WHERE ag.group_id = ANY($1) AND a.deleted_at IS NULL
+			)
+			SELECT ga.group_id, m.model,`+cacheSelectAggs+`
+			FROM ga
+			JOIN channel_monitor_v2_account_metrics_1m m ON m.account_id = ga.account_id
+			WHERE m.bucket_start >= $6 AND m.bucket_start < $7
+			GROUP BY 1, 2`,
+			pq.Array(bindings.boundGroups), cut30m, cut1h, cut2h, cut6h, cut24h, end)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account cache windows: %w", err)
 		}
-		out = append(out, f)
-		return nil
-	}); err != nil {
-		return nil, err
+		if err := scanChannelMonitorV3Rows(rows, scanCacheFact); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(bindings.unboundGroups) > 0 {
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT m.group_id, m.model,`+cacheSelectAggs+`
+			FROM channel_monitor_v2_metrics_1m m
+			WHERE m.group_id = ANY($1) AND m.bucket_start >= $6 AND m.bucket_start < $7
+			GROUP BY 1, 2`,
+			pq.Array(bindings.unboundGroups), cut30m, cut1h, cut2h, cut6h, cut24h, end)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 cache windows: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, scanCacheFact); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
 
-// RecentRealSamples loads the most recent real requests per group via an
-// indexed LATERAL scan over usage_logs (group_id, created_at).
+// RecentRealSamples loads the most recent real requests per group via indexed
+// LATERAL scans over usage_logs (account_id, created_at) for bound groups and
+// (group_id, created_at) for unbound groups.
 func (r *channelMonitorV3Repository) RecentRealSamples(ctx context.Context, groupIDs []int64, from, to time.Time, perGroupLimit int) ([]service.ChannelMonitorV3RecentSample, error) {
 	if len(groupIDs) == 0 || perGroupLimit <= 0 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT g.group_id,
-		       COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown') AS model,
-		       ul.created_at,
-		       ul.first_token_ms,
-		       ul.duration_ms,
-		       COALESCE(ul.output_tokens, 0),
-		       COALESCE(ul.input_tokens, 0),
-		       COALESCE(ul.cache_creation_tokens, 0),
-		       COALESCE(ul.cache_read_tokens, 0)
-		FROM unnest($1::bigint[]) AS g(group_id)
-		CROSS JOIN LATERAL (
-			SELECT ul.requested_model, ul.model, ul.created_at,
-			       ul.first_token_ms, ul.duration_ms,
-			       ul.output_tokens, ul.input_tokens,
-			       ul.cache_creation_tokens, ul.cache_read_tokens
-			FROM usage_logs ul
-			WHERE ul.group_id = g.group_id
-			  AND ul.created_at >= $2
-			  AND ul.created_at < $3
-			  AND ul.first_token_ms IS NOT NULL
-			  AND ul.first_token_ms > 0
-			  AND COALESCE(ul.request_type, 0) NOT IN (4, 6)
-			ORDER BY ul.created_at DESC
-			LIMIT $4
-		) ul`,
-		pq.Array(groupIDs), from, to, perGroupLimit)
+	bindings, err := r.loadGroupAccountBindings(ctx, groupIDs)
 	if err != nil {
-		return nil, fmt.Errorf("load channel monitor v3 recent samples: %w", err)
+		return nil, err
 	}
 	out := make([]service.ChannelMonitorV3RecentSample, 0, len(groupIDs)*min(perGroupLimit, 30))
-	if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
-		var (
-			s          service.ChannelMonitorV3RecentSample
-			durationMs sql.NullInt64
-		)
-		if err := rows.Scan(
-			&s.GroupID, &s.Model, &s.CreatedAt,
-			&s.FirstTokenMs, &durationMs,
-			&s.OutputTokens, &s.InputTokens,
-			&s.CacheCreationTokens, &s.CacheReadTokens,
-		); err != nil {
-			return err
+
+	if len(bindings.accountIDs) > 0 {
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT a.account_id,
+			       COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown') AS model,
+			       ul.created_at,
+			       ul.first_token_ms,
+			       ul.duration_ms,
+			       COALESCE(ul.output_tokens, 0),
+			       COALESCE(ul.input_tokens, 0),
+			       COALESCE(ul.cache_creation_tokens, 0),
+			       COALESCE(ul.cache_read_tokens, 0)
+			FROM unnest($1::bigint[]) AS a(account_id)
+			CROSS JOIN LATERAL (
+				SELECT ul.requested_model, ul.model, ul.created_at,
+				       ul.first_token_ms, ul.duration_ms,
+				       ul.output_tokens, ul.input_tokens,
+				       ul.cache_creation_tokens, ul.cache_read_tokens
+				FROM usage_logs ul
+				WHERE ul.account_id = a.account_id
+				  AND ul.created_at >= $2
+				  AND ul.created_at < $3
+				  AND ul.first_token_ms IS NOT NULL
+				  AND ul.first_token_ms > 0
+				  AND COALESCE(ul.request_type, 0) NOT IN (4, 6)
+				ORDER BY ul.created_at DESC
+				LIMIT $4
+			) ul`,
+			pq.Array(bindings.accountIDs), from, to, perGroupLimit)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 account recent samples: %w", err)
 		}
-		if durationMs.Valid && durationMs.Int64 > 0 {
-			v := durationMs.Int64
-			s.DurationMs = &v
+		perGroup := make(map[int64][]service.ChannelMonitorV3RecentSample, len(bindings.boundGroups))
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var (
+				accountID  int64
+				s          service.ChannelMonitorV3RecentSample
+				durationMs sql.NullInt64
+			)
+			if err := rows.Scan(
+				&accountID, &s.Model, &s.CreatedAt,
+				&s.FirstTokenMs, &durationMs,
+				&s.OutputTokens, &s.InputTokens,
+				&s.CacheCreationTokens, &s.CacheReadTokens,
+			); err != nil {
+				return err
+			}
+			if durationMs.Valid && durationMs.Int64 > 0 {
+				v := durationMs.Int64
+				s.DurationMs = &v
+			}
+			for _, gid := range bindings.byAccount[accountID] {
+				item := s
+				item.GroupID = gid
+				perGroup[gid] = append(perGroup[gid], item)
+			}
+			return nil
+		}); err != nil {
+			return nil, err
 		}
-		out = append(out, s)
-		return nil
-	}); err != nil {
-		return nil, err
+		for _, gid := range bindings.boundGroups {
+			samples := perGroup[gid]
+			if len(samples) > 1 {
+				sort.SliceStable(samples, func(i, j int) bool {
+					return samples[i].CreatedAt.After(samples[j].CreatedAt)
+				})
+			}
+			if len(samples) > perGroupLimit {
+				samples = samples[:perGroupLimit]
+			}
+			out = append(out, samples...)
+		}
+	}
+
+	if len(bindings.unboundGroups) > 0 {
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT g.group_id,
+			       COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown') AS model,
+			       ul.created_at,
+			       ul.first_token_ms,
+			       ul.duration_ms,
+			       COALESCE(ul.output_tokens, 0),
+			       COALESCE(ul.input_tokens, 0),
+			       COALESCE(ul.cache_creation_tokens, 0),
+			       COALESCE(ul.cache_read_tokens, 0)
+			FROM unnest($1::bigint[]) AS g(group_id)
+			CROSS JOIN LATERAL (
+				SELECT ul.requested_model, ul.model, ul.created_at,
+				       ul.first_token_ms, ul.duration_ms,
+				       ul.output_tokens, ul.input_tokens,
+				       ul.cache_creation_tokens, ul.cache_read_tokens
+				FROM usage_logs ul
+				WHERE ul.group_id = g.group_id
+				  AND ul.created_at >= $2
+				  AND ul.created_at < $3
+				  AND ul.first_token_ms IS NOT NULL
+				  AND ul.first_token_ms > 0
+				  AND COALESCE(ul.request_type, 0) NOT IN (4, 6)
+				ORDER BY ul.created_at DESC
+				LIMIT $4
+			) ul`,
+			pq.Array(bindings.unboundGroups), from, to, perGroupLimit)
+		if err != nil {
+			return nil, fmt.Errorf("load channel monitor v3 recent samples: %w", err)
+		}
+		if err := scanChannelMonitorV3Rows(rows, func(rows *sql.Rows) error {
+			var (
+				s          service.ChannelMonitorV3RecentSample
+				durationMs sql.NullInt64
+			)
+			if err := rows.Scan(
+				&s.GroupID, &s.Model, &s.CreatedAt,
+				&s.FirstTokenMs, &durationMs,
+				&s.OutputTokens, &s.InputTokens,
+				&s.CacheCreationTokens, &s.CacheReadTokens,
+			); err != nil {
+				return err
+			}
+			if durationMs.Valid && durationMs.Int64 > 0 {
+				v := durationMs.Int64
+				s.DurationMs = &v
+			}
+			out = append(out, s)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

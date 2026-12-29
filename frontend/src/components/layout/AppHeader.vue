@@ -23,6 +23,9 @@
 
       <!-- Right: Utility Controls + Balance + User Dropdown -->
       <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <!-- Admin Site Scope Switcher -->
+        <AdminSiteSwitcher v-if="authStore.isAdmin" />
+
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user" />
 
@@ -330,6 +333,7 @@
 
 <script setup lang="ts">
 import ThemePicker from './ThemePicker.vue'
+import AdminSiteSwitcher from './AdminSiteSwitcher.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'

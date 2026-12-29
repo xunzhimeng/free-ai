@@ -86,8 +86,14 @@ func (r *usageLogRepository) GetDashboardStats(ctx context.Context) (*DashboardS
 	if err := r.fillDashboardEntityStats(ctx, stats, todayStart, now); err != nil {
 		return nil, err
 	}
-	if err := r.fillDashboardUsageStatsAggregated(ctx, stats, todayStart, now); err != nil {
-		return nil, err
+	if service.AdminSubsiteScopeFromContext(ctx).IsScoped() {
+		if err := r.fillDashboardUsageStatsFromUsageLogs(ctx, stats, time.Time{}, now, todayStart, now); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := r.fillDashboardUsageStatsAggregated(ctx, stats, todayStart, now); err != nil {
+			return nil, err
+		}
 	}
 
 	rpm, tpm, err := r.getPerformanceStats(ctx, 0)
@@ -161,18 +167,42 @@ func (r *usageLogRepository) GetDashboardStatsWithRange(ctx context.Context, sta
 }
 
 func (r *usageLogRepository) fillDashboardEntityStats(ctx context.Context, stats *DashboardStats, todayUTC, now time.Time) error {
+	scope := service.AdminSubsiteScopeFromContext(ctx)
+
+	userFilter := ""
+	userArgs := []any{todayUTC}
+	apiKeyFilter := ""
+	apiKeyArgs := []any{service.StatusActive}
+	accountFilter := ""
+	accountArgs := []any{service.StatusActive, service.StatusError, now, now}
+	switch scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			userFilter = " AND subsite_id = $2"
+			userArgs = append(userArgs, scope.SubsiteID)
+			apiKeyFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = api_keys.user_id AND u.subsite_id = $2)"
+			apiKeyArgs = append(apiKeyArgs, scope.SubsiteID)
+			accountFilter = " AND EXISTS (SELECT 1 FROM account_groups ag JOIN subsite_groups sg ON sg.group_id = ag.group_id WHERE ag.account_id = accounts.id AND sg.subsite_id = $5)"
+			accountArgs = append(accountArgs, scope.SubsiteID)
+		}
+	case service.AdminSubsiteScopeMain:
+		userFilter = " AND subsite_id IS NULL"
+		apiKeyFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = api_keys.user_id AND u.subsite_id IS NULL)"
+		accountFilter = " AND (NOT EXISTS (SELECT 1 FROM account_groups ag JOIN subsite_groups sg ON sg.group_id = ag.group_id WHERE ag.account_id = accounts.id) OR EXISTS (SELECT 1 FROM account_groups ag WHERE ag.account_id = accounts.id AND NOT EXISTS (SELECT 1 FROM subsite_groups sg WHERE sg.group_id = ag.group_id)))"
+	}
+
 	userStatsQuery := `
 		SELECT
 			COUNT(*) as total_users,
 			COUNT(CASE WHEN created_at >= $1 THEN 1 END) as today_new_users
 		FROM users
-		WHERE deleted_at IS NULL
+		WHERE deleted_at IS NULL` + userFilter + `
 	`
 	if err := scanSingleRow(
 		ctx,
 		r.sql,
 		userStatsQuery,
-		[]any{todayUTC},
+		userArgs,
 		&stats.TotalUsers,
 		&stats.TodayNewUsers,
 	); err != nil {
@@ -184,13 +214,13 @@ func (r *usageLogRepository) fillDashboardEntityStats(ctx context.Context, stats
 			COUNT(*) as total_api_keys,
 			COUNT(CASE WHEN status = $1 THEN 1 END) as active_api_keys
 		FROM api_keys
-		WHERE deleted_at IS NULL
+		WHERE deleted_at IS NULL` + apiKeyFilter + `
 	`
 	if err := scanSingleRow(
 		ctx,
 		r.sql,
 		apiKeyStatsQuery,
-		[]any{service.StatusActive},
+		apiKeyArgs,
 		&stats.TotalAPIKeys,
 		&stats.ActiveAPIKeys,
 	); err != nil {
@@ -205,13 +235,13 @@ func (r *usageLogRepository) fillDashboardEntityStats(ctx context.Context, stats
 			COUNT(CASE WHEN rate_limited_at IS NOT NULL AND rate_limit_reset_at > $3 THEN 1 END) as ratelimit_accounts,
 			COUNT(CASE WHEN overload_until IS NOT NULL AND overload_until > $4 THEN 1 END) as overload_accounts
 		FROM accounts
-		WHERE deleted_at IS NULL
+		WHERE deleted_at IS NULL` + accountFilter + `
 	`
 	if err := scanSingleRow(
 		ctx,
 		r.sql,
 		accountStatsQuery,
-		[]any{service.StatusActive, service.StatusError, now, now},
+		accountArgs,
 		&stats.TotalAccounts,
 		&stats.NormalAccounts,
 		&stats.ErrorAccounts,
@@ -313,6 +343,28 @@ func (r *usageLogRepository) fillDashboardUsageStatsAggregated(ctx context.Conte
 
 func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Context, stats *DashboardStats, startUTC, endUTC, todayUTC, now time.Time) error {
 	todayEnd := todayUTC.Add(24 * time.Hour)
+	allTime := startUTC.IsZero()
+	if allTime {
+		startUTC = time.Unix(0, 0).UTC()
+	}
+	scope := service.AdminSubsiteScopeFromContext(ctx)
+	scopeFilter := ""
+	combinedArgs := []any{startUTC, endUTC, todayUTC, todayEnd}
+	activeArgs := []any{todayUTC, todayEnd, now.UTC().Truncate(time.Hour), now.UTC().Truncate(time.Hour).Add(time.Hour)}
+	switch scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id = $5)"
+			combinedArgs = append(combinedArgs, scope.SubsiteID)
+			activeArgs = append(activeArgs, scope.SubsiteID)
+		}
+	case service.AdminSubsiteScopeMain:
+		scopeFilter = " AND EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id IS NULL)"
+	}
+	timePredicate := "created_at >= LEAST($1::timestamptz, $3::timestamptz) AND created_at < GREATEST($2::timestamptz, $4::timestamptz)"
+	if allTime {
+		timePredicate = "created_at < GREATEST($2::timestamptz, $4::timestamptz)"
+	}
 	combinedStatsQuery := `
 		WITH scoped AS (
 			SELECT
@@ -326,8 +378,7 @@ func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Co
 				COALESCE(account_stats_cost, usage_free_tier_quote(customer_cost_details, rate_multiplier), total_cost) * COALESCE(account_rate_multiplier, 1) AS account_cost,
 				COALESCE(duration_ms, 0) AS duration_ms
 			FROM usage_logs
-			WHERE created_at >= LEAST($1::timestamptz, $3::timestamptz)
-				AND created_at < GREATEST($2::timestamptz, $4::timestamptz)
+			WHERE ` + timePredicate + scopeFilter + `
 		)
 		SELECT
 			COUNT(*) FILTER (WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz) AS total_requests,
@@ -354,7 +405,7 @@ func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Co
 		ctx,
 		r.sql,
 		combinedStatsQuery,
-		[]any{startUTC, endUTC, todayUTC, todayEnd},
+		combinedArgs,
 		&stats.TotalRequests,
 		&stats.TotalInputTokens,
 		&stats.TotalOutputTokens,
@@ -382,21 +433,19 @@ func (r *usageLogRepository) fillDashboardUsageStatsFromUsageLogs(ctx context.Co
 
 	stats.TodayTokens = stats.TodayInputTokens + stats.TodayOutputTokens + stats.TodayCacheCreationTokens + stats.TodayCacheReadTokens
 
-	hourStart := now.UTC().Truncate(time.Hour)
-	hourEnd := hourStart.Add(time.Hour)
 	activeUsersQuery := `
 		WITH scoped AS (
 			SELECT user_id, created_at
 			FROM usage_logs
 			WHERE created_at >= LEAST($1::timestamptz, $3::timestamptz)
-				AND created_at < GREATEST($2::timestamptz, $4::timestamptz)
+				AND created_at < GREATEST($2::timestamptz, $4::timestamptz)` + scopeFilter + `
 		)
 		SELECT
 			COUNT(DISTINCT CASE WHEN created_at >= $1::timestamptz AND created_at < $2::timestamptz THEN user_id END) AS active_users,
 			COUNT(DISTINCT CASE WHEN created_at >= $3::timestamptz AND created_at < $4::timestamptz THEN user_id END) AS hourly_active_users
 		FROM scoped
 	`
-	if err := scanSingleRow(ctx, r.sql, activeUsersQuery, []any{todayUTC, todayEnd, hourStart, hourEnd}, &stats.ActiveUsers, &stats.HourlyActiveUsers); err != nil {
+	if err := scanSingleRow(ctx, r.sql, activeUsersQuery, activeArgs, &stats.ActiveUsers, &stats.HourlyActiveUsers); err != nil {
 		return err
 	}
 

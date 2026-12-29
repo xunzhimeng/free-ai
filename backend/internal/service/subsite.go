@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,9 +38,79 @@ func (s *Subsite) IsActive() bool { return s != nil && s.Status == "active" }
 
 type subsiteContextKey struct{}
 type mainSiteContextKey struct{}
+type subsiteRequestOriginContextKey struct{}
+type adminSubsiteScopeContextKey struct{}
+
+const AdminSubsiteScopeHeader = "X-Admin-Subsite-Scope"
+
+type AdminSubsiteScopeKind string
+
+const (
+	AdminSubsiteScopeAll     AdminSubsiteScopeKind = "all"
+	AdminSubsiteScopeMain    AdminSubsiteScopeKind = "main"
+	AdminSubsiteScopeSubsite AdminSubsiteScopeKind = "subsite"
+)
+
+// AdminSubsiteScope controls which tenant's data an administrator views in the
+// admin console (all sites, main site only, or a specific subsite).
+type AdminSubsiteScope struct {
+	Kind      AdminSubsiteScopeKind
+	SubsiteID int64
+}
+
+func (s AdminSubsiteScope) IsScoped() bool {
+	return s.Kind == AdminSubsiteScopeMain || (s.Kind == AdminSubsiteScopeSubsite && s.SubsiteID > 0)
+}
+
+func ParseAdminSubsiteScope(raw string, tenant *Subsite) AdminSubsiteScope {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	switch trimmed {
+	case "":
+		if tenant != nil && tenant.ID > 0 {
+			return AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: tenant.ID}
+		}
+		return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+	case string(AdminSubsiteScopeAll):
+		return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+	case string(AdminSubsiteScopeMain):
+		return AdminSubsiteScope{Kind: AdminSubsiteScopeMain}
+	default:
+		if id, err := strconv.ParseInt(trimmed, 10, 64); err == nil && id > 0 {
+			return AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: id}
+		}
+		if tenant != nil && tenant.ID > 0 {
+			return AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: tenant.ID}
+		}
+		return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+	}
+}
+
+func WithAdminSubsiteScope(ctx context.Context, scope AdminSubsiteScope) context.Context {
+	return context.WithValue(ctx, adminSubsiteScopeContextKey{}, scope)
+}
+
+func AdminSubsiteScopeFromContext(ctx context.Context) AdminSubsiteScope {
+	if ctx == nil {
+		return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+	}
+	if s, ok := ctx.Value(adminSubsiteScopeContextKey{}).(AdminSubsiteScope); ok && s.Kind != "" {
+		return s
+	}
+	return AdminSubsiteScope{Kind: AdminSubsiteScopeAll}
+}
 
 func WithSubsiteTenant(ctx context.Context, site *Subsite) context.Context {
 	return context.WithValue(ctx, subsiteContextKey{}, site)
+}
+func WithSubsiteRequestOrigin(ctx context.Context, origin string) context.Context {
+	return context.WithValue(ctx, subsiteRequestOriginContextKey{}, strings.TrimRight(strings.TrimSpace(origin), "/"))
+}
+func SubsiteRequestOriginFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(subsiteRequestOriginContextKey{}).(string)
+	return v
 }
 func WithMainSiteTenant(ctx context.Context) context.Context {
 	return context.WithValue(ctx, mainSiteContextKey{}, true)
@@ -74,6 +145,11 @@ func CheckSubsiteUser(ctx context.Context, u *User) error {
 		if IsMainSiteRequest(ctx) && u.SubsiteID != nil {
 			return ErrSubsiteForbidden
 		}
+		return nil
+	}
+	// Platform super-admins (role=admin, subsite_id=NULL) may sign into any
+	// subsite domain to view and manage that site directly.
+	if u.IsAdmin() && u.SubsiteID == nil {
 		return nil
 	}
 	if !s.IsActive() || u.SubsiteID == nil || *u.SubsiteID != s.ID {
@@ -128,6 +204,29 @@ type SubsiteAdminRepository interface {
 	AdminDeleteDomain(context.Context, int64, int64) error
 	AdminDeleteGroup(context.Context, int64, int64) error
 	AdminSummary(context.Context, []int64) (map[int64][]SubsiteDomain, map[int64]int, map[int64]int, error)
+}
+
+type subsiteAllGroupIDsReader interface {
+	AllGroupIDs(context.Context) ([]int64, error)
+}
+
+func (s *SubsiteService) AllSubsiteGroupIDs(ctx context.Context) (map[int64]bool, error) {
+	if s == nil || s.repo == nil {
+		return nil, nil
+	}
+	reader, ok := s.repo.(subsiteAllGroupIDsReader)
+	if !ok {
+		return nil, nil
+	}
+	ids, err := reader.AllGroupIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
 }
 
 const (

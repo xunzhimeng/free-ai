@@ -126,7 +126,8 @@ func TestSubsiteBrandingClearsMainSiteLeaksAndOverridesEmailSiteName(t *testing.
 	mainNameSvc := NewSettingService(&stubTeamSettingRepo{values: map[string]string{SettingKeySiteName: "MainFreeAI"}}, &config.Config{})
 	require.Equal(t, "MainFreeAI", mainNameSvc.GetSiteName(context.Background()))
 
-	// Public settings strip all main-site leaks
+	// Public settings inherit main-site menus and balance recharge toggles while
+	// still isolating main-site endpoints, subscriptions, and referral/lottery modules.
 	pub, err := svc.GetPublicSettings(tenantCtx)
 	require.NoError(t, err)
 	require.Equal(t, "TenantTwo", pub.SiteName)
@@ -135,9 +136,9 @@ func TestSubsiteBrandingClearsMainSiteLeaksAndOverridesEmailSiteName(t *testing.
 	require.Equal(t, "support@tenant2.com", pub.ContactInfo)
 	require.Equal(t, "", pub.APIBaseURL)
 	require.Equal(t, "[]", pub.CustomEndpoints)
-	require.Equal(t, "[]", pub.CustomMenuItems)
-	require.False(t, pub.PaymentEnabled)
-	require.True(t, pub.PaymentBalanceDisabled)
+	require.Equal(t, `[{"id":"m1","label":"MainMenu","url":"https://main.example.com/m"}]`, pub.CustomMenuItems)
+	require.True(t, pub.PaymentEnabled)
+	require.False(t, pub.PaymentBalanceDisabled)
 	require.False(t, pub.SubscriptionEnabled)
 	require.False(t, pub.AffiliateEnabled)
 	require.False(t, pub.AgentResellerEnabled)
@@ -190,4 +191,76 @@ func TestChannelMonitorV3Viewer_StrictGroupsBlocksMainSitePublicCards(t *testing
 	}
 	require.True(t, mainViewer.canSee(mainPublicCard))
 	require.False(t, mainViewer.canSee(subsiteCard))
+
+	// Admin scoped to subsite sees ONLY that subsite's cards; admin scoped to main excludes subsite cards.
+	adminSubsite := ChannelMonitorV3Viewer{
+		Admin:         true,
+		StrictGroups:  true,
+		AllowedGroups: map[int64]bool{52: true},
+	}
+	require.False(t, adminSubsite.canSee(mainPublicCard))
+	require.True(t, adminSubsite.canSee(subsiteCard))
+
+	adminMain := ChannelMonitorV3Viewer{
+		Admin:          true,
+		ExcludedGroups: map[int64]bool{52: true},
+	}
+	require.True(t, adminMain.canSee(mainPublicCard))
+	require.False(t, adminMain.canSee(subsiteCard))
+
+	adminAll := ChannelMonitorV3Viewer{Admin: true}
+	require.True(t, adminAll.canSee(mainPublicCard))
+	require.True(t, adminAll.canSee(subsiteCard))
+}
+
+func TestCheckSubsiteUser_AllowsPlatformSuperAdminAcrossSubsites(t *testing.T) {
+	siteA := &Subsite{ID: 10, Status: "active", SiteName: "Tenant A"}
+	suspended := &Subsite{ID: 30, Status: "suspended", SiteName: "Suspended"}
+	idA := int64(10)
+
+	superAdmin := &User{ID: 1, Role: RoleAdmin, SubsiteID: nil}
+	subsiteAdminLike := &User{ID: 2, Role: RoleAdmin, SubsiteID: &idA}
+	regularMain := &User{ID: 3, Role: RoleUser, SubsiteID: nil}
+
+	ctxA := WithSubsiteTenant(context.Background(), siteA)
+	ctxS := WithSubsiteTenant(context.Background(), suspended)
+
+	// Platform super-admin (role=admin, subsite_id=NULL) may sign into any subsite domain.
+	require.NoError(t, CheckSubsiteUser(ctxA, superAdmin))
+	require.NoError(t, CheckSubsiteUser(ctxS, superAdmin))
+	// Regular main-site users stay blocked.
+	require.ErrorIs(t, CheckSubsiteUser(ctxA, regularMain), ErrSubsiteForbidden)
+	// Subsite-bound users stay scoped to their own active subsite.
+	require.NoError(t, CheckSubsiteUser(ctxA, subsiteAdminLike))
+	require.ErrorIs(t, CheckSubsiteUser(ctxS, subsiteAdminLike), ErrSubsiteForbidden)
+}
+
+func TestParseAdminSubsiteScope(t *testing.T) {
+	site := &Subsite{ID: 2, Status: "active", SiteName: "Nova AI"}
+	// Empty header defaults to current subsite when on a subsite domain, else all.
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: 2}, ParseAdminSubsiteScope("", site))
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, ParseAdminSubsiteScope("", nil))
+	// Explicit overrides work on both main site and subsite domains.
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, ParseAdminSubsiteScope("all", site))
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeMain}, ParseAdminSubsiteScope("main", site))
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: 5}, ParseAdminSubsiteScope("5", nil))
+	// Malformed value falls back cleanly.
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: 2}, ParseAdminSubsiteScope("invalid", site))
+	require.Equal(t, AdminSubsiteScope{Kind: AdminSubsiteScopeAll}, ParseAdminSubsiteScope("invalid", nil))
+}
+
+func TestSubsiteBrandingPopulatesOwnAPIBaseURL(t *testing.T) {
+	repo := &settingPublicRepoStub{values: map[string]string{
+		SettingKeySiteName:   "MainFreeAI",
+		SettingKeyAPIBaseURL: "https://ai.nmascoding.xyz/v1",
+		"subsites_enabled":   "true",
+	}}
+	svc := NewSettingService(repo, &config.Config{})
+	site := &Subsite{ID: 2, Status: "active", SiteName: "Nova AI"}
+	ctx := WithSubsiteTenant(context.Background(), site)
+	ctx = WithSubsiteRequestOrigin(ctx, "https://nova.nmasai.online")
+
+	pub, err := svc.GetPublicSettings(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "https://nova.nmasai.online/v1", pub.APIBaseURL)
 }

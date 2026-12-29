@@ -96,10 +96,28 @@ func (r *usageLogRepository) Delete(ctx context.Context, id int64) error {
 // UsageLogFilters represents filters for usage log queries
 type UsageLogFilters = usagestats.UsageLogFilters
 
+func appendAdminSubsiteUsageCondition(ctx context.Context, conditions []string, args []any, alias string) ([]string, []any) {
+	col := "user_id"
+	if alias != "" {
+		col = alias + ".user_id"
+	}
+	switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			conditions = append(conditions, fmt.Sprintf("EXISTS (SELECT 1 FROM users u WHERE u.id = %s AND u.subsite_id = $%d)", col, len(args)+1))
+			args = append(args, scope.SubsiteID)
+		}
+	case service.AdminSubsiteScopeMain:
+		conditions = append(conditions, fmt.Sprintf("EXISTS (SELECT 1 FROM users u WHERE u.id = %s AND u.subsite_id IS NULL)", col))
+	}
+	return conditions, args
+}
+
 // ListWithFilters lists usage logs with optional filters (for admin)
 func (r *usageLogRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, filters UsageLogFilters) ([]service.UsageLog, *pagination.PaginationResult, error) {
-	conditions := make([]string, 0, 9)
-	args := make([]any, 0, 9)
+	conditions := make([]string, 0, 10)
+	args := make([]any, 0, 10)
+	conditions, args = appendAdminSubsiteUsageCondition(ctx, conditions, args, "")
 	conditions, args = appendUsageLogPlatformCondition(conditions, args, filters.Platform, "")
 
 	if filters.UserID > 0 {
@@ -148,7 +166,7 @@ func (r *usageLogRepository) ListWithFilters(ctx context.Context, params paginat
 		page *pagination.PaginationResult
 		err  error
 	)
-	if shouldUseFastUsageLogTotal(filters) {
+	if !service.AdminSubsiteScopeFromContext(ctx).IsScoped() && shouldUseFastUsageLogTotal(filters) {
 		logs, page, err = r.listUsageLogsWithFastPagination(ctx, whereClause, args, params)
 	} else {
 		logs, page, err = r.listUsageLogsWithPagination(ctx, whereClause, args, params)

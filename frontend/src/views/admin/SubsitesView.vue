@@ -64,9 +64,23 @@
       </div>
 
       <!-- Subsite Cards -->
-      <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div v-else class="space-y-4">
         <div
-          v-for="site in subsites"
+          v-if="typeof appStore.adminSiteScope === 'number'"
+          class="flex items-center justify-between rounded-xl border border-primary-200 bg-primary-50/70 px-4 py-2.5 text-xs text-primary-800 dark:border-primary-800/60 dark:bg-primary-900/20 dark:text-primary-200"
+        >
+          <span>{{ t('admin.subsites.scopedNotice') }}</span>
+          <button
+            type="button"
+            class="font-medium underline hover:no-underline"
+            @click="appStore.setAdminSiteScope('all')"
+          >
+            {{ t('admin.subsites.showAllSites') }}
+          </button>
+        </div>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div
+          v-for="site in displayedSubsites"
           :key="site.id"
           class="card flex flex-col justify-between p-5"
         >
@@ -152,6 +166,7 @@
               {{ t('admin.subsites.viewCustomers') }}
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>
@@ -536,6 +551,14 @@ const newGroupForm = reactive({
 const customersDialogVisible = ref(false)
 const loadingCustomers = ref(false)
 const activeCustomers = ref<SubsiteCustomer[]>([])
+
+const displayedSubsites = computed(() => {
+  if (typeof appStore.adminSiteScope === 'number') {
+    const matched = subsites.value.filter((s) => s.id === appStore.adminSiteScope)
+    if (matched.length > 0) return matched
+  }
+  return subsites.value
+})
 
 const selectableGroups = computed(() => {
   const bound = new Set(activeGroups.value.map(g => g.group_id))

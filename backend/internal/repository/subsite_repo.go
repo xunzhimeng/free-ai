@@ -45,6 +45,22 @@ func (r *subsiteRepository) Resolve(ctx context.Context, host string) (*service.
 func (r *subsiteRepository) Get(ctx context.Context, id int64) (*service.Subsite, error) {
 	return scanSubsite(r.db.QueryRowContext(ctx, "SELECT "+subsiteColumns+" FROM subsites s WHERE s.id=$1", id))
 }
+func (r *subsiteRepository) AllGroupIDs(ctx context.Context) ([]int64, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT DISTINCT group_id FROM subsite_groups")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
 func (r *subsiteRepository) List(ctx context.Context, user int64, admin bool) ([]service.Subsite, error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT "+subsiteColumns+" FROM subsites s WHERE $2 OR s.owner_user_id=$1 ORDER BY s.id DESC LIMIT 200", user, admin)
 	if err != nil {

@@ -570,6 +570,26 @@ func (r *groupRepository) ListBindableWithFilters(ctx context.Context, params pa
 }
 
 func (r *groupRepository) listWithFiltersQuery(ctx context.Context, q *dbent.GroupQuery, params pagination.PaginationParams, platform, status, search string, isExclusive *bool) ([]service.Group, *pagination.PaginationResult, error) {
+	switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			subsiteID := scope.SubsiteID
+			q = q.Where(func(s *entsql.Selector) {
+				s.Where(entsql.P(func(b *entsql.Builder) {
+					b.WriteString("EXISTS (SELECT 1 FROM subsite_groups sg WHERE sg.group_id = ").
+						Ident(s.C(group.FieldID)).
+						WriteString(" AND sg.subsite_id = ").Arg(subsiteID).WriteString(")")
+				}))
+			})
+		}
+	case service.AdminSubsiteScopeMain:
+		q = q.Where(func(s *entsql.Selector) {
+			s.Where(entsql.P(func(b *entsql.Builder) {
+				b.WriteString("NOT EXISTS (SELECT 1 FROM subsite_groups sg WHERE sg.group_id = ").
+					Ident(s.C(group.FieldID)).WriteString(")")
+			}))
+		})
+	}
 
 	if platform != "" {
 		q = q.Where(group.PlatformEQ(platform))

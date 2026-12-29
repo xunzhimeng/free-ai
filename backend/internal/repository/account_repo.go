@@ -1698,8 +1698,35 @@ func (r *accountRepository) accountListFilteredQuery(platform, accountType, stat
 	return q
 }
 
+func adminSubsiteAccountQuery(ctx context.Context, q *dbent.AccountQuery) *dbent.AccountQuery {
+	switch scope := service.AdminSubsiteScopeFromContext(ctx); scope.Kind {
+	case service.AdminSubsiteScopeSubsite:
+		if scope.SubsiteID > 0 {
+			subsiteID := scope.SubsiteID
+			return q.Where(func(s *entsql.Selector) {
+				s.Where(entsql.P(func(b *entsql.Builder) {
+					b.WriteString("EXISTS (SELECT 1 FROM account_groups ag JOIN subsite_groups sg ON sg.group_id = ag.group_id WHERE ag.account_id = ").
+						Ident(s.C(dbaccount.FieldID)).
+						WriteString(" AND sg.subsite_id = ").Arg(subsiteID).WriteString(")")
+				}))
+			})
+		}
+	case service.AdminSubsiteScopeMain:
+		return q.Where(func(s *entsql.Selector) {
+			s.Where(entsql.P(func(b *entsql.Builder) {
+				b.WriteString("(NOT EXISTS (SELECT 1 FROM account_groups ag JOIN subsite_groups sg ON sg.group_id = ag.group_id WHERE ag.account_id = ").
+					Ident(s.C(dbaccount.FieldID)).
+					WriteString(") OR EXISTS (SELECT 1 FROM account_groups ag WHERE ag.account_id = ").
+					Ident(s.C(dbaccount.FieldID)).
+					WriteString(" AND NOT EXISTS (SELECT 1 FROM subsite_groups sg WHERE sg.group_id = ag.group_id)))")
+			}))
+		})
+	}
+	return q
+}
+
 func (r *accountRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string) ([]service.Account, *pagination.PaginationResult, error) {
-	q := observerAccountQuery(ctx, r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode))
+	q := adminSubsiteAccountQuery(ctx, observerAccountQuery(ctx, r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode)))
 	// Clone before Count so interceptor-appended predicates (SoftDeleteMixin's
 	// deleted_at IS NULL) don't accumulate on the shared builder and pollute the
 	// subsequent list query. Same pattern used in group_repo/promo_code_repo/user_repo
@@ -1729,7 +1756,7 @@ func (r *accountRepository) ListWithFilters(ctx context.Context, params paginati
 }
 
 func (r *accountRepository) ListAllWithFilters(ctx context.Context, platform, accountType, status, search string, groupID int64, privacyMode string) ([]service.Account, error) {
-	accounts, err := observerAccountQuery(ctx, r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode)).All(ctx)
+	accounts, err := adminSubsiteAccountQuery(ctx, observerAccountQuery(ctx, r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode))).All(ctx)
 	if err != nil {
 		return nil, err
 	}

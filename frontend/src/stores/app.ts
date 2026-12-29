@@ -13,6 +13,12 @@ import {
   type ReleaseInfo
 } from '@/api/admin/system'
 import { getPublicSettings as fetchPublicSettingsAPI } from '@/api/auth'
+import {
+  type AdminSiteScope,
+  readSavedAdminSiteScope,
+  saveAdminSiteScope,
+  setRuntimeAdminSiteScopeHeader
+} from '@/utils/adminSiteScope'
 
 export const useAppStore = defineStore('app', () => {
   // ==================== State ====================
@@ -35,6 +41,15 @@ export const useAppStore = defineStore('app', () => {
   const cachedPublicSettings = ref<PublicSettings | null>(null)
   let publicSettingsRequest: Promise<PublicSettings | null> | null = null
 
+  // Admin site scope switcher state ('all' | 'main' | subsite_id)
+  const savedScope = readSavedAdminSiteScope()
+  const adminSiteScope = ref<AdminSiteScope>(savedScope ?? 'all')
+  const adminSiteScopeVersion = ref<number>(0)
+  const adminSiteScopeExplicit = ref<boolean>(savedScope !== null)
+  if (savedScope !== null) {
+    setRuntimeAdminSiteScopeHeader(savedScope)
+  }
+
   // Version cache state
   const versionLoaded = ref<boolean>(false)
   const versionLoading = ref<boolean>(false)
@@ -51,6 +66,17 @@ export const useAppStore = defineStore('app', () => {
 
   const hasActiveToasts = computed(() => toasts.value.length > 0)
   const backendModeEnabled = computed(() => cachedPublicSettings.value?.backend_mode_enabled ?? false)
+  const subsiteId = computed<number | null>(() => cachedPublicSettings.value?.subsite_id ?? null)
+
+  function setAdminSiteScope(scope: AdminSiteScope): void {
+    const changed = adminSiteScope.value !== scope
+    adminSiteScope.value = scope
+    adminSiteScopeExplicit.value = true
+    saveAdminSiteScope(scope)
+    if (changed) {
+      adminSiteScopeVersion.value++
+    }
+  }
 
   const loadingCount = ref<number>(0)
 
@@ -301,6 +327,12 @@ export const useAppStore = defineStore('app', () => {
     apiBaseUrl.value = config.api_base_url || ''
     docUrl.value = config.doc_url || ''
     publicSettingsLoaded.value = true
+    // On subsite domains, automatically default admin view to the current subsite
+    // unless the admin has explicitly switched scope in this tab.
+    if (!adminSiteScopeExplicit.value && config.subsite_id && config.subsite_id > 0) {
+      adminSiteScope.value = config.subsite_id
+      setRuntimeAdminSiteScopeHeader(config.subsite_id)
+    }
   }
 
   /**
@@ -474,6 +506,12 @@ export const useAppStore = defineStore('app', () => {
     // Computed
     hasActiveToasts,
     backendModeEnabled,
+    subsiteId,
+
+    // Admin site scope switcher
+    adminSiteScope,
+    adminSiteScopeVersion,
+    setAdminSiteScope,
 
     // Actions
     toggleSidebar,

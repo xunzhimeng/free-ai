@@ -140,4 +140,26 @@ describe('GroupBadge timed discount & VIP precedence', () => {
     expect(worseCustom.text()).toContain('0.8x')
     worseCustom.unmount()
   })
+
+  it('wraps name and discount meta chips onto clean horizontal rows when truncate=false', () => {
+    const expiresAt = '2026-12-29T12:14:23.000Z'
+    const wrapper = mount(GroupBadge, {
+      props: {
+        name: '⭐⭐⭐gpt-009-自研-高缓fast-不降智',
+        platform: 'openai',
+        rateMultiplier: 0.09,
+        discountEnabled: true,
+        discountRateMultiplier: 0.07,
+        discountExpiresAt: expiresAt,
+        truncate: false,
+      },
+      global: { stubs: { PlatformIcon: true } },
+    })
+
+    expect(wrapper.classes()).toContain('flex-wrap')
+    const meta = wrapper.get('[data-testid="group-badge-meta"]')
+    expect(meta.classes()).toContain('flex-wrap')
+    expect(meta.find('[data-testid="group-discount-badge"]').classes()).toContain('whitespace-nowrap')
+    wrapper.unmount()
+  })
 })

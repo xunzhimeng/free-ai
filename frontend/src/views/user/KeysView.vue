@@ -180,12 +180,12 @@
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 :disabled="!row.key"
                 @click="multiGroupEnabled && (row.group_ids?.length ?? 0) > 1 ? editKey(row) : openGroupSelector(row)"
-                class="key-group-control -mx-1.5 -my-1 flex min-w-[205px] max-w-[260px] cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-left transition-all duration-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                class="key-group-control -mx-1.5 -my-1 flex min-w-[205px] max-w-[300px] cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-left transition-all duration-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
                 :title="t('keys.clickToChangeGroup')"
               >
                 <GroupBadge
                   v-if="row.group"
-                  class="key-group-badge min-w-0 max-w-full whitespace-nowrap"
+                  class="key-group-badge min-w-0 max-w-full"
                   :truncate="false"
                   :name="row.group.name"
                   :platform="row.group.platform"

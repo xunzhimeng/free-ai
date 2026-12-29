@@ -1,47 +1,68 @@
 <template>
   <span
     :class="[
-      'inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-medium transition-colors',
+      'inline-flex rounded-lg px-2 text-xs font-medium transition-colors',
+      truncate
+        ? 'items-center gap-1.5 py-0.5'
+        : 'flex-wrap items-center gap-x-1.5 gap-y-1 py-1',
       badgeClass
     ]"
   >
-    <!-- Platform logo -->
-    <PlatformIcon v-if="platform" :platform="platform" size="sm" />
-    <!-- Group name -->
-    <span :class="truncate ? 'truncate' : 'min-w-0 whitespace-normal [overflow-wrap:anywhere]'">{{ name }}</span>
-    <!-- Right side label -->
-    <span v-if="showLabel" :class="labelClass">
-      <template v-if="hasTimedDiscount">
-        <span class="line-through opacity-50 mr-0.5">{{ formatMultiplierValue(discountOriginalRate) }}x</span>
-        <span class="font-bold">{{ formatMultiplierValue(discountEffectiveRate) }}x</span>
-      </template>
-      <template v-else-if="hasCustomRate">
-        <!-- 原倍率删除线 + 专属倍率高亮 -->
-        <span class="line-through opacity-50 mr-0.5">{{ rateMultiplier }}x</span>
-        <span class="font-bold">{{ userRateMultiplier }}x</span>
-      </template>
-      <template v-else>
-        {{ labelText }}
-      </template>
-    </span>
     <span
-      v-if="hasTimedDiscount && discountFoldLabel"
-      class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white dark:bg-orange-500/90 tabular-nums"
-      :title="discountTooltip"
-      data-testid="group-discount-badge"
+      :class="truncate
+        ? 'inline-flex min-w-0 items-center gap-1.5'
+        : 'inline-flex min-w-0 max-w-full items-center gap-1.5'"
     >
-      {{ discountFoldLabel }}<span v-if="discountCountdownText" class="ml-1 font-medium opacity-95">{{ discountCountdownText }}</span>
+      <!-- Platform logo -->
+      <PlatformIcon v-if="platform" :platform="platform" size="sm" class="shrink-0" />
+      <!-- Group name -->
+      <span
+        :class="truncate
+          ? 'min-w-0 truncate'
+          : 'min-w-0 whitespace-normal leading-snug [overflow-wrap:anywhere]'"
+      >{{ name }}</span>
     </span>
+    <!-- Right side meta tags (rate / timed discount / peak rate) -->
     <span
-      v-else-if="isDiscountScheduled"
-      class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-      :title="discountTooltip"
-      data-testid="group-discount-scheduled"
+      v-if="hasMetaTags"
+      :class="truncate
+        ? 'inline-flex shrink-0 items-center gap-1'
+        : 'inline-flex max-w-full shrink-0 flex-wrap items-center gap-1'"
+      data-testid="group-badge-meta"
     >
-      {{ t('groupDiscount.scheduledBadge') }}
-    </span>
-    <span v-if="hasPeakRate" :class="peakRateClass" :title="peakRateTitle">
-      {{ peakRateText }}
+      <span v-if="showLabel" :class="[labelClass, 'whitespace-nowrap']">
+        <template v-if="hasTimedDiscount">
+          <span class="line-through opacity-50 mr-0.5">{{ formatMultiplierValue(discountOriginalRate) }}x</span>
+          <span class="font-bold">{{ formatMultiplierValue(discountEffectiveRate) }}x</span>
+        </template>
+        <template v-else-if="hasCustomRate">
+          <!-- 原倍率删除线 + 专属倍率高亮 -->
+          <span class="line-through opacity-50 mr-0.5">{{ rateMultiplier }}x</span>
+          <span class="font-bold">{{ userRateMultiplier }}x</span>
+        </template>
+        <template v-else>
+          {{ labelText }}
+        </template>
+      </span>
+      <span
+        v-if="hasTimedDiscount && discountFoldLabel"
+        class="whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white dark:bg-orange-500/90 tabular-nums"
+        :title="discountTooltip"
+        data-testid="group-discount-badge"
+      >
+        {{ discountFoldLabel }}<span v-if="discountCountdownText" class="ml-1 font-medium opacity-95">{{ discountCountdownText }}</span>
+      </span>
+      <span
+        v-else-if="isDiscountScheduled"
+        class="whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+        :title="discountTooltip"
+        data-testid="group-discount-scheduled"
+      >
+        {{ t('groupDiscount.scheduledBadge') }}
+      </span>
+      <span v-if="hasPeakRate" :class="[peakRateClass, 'whitespace-nowrap']" :title="peakRateTitle">
+        {{ peakRateText }}
+      </span>
     </span>
   </span>
 </template>
@@ -242,6 +263,15 @@ const showLabel = computed(() => {
   // 标准类型：显示倍率（包括专属倍率）
   return props.rateMultiplier !== undefined || hasCustomRate.value
 })
+
+const hasMetaTags = computed(() =>
+  Boolean(
+    showLabel.value ||
+    (hasTimedDiscount.value && discountFoldLabel.value) ||
+    isDiscountScheduled.value ||
+    hasPeakRate.value
+  )
+)
 
 // Label text
 const labelText = computed(() => {

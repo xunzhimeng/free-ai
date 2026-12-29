@@ -237,11 +237,10 @@ func TestOpenAIWSHTTPBridgeCompactionContinuation(t *testing.T) {
 	require.Len(t, upstream.bodies, 4)
 	require.Equal(t, "compaction_trigger", gjson.GetBytes(upstream.bodies[1], "input.1.type").String())
 	require.JSONEq(t, "["+compacted+","+update+","+next+"]", gjson.GetBytes(upstream.bodies[2], "input").Raw)
+	require.JSONEq(t, "["+compacted+","+update+","+next+","+trigger+"]", gjson.GetBytes(upstream.bodies[3], "input").Raw)
 	retry, ok := OpenAIWSCurrentTurnRetryPayload(err)
-	require.True(t, ok, "expected retry payload, got %v", err)
-	for _, body := range [][]byte{upstream.bodies[3], retry} {
-		require.JSONEq(t, "["+compacted+","+update+","+next+","+trigger+"]", gjson.GetBytes(body, "input").Raw)
-	}
+	require.True(t, ok, "expected current-turn failover, got %v", err)
+	require.Nil(t, retry, "opaque compaction history must not be replayed on another account")
 }
 
 func TestOpenAIWSHTTPBridgeCompactionHistory(t *testing.T) {

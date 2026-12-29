@@ -342,7 +342,8 @@ func TestGatewayMessagesErrorAfterQueuePing(t *testing.T) {
 		wantMessage string
 	}{
 		{"no available accounts", nil, "", "adaptive", "api_error", "No available accounts: "},
-		{"unsupported settings", []*service.Account{account}, "", "disabled", "invalid_request_error", "claude-opus-5-5 requires adaptive thinking; omit thinking or use thinking.type=adaptive and output_config.effort"},
+		{"no accounts before settings validation", nil, "", "disabled", "api_error", "No available accounts: "},
+		{"unsupported settings", []*service.Account{account}, "", "disabled", "invalid_request_error", "claude-opus-5-5 requires adaptive thinking; received thinking.type=disabled; omit thinking or use thinking.type=adaptive and output_config.effort"},
 		{"blocked beta", []*service.Account{account}, "blocked-beta", "adaptive", "invalid_request_error", "\x1b[31mask <admin> & retry"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -438,4 +439,71 @@ func TestHandleCCFailoverExhaustedAfterQueueHeartbeat(t *testing.T) {
 		(&GatewayHandler{}).handleCCFailoverExhausted(c, &service.UpstreamFailoverError{StatusCode: http.StatusBadGateway}, true)
 		require.NotContains(t, w.Body.String(), `"error":`)
 	})
+
+	t.Run("queue heartbeat excluded from OpenAI keepalive adjusted written size and messages fallback", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		c.Header("Content-Type", "text/event-stream")
+		written, err := c.Writer.Write([]byte(SSEPingFormatClaude))
+		require.NoError(t, err)
+		recordGatewayStreamHeartbeat(c, written)
+
+		require.Equal(t, -1, service.OpenAICompactKeepaliveAdjustedWrittenSize(c))
+		require.True(t, gatewayStreamHasOnlyHeartbeats(c))
+
+		// OpenAI Messages fallback must still emit an SSE error event after queue heartbeat only.
+		h := &OpenAIGatewayHandler{}
+		require.True(t, h.ensureAnthropicErrorResponse(c, true))
+		require.Contains(t, w.Body.String(), "event: error\n")
+		require.Contains(t, w.Body.String(), `"Upstream request failed"`)
+	})
+
+	t.Run("responses failover exhausted emits response.failed after OpenAI keepalive only", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+		c.Header("Content-Type", "text/event-stream")
+		written, err := c.Writer.Write([]byte(": keepalive\n\n"))
+		require.NoError(t, err)
+		service.RecordOpenAIStreamKeepaliveBytes(c, written)
+
+		require.True(t, gatewayStreamHasOnlyHeartbeats(c))
+		(&GatewayHandler{}).handleResponsesFailoverExhausted(c, &service.UpstreamFailoverError{StatusCode: http.StatusBadGateway}, true)
+		require.Contains(t, w.Body.String(), "event: response.failed\n")
+		require.Contains(t, w.Body.String(), "All available accounts exhausted")
+	})
 }
+
+type staticHandlerSettingRepo struct {
+	values map[string]string
+}
+
+func (r *staticHandlerSettingRepo) Get(ctx context.Context, key string) (*service.Setting, error) {
+	v, err := r.GetValue(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	return &service.Setting{Key: key, Value: v}, nil
+}
+
+func (r *staticHandlerSettingRepo) GetValue(_ context.Context, key string) (string, error) {
+	if v, ok := r.values[key]; ok {
+		return v, nil
+	}
+	return "", service.ErrSettingNotFound
+}
+
+func (r *staticHandlerSettingRepo) Set(context.Context, string, string) error { return nil }
+func (r *staticHandlerSettingRepo) GetMultiple(_ context.Context, keys []string) (map[string]string, error) {
+	out := make(map[string]string, len(keys))
+	for _, k := range keys {
+		out[k] = r.values[k]
+	}
+	return out, nil
+}
+func (r *staticHandlerSettingRepo) SetMultiple(context.Context, map[string]string) error { return nil }
+func (r *staticHandlerSettingRepo) GetAll(context.Context) (map[string]string, error) {
+	return r.values, nil
+}
+func (r *staticHandlerSettingRepo) Delete(context.Context, string) error { return nil }

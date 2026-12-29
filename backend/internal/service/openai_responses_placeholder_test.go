@@ -44,12 +44,28 @@ func TestOpenAIPlaceholderToolsOnly(t *testing.T) {
 	require.Equal(t, raw, out)
 }
 
+func newOpenAIPlaceholderTestOAuthAccount() *Account {
+	return &Account{
+		ID:          6101,
+		Name:        "openai-codex-oauth",
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeOAuth,
+		Concurrency: 1,
+		Credentials: map[string]any{
+			"access_token":       "oauth-token",
+			"chatgpt_account_id": "chatgpt-acc",
+		},
+		Status:      StatusActive,
+		Schedulable: true,
+	}
+}
+
 func TestOpenAIPlaceholderTools(t *testing.T) {
 	const input = `{"model":"gpt-5.4","instructions":"test","input":"hello","stream":true,"tool_choice":"none","tools":[
  {"type":"None"},{"type":"function","name":"valid","parameters":{"type":"object","properties":{"type":{"type":"string","default":"None"}}}},
  {"type":null},{"type":"  "},{"type":" NULL "},{"type":"web_search"},{"type":"nOnE"}
  ]}`
-	for _, account := range []*Account{structuredInputRetryTestAccount(), newCodexMaxOutputTokensTestOAuthAccount()} {
+	for _, account := range []*Account{structuredInputRetryTestAccount(), newOpenAIPlaceholderTestOAuthAccount()} {
 		check := func(t *testing.T, body []byte) {
 			t.Helper()
 			require.Equal(t, `["function","web_search"]`, gjson.GetBytes(body, "tools.#.type").Raw)

@@ -1427,7 +1427,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 		if !clientOutputStarted || clientDisconnected || c.Request.Context().Err() != nil {
 			return
 		}
-		if readErr != nil {
+		if isOpenAIUpstreamStreamReadFailure(readErr, c.Request.Context()) {
 			s.recordOpenAIMessagesStreamUpstreamError(c, account, requestID, "stream_read_error", "OpenAI messages stream read error")
 		}
 		writeAnthropicError(c, http.StatusBadGateway, "api_error", "Upstream stream interrupted")
@@ -1444,10 +1444,16 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 	}
 	finishReadErr := func(err error) (*OpenAIForwardResult, error) {
 		handleScanErr(err)
-		if !clientOutputStarted && !clientDisconnected && isOpenAIUpstreamStreamReadFailure(err, c.Request.Context()) {
-			return nil, s.newOpenAIStreamReadFailoverError(c, account, resp.Header, requestID, err, upstreamModel)
+		if !clientDisconnected {
+			if resetErr, handled := handleOpenAIHTTP2PeerReset(c, account, requestID, err); handled {
+				return resultWithUsage(), resetErr
+			}
+			if !clientOutputStarted && isOpenAIUpstreamStreamReadFailure(err, c.Request.Context()) {
+				return nil, s.newOpenAIStreamReadFailoverError(c, account, resp.Header, requestID, err, upstreamModel)
+			}
 		}
 		releaseHeld()
+		writeInterruptionError(err)
 		return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", err)
 	}
 	missingTerminalErr := func() (*OpenAIForwardResult, error) {

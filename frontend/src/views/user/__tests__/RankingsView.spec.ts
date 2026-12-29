@@ -42,7 +42,7 @@ describe('RankingsView', () => {
     appStore.cachedPublicSettings = { rankings_enabled: true } as any
   })
 
-  it('renders personal rank card and pins current user when outside top list', async () => {
+  it('renders admin overall summary, user identity, limit selector, and pins admin row when outside top list', async () => {
     vi.mocked(getSiteRankings).mockResolvedValue({
       period: 'month',
       available_periods: ['today', 'yesterday', 'week', 'month'],
@@ -54,16 +54,46 @@ describe('RankingsView', () => {
       show_amount: true,
       total_participants: 120,
       me: { rank: 42, value: 12.5, requests: 300, tokens: 120000, percentile: 65, gap_to_prev: 0.8 },
-      items: [{ rank: 1, display_name: 'a***b', value: 220, requests: 5000, tokens: 3000000, is_me: false }],
+      items: [{ rank: 1, user_id: 7, username: 'alice', email: 'alice@example.com', display_name: 'alice', value: 220, requests: 5000, tokens: 3000000, is_me: false }],
     })
 
     const wrapper = mountView()
     await flushPromises()
 
     expect(getSiteRankings).toHaveBeenCalledWith({ period: 'month', limit: 20 }, expect.any(Object))
+    expect(wrapper.get('[data-testid="rankings-total-participants"]').text()).toContain('120')
     expect(wrapper.get('[data-testid="rankings-my-rank"]').text()).toContain('#42')
     expect(wrapper.find('[data-testid="ranking-pinned-me"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('a***b')
+    expect(wrapper.text()).toContain('alice')
+    expect(wrapper.text()).toContain('alice@example.com')
+
+    await wrapper.get('[data-testid="rankings-limit-50"]').trigger('click')
+    await flushPromises()
+    expect(getSiteRankings).toHaveBeenLastCalledWith({ period: 'month', limit: 50 }, expect.any(Object))
+  })
+
+  it('hides personal rank block cleanly when admin has no personal usage while showing overall leaderboard', async () => {
+    vi.mocked(getSiteRankings).mockResolvedValue({
+      period: 'month',
+      available_periods: ['today', 'month'],
+      timezone: 'Asia/Shanghai',
+      start_date: '2026-12-01',
+      end_date: '2026-12-29',
+      updated_at: '2026-12-29T10:00:00Z',
+      metric: 'actual_cost',
+      show_amount: true,
+      total_participants: 8,
+      me: { rank: null, value: 0, requests: 0, tokens: 0, percentile: null, gap_to_prev: null },
+      items: [{ rank: 1, user_id: 2, username: 'bob', email: 'bob@example.com', display_name: 'bob', value: 50, requests: 100, tokens: 80000, is_me: false }],
+    })
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="rankings-total-participants"]').text()).toContain('8')
+    expect(wrapper.find('[data-testid="rankings-my-rank"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="ranking-pinned-me"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('bob')
   })
 
   it('hides peer amounts when show_amount is false', async () => {

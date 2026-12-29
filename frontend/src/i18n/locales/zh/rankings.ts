@@ -1,6 +1,8 @@
 export default {
   title: '站排名',
-  description: '查看本站脱敏消费榜单及您当前的名次',
+  description: '查看本站消费榜单及您当前的名次',
+  adminTitle: '全站总体排行',
+  adminDescription: '仅管理员可见，按统计周期查看用户消费、请求数与 Token 用量总体排行',
   disabled: '站排名功能当前已关闭',
   periodLabel: '统计周期',
   periods: {
@@ -10,6 +12,9 @@ export default {
     month: '本月',
   },
   myRankLabel: '我的{period}排名',
+  myRankOnly: '本月排名：第 {rank} 名',
+  totalParticipants: '上榜用户数',
+  limitLabel: '前 {count} 名',
   unranked: '暂未上榜',
   unrankedHint: '周期内产生消费后即可在此查看您的排名',
   beatPercent: '超越本站 {percent}% 的活跃用户',
@@ -24,6 +29,7 @@ export default {
   loadFailed: '加载站排名失败，请稍后重试',
   updatedAt: '数据更新时间：{time}',
   privacyNote: '榜单仅展示脱敏昵称与汇总数据，不会公开任何用户的邮箱或账户 ID。主站与子站榜单相互独立。',
+  adminScopeNote: '此总体榜单仅管理员可见；普通用户仅在首页与使用记录页看到自己的名次，不会展示其他用户的消费或 Token 数据。支持通过顶部站点切换器按全部站点、主站或子站筛选。',
   columns: {
     rank: '名次',
     user: '用户',

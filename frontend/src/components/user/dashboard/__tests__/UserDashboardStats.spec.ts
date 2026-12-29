@@ -159,4 +159,30 @@ describe('UserDashboardStats 按平台拆分', () => {
     const w = mountStats(makeStats({ by_platform: [usage('openai', 1)] }), null, true)
     expect(w.html()).not.toContain('dashboard.platformBreakdown')
   })
+
+  it('仅展示个人名次且不暴露他人数据，禁用或简易模式下隐藏', () => {
+    const rankedStats = makeStats({
+      site_rank_summary: { period: 'month', rank: 3, total_participants: 88, percentile: 96.6 },
+    })
+    const w = mount(UserDashboardStats, {
+      props: { stats: rankedStats, balance: 0, isSimple: false, rankingsEnabled: true, platformQuotas: null },
+      global: { stubs: { Icon: true } },
+    })
+    const badge = w.get('[data-testid="dashboard-site-rank"]')
+    expect(badge.text()).toBe('rankings.myRankOnly:{"rank":3}')
+    expect(badge.text()).not.toContain('88')
+    expect(badge.text()).not.toContain('96.6')
+
+    const wDisabled = mount(UserDashboardStats, {
+      props: { stats: rankedStats, balance: 0, isSimple: false, rankingsEnabled: false, platformQuotas: null },
+      global: { stubs: { Icon: true } },
+    })
+    expect(wDisabled.find('[data-testid="dashboard-site-rank"]').exists()).toBe(false)
+
+    const wSimple = mount(UserDashboardStats, {
+      props: { stats: rankedStats, balance: 0, isSimple: true, rankingsEnabled: true, platformQuotas: null },
+      global: { stubs: { Icon: true } },
+    })
+    expect(wSimple.find('[data-testid="dashboard-site-rank"]').exists()).toBe(false)
+  })
 })

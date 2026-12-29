@@ -230,19 +230,9 @@
                   {{ t('nav.apiKeys') }}
                 </router-link>
 
-                <router-link
-                  v-if="rankingsEnabled && dropdownRankLabel"
-                  to="/rankings"
-                  @click="closeDropdown"
-                  class="dropdown-item"
-                  data-testid="yesterday-site-rank"
-                >
+                <div v-if="dropdownRankLabel" class="dropdown-item" data-testid="yesterday-site-rank">
                   <Icon name="trophy" size="sm" aria-hidden="true" />
                   <span>{{ dropdownRankLabel }}</span>
-                </router-link>
-                <div v-else-if="yesterdaySiteRank" class="dropdown-item" data-testid="yesterday-site-rank">
-                  <Icon name="trophy" size="sm" aria-hidden="true" />
-                  <span>{{ t('common.yesterdaySiteRank', { rank: yesterdaySiteRank.rank }) }}</span>
                 </div>
 
                 <a
@@ -382,8 +372,8 @@ const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.model
 const rankingsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.rankings))
 const dropdownRankLabel = computed(() => {
   const summary = customerSummary.value?.site_rank_summary
-  if (dropdownOpen.value && summary && summary.rank && summary.rank > 0) {
-    return t('rankings.dropdownRank', { rank: summary.rank })
+  if (rankingsEnabled.value && !authStore.isSimpleMode && dropdownOpen.value && summary && summary.rank && summary.rank > 0) {
+    return t('rankings.myRankOnly', { rank: summary.rank })
   }
   if (yesterdaySiteRank.value) {
     return t('common.yesterdaySiteRank', { rank: yesterdaySiteRank.value.rank })

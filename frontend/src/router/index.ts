@@ -297,18 +297,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresAdmin: true, title: 'Prize Draw Management', titleKey: 'lottery.adminTitle' }
   },
   {
-    path: '/rankings',
-    name: 'Rankings',
-    component: () => import('@/views/user/RankingsView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'Site Rankings',
-      titleKey: 'rankings.title',
-      descriptionKey: 'rankings.description'
-    }
-  },
-  {
     path: '/affiliate',
     name: 'Affiliate',
     component: () => import('@/views/user/AffiliateView.vue'),
@@ -898,6 +886,18 @@ const routes: RouteRecordRaw[] = [
       title: 'Usage Records',
       titleKey: 'admin.usage.title',
       descriptionKey: 'admin.usage.description'
+    }
+  },
+  {
+    path: '/admin/rankings',
+    name: 'AdminRankings',
+    component: () => import('@/views/user/RankingsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Site Rankings',
+      titleKey: 'rankings.adminTitle',
+      descriptionKey: 'rankings.adminDescription'
     }
   },
   {

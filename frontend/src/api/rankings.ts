@@ -1,6 +1,6 @@
 /**
- * Site Rankings API (authenticated user endpoint)
- * Displays anonymized site-wide spending leaderboard and the current user's exact rank.
+ * Site Rankings API (admin-only overall leaderboard endpoint)
+ * Displays overall spending, request, and token rankings for administrators.
  */
 
 import { apiClient } from './client'
@@ -18,6 +18,9 @@ export interface RankingMe {
 
 export interface RankingItem {
   rank: number
+  user_id?: number
+  username?: string
+  email?: string
   display_name: string
   value?: number | null
   requests: number
@@ -48,7 +51,7 @@ export async function getSiteRankings(
   params: GetSiteRankingsParams = {},
   options?: { signal?: AbortSignal }
 ): Promise<SiteRankingsResponse> {
-  const { data } = await apiClient.get<SiteRankingsResponse>('/rankings', {
+  const { data } = await apiClient.get<SiteRankingsResponse>('/admin/rankings', {
     params: {
       period: params.period ?? 'month',
       limit: params.limit ?? 20,

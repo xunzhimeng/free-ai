@@ -1,6 +1,8 @@
 export default {
   title: 'Site Rankings',
-  description: 'View anonymized site spending leaderboard and your current rank',
+  description: 'View site spending leaderboard and your current rank',
+  adminTitle: 'Overall Site Rankings',
+  adminDescription: 'Admin-only overall leaderboard showing user spend, requests, and token usage by period',
   disabled: 'Site rankings are currently disabled',
   periodLabel: 'Period',
   periods: {
@@ -10,6 +12,9 @@ export default {
     month: 'This Month',
   },
   myRankLabel: 'My {period} Rank',
+  myRankOnly: 'Monthly rank: #{rank}',
+  totalParticipants: 'Ranked Users',
+  limitLabel: 'Top {count}',
   unranked: 'Unranked',
   unrankedHint: 'Your rank will appear here once you have usage in this period',
   beatPercent: 'Ahead of {percent}% of active users',
@@ -24,6 +29,7 @@ export default {
   loadFailed: 'Failed to load site rankings. Please try again.',
   updatedAt: 'Updated at: {time}',
   privacyNote: 'Only masked display names and aggregate metrics are shown. Emails and user IDs are never exposed. Main site and subsites are ranked separately.',
+  adminScopeNote: 'Visible to admins only. Regular users only see their own rank on the Dashboard and Usage pages without peer spend or token data. Follows the top site switcher (All / Main / Subsite).',
   columns: {
     rank: 'Rank',
     user: 'User',

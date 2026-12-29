@@ -38,37 +38,47 @@ func TestRankingHandler_GetRankings(t *testing.T) {
 	h := NewRankingHandler(svc)
 
 	router := gin.New()
-	router.GET("/api/v1/rankings", func(c *gin.Context) {
-		if c.GetHeader("X-Test-Auth") == "1" {
+	router.GET("/api/v1/admin/rankings", func(c *gin.Context) {
+		if role := c.GetHeader("X-Test-Role"); role != "" {
 			c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 9})
+			c.Set(string(middleware.ContextKeyUserRole), role)
 		}
 		c.Next()
 	}, h.GetRankings)
 
 	// 1. Unauthenticated -> 401
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/rankings", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/rankings", nil)
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusUnauthorized, w.Code)
 
-	// 2. Invalid limit -> 400
+	// 2. Non-admin regular user & observer -> 403 Forbidden
+	for _, forbiddenRole := range []string{service.RoleUser, service.RoleObserver} {
+		w = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/rankings", nil)
+		req.Header.Set("X-Test-Role", forbiddenRole)
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusForbidden, w.Code, "role %s must not access overall rankings", forbiddenRole)
+	}
+
+	// 3. Invalid limit -> 400
 	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/rankings?limit=-1", nil)
-	req.Header.Set("X-Test-Auth", "1")
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/rankings?limit=-1", nil)
+	req.Header.Set("X-Test-Role", service.RoleAdmin)
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusBadRequest, w.Code)
 
-	// 3. Invalid period -> 400
+	// 4. Invalid period -> 400
 	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/rankings?period=all", nil)
-	req.Header.Set("X-Test-Auth", "1")
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/rankings?period=all", nil)
+	req.Header.Set("X-Test-Role", service.RoleAdmin)
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusBadRequest, w.Code)
 
-	// 4. Valid default period=month -> 200 with exact contract fields
+	// 5. Valid default period=month for admin -> 200 with full admin fields
 	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/rankings", nil)
-	req.Header.Set("X-Test-Auth", "1")
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/rankings", nil)
+	req.Header.Set("X-Test-Role", service.RoleAdmin)
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code)
 
@@ -84,6 +94,9 @@ func TestRankingHandler_GetRankings(t *testing.T) {
 	require.NotNil(t, body.Data.Me.Rank)
 	require.Equal(t, 2, *body.Data.Me.Rank)
 	require.Len(t, body.Data.Items, 2)
-	require.Equal(t, "t***r", body.Data.Items[0].DisplayName)
+	require.Equal(t, int64(5), body.Data.Items[0].UserID)
+	require.Equal(t, "topuser", body.Data.Items[0].Username)
+	require.Equal(t, "top@example.com", body.Data.Items[0].Email)
+	require.Equal(t, "topuser", body.Data.Items[0].DisplayName)
 	require.True(t, body.Data.Items[1].IsMe)
 }

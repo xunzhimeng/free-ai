@@ -18,7 +18,7 @@
         </tr>
         <tr
           v-for="item in items"
-          :key="`${item.rank}-${item.display_name}`"
+          :key="item.user_id ?? `${item.rank}-${item.display_name}`"
           :class="item.is_me ? 'bg-primary-50/70 dark:bg-primary-900/20' : 'hover:bg-gray-50/70 dark:hover:bg-dark-800/40'"
           :data-testid="item.is_me ? 'ranking-row-me' : undefined"
         >
@@ -31,13 +31,27 @@
             </span>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-gray-900 dark:text-white">{{ item.display_name }}</span>
+            <div class="flex flex-col gap-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-medium text-gray-900 dark:text-white">{{ item.display_name }}</span>
+                <span
+                  v-if="item.user_id"
+                  class="text-[11px] font-mono text-gray-400 dark:text-dark-400"
+                >
+                  #{{ item.user_id }}
+                </span>
+                <span
+                  v-if="item.is_me"
+                  class="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-900/50 dark:text-primary-200"
+                >
+                  {{ t('rankings.meBadge') }}
+                </span>
+              </div>
               <span
-                v-if="item.is_me"
-                class="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-900/50 dark:text-primary-200"
+                v-if="item.email && item.email !== item.display_name"
+                class="text-xs text-gray-500 dark:text-dark-400"
               >
-                {{ t('rankings.meBadge') }}
+                {{ item.email }}
               </span>
             </div>
           </td>

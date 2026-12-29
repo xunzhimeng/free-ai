@@ -180,9 +180,9 @@ export default {
         },
         rankings: {
           enabled: 'Enable Site Rankings',
-          enabledHint: 'Allow users to view anonymized spending leaderboard and their own rank. Enabled by default.',
-          showAmount: 'Show Peer Spend Amounts',
-          showAmountHint: 'When off, hides other users’ monetary spend amounts and shows only rank, masked name, requests, and tokens.',
+          enabledHint: 'When enabled, regular users only see their own rank on the Dashboard and Usage pages (no peer data), while admins can view the full overall leaderboard. Enabled by default.',
+          showAmount: 'Show Spend Amounts on Leaderboard',
+          showAmountHint: 'When off, hides monetary spend amounts on the admin leaderboard and shows only rank, user, requests, and tokens.',
         },
         affiliate: {
           title: 'Affiliate (Invite Rebate)',

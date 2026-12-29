@@ -180,9 +180,9 @@ export default {
         },
         rankings: {
           enabled: '启用站排名',
-          enabledHint: '开启后用户可查看脱敏消费榜单及个人当前名次，默认开启。',
-          showAmount: '展示他人消费额',
-          showAmountHint: '关闭后榜单仅显示名次、脱敏昵称、请求数与 Token 用量，隐藏他人消费金额。',
+          enabledHint: '开启后普通用户可在首页与使用记录页查看自己的名次（不展示他人数据），管理员可查看全站总体排行，默认开启。',
+          showAmount: '榜单展示消费额',
+          showAmountHint: '关闭后管理员榜单仅显示名次、用户、请求数与 Token 用量，隐藏消费金额。',
         },
         affiliate: {
           title: '邀请返利',

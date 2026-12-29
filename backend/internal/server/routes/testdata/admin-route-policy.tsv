@@ -568,6 +568,7 @@ POST	/api/v1/admin/qqbot/test/:kind	write	admin	none	false	true	-
 GET	/api/v1/admin/qqbot/transfer	read	admin	none	false	true	-
 PUT	/api/v1/admin/qqbot/transfer	write	admin	none	false	true	-
 GET	/api/v1/admin/qqbot/transfers	read	admin	none	false	true	-
+GET	/api/v1/admin/rankings	read	admin	none	false	true	-
 GET	/api/v1/admin/redeem-codes	read	admin	none	false	true	-
 DELETE	/api/v1/admin/redeem-codes/:id	dangerous	admin	none	false	true	-
 GET	/api/v1/admin/redeem-codes/:id	read	admin	none	false	true	-

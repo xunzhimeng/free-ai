@@ -154,6 +154,11 @@ func RegisterAdminRoutes(
 		// 使用记录管理
 		registerUsageRoutes(admin, h)
 
+		// 全站总体排行（仅管理员可见，叠加重查询限流）
+		if h.Ranking != nil {
+			admin.GET("/rankings", panelRateLimiter.Heavy(), h.Ranking.GetRankings)
+		}
+
 		// 用户属性管理
 		registerUserAttributeRoutes(admin, h)
 

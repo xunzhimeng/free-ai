@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RankingHandler handles authenticated site rankings queries.
+// RankingHandler handles admin-only site rankings queries.
 type RankingHandler struct {
 	rankingService *service.RankingService
 }
@@ -18,11 +18,16 @@ func NewRankingHandler(rankingService *service.RankingService) *RankingHandler {
 	return &RankingHandler{rankingService: rankingService}
 }
 
-// GetRankings handles GET /api/v1/rankings?period=today|yesterday|week|month&limit=20
+// GetRankings handles GET /api/v1/admin/rankings?period=today|yesterday|week|month&limit=20
 func (h *RankingHandler) GetRankings(c *gin.Context) {
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	role, _ := middleware.GetUserRoleFromContext(c)
+	if role != service.RoleAdmin {
+		response.Forbidden(c, "Admin access required")
 		return
 	}
 	if h == nil || h.rankingService == nil {

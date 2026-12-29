@@ -34,6 +34,14 @@
           <span class="signal-spend" :title="t('dashboard.actual')">${{ formatCost(stats?.total_actual_cost || 0) }}</span>
           <span :title="t('dashboard.standard')">/ ${{ formatCost(stats?.total_cost || 0) }}</span>
         </p>
+        <p
+          v-if="siteRank !== null"
+          class="signal-rank-badge"
+          data-testid="dashboard-site-rank"
+        >
+          <Icon name="trophy" size="xs" aria-hidden="true" />
+          <span>{{ t('rankings.myRankOnly', { rank: siteRank }) }}</span>
+        </p>
       </div>
       <div class="signal-metric">
         <p class="signal-label"><Icon name="chart" size="sm" />{{ t('dashboard.todayRequests') }}</p>
@@ -155,9 +163,15 @@ const props = defineProps<{
   rebateNextExpireAt?: string | null
   rebateBreakdown?: RebateBalanceBreakdown | null
   isSimple: boolean
+  rankingsEnabled?: boolean
   platformQuotas?: PlatformQuotaItem[] | null
 }>()
 const { t } = useI18n()
+const siteRank = computed(() => {
+  if (props.isSimple || props.rankingsEnabled === false) return null
+  const rank = props.stats?.site_rank_summary?.rank
+  return typeof rank === 'number' && Number.isSafeInteger(rank) && rank > 0 ? rank : null
+})
 const rebateBalance = computed(() => Number(props.rebateBalance ?? 0))
 const rebateNextExpireAmount = computed(() => Number(props.rebateNextExpireAmount ?? 0))
 const rebateBreakdown = computed(() => ({
@@ -359,6 +373,24 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
 .signal-detail { margin-top: 4px; font-size: 12px; line-height: 1.6; color: var(--signal-muted, var(--dashboard-muted)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .signal-detail--wrap { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .signal-detail.signal-active { color: var(--signal-accent, var(--dashboard-accent)); }
+.signal-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: #b45309;
+  background: rgb(245 158 11 / 0.12);
+}
+:global(.dark) .signal-rank-badge {
+  color: #fcd34d;
+  background: rgb(251 191 36 / 0.14);
+}
 .signal-reading { padding-top: 12px; padding-bottom: 12px; }
 .signal-reading-value { margin-top: 7px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .signal-reading-value span { font-size: 11px; color: var(--signal-muted, var(--dashboard-muted)); font-weight: 500; }

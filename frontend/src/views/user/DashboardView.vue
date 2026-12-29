@@ -29,6 +29,7 @@
         :rebate-next-expire-at="user?.rebate_next_expire_at || null"
         :rebate-breakdown="user?.rebate_balance_breakdown ?? null"
         :is-simple="authStore.isSimpleMode"
+        :rankings-enabled="rankingsEnabled"
         :platform-quotas="quotas"
       />
       <div v-if="quotaError" role="alert" class="card flex flex-wrap items-center justify-between gap-3 border border-rose-200/70 bg-rose-50/70 bg-none p-4 text-rose-800 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200" data-testid="quota-error">
@@ -39,7 +40,6 @@
       <UserDashboardQuickActions
         :has-yesterday-rank="yesterdayRanks.length > 0"
         :rank-expanded="rankExpanded"
-        :site-rank-summary="stats?.site_rank_summary ?? null"
         @toggle-yesterday-rank="rankExpanded = !rankExpanded"
       />
       <section v-if="yesterdayRanks.length" v-show="rankExpanded" id="dashboard-yesterday-rank" :aria-label="t('usageDiscount.viewYesterday')" class="space-y-2">
@@ -68,7 +68,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
-import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
+import { FeatureFlags, isFeatureFlagEnabled, resolveFeatureFlag } from '@/utils/featureFlags'
 import { usageAPI } from '@/api/usage'
 import { getMyPlatformQuotas } from '@/api/user'
 import { useCustomerSummary } from '@/composables/useCustomerSummary'
@@ -92,6 +92,9 @@ const showFirstRechargeBanner = computed(() =>
   isFeatureFlagEnabled(FeatureFlags.payment) &&
   !appStore.cachedPublicSettings?.payment_balance_disabled &&
   Boolean(user.value?.first_recharge_promo?.eligible)
+)
+const rankingsEnabled = computed(() =>
+  !authStore.isSimpleMode && resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.rankings)
 )
 const { stats, loading, error, refresh } = useCustomerSummary()
 const rankExpanded = ref(false)

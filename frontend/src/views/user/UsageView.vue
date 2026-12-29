@@ -4,6 +4,14 @@
       <section v-if="showUsageControls" class="card space-y-2 p-4 sm:p-6" aria-labelledby="usage-help-title">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="usage-help-title" class="font-semibold text-gray-900 dark:text-white">{{ t('usage.troubleshooting.title') }}</h2>
+          <span
+            v-if="usageSiteRank !== null"
+            class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold tabular-nums text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"
+            data-testid="usage-site-rank"
+          >
+            <Icon name="trophy" size="xs" aria-hidden="true" />
+            <span>{{ t('rankings.myRankOnly', { rank: usageSiteRank }) }}</span>
+          </span>
         </div>
         <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('usage.troubleshooting.billing') }}</p>
         <p v-if="errorViewEnabled" class="text-sm text-gray-600 dark:text-gray-300">{{ t('usage.troubleshooting.hint') }}</p>
@@ -268,6 +276,7 @@ import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import ExportProgressDialog from '@/components/common/ExportProgressDialog.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useCustomerSummary } from '@/composables/useCustomerSummary'
 import { EXPORT_PAGE_SIZE, fetchAllExportPages, isExportAbortError } from '@/utils/pagedExport'
 import { formatReasoningEffort } from '@/utils/format'
 import { formatUsageCacheRate, showUsageCacheRate } from '@/utils/usageCacheRate'
@@ -292,6 +301,18 @@ import { COMMON_ERROR_STATUS_CODES, formatErrorStatusLabel } from '@/utils/error
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const { stats: customerSummary, refresh: refreshCustomerSummary } = useCustomerSummary()
+const usageRankingsEnabled = computed(
+  () =>
+    !authStore.isSimpleMode &&
+    !authStore.isObserver &&
+    resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.rankings)
+)
+const usageSiteRank = computed(() => {
+  if (!usageRankingsEnabled.value) return null
+  const rank = customerSummary.value?.site_rank_summary?.rank
+  return typeof rank === 'number' && Number.isSafeInteger(rank) && rank > 0 ? rank : null
+})
 
 type DistributionMetric = 'tokens' | 'actual_cost'
 type EndpointSource = 'inbound' | 'upstream' | 'path'
@@ -1034,6 +1055,9 @@ onMounted(() => {
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)
   void loadFilterOptions()
+  if (usageRankingsEnabled.value) {
+    void refreshCustomerSummary()
+  }
   // Let table rows + KPI stats finish first so 4 heavy usage_logs scans don't contend on mount.
   void Promise.allSettled([loadLogs(), loadStats()]).then(() => {
     if (isUnmounted || usageRefreshPending) return

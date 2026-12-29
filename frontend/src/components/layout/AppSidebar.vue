@@ -851,7 +851,6 @@ function buildSelfNavSections(withDashboard: boolean): NavSection[] {
       items: [
         ...(withDashboard ? [{ path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon }] : []),
         { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
-        { path: '/rankings', label: t('nav.rankings'), icon: ChartIcon, hideInSimpleMode: true, featureFlag: flagRankings },
         ...customMenuItemsForUser.value.map((item): NavItem => ({
           path: `/custom/${item.id}`,
           label: getCustomMenuLabel(item, locale.value),
@@ -963,6 +962,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: OpsMonitoringIcon, featureFlag: flagOpsMonitoring },
     { path: '/admin/usage', label: t('nav.usage'), icon: ChartIcon },
+    { path: '/admin/rankings', label: t('nav.rankings'), icon: ChartIcon, hideInSimpleMode: true, featureFlag: flagRankings },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },
     { path: '/admin/groups', label: t('nav.groups'), icon: FolderIcon },
     { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon },

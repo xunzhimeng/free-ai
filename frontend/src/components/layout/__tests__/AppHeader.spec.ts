@@ -4,9 +4,16 @@ import { reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import en from '@/i18n/locales/en/common'
 import zh from '@/i18n/locales/zh/common'
+import rankingsEn from '@/i18n/locales/en/rankings'
+import rankingsZh from '@/i18n/locales/zh/rankings'
 import AppHeader from '../AppHeader.vue'
 
-const summary = ref<{ yesterday_site_rank?: {day:string;rank:number}; usage_discount_ranks?: unknown[] } | null>(null)
+const summary = ref<{
+  yesterday_site_rank?: { day: string; rank: number }
+  site_rank_summary?: { period: string; rank: number | null; total_participants: number; percentile: number | null } | null
+  usage_discount_ranks?: unknown[]
+} | null>(null)
+const rankingsFlagEnabled = ref(false)
 const refreshSummary = vi.fn()
 vi.mock('@/composables/useCustomerSummary', () => ({ useCustomerSummary: () => ({ stats: summary, refresh: refreshSummary }) }))
 
@@ -43,8 +50,8 @@ vi.mock('@/router/title', () => ({
 }))
 
 vi.mock('@/utils/featureFlags', () => ({
-  FeatureFlags: { modelPlaza: {}, subscription: {} },
-  isFeatureFlagEnabled: () => false,
+  FeatureFlags: { modelPlaza: { key: 'model_plaza_enabled' }, subscription: { key: 'subscription_enabled' }, rankings: { key: 'rankings_enabled' } },
+  isFeatureFlagEnabled: (flag?: { key?: string }) => flag?.key === 'rankings_enabled' ? rankingsFlagEnabled.value : false,
   resolveFeatureFlag: () => false,
 }))
 
@@ -57,7 +64,16 @@ enableAutoUnmount(afterEach)
 function mountHeader(locale = 'zh') {
   return shallowMount(AppHeader, {
     global: {
-      plugins: [createI18n({ legacy: false, locale, messages: { en, zh }, missingWarn: false, fallbackWarn: false })],
+      plugins: [createI18n({
+        legacy: false,
+        locale,
+        messages: {
+          en: { ...en, rankings: rankingsEn },
+          zh: { ...zh, rankings: rankingsZh },
+        },
+        missingWarn: false,
+        fallbackWarn: false,
+      })],
       renderStubDefaultSlot: true,
       stubs: { RouterLink: { template: '<a><slot /></a>' } },
     },
@@ -68,6 +84,7 @@ describe('AppHeader user ID', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     summary.value = null
+    rankingsFlagEnabled.value = false
     authStore.isSimpleMode = false
     authStore.user = {
       id: 42,
@@ -180,5 +197,20 @@ describe('AppHeader user ID', () => {
     expect(wrapper.find('button[aria-label="复制用户 ID：42"]').exists()).toBe(false)
     expect(wrapper.find('button[aria-label="用户菜单"]').exists()).toBe(false)
     expect(copyToClipboard).not.toHaveBeenCalled()
+  })
+
+  it('renders monthly rank as plain non-link text without exposing peer data or leaderboard links', async () => {
+    rankingsFlagEnabled.value = true
+    summary.value = {
+      site_rank_summary: { period: 'month', rank: 4, total_participants: 99, percentile: 95.9 },
+    }
+    const wrapper = mountHeader('zh')
+    await wrapper.get('button[aria-label="用户菜单"]').trigger('click')
+
+    const rankEl = wrapper.get('[data-testid="yesterday-site-rank"]')
+    expect(rankEl.element.tagName).toBe('DIV')
+    expect(rankEl.text()).toBe('本月排名：第 4 名')
+    expect(rankEl.text()).not.toContain('99')
+    expect(rankEl.attributes('to')).toBeUndefined()
   })
 })

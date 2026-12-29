@@ -1,8 +1,8 @@
 export const SIMPLE_MODE_RESTRICTED_PATHS = [
   '/admin/subscriptions',
   '/admin/redeem',
+  '/admin/rankings',
   '/subscriptions',
-  '/rankings',
 ] as const
 
 export function isSimpleModeRestrictedPath(path: string): boolean {

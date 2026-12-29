@@ -171,21 +171,44 @@ describe('SIGNAL dashboard accounting and access contracts', () => {
     wrapper.unmount()
   })
 
-  it('keeps all destinations and the batch-image permission gate', async () => {
+  it('keeps all destinations and the batch-image permission gate without a user rankings shortcut', async () => {
     const wrapper = mount(Actions)
     expect(refreshBatchImageAccess).toHaveBeenCalledOnce()
-    expect(wrapper.findAll('button')).toHaveLength(4)
+    expect(wrapper.findAll('button')).toHaveLength(3)
     for (const button of wrapper.findAll('button')) await button.trigger('click')
-    expect(push.mock.calls.map(call => call[0])).toEqual(['/keys', '/usage', '/rankings', '/billing?tab=redeem'])
+    expect(push.mock.calls.map(call => call[0])).toEqual(['/keys', '/usage', '/billing?tab=redeem'])
+    expect(wrapper.find('[data-testid="quick-action-rankings"]').exists()).toBe(false)
     canUseBatchImage.value = true
     await flushPromises()
-    await wrapper.findAll('button')[3].trigger('click')
+    await wrapper.findAll('button')[2].trigger('click')
     expect(push).toHaveBeenLastCalledWith('/batch-image')
+    wrapper.unmount()
+  })
 
-    // Simple mode hides the rankings quick action
-    authSimpleMode.value = true
-    await flushPromises()
-    expect(wrapper.find('[data-testid="quick-action-rankings"]').exists()).toBe(false)
+  it('displays only the user rank number on dashboard stats without peer data or leaderboard links', async () => {
+    const wrapper = mount(Stats, {
+      props: {
+        stats: {
+          ...stats,
+          site_rank_summary: { period: 'month', rank: 5, total_participants: 120, percentile: 95.8 },
+        },
+        balance: 10,
+        isSimple: false,
+        rankingsEnabled: true,
+      },
+    })
+    const badge = wrapper.get('[data-testid="dashboard-site-rank"]')
+    expect(badge.text()).toContain('rankings.myRankOnly')
+    expect(badge.text()).not.toContain('120')
+    expect(badge.text()).not.toContain('95.8')
+    expect(badge.element.tagName).toBe('P')
+    expect(badge.find('a').exists()).toBe(false)
+
+    await wrapper.setProps({ rankingsEnabled: false })
+    expect(wrapper.find('[data-testid="dashboard-site-rank"]').exists()).toBe(false)
+
+    await wrapper.setProps({ rankingsEnabled: true, isSimple: true })
+    expect(wrapper.find('[data-testid="dashboard-site-rank"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

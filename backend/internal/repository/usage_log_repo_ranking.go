@@ -13,6 +13,26 @@ func (r *usageLogRepository) QueryTenantUserRankingSnapshot(
 	subsiteID *int64,
 	startTime, endTime time.Time,
 ) ([]service.SiteRankingSnapshotEntry, error) {
+	if subsiteID != nil && *subsiteID > 0 {
+		return r.queryUserRankingSnapshot(ctx, "AND subsite_id = $3", []any{*subsiteID}, startTime, endTime)
+	}
+	return r.queryUserRankingSnapshot(ctx, "AND subsite_id IS NULL", nil, startTime, endTime)
+}
+
+// QueryGlobalUserRankingSnapshot 聚合全部站点（主站 + 所有子站未删除用户）的周期消费排行，仅用于管理员全局视角。
+func (r *usageLogRepository) QueryGlobalUserRankingSnapshot(
+	ctx context.Context,
+	startTime, endTime time.Time,
+) ([]service.SiteRankingSnapshotEntry, error) {
+	return r.queryUserRankingSnapshot(ctx, "", nil, startTime, endTime)
+}
+
+func (r *usageLogRepository) queryUserRankingSnapshot(
+	ctx context.Context,
+	subsiteFilterSQL string,
+	extraArgs []any,
+	startTime, endTime time.Time,
+) ([]service.SiteRankingSnapshotEntry, error) {
 	startUTC := startTime.UTC()
 	endUTC := endTime.UTC()
 	if !endUTC.After(startUTC) {
@@ -21,73 +41,39 @@ func (r *usageLogRepository) QueryTenantUserRankingSnapshot(
 
 	var entries []service.SiteRankingSnapshotEntry
 	err := r.withAnalyticsTimeout(ctx, func(exec sqlExecutor) error {
-		var query string
-		var args []any
-		if subsiteID != nil && *subsiteID > 0 {
-			query = `
-				WITH agg AS (
-					SELECT u.user_id,
-					       COALESCE(SUM(u.actual_cost), 0)::double precision AS actual_cost,
-					       COUNT(*)::bigint AS requests,
-					       COALESCE(SUM(
-					           COALESCE(u.input_tokens, 0)::bigint +
-					           COALESCE(u.output_tokens, 0)::bigint +
-					           COALESCE(u.cache_creation_tokens, 0)::bigint +
-					           COALESCE(u.cache_read_tokens, 0)::bigint
-					       ), 0)::bigint AS tokens
-					FROM usage_logs u
-					WHERE u.created_at >= $1
-					  AND u.created_at < $2
-					  AND u.user_id IN (
-					      SELECT id FROM users WHERE deleted_at IS NULL AND subsite_id = $3
-					  )
-					GROUP BY u.user_id
-					HAVING COALESCE(SUM(u.actual_cost), 0) > 0
-				)
-				SELECT agg.user_id,
-				       COALESCE(us.username, ''),
-				       COALESCE(us.email, ''),
-				       agg.actual_cost,
-				       agg.requests,
-				       agg.tokens
-				FROM agg
-				JOIN users us ON us.id = agg.user_id
-				ORDER BY agg.actual_cost DESC, agg.tokens DESC, agg.requests DESC, agg.user_id ASC
-			`
-			args = []any{startUTC, endUTC, *subsiteID}
-		} else {
-			query = `
-				WITH agg AS (
-					SELECT u.user_id,
-					       COALESCE(SUM(u.actual_cost), 0)::double precision AS actual_cost,
-					       COUNT(*)::bigint AS requests,
-					       COALESCE(SUM(
-					           COALESCE(u.input_tokens, 0)::bigint +
-					           COALESCE(u.output_tokens, 0)::bigint +
-					           COALESCE(u.cache_creation_tokens, 0)::bigint +
-					           COALESCE(u.cache_read_tokens, 0)::bigint
-					       ), 0)::bigint AS tokens
-					FROM usage_logs u
-					WHERE u.created_at >= $1
-					  AND u.created_at < $2
-					  AND u.user_id IN (
-					      SELECT id FROM users WHERE deleted_at IS NULL AND subsite_id IS NULL
-					  )
-					GROUP BY u.user_id
-					HAVING COALESCE(SUM(u.actual_cost), 0) > 0
-				)
-				SELECT agg.user_id,
-				       COALESCE(us.username, ''),
-				       COALESCE(us.email, ''),
-				       agg.actual_cost,
-				       agg.requests,
-				       agg.tokens
-				FROM agg
-				JOIN users us ON us.id = agg.user_id
-				ORDER BY agg.actual_cost DESC, agg.tokens DESC, agg.requests DESC, agg.user_id ASC
-			`
-			args = []any{startUTC, endUTC}
-		}
+		query := `
+			WITH agg AS (
+				SELECT u.user_id,
+				       COALESCE(SUM(u.actual_cost), 0)::double precision AS actual_cost,
+				       COUNT(*)::bigint AS requests,
+				       COALESCE(SUM(
+				           COALESCE(u.input_tokens, 0)::bigint +
+				           COALESCE(u.output_tokens, 0)::bigint +
+				           COALESCE(u.cache_creation_tokens, 0)::bigint +
+				           COALESCE(u.cache_read_tokens, 0)::bigint
+				       ), 0)::bigint AS tokens
+				FROM usage_logs u
+				WHERE u.created_at >= $1
+				  AND u.created_at < $2
+				  AND u.user_id IN (
+				      SELECT id FROM users WHERE deleted_at IS NULL ` + subsiteFilterSQL + `
+				  )
+				GROUP BY u.user_id
+				HAVING COALESCE(SUM(u.actual_cost), 0) > 0
+			)
+			SELECT agg.user_id,
+			       COALESCE(us.username, ''),
+			       COALESCE(us.email, ''),
+			       agg.actual_cost,
+			       agg.requests,
+			       agg.tokens
+			FROM agg
+			JOIN users us ON us.id = agg.user_id
+			ORDER BY agg.actual_cost DESC, agg.tokens DESC, agg.requests DESC, agg.user_id ASC
+		`
+		args := make([]any, 0, 2+len(extraArgs))
+		args = append(args, startUTC, endUTC)
+		args = append(args, extraArgs...)
 
 		rows, err := exec.QueryContext(ctx, query, args...)
 		if err != nil {

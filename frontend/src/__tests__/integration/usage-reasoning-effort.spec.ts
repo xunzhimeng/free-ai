@@ -271,7 +271,7 @@ describe('usage reasoning effort page display', () => {
 
   it('user usage page only shows the requested reasoning effort', async () => {
     const wrapper = mount(UserUsageView, {
-      global: { stubs: sharedPageStubs },
+      global: { plugins: [createPinia()], stubs: sharedPageStubs },
     })
     await flushPromises()
 

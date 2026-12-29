@@ -284,4 +284,23 @@ describe('customer navigation rendered behavior', () => {
     expect(paths()).not.toContain('/admin/promo-codes')
     expect(paths()).not.toContain('/admin/lottery')
   })
+  it('omits standalone rankings menu for regular users and exposes overall rankings only to admins', async () => {
+    await setup(true)
+    expect(paths()).not.toContain('/rankings')
+    expect(paths()).not.toContain('/admin/rankings')
+
+    fixture.auth.isAdmin = true
+    await flushPromises()
+    expect(paths()).toContain('/admin/rankings')
+    expect(paths()).not.toContain('/rankings')
+
+    fixture.app.cachedPublicSettings.rankings_enabled = false
+    await flushPromises()
+    expect(paths()).not.toContain('/admin/rankings')
+
+    fixture.app.cachedPublicSettings.rankings_enabled = true
+    fixture.auth.isSimpleMode = true
+    await flushPromises()
+    expect(paths()).not.toContain('/admin/rankings')
+  })
 })

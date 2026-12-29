@@ -338,18 +338,18 @@ describe('路由守卫逻辑', () => {
       expect(redirect).toBeNull()
     })
 
-    it('简易模式下访问 /rankings 重定向回仪表板', () => {
+    it('非管理员和简易模式下访问 /admin/rankings 均重定向回仪表板', () => {
       expect(
-        simulateGuard('/rankings', {}, {
+        simulateGuard('/admin/rankings', { requiresAuth: true, requiresAdmin: true }, {
           isAuthenticated: true,
           isAdmin: false,
-          isSimpleMode: true,
+          isSimpleMode: false,
           backendModeEnabled: false,
           hasPendingAuthSession: false,
         })
       ).toBe('/dashboard')
       expect(
-        simulateGuard('/rankings', {}, {
+        simulateGuard('/admin/rankings', { requiresAuth: true, requiresAdmin: true }, {
           isAuthenticated: true,
           isAdmin: true,
           isSimpleMode: true,
@@ -357,6 +357,15 @@ describe('路由守卫逻辑', () => {
           hasPendingAuthSession: false,
         })
       ).toBe('/admin/dashboard')
+      expect(
+        simulateGuard('/admin/rankings', { requiresAuth: true, requiresAdmin: true }, {
+          isAuthenticated: true,
+          isAdmin: true,
+          isSimpleMode: false,
+          backendModeEnabled: false,
+          hasPendingAuthSession: false,
+        })
+      ).toBeNull()
     })
   })
 

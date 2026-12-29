@@ -15,7 +15,9 @@ import (
 type rankingUsageRepoStub struct {
 	UsageLogRepository
 	calls       int
+	globalCalls int
 	lastSubsite *int64
+	allEntries  []SiteRankingSnapshotEntry
 	mainEntries []SiteRankingSnapshotEntry
 	subEntries  map[int64][]SiteRankingSnapshotEntry
 	dashStats   *usagestats.UserDashboardStats
@@ -28,6 +30,11 @@ func (r *rankingUsageRepoStub) QueryTenantUserRankingSnapshot(_ context.Context,
 		return r.subEntries[*subsiteID], nil
 	}
 	return r.mainEntries, nil
+}
+
+func (r *rankingUsageRepoStub) QueryGlobalUserRankingSnapshot(_ context.Context, _, _ time.Time) ([]SiteRankingSnapshotEntry, error) {
+	r.globalCalls++
+	return r.allEntries, nil
 }
 
 func (r *rankingUsageRepoStub) GetUserDashboardStats(_ context.Context, _ int64) (*usagestats.UserDashboardStats, error) {
@@ -84,6 +91,13 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 
 	fixedNow := time.Date(2027, 1, 20, 10, 0, 0, 0, time.UTC)
 	repo := &rankingUsageRepoStub{
+		allEntries: []SiteRankingSnapshotEntry{
+			{UserID: 1, Username: "leader", Email: "leader@example.com", ActualCost: 100.0, Requests: 500, Tokens: 200000},
+			{UserID: 99, Username: "subking", Email: "subking@sub.com", ActualCost: 88.0, Requests: 120, Tokens: 60000},
+			{UserID: 2, Username: "", Email: "alice@example.com", ActualCost: 40.0, Requests: 200, Tokens: 90000},
+			{UserID: 3, Username: "charlie", Email: "charlie@example.com", ActualCost: 10.0, Requests: 50, Tokens: 25000},
+			{UserID: 4, Username: "david", Email: "david@example.com", ActualCost: 5.0, Requests: 20, Tokens: 10000},
+		},
 		mainEntries: []SiteRankingSnapshotEntry{
 			{UserID: 1, Username: "leader", Email: "leader@example.com", ActualCost: 100.0, Requests: 500, Tokens: 200000},
 			{UserID: 2, Username: "", Email: "alice@example.com", ActualCost: 40.0, Requests: 200, Tokens: 90000},
@@ -105,17 +119,19 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 	svc := NewRankingService(repo, settings)
 	svc.nowFn = func() time.Time { return fixedNow }
 
-	// 1. Main site query for viewer #2 (top 2 limit): hits DB once, caches snapshot
+	// 1. Main site query for viewer #2 (top 2 limit): hits DB once, caches snapshot, returns full admin identity
 	res, err := svc.GetRankings(context.Background(), 2, "month", 2)
 	require.NoError(t, err)
 	require.Equal(t, 1, repo.calls)
 	require.Equal(t, 4, res.TotalParticipants)
 	require.Len(t, res.Items, 2)
-	require.Equal(t, "l***r", res.Items[0].DisplayName)
+	require.Equal(t, int64(1), res.Items[0].UserID)
+	require.Equal(t, "leader", res.Items[0].DisplayName)
+	require.Equal(t, "leader@example.com", res.Items[0].Email)
 	require.False(t, res.Items[0].IsMe)
 	require.NotNil(t, res.Items[0].Value)
 	require.InDelta(t, 100.0, *res.Items[0].Value, 1e-9)
-	require.Equal(t, "a***@e***.com", res.Items[1].DisplayName)
+	require.Equal(t, "alice@example.com", res.Items[1].DisplayName)
 	require.True(t, res.Items[1].IsMe)
 
 	require.NotNil(t, res.Me.Rank)
@@ -125,7 +141,18 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 	require.NotNil(t, res.Me.GapToPrev)
 	require.InDelta(t, 60.0, *res.Me.GapToPrev, 1e-9) // 100 - 40 = 60
 
-	// 2. Second main site query for unranked viewer #999 hits snapshot cache (repo.calls stays 1)
+	// 2. Admin "all" site scope queries global snapshot across main + subsites and caches separately
+	allCtx := WithAdminSubsiteScope(context.Background(), AdminSubsiteScope{Kind: AdminSubsiteScopeAll})
+	resAll, err := svc.GetRankings(allCtx, 2, "month", 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, repo.globalCalls)
+	require.Equal(t, 5, resAll.TotalParticipants)
+	require.Equal(t, int64(99), resAll.Items[1].UserID)
+	require.Equal(t, "subking", resAll.Items[1].DisplayName)
+	require.NotNil(t, resAll.Me.Rank)
+	require.Equal(t, 3, *resAll.Me.Rank)
+
+	// 3. Second main site query for unranked viewer #999 hits snapshot cache (repo.calls stays 1)
 	resUnranked, err := svc.GetRankings(context.Background(), 999, "month", 20)
 	require.NoError(t, err)
 	require.Equal(t, 1, repo.calls)
@@ -133,7 +160,7 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 	require.Nil(t, resUnranked.Me.Percentile)
 	require.Nil(t, resUnranked.Me.GapToPrev)
 
-	// 3. rankings_show_amount = false hides peer values AND me.gap_to_prev, while keeping viewer's own value
+	// 4. rankings_show_amount = false hides peer values AND me.gap_to_prev, while keeping viewer's own value
 	settingMap[SettingKeyRankingsShowAmount] = "false"
 	settings.InvalidateRankingsSettingsCache()
 	resHidden, err := svc.GetRankings(context.Background(), 2, "month", 4)
@@ -144,9 +171,9 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 	require.InDelta(t, 40.0, *resHidden.Items[1].Value, 1e-9)
 	require.Nil(t, resHidden.Me.GapToPrev, "gap_to_prev must be redacted to prevent inferring rank R-1 amount")
 
-	// 4. Subsite tenant context strictly isolates from main site snapshot
-	subCtx := context.WithValue(context.Background(), subsiteContextKey{}, &Subsite{ID: 77, Status: StatusActive})
-	resSub, err := svc.GetRankings(subCtx, 99, "month", 20)
+	// 5. Admin subsite scope & subsite tenant context strictly isolate from main site snapshot
+	adminSubCtx := WithAdminSubsiteScope(context.Background(), AdminSubsiteScope{Kind: AdminSubsiteScopeSubsite, SubsiteID: 77})
+	resSub, err := svc.GetRankings(adminSubCtx, 99, "month", 20)
 	require.NoError(t, err)
 	require.Equal(t, 2, repo.calls)
 	require.Equal(t, 1, resSub.TotalParticipants)
@@ -155,13 +182,18 @@ func TestRankingService_TenantIsolationPrivacyAndCaching(t *testing.T) {
 	require.NotNil(t, resSub.Me.Percentile)
 	require.InDelta(t, 100.0, *resSub.Me.Percentile, 1e-9)
 
-	// 5. UsageService.GetUserDashboardStats attaches site_rank_summary when enabled, omits when disabled
+	// 6. UsageService.GetUserDashboardStats attaches site_rank_summary (tenant-isolated, ignoring AdminSubsiteScopeAll)
 	usageSvc := NewUsageService(repo, nil, nil, nil)
 	usageSvc.SetRankingService(svc)
-	dash, err := usageSvc.GetUserDashboardStats(context.Background(), 2)
+	dash, err := usageSvc.GetUserDashboardStats(allCtx, 2)
 	require.NoError(t, err)
 	require.NotNil(t, dash.SiteRankSummary)
-	require.Equal(t, 2, *dash.SiteRankSummary.Rank)
+	require.Equal(t, 2, *dash.SiteRankSummary.Rank, "user dashboard rank summary must stay main-tenant isolated even if AdminSubsiteScopeAll is in ctx")
+	subUserCtx := context.WithValue(context.Background(), subsiteContextKey{}, &Subsite{ID: 77, Status: StatusActive})
+	dashSub, err := usageSvc.GetUserDashboardStats(subUserCtx, 99)
+	require.NoError(t, err)
+	require.NotNil(t, dashSub.SiteRankSummary)
+	require.Equal(t, 1, *dashSub.SiteRankSummary.Rank)
 
 	settingMap[SettingKeyRankingsEnabled] = "false"
 	settings.InvalidateRankingsSettingsCache()

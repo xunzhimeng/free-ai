@@ -55,6 +55,11 @@ type SiteRankingRepository interface {
 	QueryTenantUserRankingSnapshot(ctx context.Context, subsiteID *int64, startTime, endTime time.Time) ([]SiteRankingSnapshotEntry, error)
 }
 
+// SiteRankingGlobalRepository 可选全局排行仓储扩展（仅用于管理员选择「全部站点」时跨主站与子站汇总）。
+type SiteRankingGlobalRepository interface {
+	QueryGlobalUserRankingSnapshot(ctx context.Context, startTime, endTime time.Time) ([]SiteRankingSnapshotEntry, error)
+}
+
 type SiteRankingMe struct {
 	Rank       *int     `json:"rank"`
 	Value      float64  `json:"value"`
@@ -66,6 +71,9 @@ type SiteRankingMe struct {
 
 type SiteRankingItem struct {
 	Rank        int      `json:"rank"`
+	UserID      int64    `json:"user_id,omitempty"`
+	Username    string   `json:"username,omitempty"`
+	Email       string   `json:"email,omitempty"`
 	DisplayName string   `json:"display_name"`
 	Value       *float64 `json:"value"`
 	Requests    int64    `json:"requests"`
@@ -98,6 +106,8 @@ type rankingPeriodWindow struct {
 
 type cachedRankingEntry struct {
 	userID      int64
+	username    string
+	email       string
 	displayName string
 	actualCost  float64
 	requests    int64
@@ -259,6 +269,19 @@ func computeRankingPercentile(rank, total int) *float64 {
 	return &v
 }
 
+func adminRankingDisplayName(username, email string, userID int64) string {
+	if u := strings.TrimSpace(username); u != "" {
+		return u
+	}
+	if e := strings.TrimSpace(email); e != "" {
+		return e
+	}
+	if userID > 0 {
+		return "#" + strconv.FormatInt(userID, 10)
+	}
+	return "—"
+}
+
 func rankingTenantScope(ctx context.Context) (*int64, string) {
 	if subsiteID := SubsiteIDFromContext(ctx); subsiteID != nil && *subsiteID > 0 {
 		id := *subsiteID
@@ -267,7 +290,25 @@ func rankingTenantScope(ctx context.Context) (*int64, string) {
 	return nil, "main"
 }
 
-func (s *RankingService) loadOrGetSnapshot(ctx context.Context, subsiteID *int64, tenantKey string, win rankingPeriodWindow) (*cachedRankingSnapshot, error) {
+func rankingAdminScope(ctx context.Context) (allSites bool, subsiteID *int64, tenantKey string) {
+	if scope, ok := AdminSubsiteScopeInContext(ctx); ok {
+		switch scope.Kind {
+		case AdminSubsiteScopeSubsite:
+			if scope.SubsiteID > 0 {
+				id := scope.SubsiteID
+				return false, &id, "subsite:" + strconv.FormatInt(id, 10)
+			}
+		case AdminSubsiteScopeMain:
+			return false, nil, "main"
+		case AdminSubsiteScopeAll:
+			return true, nil, "all"
+		}
+	}
+	subID, key := rankingTenantScope(ctx)
+	return false, subID, key
+}
+
+func (s *RankingService) loadOrGetSnapshot(ctx context.Context, allSites bool, subsiteID *int64, tenantKey string, win rankingPeriodWindow) (*cachedRankingSnapshot, error) {
 	if s == nil || s.usageRepo == nil {
 		return nil, infraerrors.ServiceUnavailable("SERVICE_UNAVAILABLE", "ranking service unavailable")
 	}
@@ -302,7 +343,17 @@ func (s *RankingService) loadOrGetSnapshot(ctx context.Context, subsiteID *int64
 		queryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 		defer cancel()
 
-		rawEntries, err := rankingRepo.QueryTenantUserRankingSnapshot(queryCtx, subsiteID, win.start, win.end)
+		var rawEntries []SiteRankingSnapshotEntry
+		var err error
+		if allSites {
+			if globalRepo, ok := s.usageRepo.(SiteRankingGlobalRepository); ok {
+				rawEntries, err = globalRepo.QueryGlobalUserRankingSnapshot(queryCtx, win.start, win.end)
+			} else {
+				rawEntries, err = rankingRepo.QueryTenantUserRankingSnapshot(queryCtx, nil, win.start, win.end)
+			}
+		} else {
+			rawEntries, err = rankingRepo.QueryTenantUserRankingSnapshot(queryCtx, subsiteID, win.start, win.end)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -317,7 +368,9 @@ func (s *RankingService) loadOrGetSnapshot(ctx context.Context, subsiteID *int64
 			indexByID[r.UserID] = len(entries)
 			entries = append(entries, cachedRankingEntry{
 				userID:      r.UserID,
-				displayName: MaskRankingDisplayName(r.Username, r.Email),
+				username:    strings.TrimSpace(r.Username),
+				email:       strings.TrimSpace(r.Email),
+				displayName: adminRankingDisplayName(r.Username, r.Email, r.UserID),
 				actualCost:  roundedCost,
 				requests:    r.Requests,
 				tokens:      r.Tokens,
@@ -372,7 +425,7 @@ func (s *RankingService) loadOrGetSnapshot(ctx context.Context, subsiteID *int64
 	return val.(*cachedRankingSnapshot), nil
 }
 
-// GetRankings 返回指定周期的全站排行榜（前 limit 名）与当前登录用户的名次卡片数据。
+// GetRankings 返回指定周期的全站总体排行榜（仅管理员接口调用）。
 func (s *RankingService) GetRankings(ctx context.Context, viewerUserID int64, rawPeriod string, limit int) (*SiteRankingsResponse, error) {
 	if !s.IsEnabled(ctx) {
 		return nil, ErrRankingsDisabled
@@ -385,8 +438,8 @@ func (s *RankingService) GetRankings(ctx context.Context, viewerUserID int64, ra
 	}
 	limit = normalizeRankingLimit(limit)
 
-	subsiteID, tenantKey := rankingTenantScope(ctx)
-	snap, err := s.loadOrGetSnapshot(ctx, subsiteID, tenantKey, win)
+	allSites, subsiteID, tenantKey := rankingAdminScope(ctx)
+	snap, err := s.loadOrGetSnapshot(ctx, allSites, subsiteID, tenantKey, win)
 	if err != nil {
 		return nil, fmt.Errorf("query site rankings: %w", err)
 	}
@@ -427,6 +480,9 @@ func (s *RankingService) GetRankings(ctx context.Context, viewerUserID int64, ra
 		}
 		items[i] = SiteRankingItem{
 			Rank:        i + 1,
+			UserID:      entry.userID,
+			Username:    entry.username,
+			Email:       entry.email,
 			DisplayName: entry.displayName,
 			Value:       valPtr,
 			Requests:    entry.requests,
@@ -460,7 +516,7 @@ func (s *RankingService) GetRankings(ctx context.Context, viewerUserID int64, ra
 	}, nil
 }
 
-// GetSiteRankSummary 返回仪表盘使用的月榜本人名次摘要（rankings_enabled=false 时返回 nil）。
+// GetSiteRankSummary 返回仪表盘与使用记录页使用的月榜本人名次摘要（rankings_enabled=false 时返回 nil）。
 func (s *RankingService) GetSiteRankSummary(ctx context.Context, viewerUserID int64) *usagestats.SiteRankSummary {
 	if s == nil || !s.IsEnabled(ctx) || viewerUserID <= 0 {
 		return nil
@@ -470,7 +526,7 @@ func (s *RankingService) GetSiteRankSummary(ctx context.Context, viewerUserID in
 		return nil
 	}
 	subsiteID, tenantKey := rankingTenantScope(ctx)
-	snap, err := s.loadOrGetSnapshot(ctx, subsiteID, tenantKey, win)
+	snap, err := s.loadOrGetSnapshot(ctx, false, subsiteID, tenantKey, win)
 	if err != nil || snap == nil {
 		return nil
 	}

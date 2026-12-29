@@ -40,8 +40,10 @@ const useCustomerSummaryStore = defineStore('customerSummary', () => {
     }
   })
   // Clear at logout initiation, even while the revocation request is pending.
-  const unsubscribe = auth.$onAction(({ name }) => { if (name === 'logout') { logoutPending = true; reset() } }, true)
-  onScopeDispose(() => { unsubscribe(); reset() })
+  const unsubscribe = typeof auth.$onAction === 'function'
+    ? auth.$onAction(({ name }) => { if (name === 'logout') { logoutPending = true; reset() } }, true)
+    : null
+  onScopeDispose(() => { unsubscribe?.(); reset() })
 
   function refresh(force = false): Promise<void> {
     if (logoutPending || !auth.isAuthenticated || auth.user?.id == null) {

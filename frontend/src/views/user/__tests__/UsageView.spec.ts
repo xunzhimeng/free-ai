@@ -107,11 +107,36 @@ vi.mock('@/api', () => ({
 
 const appStoreState = vi.hoisted(() => ({
   isAdmin: false,
+  isSimpleMode: false,
+  isObserver: false,
   cachedPublicSettings: { allow_user_view_error_requests: true } as Record<string, unknown>,
+  customerSummary: null as { site_rank_summary?: { period: string; rank: number | null; total_participants: number; percentile: number | null } | null } | null,
+  refreshCustomerSummary: vi.fn(),
 }))
 
+vi.mock('@/composables/useCustomerSummary', async () => {
+  const { computed } = await import('vue')
+  return {
+    useCustomerSummary: () => ({
+      stats: computed(() => appStoreState.customerSummary),
+      refresh: appStoreState.refreshCustomerSummary,
+    }),
+  }
+})
+
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ isAdmin: appStoreState.isAdmin, user: { id: 41 } }),
+  useAuthStore: () => ({
+    get isAdmin() {
+      return appStoreState.isAdmin
+    },
+    get isSimpleMode() {
+      return appStoreState.isSimpleMode
+    },
+    get isObserver() {
+      return appStoreState.isObserver
+    },
+    user: { id: 41 },
+  }),
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -128,7 +153,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => messages[key] ?? key,
+      t: (key: string, params?: Record<string, unknown>) =>
+        params ? `${messages[key] ?? key}:${JSON.stringify(params)}` : (messages[key] ?? key),
     }),
   }
 })
@@ -1116,5 +1142,42 @@ describe('UsageView subscription feature flag', () => {
     expect(billingTypeSelect(wrapper)).toBeUndefined()
     expect(wrapper.text()).not.toContain('Billing type')
     wrapper.unmount()
+  })
+})
+
+describe('UsageView personal site rank badge', () => {
+  afterEach(() => {
+    appStoreState.isSimpleMode = false
+    appStoreState.isObserver = false
+    appStoreState.customerSummary = null
+    appStoreState.cachedPublicSettings = { allow_user_view_error_requests: true }
+  })
+
+  it('shows only the user rank number when ranked and hides when disabled or in simple mode', async () => {
+    appStoreState.customerSummary = {
+      site_rank_summary: { period: 'month', rank: 9, total_participants: 240, percentile: 96.3 },
+    }
+    const wrapper = mountUsageView()
+    await flushPromises()
+
+    const badge = wrapper.get('[data-testid="usage-site-rank"]')
+    expect(badge.text()).toBe('rankings.myRankOnly:{"rank":9}')
+    expect(badge.text()).not.toContain('240')
+    expect(badge.text()).not.toContain('96.3')
+    expect(badge.find('a').exists()).toBe(false)
+    wrapper.unmount()
+
+    appStoreState.cachedPublicSettings = { allow_user_view_error_requests: true, rankings_enabled: false }
+    const disabledWrapper = mountUsageView()
+    await flushPromises()
+    expect(disabledWrapper.find('[data-testid="usage-site-rank"]').exists()).toBe(false)
+    disabledWrapper.unmount()
+
+    appStoreState.cachedPublicSettings = { allow_user_view_error_requests: true }
+    appStoreState.isSimpleMode = true
+    const simpleWrapper = mountUsageView()
+    await flushPromises()
+    expect(simpleWrapper.find('[data-testid="usage-site-rank"]').exists()).toBe(false)
+    simpleWrapper.unmount()
   })
 })

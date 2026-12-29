@@ -4,21 +4,38 @@
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">
-            {{ t('rankings.title') }}
+            {{ t('rankings.adminTitle') }}
           </h1>
           <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
-            {{ t('rankings.description') }}
+            {{ t('rankings.adminDescription') }}
           </p>
         </div>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="loading"
-          @click="loadRankings"
-        >
-          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
-          <span>{{ t('common.refresh') }}</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center rounded-lg border border-gray-200 bg-white p-0.5 dark:border-dark-700 dark:bg-dark-800">
+            <button
+              v-for="opt in LIMIT_OPTIONS"
+              :key="opt"
+              type="button"
+              class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+              :class="activeLimit === opt
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-gray-600 hover:bg-gray-100 dark:text-dark-300 dark:hover:bg-dark-700'"
+              :data-testid="`rankings-limit-${opt}`"
+              @click="selectLimit(opt)"
+            >
+              {{ t('rankings.limitLabel', { count: opt }) }}
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="loading"
+            @click="loadRankings"
+          >
+            <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
+            <span>{{ t('common.refresh') }}</span>
+          </button>
+        </div>
       </div>
 
       <div v-if="disabled" class="card p-8 text-center text-sm text-gray-500 dark:text-dark-400">
@@ -26,7 +43,7 @@
       </div>
 
       <template v-else>
-        <!-- Personal Rank Highlight -->
+        <!-- Admin Overview Summary -->
         <section class="card p-5 sm:p-6" data-testid="rankings-me-card">
           <div class="flex flex-wrap items-center justify-between gap-5">
             <div class="flex items-center gap-4">
@@ -35,53 +52,44 @@
               </div>
               <div>
                 <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-dark-400">
-                  {{ t('rankings.myRankLabel', { period: periodLabel(activePeriod) }) }}
+                  {{ t('rankings.totalParticipants') }} · {{ periodLabel(activePeriod) }}
                 </p>
-                <p v-if="data?.me?.rank" class="mt-1 text-3xl font-bold tabular-nums text-gray-900 dark:text-white" data-testid="rankings-my-rank">
-                  #{{ data.me.rank }}
-                  <span class="ml-2 text-sm font-normal text-gray-500 dark:text-dark-400">
-                    / {{ data.total_participants.toLocaleString() }}
-                  </span>
+                <p class="mt-1 text-3xl font-bold tabular-nums text-gray-900 dark:text-white" data-testid="rankings-total-participants">
+                  {{ data ? data.total_participants.toLocaleString() : '—' }}
                 </p>
-                <p v-else class="mt-1 text-xl font-semibold text-gray-500 dark:text-dark-400">
-                  {{ t('rankings.unranked') }}
-                </p>
-                <p v-if="data?.me?.rank && data.me.percentile !== null" class="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  {{ t('rankings.beatPercent', { percent: formatPercent(data.me.percentile) }) }}
+                <p v-if="data" class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+                  <span>{{ data.start_date }} ~ {{ data.end_date }}</span>
+                  <span v-if="data.timezone" class="ml-1.5">({{ data.timezone }})</span>
                 </p>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+            <div v-if="data?.me?.rank" class="flex flex-wrap items-center gap-5 text-sm">
+              <div>
+                <p class="text-xs text-gray-500 dark:text-dark-400">
+                  {{ t('rankings.myRankLabel', { period: periodLabel(activePeriod) }) }}
+                </p>
+                <p class="mt-1 text-xl font-bold tabular-nums text-primary-600 dark:text-primary-300" data-testid="rankings-my-rank">
+                  #{{ data.me.rank }}
+                  <span class="ml-1 text-xs font-normal text-gray-500 dark:text-dark-400">
+                    / {{ data.total_participants.toLocaleString() }}
+                  </span>
+                </p>
+              </div>
               <div>
                 <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('rankings.columns.spend') }}</p>
                 <p class="mt-1 font-mono font-semibold tabular-nums text-gray-900 dark:text-white">
-                  {{ data?.me ? formatMoney(data.me.value) : '—' }}
+                  {{ formatMoney(data.me.value) }}
                 </p>
               </div>
               <div>
                 <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('rankings.columns.requests') }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-gray-900 dark:text-white">
-                  {{ data?.me ? data.me.requests.toLocaleString() : '—' }}
-                </p>
-              </div>
-              <div v-if="showGapToPrev">
-                <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('rankings.gapToPrev') }}</p>
-                <p class="mt-1 font-mono font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-                  {{ formatMoney(data?.me?.gap_to_prev) }}
-                </p>
-              </div>
-              <div v-else-if="data?.me?.rank === 1">
-                <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('rankings.gapToPrev') }}</p>
-                <p class="mt-1 font-semibold text-amber-600 dark:text-amber-400">
-                  {{ t('rankings.leading') }}
+                  {{ data.me.requests.toLocaleString() }}
                 </p>
               </div>
             </div>
           </div>
-          <p v-if="!data?.me?.rank && data" class="mt-3 text-xs text-gray-500 dark:text-dark-400">
-            {{ t('rankings.unrankedHint') }}
-          </p>
         </section>
 
         <!-- Period Tabs & Leaderboard -->
@@ -130,7 +138,7 @@
         </section>
 
         <p class="text-xs text-gray-500 dark:text-dark-400">
-          {{ t('rankings.privacyNote') }}
+          {{ t('rankings.adminScopeNote') }}
         </p>
       </template>
     </div>
@@ -150,11 +158,13 @@ import { formatDateTime } from '@/utils/format'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const DEFAULT_PERIODS: RankingPeriod[] = ['today', 'yesterday', 'week', 'month']
+const LIMIT_OPTIONS = [20, 50, 100] as const
 
 const { t } = useI18n()
 const appStore = useAppStore()
 
 const activePeriod = ref<RankingPeriod>('month')
+const activeLimit = ref<number>(20)
 const data = ref<SiteRankingsResponse | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -167,11 +177,6 @@ const disabled = computed(
 const periods = computed<RankingPeriod[]>(() => {
   const available = data.value?.available_periods
   return available && available.length > 0 ? available : DEFAULT_PERIODS
-})
-
-const showGapToPrev = computed(() => {
-  const me = data.value?.me
-  return Boolean(data.value?.show_amount && me && me.rank && me.rank > 1 && me.gap_to_prev !== null && me.gap_to_prev !== undefined)
 })
 
 function periodLabel(period: RankingPeriod): string {
@@ -188,15 +193,15 @@ function formatMoney(value: number | null | undefined): string {
   return `$${value.toFixed(4)}`
 }
 
-function formatPercent(value: number): string {
-  if (!Number.isFinite(value)) return '0'
-  const rounded = Math.round(value * 10) / 10
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
-}
-
 function selectPeriod(period: RankingPeriod): void {
   if (period === activePeriod.value && data.value) return
   activePeriod.value = period
+  void loadRankings()
+}
+
+function selectLimit(limit: number): void {
+  if (limit === activeLimit.value && data.value) return
+  activeLimit.value = limit
   void loadRankings()
 }
 
@@ -208,7 +213,7 @@ async function loadRankings(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    const resp = await getSiteRankings({ period: activePeriod.value, limit: 20 }, { signal: current.signal })
+    const resp = await getSiteRankings({ period: activePeriod.value, limit: activeLimit.value }, { signal: current.signal })
     if (controller !== current) return
     data.value = resp
   } catch (err) {

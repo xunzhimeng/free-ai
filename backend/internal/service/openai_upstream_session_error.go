@@ -51,6 +51,8 @@ func (e *openAIWSSessionBlockedError) Unwrap() error {
 func isOpenAIUpstreamSessionBlockedCode(code string) bool {
 	switch strings.ToLower(strings.TrimSpace(code)) {
 	case "session_blocked_by_cyber_policy",
+		"session_blocked_by_invalid_prompt",
+		"device_blocked_by_invalid_prompt",
 		"session_account_auth_failed",
 		"upstream_account_auth_failed",
 		"session_account_auth_refreshing":
@@ -102,7 +104,7 @@ func openAIUpstreamSessionBlockedStatus(body []byte, fallback int) int {
 		return http.StatusServiceUnavailable
 	case "session_account_auth_failed":
 		return http.StatusBadRequest
-	case "session_blocked_by_cyber_policy":
+	case "session_blocked_by_cyber_policy", "session_blocked_by_invalid_prompt", "device_blocked_by_invalid_prompt":
 		return http.StatusForbidden
 	default:
 		return http.StatusBadGateway

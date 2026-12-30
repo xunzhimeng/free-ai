@@ -1839,6 +1839,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if markOpenAIWSV2PassthroughCyberPolicy(c, payload) {
 					return nil
 				}
+				markOpenAIInvalidPromptPolicyEvent(c, payload)
 				if isOpenAIUpstreamSessionBlocked(payload) {
 					return nil
 				}

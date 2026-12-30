@@ -1279,6 +1279,8 @@ func (s *OpenAIGatewayService) handleErrorResponsePassthrough(
 			Body:           truncateString(string(body), 4096),
 			UpstreamStatus: resp.StatusCode,
 		})
+	} else {
+		markOpenAIInvalidPromptPolicyEvent(c, body)
 	}
 
 	upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(body))
@@ -3132,6 +3134,8 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthroughWithImage(
 						UpstreamInTok:  usage.InputTokens,
 						UpstreamOutTok: usage.OutputTokens,
 					})
+				} else {
+					markOpenAIInvalidPromptPolicyEvent(c, dataBytes)
 				}
 				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted)
 				if !outputStarted && !cyberHit {

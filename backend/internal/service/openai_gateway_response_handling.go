@@ -787,6 +787,8 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 						UpstreamInTok:  usage.InputTokens,
 						UpstreamOutTok: usage.OutputTokens,
 					})
+				} else {
+					markOpenAIInvalidPromptPolicyEvent(c, dataBytes)
 				}
 				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted)
 				if stageFirstOutput && !outputStarted && !responsesSemanticOutputSeen && !eventStartsClientOutput &&

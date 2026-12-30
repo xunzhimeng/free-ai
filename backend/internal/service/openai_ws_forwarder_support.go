@@ -1034,6 +1034,8 @@ func openAIWSErrorHTTPStatusFromRaw(codeRaw, errTypeRaw string) int {
 		strings.Contains(code, "unauthorized"):
 		return http.StatusUnauthorized
 	case code == "session_blocked_by_cyber_policy",
+		code == "session_blocked_by_invalid_prompt",
+		code == "device_blocked_by_invalid_prompt",
 		strings.Contains(errType, "permission"),
 		strings.Contains(code, "forbidden"):
 		return http.StatusForbidden

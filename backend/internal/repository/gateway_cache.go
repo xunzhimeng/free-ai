@@ -542,8 +542,34 @@ func (c *gatewayCache) GetReasoningContent(ctx context.Context, itemID string) (
 const (
 	cyberSessionBlockPrefix         = "cyber_session_block:"
 	cyberSessionScopePrefix         = "cyber_session_scope:"
+	invalidPromptDeviceHitsPrefix   = "invalid_prompt_device_hits:"
 	cyberSessionRedisCommandMaxKeys = 128
 )
+
+var _ service.InvalidPromptDeviceCounterStore = (*gatewayCache)(nil)
+
+var incrementInvalidPromptDeviceHitsScript = redis.NewScript(`
+	local count = redis.call('INCR', KEYS[1])
+	if count == 1 then
+		redis.call('PEXPIRE', KEYS[1], ARGV[1])
+	end
+	return count
+`)
+
+func (c *gatewayCache) IncrementInvalidPromptDeviceHits(ctx context.Context, key string, window time.Duration) (int64, error) {
+	if strings.TrimSpace(key) == "" {
+		return 0, nil
+	}
+	windowMs := window.Milliseconds()
+	if windowMs <= 0 {
+		windowMs = time.Hour.Milliseconds()
+	}
+	res, err := incrementInvalidPromptDeviceHitsScript.Run(ctx, c.rdb, []string{invalidPromptDeviceHitsPrefix + key}, windowMs).Int64()
+	if err != nil {
+		return 0, err
+	}
+	return res, nil
+}
 
 // SetCyberSessionBlocked writes exact blocks in bounded transactions. The
 // coarse scope is activated only after all exact blocks have been stored.

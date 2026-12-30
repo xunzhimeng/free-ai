@@ -1014,6 +1014,7 @@ readLoop:
 		wsOutputStarted := wroteDownstream
 		if eventType == "error" || eventType == "response.failed" {
 			markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage)
+			markOpenAIInvalidPromptPolicyEvent(c, message)
 		}
 
 		// Missing output alone never permits replay. Only an explicit quota

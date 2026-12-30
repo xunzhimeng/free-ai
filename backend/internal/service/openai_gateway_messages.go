@@ -760,6 +760,7 @@ func (s *OpenAIGatewayService) handleAnthropicBufferedStreamingResponse(
 			writeAnthropicError(c, http.StatusBadRequest, "invalid_request_error", clientMsg)
 			return nil, fmt.Errorf("openai cyber_policy: %s", msg)
 		}
+		markOpenAIInvalidPromptPolicyEvent(c, payload)
 		message := openAICompatFailedResponseMessage(finalResponse)
 		shouldFailover := openAIStreamFailedEventShouldFailover(payload, message)
 		if strings.TrimSpace(terminalEventType) == "error" {
@@ -1296,6 +1297,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 			// 回写让客户端感知并停止重试（F4），丢弃后续转换输出。
 			if eventType == "response.failed" || isBareErrorEvent {
 				payloadBytes := []byte(payload)
+				markOpenAIInvalidPromptPolicyEvent(c, payloadBytes)
 				if hit, code, msg := detectOpenAICyberPolicy(payloadBytes); hit {
 					MarkOpsCyberPolicy(c, CyberPolicyMark{
 						Code:           code,

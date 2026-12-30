@@ -1606,6 +1606,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		if service.GetOpsCyberPolicy(c) != nil {
 			h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil && result == nil, sessionHashBody, clientRequestedUsageFields(c, attemptPolicy.Mapping, reqModel, ""), getRequestPayloadHash())
 		}
+		h.recordInvalidPromptPolicyIfMarked(c, apiKey, sessionHashBody)
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
 		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
 		responseLatencyMs := forwardDurationMs
@@ -2378,6 +2379,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			cyberBlockBodyMsg = body
 		}
 		h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, cyberBlockBodyMsg, clientRequestedUsageFields(c, attemptPolicyMsg.Mapping, reqModel, ""), service.HashUsageRequestPayload(body))
+		h.recordInvalidPromptPolicyIfMarked(c, apiKey, body)
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
 		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
 		responseLatencyMs := forwardDurationMs
@@ -3856,8 +3858,19 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		h.enqueueCyberSessionBlockedOpsEntry(c, apiKey, reqModel, cyberBlockKey)
 		return
 	}
+	if invBlockKey, isDevice := h.findBlockedInvalidPromptForRequest(c, apiKey, firstIdentityDecision.effective, firstMessage); invBlockKey != "" {
+		writeInvalidPromptBlockedWSError(c.Request.Context(), wsConn, isDevice)
+		closeReason := "session blocked by invalid_prompt policy"
+		if isDevice {
+			closeReason = "device blocked by invalid_prompt policy"
+		}
+		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, closeReason)
+		h.enqueueInvalidPromptBlockedOpsEntry(c, apiKey, reqModel, invBlockKey, isDevice)
+		return
+	}
 	cyberBlockedThisConn := false
 	cyberBlockPendingAfterFailover := false
+	invalidPromptBlockedThisConn := false
 	var cyberTurnBodiesMu sync.Mutex
 	cyberTurnBodies := make(map[int]openAIWSCyberTurnContext)
 	resetCyberTurnBodies := func(payload []byte, identity service.CyberSessionIdentityResolution) {
@@ -4505,6 +4518,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				if cyberBlockedThisConn && !h.cyberPolicyLogOnly(c, apiKey) {
 					return newOpenAIWSLocalAdmissionCloseError(cyberSessionBlockedClientMsg)
 				}
+				if invalidPromptBlockedThisConn {
+					writeInvalidPromptBlockedWSError(c.Request.Context(), wsConn, false)
+					h.enqueueInvalidPromptBlockedOpsEntry(c, apiKey, reqModel, "conn_invalid_prompt", false)
+					return newOpenAIWSLocalAdmissionCloseError(service.InvalidPromptSessionBlockedClientMsg)
+				}
 				if turn == 1 {
 					setCyberTurnBody(turn, payload, firstIdentityDecision.effective)
 					return nil
@@ -4533,6 +4551,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					writeCyberSessionBlockedWSError(c.Request.Context(), wsConn)
 					h.enqueueCyberSessionBlockedOpsEntry(c, apiKey, model, cyberBlockKey)
 					return newOpenAIWSLocalAdmissionCloseError(cyberSessionBlockedClientMsg)
+				}
+				if invBlockKey, isDevice := h.findBlockedInvalidPromptForRequest(c, apiKey, identityDecision.effective, payload); invBlockKey != "" {
+					writeInvalidPromptBlockedWSError(c.Request.Context(), wsConn, isDevice)
+					h.enqueueInvalidPromptBlockedOpsEntry(c, apiKey, model, invBlockKey, isDevice)
+					_, msg := invalidPromptBlockedCodeAndMsg(isDevice)
+					return newOpenAIWSLocalAdmissionCloseError(msg)
 				}
 				setCyberTurnBody(turn, payload, identityDecision.effective)
 				// 分组级模型白名单：后续 turn 不再用建连时的快照终审——最新权限由
@@ -4620,6 +4644,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// turn==1 的会话屏蔽已由握手层检查覆盖；连接内 flag 只拦截后续 turn。
 				if cyberBlockedThisConn && !h.cyberPolicyLogOnly(c, apiKey) {
 					return newOpenAIWSLocalAdmissionCloseError(cyberSessionBlockedClientMsg)
+				}
+				if invalidPromptBlockedThisConn {
+					return newOpenAIWSLocalAdmissionCloseError(service.InvalidPromptSessionBlockedClientMsg)
 				}
 				turnBillingCtx, agentPriceErr := turnBillingAPIKeys.begin(wsAttemptCtx, h.apiKeyService, turn, apiKey)
 				if agentPriceErr != nil {
@@ -4736,6 +4763,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					cyberIdentityOverride = &cyberTurnContext.identity
 				}
 				h.recordCyberPolicyIfMarkedWithIdentity(c, apiKey, account, subscription, turnRequestedModel, turnErr != nil, cyberBlockBody, turnUsageFields, requestPayloadHash, cyberIdentityOverride)
+				if h.recordInvalidPromptPolicyIfMarkedWithIdentity(c, apiKey, cyberBlockBody, cyberIdentityOverride) {
+					invalidPromptBlockedThisConn = true
+				}
 				cyberBlockedThisConn, cyberBlockPendingAfterFailover = advanceOpenAIWSCyberBlockState(
 					cyberBlockedThisConn,
 					cyberBlockPendingAfterFailover,
@@ -6113,6 +6143,42 @@ func writeCyberSessionBlockedWSError(ctx context.Context, conn *coderws.Conn) {
 	_ = service.WriteCapturedWSClient(writeCtx, conn, coderws.MessageText, payload)
 }
 
+func invalidPromptBlockedCodeAndMsg(isDevice bool) (string, string) {
+	if isDevice {
+		return service.InvalidPromptDeviceBlockedErrorCode, service.InvalidPromptDeviceBlockedClientMsg
+	}
+	return service.InvalidPromptSessionBlockedErrorCode, service.InvalidPromptSessionBlockedClientMsg
+}
+
+func writeInvalidPromptBlockedWSError(ctx context.Context, conn *coderws.Conn, isDevice bool) {
+	if conn == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	code, msg := invalidPromptBlockedCodeAndMsg(isDevice)
+	eventID := "evt_invalid_prompt_session_blocked"
+	if isDevice {
+		eventID = "evt_invalid_prompt_device_blocked"
+	}
+	payload, err := json.Marshal(gin.H{
+		"event_id": eventID,
+		"type":     "error",
+		"error": gin.H{
+			"type":    "permission_error",
+			"code":    code,
+			"message": msg,
+		},
+	})
+	if err != nil {
+		payload = []byte(`{"event_id":"evt_invalid_prompt_session_blocked","type":"error","error":{"type":"permission_error","code":"session_blocked_by_invalid_prompt","message":"This session is blocked for 24 hours after an invalid_prompt policy rejection, please start a new session"}}`)
+	}
+	writeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	_ = service.WriteCapturedWSClient(writeCtx, conn, coderws.MessageText, payload)
+}
+
 func writeCyberSessionIdentityRejectedWSError(ctx context.Context, conn *coderws.Conn, metadata service.OpenAIClientSessionIdentityMetadata) {
 	if conn == nil {
 		return
@@ -6141,6 +6207,7 @@ func writeCyberSessionIdentityRejectedWSError(ctx context.Context, conn *coderws
 // cyberPolicyRecordedKey guards against double-firing recordCyberPolicyIfMarked
 // within one request (e.g. in a retry/failover loop).
 const cyberPolicyRecordedKey = "ops_cyber_recorded"
+const invalidPromptPolicyRecordedKey = "ops_invalid_prompt_recorded"
 
 // cyberPolicyOpsErrorMeta carries request-scoped fields captured outside the
 // async goroutine for building the cyber ops_error_logs entry.
@@ -6348,6 +6415,31 @@ func (h *OpenAIGatewayHandler) rejectIfCyberSessionBlocked(c *gin.Context, apiKe
 	}
 	key := h.findBlockedCyberSessionForRequest(c, apiKey, identity, body)
 	if key == "" {
+		if invKey, isDevice := h.findBlockedInvalidPromptForRequest(c, apiKey, identity, body); invKey != "" {
+			code, msg := invalidPromptBlockedCodeAndMsg(isDevice)
+			if service.StopOpenAICompactSSEKeepaliveCommitted(c) {
+				service.MarkOpsStreamError(c, "permission_error", msg, http.StatusForbidden)
+				if writeResponsesFailedSSE(c, "permission_error", code, msg) {
+					h.enqueueInvalidPromptBlockedOpsEntry(c, apiKey, model, invKey, isDevice)
+					return true
+				}
+			}
+			switch format {
+			case cyberBlockFormatAnthropic:
+				c.JSON(http.StatusForbidden, gin.H{"type": "error", "error": gin.H{
+					"type":    "permission_error",
+					"message": msg,
+				}})
+			default:
+				c.JSON(http.StatusForbidden, gin.H{"error": gin.H{
+					"type":    "permission_error",
+					"code":    code,
+					"message": msg,
+				}})
+			}
+			h.enqueueInvalidPromptBlockedOpsEntry(c, apiKey, model, invKey, isDevice)
+			return true
+		}
 		return false
 	}
 	// body-signal compact 心跳可能已把响应头提交为 200（cyber 检查在用户槽位
@@ -6467,6 +6559,117 @@ func (h *OpenAIGatewayHandler) enqueueCyberSessionBlockedOpsEntry(c *gin.Context
 		meta.UserID = apiKey.User.ID
 	}
 	enqueueOpsErrorLog(h.opsService, buildCyberSessionBlockedOpsEntry(meta))
+}
+
+func (h *OpenAIGatewayHandler) findBlockedInvalidPromptForRequest(c *gin.Context, apiKey *service.APIKey, identity service.CyberSessionIdentityResolution, body []byte) (string, bool) {
+	if h == nil || h.gatewayService == nil || apiKey == nil || c == nil || c.Request == nil {
+		return "", false
+	}
+	return h.gatewayService.FindInvalidPromptBlockedForRequest(c.Request.Context(), apiKey.ID, identity, c, body)
+}
+
+func (h *OpenAIGatewayHandler) recordInvalidPromptPolicyIfMarked(c *gin.Context, apiKey *service.APIKey, body []byte) bool {
+	return h.recordInvalidPromptPolicyIfMarkedWithIdentity(c, apiKey, body, nil)
+}
+
+func (h *OpenAIGatewayHandler) recordInvalidPromptPolicyIfMarkedWithIdentity(c *gin.Context, apiKey *service.APIKey, body []byte, identityOverride *service.CyberSessionIdentityResolution) bool {
+	if h == nil || h.gatewayService == nil || c == nil || apiKey == nil {
+		return false
+	}
+	if _, ok := service.GetOpsInvalidPromptPolicy(c); !ok {
+		return false
+	}
+	if recorded, _ := c.Get(invalidPromptPolicyRecordedKey); recorded == true {
+		return true
+	}
+	c.Set(invalidPromptPolicyRecordedKey, true)
+	identity := service.ResolveCyberSessionIdentity(apiKey.ID, c, body)
+	if identityOverride != nil {
+		identity = *identityOverride
+	}
+	blockCtx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	h.gatewayService.MarkInvalidPromptBlockedForRequest(blockCtx, apiKey.ID, identity, c, body)
+	cancel()
+	return true
+}
+
+func buildInvalidPromptBlockedOpsEntry(meta cyberPolicyOpsErrorMeta, isDevice bool) *service.OpsInsertErrorLogInput {
+	errType := "invalid_prompt_session_blocked"
+	errMsg := "invalid_prompt_session_blocked: request rejected locally by 24h session block"
+	bodyPrefix := "session_block_key="
+	if isDevice {
+		errType = "invalid_prompt_device_blocked"
+		errMsg = "invalid_prompt_device_blocked: request rejected locally by 24h device block"
+		bodyPrefix = "device_block_key="
+	}
+	entry := &service.OpsInsertErrorLogInput{
+		RequestID:         meta.RequestID,
+		ClientRequestID:   meta.ClientRequestID,
+		Platform:          meta.Platform,
+		Model:             meta.Model,
+		RequestPath:       meta.RequestPath,
+		Stream:            meta.Stream,
+		InboundEndpoint:   meta.InboundEndpoint,
+		UserAgent:         meta.UserAgent,
+		APIKeyPrefix:      meta.APIKeyPrefix,
+		ErrorPhase:        "request",
+		ErrorType:         errType,
+		Severity:          "P3",
+		StatusCode:        http.StatusForbidden,
+		IsBusinessLimited: true,
+		ErrorMessage:      errMsg,
+		ErrorSource:       "gateway_local",
+		ErrorOwner:        "client",
+		CreatedAt:         meta.CreatedAt,
+	}
+	if meta.SessionBlockKey != "" {
+		entry.ErrorBody = bodyPrefix + meta.SessionBlockKey
+	}
+	if meta.UserID > 0 {
+		entry.UserID = &meta.UserID
+	}
+	if meta.APIKeyID > 0 {
+		entry.APIKeyID = &meta.APIKeyID
+	}
+	entry.GroupID = meta.GroupID
+	if meta.ClientIP != "" {
+		entry.ClientIP = &meta.ClientIP
+	}
+	return entry
+}
+
+func (h *OpenAIGatewayHandler) enqueueInvalidPromptBlockedOpsEntry(c *gin.Context, apiKey *service.APIKey, model string, blockKey string, isDevice bool) {
+	if h.opsService == nil || c == nil || apiKey == nil {
+		return
+	}
+	c.Set(opsDedicatedErrorRecordedKey, true)
+	meta := cyberPolicyOpsErrorMeta{Model: model, InboundEndpoint: GetInboundEndpoint(c), CreatedAt: time.Now(), SessionBlockKey: blockKey}
+	meta.RequestID = c.Writer.Header().Get("X-Request-Id")
+	if c.Request != nil && c.Request.URL != nil {
+		meta.RequestPath = c.Request.URL.Path
+	}
+	if v, ok := c.Get(opsStreamKey); ok {
+		if b, ok := v.(bool); ok {
+			meta.Stream = b
+		}
+	}
+	requestCtx := context.Background()
+	if c.Request != nil {
+		requestCtx = c.Request.Context()
+	}
+	meta.Platform = resolveOpsPlatform(requestCtx, apiKey, guessPlatformFromPath(meta.RequestPath))
+	if c.Request != nil {
+		meta.ClientRequestID, _ = c.Request.Context().Value(ctxkey.ClientRequestID).(string)
+		meta.UserAgent = c.GetHeader("User-Agent")
+		meta.ClientIP = strings.TrimSpace(ip.GetClientIP(c))
+	}
+	meta.APIKeyID = apiKey.ID
+	meta.GroupID = apiKey.GroupID
+	meta.APIKeyPrefix = keyPrefix(apiKey.Key, 8)
+	if apiKey.User != nil {
+		meta.UserID = apiKey.User.ID
+	}
+	enqueueOpsErrorLog(h.opsService, buildInvalidPromptBlockedOpsEntry(meta, isDevice))
 }
 
 func (h *OpenAIGatewayHandler) enqueueCyberSessionIdentityRejectedOpsEntry(c *gin.Context, apiKey *service.APIKey, model string, metadata service.OpenAIClientSessionIdentityMetadata) {
@@ -6693,8 +6896,10 @@ func clearCyberPolicyAttemptState(c *gin.Context, resetRecorded bool) {
 		return
 	}
 	service.ClearOpsCyberPolicy(c)
+	service.ClearOpsInvalidPromptPolicy(c)
 	if resetRecorded {
 		c.Set(cyberPolicyRecordedKey, false)
+		c.Set(invalidPromptPolicyRecordedKey, false)
 	}
 }
 

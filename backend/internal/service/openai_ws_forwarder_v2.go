@@ -1146,7 +1146,8 @@ readLoop:
 				failover.RetryableOnSameAccount = false
 				return nil, failover
 			}
-			if !sessionBlocked && !wroteDownstream && canFallback {
+			policyClientRejected := isOpenAIStreamPolicyClientErrorCode(strings.ToLower(strings.TrimSpace(errCodeRaw)))
+			if !sessionBlocked && !policyClientRejected && !wroteDownstream && canFallback {
 				return nil, wrapOpenAIWSFallback(fallbackReason, errors.New(errMsg))
 			}
 			statusCode := openAIWSErrorHTTPStatusFromRaw(errCodeRaw, errTypeRaw)
@@ -1155,18 +1156,21 @@ readLoop:
 			}
 			setOpsUpstreamError(c, statusCode, errMsg, "")
 			contextRejected := IsUpstreamContextRejection(statusCode, message)
-			if contextRejected {
+			if contextRejected || policyClientRejected {
 				statusCode = http.StatusBadRequest
+			}
+			if policyClientRejected {
+				MarkOpsRequestScopedError(c, openAIUpstreamClientErrorFallbackType)
 			}
 			if reqStream && !clientDisconnected {
 				flushBufferedStreamEvents("error_event")
 				emitStreamMessage(message, true)
-				if contextRejected {
+				if contextRejected || policyClientRejected {
 					markOpenAIWSClientVisibleFailure(c, eventType, message)
 				}
 			}
 			if !reqStream {
-				if sessionBlocked {
+				if sessionBlocked || policyClientRejected {
 					MarkResponseCommitted(c)
 					writeOpenAIUpstreamClientError(c, statusCode, message, errMsg)
 				} else {

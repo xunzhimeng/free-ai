@@ -114,6 +114,17 @@ func extractOpenAISSETerminalErrorFields(account *Account, payload []byte) (errT
 	return errType, code, param
 }
 
+func isOpenAIStreamPolicyClientErrorCode(lowerCode string) bool {
+	switch lowerCode {
+	case "invalid_prompt",
+		"content_policy_violation",
+		"cyber_policy":
+		return true
+	default:
+		return false
+	}
+}
+
 func isOpenAIStreamDeterministicClientErrorCode(code string) bool {
 	switch strings.ToLower(strings.TrimSpace(code)) {
 	case "invalid_request",
@@ -284,6 +295,12 @@ func isOpenAIStreamDeterministicClientError(payload []byte, message string) bool
 	if hit, _, _ := detectOpenAICyberPolicy(payload); hit {
 		return true
 	}
+	// OpenAI policy/prompt rejections such as invalid_prompt explicitly say
+	// "Please try again with a different prompt", which must not be confused
+	// with transient upstream retry hints ("try again").
+	if isOpenAIStreamDeterministicClientErrorCode(lowerCode) {
+		return true
+	}
 	if hasOpenAIStreamTransientRetryMarker(combinedLower) {
 		return false
 	}
@@ -293,9 +310,6 @@ func isOpenAIStreamDeterministicClientError(payload []byte, message string) bool
 	if strings.Contains(lowerType, "invalid_request") ||
 		lowerType == "bad_request_error" ||
 		lowerType == "content_policy_violation" {
-		return true
-	}
-	if isOpenAIStreamDeterministicClientErrorCode(lowerCode) {
 		return true
 	}
 	explicitStatus, hasExplicit := openAIStreamExplicitErrorStatus(payload)

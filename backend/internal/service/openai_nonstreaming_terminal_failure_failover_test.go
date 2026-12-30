@@ -412,6 +412,12 @@ func TestIsOpenAIStreamDeterministicClientError_GuardsProviderAndTransientErrors
 			msg:     "Response input messages must contain the word 'json' in some form to use 'text.format' of type 'json_object'.",
 			want:    true,
 		},
+		{
+			name:    "invalid_prompt_with_try_again_different_prompt_is_client_error",
+			payload: `{"type":"error","error":{"type":"invalid_request_error","code":"invalid_prompt","message":"Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting"}}`,
+			msg:     "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting",
+			want:    true,
+		},
 	}
 
 	for _, tc := range cases {
@@ -419,6 +425,11 @@ func TestIsOpenAIStreamDeterministicClientError_GuardsProviderAndTransientErrors
 			require.Equal(t, tc.want, isOpenAIStreamDeterministicClientError([]byte(tc.payload), tc.msg))
 		})
 	}
+
+	// OpenAI invalid_prompt says "Please try again with a different prompt": must NOT failover and must passthrough to downstream.
+	invalidPromptPayload := []byte(`{"type":"error","error":{"type":"invalid_request_error","code":"invalid_prompt","message":"Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt."}}`)
+	require.False(t, openAIStreamErrorEventShouldFailover(invalidPromptPayload, "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt."))
+	require.False(t, openAIStreamFailedEventShouldFailover(invalidPromptPayload, "Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt."))
 
 	// Retryable bare error with status=400 must keep failing over.
 	retryable400 := []byte(`{"type":"error","status":400,"error":{"message":"Temporary upstream error, please try again"}}`)

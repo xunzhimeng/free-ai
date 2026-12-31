@@ -227,6 +227,11 @@ func (h *PageHandler) findSlugVisibility(c *gin.Context, slug string) (string, b
 			itemSlug = strings.TrimPrefix(item.URL, "md:")
 		}
 		if itemSlug == slug {
+			if item.Visibility != "admin" {
+				if tenant, ok := service.SubsiteTenantFromContext(c.Request.Context()); ok && !tenant.IsCustomMenusEnabled() {
+					return "", false
+				}
+			}
 			return item.Visibility, true
 		}
 	}

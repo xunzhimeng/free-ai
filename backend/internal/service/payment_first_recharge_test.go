@@ -514,6 +514,13 @@ func TestFirstRechargePromoSummary_SubsiteAndDisabledPaymentGates(t *testing.T) 
 		summaryDisabled, err := disabledSvc.GetUserFirstRechargePromoSummary(subCtx, user)
 		require.NoError(t, err)
 		require.Nil(t, summaryDisabled)
+
+		// Per-subsite payment_enabled=false disables first-recharge promo without hitting DB.
+		payOff := false
+		payOffCtx := WithSubsiteTenant(context.Background(), &Subsite{ID: 78, Status: StatusActive, PaymentEnabled: &payOff})
+		summaryPayOff, err := cfgSvc.GetUserFirstRechargePromoSummary(payOffCtx, user)
+		require.NoError(t, err)
+		require.Nil(t, summaryPayOff)
 	})
 
 	require.NoError(t, mock.ExpectationsWereMet())

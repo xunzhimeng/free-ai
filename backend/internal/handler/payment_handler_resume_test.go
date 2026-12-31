@@ -427,3 +427,53 @@ func TestCreateOrderSubsiteRejectsSubscriptionViaWeChatResumeToken(t *testing.T)
 	h.CreateOrder(c)
 	require.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
 }
+
+func TestSubsitePaymentDisabledBlocksUserPaymentEndpoints(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	payOff := false
+	disabledSite := &service.Subsite{ID: 88, Status: service.StatusActive, PaymentEnabled: &payOff}
+	h := NewPaymentHandler(nil, nil)
+
+	newCtx := func(method, target, body string) (*gin.Context, *httptest.ResponseRecorder) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		req := httptest.NewRequest(method, target, bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(service.WithSubsiteTenant(req.Context(), disabledSite))
+		c.Request = req
+		c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 42})
+		return c, recorder
+	}
+
+	// GET /payment/config returns enabled=false, balance_disabled=true.
+	c, rec := newCtx(http.MethodGet, "/api/v1/payment/config", "")
+	h.GetPaymentConfig(c)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var cfgResp struct {
+		Data struct {
+			Enabled         bool `json:"enabled"`
+			BalanceDisabled bool `json:"balance_disabled"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &cfgResp))
+	require.False(t, cfgResp.Data.Enabled)
+	require.True(t, cfgResp.Data.BalanceDisabled)
+
+	// Checkout, limits, order creation, binance claim, and coupon quote all return 403.
+	for _, tc := range []struct {
+		name string
+		call func(*gin.Context)
+	}{
+		{"checkout-info", h.GetCheckoutInfo},
+		{"limits", h.GetLimits},
+		{"create-order", h.CreateOrder},
+		{"binance-claim", h.ClaimBinanceOrder},
+		{"quote-coupon", h.QuoteCoupon},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, r := newCtx(http.MethodPost, "/api/v1/payment/orders", `{"amount":10,"payment_type":"alipay"}`)
+			tc.call(ctx)
+			require.Equal(t, http.StatusForbidden, r.Code, r.Body.String())
+		})
+	}
+}

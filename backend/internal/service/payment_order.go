@@ -27,7 +27,10 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if req.OrderType == "" {
 		req.OrderType = payment.OrderTypeBalance
 	}
-	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+	if tenant, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		if !tenant.IsPaymentEnabled() {
+			return nil, infraerrors.Forbidden("PAYMENT_DISABLED", "Online payment is disabled on this site")
+		}
 		if strings.EqualFold(strings.TrimSpace(req.OrderType), payment.OrderTypeSubscription) || req.PlanID > 0 {
 			return nil, infraerrors.Forbidden("SUBSCRIPTION_NOT_AVAILABLE", "Subscription plans are not available on this site")
 		}

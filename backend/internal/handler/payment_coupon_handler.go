@@ -21,6 +21,10 @@ func (h *PaymentHandler) ListMyCoupons(c *gin.Context) {
 	response.Paginated(c, items, int64(total), page, size)
 }
 func (h *PaymentHandler) QuoteCoupon(c *gin.Context) {
+	if isSubsitePaymentDisabled(c) {
+		response.Forbidden(c, "Online payment is disabled on this site")
+		return
+	}
 	subject, ok := requireAuth(c)
 	if !ok {
 		return

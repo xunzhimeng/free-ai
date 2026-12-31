@@ -15,14 +15,17 @@ type subsiteRepository struct{ db *sql.DB }
 
 func NewSubsiteRepository(db *sql.DB) service.SubsiteRepository { return &subsiteRepository{db: db} }
 
-const subsiteColumns = "s.id,s.owner_user_id,s.status,s.site_name,s.site_subtitle,s.logo_url,s.contact_url,s.footer_text,s.created_at"
+const subsiteColumns = "s.id,s.owner_user_id,s.status,s.site_name,s.site_subtitle,s.logo_url,s.contact_url,s.footer_text,s.payment_enabled,s.custom_menus_enabled,s.created_at"
 
 func scanSubsite(row interface{ Scan(...any) error }) (*service.Subsite, error) {
 	s := &service.Subsite{}
-	err := row.Scan(&s.ID, &s.OwnerUserID, &s.Status, &s.SiteName, &s.SiteSubtitle, &s.LogoURL, &s.ContactURL, &s.FooterText, &s.CreatedAt)
+	var paymentEnabled, customMenusEnabled bool
+	err := row.Scan(&s.ID, &s.OwnerUserID, &s.Status, &s.SiteName, &s.SiteSubtitle, &s.LogoURL, &s.ContactURL, &s.FooterText, &paymentEnabled, &customMenusEnabled, &s.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, service.ErrSubsiteForbidden
 	}
+	s.PaymentEnabled = &paymentEnabled
+	s.CustomMenusEnabled = &customMenusEnabled
 	return s, err
 }
 func (r *subsiteRepository) Resolve(ctx context.Context, host string) (*service.Subsite, bool, error) {
@@ -113,9 +116,9 @@ func (r *subsiteRepository) AdminCreate(ctx context.Context, ownerUserID int64, 
 		return nil, service.ErrTeamInvalidInput
 	}
 	var id int64
-	err := r.db.QueryRowContext(ctx, `INSERT INTO subsites(owner_user_id,status,site_name,site_subtitle,logo_url,contact_url,footer_text)
-		SELECT id,$2,$3,$4,$5,$6,$7 FROM users WHERE id=$1 AND deleted_at IS NULL AND subsite_id IS NULL RETURNING id`,
-		ownerUserID, status, strings.TrimSpace(s.SiteName), strings.TrimSpace(s.SiteSubtitle), strings.TrimSpace(s.LogoURL), strings.TrimSpace(s.ContactURL), strings.TrimSpace(s.FooterText)).Scan(&id)
+	err := r.db.QueryRowContext(ctx, `INSERT INTO subsites(owner_user_id,status,site_name,site_subtitle,logo_url,contact_url,footer_text,payment_enabled,custom_menus_enabled)
+		SELECT id,$2,$3,$4,$5,$6,$7,$8,$9 FROM users WHERE id=$1 AND deleted_at IS NULL AND subsite_id IS NULL RETURNING id`,
+		ownerUserID, status, strings.TrimSpace(s.SiteName), strings.TrimSpace(s.SiteSubtitle), strings.TrimSpace(s.LogoURL), strings.TrimSpace(s.ContactURL), strings.TrimSpace(s.FooterText), s.IsPaymentEnabled(), s.IsCustomMenusEnabled()).Scan(&id)
 	if teamUniqueViolation(err) {
 		return nil, service.ErrTeamInvalidInput
 	}
@@ -128,8 +131,15 @@ func (r *subsiteRepository) AdminUpdateBrand(ctx context.Context, id int64, s se
 	if err := service.ValidateAdminSubsiteBrand(s); err != nil {
 		return err
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE subsites SET site_name=$2,site_subtitle=$3,logo_url=$4,contact_url=$5,footer_text=$6,updated_at=now() WHERE id=$1 AND status<>'closed'`,
-		id, strings.TrimSpace(s.SiteName), strings.TrimSpace(s.SiteSubtitle), strings.TrimSpace(s.LogoURL), strings.TrimSpace(s.ContactURL), strings.TrimSpace(s.FooterText))
+	var paymentEnabled, customMenusEnabled sql.NullBool
+	if s.PaymentEnabled != nil {
+		paymentEnabled = sql.NullBool{Bool: *s.PaymentEnabled, Valid: true}
+	}
+	if s.CustomMenusEnabled != nil {
+		customMenusEnabled = sql.NullBool{Bool: *s.CustomMenusEnabled, Valid: true}
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE subsites SET site_name=$2,site_subtitle=$3,logo_url=$4,contact_url=$5,footer_text=$6,payment_enabled=COALESCE($7,payment_enabled),custom_menus_enabled=COALESCE($8,custom_menus_enabled),updated_at=now() WHERE id=$1 AND status<>'closed'`,
+		id, strings.TrimSpace(s.SiteName), strings.TrimSpace(s.SiteSubtitle), strings.TrimSpace(s.LogoURL), strings.TrimSpace(s.ContactURL), strings.TrimSpace(s.FooterText), paymentEnabled, customMenusEnabled)
 	return subsiteAffected(res, err)
 }
 func (r *subsiteRepository) AdminAddDomain(ctx context.Context, id int64, domain, token string) (*service.SubsiteDomain, error) {

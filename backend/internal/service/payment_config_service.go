@@ -244,6 +244,9 @@ func NewPaymentConfigService(entClient *dbent.Client, settingRepo SettingReposit
 
 // IsPaymentEnabled returns whether the payment system is enabled.
 func (s *PaymentConfigService) IsPaymentEnabled(ctx context.Context) bool {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && !tenant.IsPaymentEnabled() {
+		return false
+	}
 	val, err := s.settingRepo.GetValue(ctx, SettingPaymentEnabled)
 	if err != nil {
 		return false
@@ -273,6 +276,12 @@ func (s *PaymentConfigService) GetPaymentConfig(ctx context.Context) (*PaymentCo
 		return nil, fmt.Errorf("get payment config settings: %w", err)
 	}
 	cfg := s.parsePaymentConfig(vals)
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && !tenant.IsPaymentEnabled() {
+		cfg.Enabled = false
+		cfg.BalanceDisabled = true
+		cfg.FirstRechargeEnabled = false
+		return cfg, nil
+	}
 	// Load Stripe publishable key from the first enabled Stripe provider instance
 	cfg.StripePublishableKey = s.getStripePublishableKey(ctx)
 	return cfg, nil

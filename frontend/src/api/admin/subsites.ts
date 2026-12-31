@@ -20,6 +20,8 @@ export interface Subsite {
   logo_url: string
   contact_url: string
   footer_text: string
+  payment_enabled?: boolean
+  custom_menus_enabled?: boolean
   created_at: string
   domains?: SubsiteDomain[]
   group_count?: number
@@ -55,6 +57,8 @@ export interface SubsiteBrandInput {
   logo_url?: string
   contact_url?: string
   footer_text?: string
+  payment_enabled?: boolean
+  custom_menus_enabled?: boolean
   status?: 'active' | 'suspended'
 }
 

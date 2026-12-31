@@ -1,9 +1,16 @@
 package handler
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
 func TestCleanPageImageRelativePath(t *testing.T) {
@@ -109,4 +116,72 @@ func mustEvalSymlinks(t *testing.T, path string) string {
 		t.Fatalf("eval symlinks for %q: %v", path, err)
 	}
 	return realPath
+}
+
+type stubPageSettingRepo struct {
+	values map[string]string
+}
+
+func (r *stubPageSettingRepo) Get(_ context.Context, _ string) (*service.Setting, error) {
+	return nil, service.ErrSettingNotFound
+}
+func (r *stubPageSettingRepo) GetValue(_ context.Context, key string) (string, error) {
+	if v, ok := r.values[key]; ok {
+		return v, nil
+	}
+	return "", service.ErrSettingNotFound
+}
+func (r *stubPageSettingRepo) Set(_ context.Context, _, _ string) error { return nil }
+func (r *stubPageSettingRepo) GetMultiple(_ context.Context, keys []string) (map[string]string, error) {
+	out := make(map[string]string, len(keys))
+	for _, k := range keys {
+		if v, ok := r.values[k]; ok {
+			out[k] = v
+		}
+	}
+	return out, nil
+}
+func (r *stubPageSettingRepo) SetMultiple(_ context.Context, _ map[string]string) error { return nil }
+func (r *stubPageSettingRepo) GetAll(_ context.Context) (map[string]string, error) {
+	return r.values, nil
+}
+func (r *stubPageSettingRepo) Delete(_ context.Context, _ string) error { return nil }
+
+func TestPageHandlerFindSlugVisibilityRespectsSubsiteCustomMenusToggle(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := &stubPageSettingRepo{
+		values: map[string]string{
+			service.SettingKeyCustomMenuItems: `[{"id":"buy","url":"md:buy-credits","visibility":"user"},{"id":"ops","url":"md:ops-doc","visibility":"admin"}]`,
+		},
+	}
+	h := NewPageHandler(t.TempDir(), service.NewSettingService(repo, &config.Config{}))
+
+	menusOff := false
+	menusOn := true
+	makeCtx := func(site *service.Subsite) *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/pages/buy-credits", nil)
+		if site != nil {
+			req = req.WithContext(service.WithSubsiteTenant(req.Context(), site))
+		}
+		c.Request = req
+		return c
+	}
+
+	// Main site & subsite with custom_menus_enabled=true can resolve user markdown page.
+	if vis, ok := h.findSlugVisibility(makeCtx(nil), "buy-credits"); !ok || vis != "user" {
+		t.Fatalf("main site expected (user, true), got (%q, %v)", vis, ok)
+	}
+	if vis, ok := h.findSlugVisibility(makeCtx(&service.Subsite{ID: 1, Status: "active", CustomMenusEnabled: &menusOn}), "buy-credits"); !ok || vis != "user" {
+		t.Fatalf("enabled subsite expected (user, true), got (%q, %v)", vis, ok)
+	}
+
+	// Subsite with custom_menus_enabled=false blocks user markdown pages, while admin-only pages remain visible.
+	offCtx := makeCtx(&service.Subsite{ID: 2, Status: "active", CustomMenusEnabled: &menusOff})
+	if vis, ok := h.findSlugVisibility(offCtx, "buy-credits"); ok {
+		t.Fatalf("disabled subsite expected user page hidden, got (%q, true)", vis)
+	}
+	if vis, ok := h.findSlugVisibility(offCtx, "ops-doc"); !ok || vis != "admin" {
+		t.Fatalf("disabled subsite expected admin page preserved, got (%q, %v)", vis, ok)
+	}
 }

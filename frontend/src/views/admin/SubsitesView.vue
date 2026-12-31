@@ -146,11 +146,25 @@
               </p>
             </div>
 
-            <!-- Counts -->
-            <div class="mt-4 flex flex-wrap gap-4 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-dark-700 dark:text-gray-400">
+            <!-- Counts & Feature Badges -->
+            <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-dark-700 dark:text-gray-400">
               <span>{{ t('admin.subsites.groupCount', { count: site.group_count ?? 0 }) }}</span>
               <span>{{ t('admin.subsites.customerCount', { count: site.customer_count ?? 0 }) }}</span>
               <span v-if="site.contact_url" class="truncate">{{ site.contact_url }}</span>
+              <span
+                v-if="site.payment_enabled === false"
+                class="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                data-testid="subsite-payment-disabled-badge"
+              >
+                {{ t('admin.subsites.paymentDisabledBadge') }}
+              </span>
+              <span
+                v-if="site.custom_menus_enabled === false"
+                class="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-dark-700 dark:text-gray-300"
+                data-testid="subsite-custom-menus-disabled-badge"
+              >
+                {{ t('admin.subsites.customMenusDisabledBadge') }}
+              </span>
             </div>
           </div>
 
@@ -245,6 +259,39 @@
             class="input"
             :placeholder="t('admin.subsites.footerPlaceholder')"
           />
+        </div>
+        <div class="space-y-3 rounded-lg border border-gray-200 p-3.5 dark:border-dark-700">
+          <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            {{ t('admin.subsites.featureSwitchesTitle') }}
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                {{ t('admin.subsites.paymentEnabled') }}
+              </div>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {{ t('admin.subsites.paymentEnabledHint') }}
+              </p>
+            </div>
+            <Toggle
+              v-model="brandForm.payment_enabled"
+              data-testid="subsite-payment-toggle"
+            />
+          </div>
+          <div class="flex items-start justify-between gap-3 border-t border-gray-100 pt-3 dark:border-dark-700">
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                {{ t('admin.subsites.customMenusEnabled') }}
+              </div>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {{ t('admin.subsites.customMenusEnabledHint') }}
+              </p>
+            </div>
+            <Toggle
+              v-model="brandForm.custom_menus_enabled"
+              data-testid="subsite-custom-menus-toggle"
+            />
+          </div>
         </div>
       </div>
       <template #footer>
@@ -530,7 +577,9 @@ const brandForm = reactive({
   site_subtitle: '',
   logo_url: '',
   contact_url: '',
-  footer_text: ''
+  footer_text: '',
+  payment_enabled: true,
+  custom_menus_enabled: true
 })
 
 // Domains dialog
@@ -629,6 +678,8 @@ function openCreateDialog() {
   brandForm.logo_url = ''
   brandForm.contact_url = ''
   brandForm.footer_text = ''
+  brandForm.payment_enabled = true
+  brandForm.custom_menus_enabled = true
   brandDialogVisible.value = true
 }
 
@@ -639,6 +690,8 @@ function openEditBrandDialog(site: Subsite) {
   brandForm.logo_url = site.logo_url || ''
   brandForm.contact_url = site.contact_url || ''
   brandForm.footer_text = site.footer_text || ''
+  brandForm.payment_enabled = site.payment_enabled !== false
+  brandForm.custom_menus_enabled = site.custom_menus_enabled !== false
   brandDialogVisible.value = true
 }
 
@@ -650,7 +703,9 @@ async function saveBrand() {
       site_subtitle: brandForm.site_subtitle.trim(),
       logo_url: brandForm.logo_url.trim(),
       contact_url: brandForm.contact_url.trim(),
-      footer_text: brandForm.footer_text.trim()
+      footer_text: brandForm.footer_text.trim(),
+      payment_enabled: brandForm.payment_enabled,
+      custom_menus_enabled: brandForm.custom_menus_enabled
     }
     if (editingSite.value) {
       await adminAPI.subsites.updateBrand(editingSite.value.id, payload)

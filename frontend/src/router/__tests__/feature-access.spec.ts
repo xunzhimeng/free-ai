@@ -18,6 +18,7 @@ const authStore = vi.hoisted(() => ({
   canManageAccounts: false,
   isSimpleMode: false,
   hasPendingAuthSession: false,
+  user: null as null | { id: number; subsite_id?: number | null },
 }))
 
 const appStore = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ const appStore = vi.hoisted(() => ({
   backendModeEnabled: false,
   publicSettingsLoaded: false,
   cachedPublicSettings: null as null | {
+    subsite_id?: number | null
     catfk_enabled?: boolean
     payment_enabled?: boolean
     risk_control_enabled?: boolean
@@ -231,6 +233,30 @@ describe('feature route guard', () => {
     expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledOnce()
     expect(next).toHaveBeenCalledWith(target)
+  })
+
+  it('allows platform super-admin to access admin payment routes on a payment-disabled subsite while blocking user purchase routes', async () => {
+    authStore.isAdmin = true
+    authStore.user = { id: 1, subsite_id: null }
+    appStore.publicSettingsLoaded = true
+    appStore.cachedPublicSettings = { subsite_id: 7, payment_enabled: false, catfk_enabled: false }
+
+    const adminPayment = runGuard({ requiresAdmin: true, requiresPayment: true }, '/admin/payment/orders')
+    await adminPayment.navigation
+    expect(adminPayment.next).toHaveBeenCalledOnce()
+    expect(adminPayment.next).toHaveBeenCalledWith()
+
+    const userPurchase = runGuard({ requiresAdmin: false, requiresPayment: true }, '/purchase')
+    await userPurchase.navigation
+    expect(userPurchase.next).toHaveBeenCalledOnce()
+    expect(userPurchase.next).toHaveBeenCalledWith('/admin/dashboard')
+
+    authStore.isAdmin = false
+    authStore.user = { id: 2, subsite_id: 7 }
+    const customerPurchase = runGuard({ requiresAdmin: false, requiresPayment: true }, '/purchase')
+    await customerPurchase.navigation
+    expect(customerPurchase.next).toHaveBeenCalledOnce()
+    expect(customerPurchase.next).toHaveBeenCalledWith('/dashboard')
   })
 })
 

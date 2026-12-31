@@ -185,6 +185,9 @@ func (payment *CatfkPayment) validate() error {
 }
 
 func (service *CatfkService) shopURL(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && !tenant.IsPaymentEnabled() {
+		return ""
+	}
 	settings, err := service.settings.settingRepo.GetMultiple(ctx, []string{SettingKeyCatfkEnabled, SettingKeyCatfkShopURL})
 	if err != nil {
 		return ""

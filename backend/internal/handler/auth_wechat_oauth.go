@@ -335,6 +335,10 @@ func (h *AuthHandler) WeChatOAuthCallback(c *gin.Context) {
 // WeChatPaymentOAuthStart starts the WeChat payment OAuth flow.
 // GET /api/v1/auth/oauth/wechat/payment/start?payment_type=wxpay&redirect=/purchase
 func (h *AuthHandler) WeChatPaymentOAuthStart(c *gin.Context) {
+	if isSubsitePaymentDisabled(c) {
+		response.Forbidden(c, "Online payment is disabled on this site")
+		return
+	}
 	cfg, err := h.getWeChatOAuthConfig(c.Request.Context(), "mp", c)
 	if err != nil {
 		response.ErrorFrom(c, err)

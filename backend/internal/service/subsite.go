@@ -19,22 +19,55 @@ var ErrSubsiteForbidden = infraerrors.Forbidden("SITE_ACCESS_DENIED", "This acco
 var ErrSubsiteUnavailable = infraerrors.ServiceUnavailable("SITE_UNAVAILABLE", "This site is unavailable")
 
 type Subsite struct {
-	ID            int64           `json:"id"`
-	OwnerUserID   int64           `json:"owner_user_id"`
-	Status        string          `json:"status"`
-	SiteName      string          `json:"site_name"`
-	SiteSubtitle  string          `json:"site_subtitle"`
-	LogoURL       string          `json:"logo_url"`
-	ContactURL    string          `json:"contact_url"`
-	FooterText    string          `json:"footer_text"`
-	CreatedAt     time.Time       `json:"created_at"`
-	Domains       []SubsiteDomain `json:"domains,omitempty"`
-	GroupCount    int             `json:"group_count,omitempty"`
-	CustomerCount int             `json:"customer_count,omitempty"`
+	ID                 int64           `json:"id"`
+	OwnerUserID        int64           `json:"owner_user_id"`
+	Status             string          `json:"status"`
+	SiteName           string          `json:"site_name"`
+	SiteSubtitle       string          `json:"site_subtitle"`
+	LogoURL            string          `json:"logo_url"`
+	ContactURL         string          `json:"contact_url"`
+	FooterText         string          `json:"footer_text"`
+	PaymentEnabled     *bool           `json:"payment_enabled"`
+	CustomMenusEnabled *bool           `json:"custom_menus_enabled"`
+	CreatedAt          time.Time       `json:"created_at"`
+	Domains            []SubsiteDomain `json:"domains,omitempty"`
+	GroupCount         int             `json:"group_count,omitempty"`
+	CustomerCount      int             `json:"customer_count,omitempty"`
 }
 type SubsiteTenant = Subsite
 
 func (s *Subsite) IsActive() bool { return s != nil && s.Status == "active" }
+
+// IsPaymentEnabled reports whether online payment/balance top-up (including card shop)
+// is enabled for this subsite. Nil defaults to true for backward compatibility.
+func (s *Subsite) IsPaymentEnabled() bool {
+	return s == nil || s.PaymentEnabled == nil || *s.PaymentEnabled
+}
+
+// IsCustomMenusEnabled reports whether main-site custom menus are inherited by this
+// subsite. Nil defaults to true for backward compatibility.
+func (s *Subsite) IsCustomMenusEnabled() bool {
+	return s == nil || s.CustomMenusEnabled == nil || *s.CustomMenusEnabled
+}
+
+func cloneSubsite(s *Subsite) *Subsite {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	if s.PaymentEnabled != nil {
+		v := *s.PaymentEnabled
+		cp.PaymentEnabled = &v
+	}
+	if s.CustomMenusEnabled != nil {
+		v := *s.CustomMenusEnabled
+		cp.CustomMenusEnabled = &v
+	}
+	if len(s.Domains) > 0 {
+		cp.Domains = append([]SubsiteDomain(nil), s.Domains...)
+	}
+	return &cp
+}
 
 type subsiteContextKey struct{}
 type subsiteDiscountSuppressedContextKey struct{}
@@ -354,11 +387,7 @@ func (s *SubsiteService) Resolve(ctx context.Context, host string) (*Subsite, bo
 			if len(s.hostCache) >= subsiteHostCacheMaxItems {
 				s.hostCache = make(map[string]cachedSubsiteResolve)
 			}
-			var copied *Subsite
-			if site != nil {
-				cp := *site
-				copied = &cp
-			}
+			copied := cloneSubsite(site)
 			s.hostCache[host] = cachedSubsiteResolve{
 				site:      copied,
 				known:     known,
@@ -378,8 +407,7 @@ func (s *SubsiteService) Resolve(ctx context.Context, host string) (*Subsite, bo
 	if !enabled || !site.IsActive() {
 		return nil, true, ErrSubsiteUnavailable
 	}
-	cp := *site
-	return &cp, true, nil
+	return cloneSubsite(site), true, nil
 }
 func (s *SubsiteService) GetCached(ctx context.Context, id int64) (*Subsite, error) {
 	now := time.Now()
@@ -387,17 +415,16 @@ func (s *SubsiteService) GetCached(ctx context.Context, id int64) (*Subsite, err
 	entry, ok := s.siteCache[id]
 	s.cacheMu.RUnlock()
 	if ok && now.Before(entry.expiresAt) && entry.site != nil {
-		cp := *entry.site
-		return &cp, nil
+		return cloneSubsite(entry.site), nil
 	}
 	site, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if site != nil {
-		cp := *site
+		copied := cloneSubsite(site)
 		s.cacheMu.Lock()
-		s.siteCache[id] = cachedSubsiteItem{site: &cp, expiresAt: now.Add(subsiteCacheTTL)}
+		s.siteCache[id] = cachedSubsiteItem{site: copied, expiresAt: now.Add(subsiteCacheTTL)}
 		s.cacheMu.Unlock()
 	}
 	return site, nil

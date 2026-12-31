@@ -50,17 +50,25 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		v.DocURL = ""
 		v.APIBaseURL = resolveSubsiteAPIBaseURL(ctx, tenant, base.APIBaseURL)
 		v.CustomEndpoints = "[]"
-		// Inherit main-site custom menus (e.g. buy-credits) and balance recharge /
-		// payment toggles so enabling recharge on main site applies to subsites too.
 		// Main-site subscription plans remain disabled on subsites to avoid cross-tenant
 		// group subscriptions.
 		v.SubscriptionEnabled = false
-		if subOrigin := SubsiteRequestOriginFromContext(ctx); subOrigin != "" && strings.TrimSpace(v.BalanceLowNotifyRechargeURL) != "" {
+		if !tenant.IsPaymentEnabled() {
+			v.PaymentEnabled = false
+			v.PaymentBalanceDisabled = true
+			v.CatfkEnabled = false
+			v.BalanceLowNotifyRechargeURL = ""
+		} else if subOrigin := SubsiteRequestOriginFromContext(ctx); subOrigin != "" && strings.TrimSpace(v.BalanceLowNotifyRechargeURL) != "" {
 			if mainParsed, err1 := url.Parse(strings.TrimSpace(base.APIBaseURL)); err1 == nil && mainParsed.Hostname() != "" {
 				if lowParsed, err2 := url.Parse(strings.TrimSpace(v.BalanceLowNotifyRechargeURL)); err2 == nil && strings.EqualFold(lowParsed.Hostname(), mainParsed.Hostname()) {
 					v.BalanceLowNotifyRechargeURL = subOrigin
 				}
 			}
+		}
+		if !tenant.IsCustomMenusEnabled() {
+			v.CustomMenuItems = "[]"
+			v.PurchaseSubscriptionEnabled = false
+			v.PurchaseSubscriptionURL = ""
 		}
 		v.PelicanShowcaseEnabled = false
 		v.LotteryEnabled = false

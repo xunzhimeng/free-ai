@@ -1231,8 +1231,15 @@ router.beforeEach(async (to, _from, next) => {
 
   // Only an explicit value from successfully loaded settings can disable a route.
   // A transient settings failure is unknown state, not a confirmed feature toggle.
+  // Platform super-admins visiting a payment-disabled subsite domain still retain
+  // access to global admin payment management pages (gated by admin settings).
+  const isPlatformAdminOnSubsite =
+    authStore.isAdmin &&
+    authStore.user?.subsite_id == null &&
+    appStore.cachedPublicSettings?.subsite_id != null
   if (
     to.meta.requiresPayment &&
+    !(to.meta.requiresAdmin && isPlatformAdminOnSubsite) &&
     appStore.publicSettingsLoaded &&
     appStore.cachedPublicSettings?.payment_enabled === false
   ) {

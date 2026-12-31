@@ -273,3 +273,171 @@ func TestSubsiteBrandingPopulatesOwnAPIBaseURL(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://nova.nmasai.online/v1", pub.APIBaseURL)
 }
+
+type singleSubsiteRepoStub struct {
+	SubsiteRepository
+	site *Subsite
+}
+
+func (r *singleSubsiteRepoStub) Get(_ context.Context, _ int64) (*Subsite, error) {
+	return r.site, nil
+}
+
+func TestSubsiteFeatureToggles_PaymentAndCustomMenusIndependent(t *testing.T) {
+	repo := &settingPublicRepoStub{values: map[string]string{
+		SettingKeySiteName:                    "MainFreeAI",
+		SettingKeyAPIBaseURL:                  "https://main.example.com/v1",
+		SettingKeyCustomMenuItems:             `[{"id":"buy","label":"购买额度","url":"https://shop.example.com","visibility":"user"}]`,
+		SettingKeyPurchaseSubscriptionEnabled: "true",
+		SettingKeyPurchaseSubscriptionURL:     "https://shop.example.com/sub",
+		SettingKeyCatfkEnabled:                "true",
+		SettingKeyCatfkShopURL:                "https://catfk.com/shop/demo/cat1",
+		SettingPaymentEnabled:                 "true",
+		SettingBalancePayDisabled:             "false",
+		SettingKeyBalanceLowNotifyRechargeURL: "https://main.example.com/purchase",
+		"subsites_enabled":                    "true",
+	}}
+	svc := NewSettingService(repo, &config.Config{})
+
+	t.Run("payment off keeps inherited custom menus", func(t *testing.T) {
+		site := &Subsite{
+			ID:                 11,
+			Status:             "active",
+			SiteName:           "NoPay Site",
+			PaymentEnabled:     boolPtr(false),
+			CustomMenusEnabled: boolPtr(true),
+		}
+		ctx := WithSubsiteRequestOrigin(WithSubsiteTenant(context.Background(), site), "https://nopay.example.com")
+		pub, err := svc.GetPublicSettings(ctx)
+		require.NoError(t, err)
+		require.False(t, pub.PaymentEnabled)
+		require.True(t, pub.PaymentBalanceDisabled)
+		require.False(t, pub.CatfkEnabled)
+		require.Equal(t, "", pub.BalanceLowNotifyRechargeURL)
+		require.Equal(t, repo.values[SettingKeyCustomMenuItems], pub.CustomMenuItems)
+
+		injected, err := svc.GetPublicSettingsForInjection(ctx)
+		require.NoError(t, err)
+		payload, ok := injected.(*PublicSettingsInjectionPayload)
+		require.True(t, ok)
+		require.False(t, payload.PaymentEnabled)
+		require.True(t, payload.PaymentBalanceDisabled)
+		require.False(t, payload.CatfkEnabled)
+		require.Contains(t, string(payload.CustomMenuItems), `"id":"buy"`)
+	})
+
+	t.Run("custom menus off keeps online payment and catfk", func(t *testing.T) {
+		site := &Subsite{
+			ID:                 12,
+			Status:             "active",
+			SiteName:           "NoMenu Site",
+			PaymentEnabled:     boolPtr(true),
+			CustomMenusEnabled: boolPtr(false),
+		}
+		ctx := WithSubsiteRequestOrigin(WithSubsiteTenant(context.Background(), site), "https://nomenu.example.com")
+		pub, err := svc.GetPublicSettings(ctx)
+		require.NoError(t, err)
+		require.True(t, pub.PaymentEnabled)
+		require.False(t, pub.PaymentBalanceDisabled)
+		require.True(t, pub.CatfkEnabled)
+		require.Equal(t, "https://nomenu.example.com", pub.BalanceLowNotifyRechargeURL)
+		require.Equal(t, "[]", pub.CustomMenuItems)
+		require.False(t, pub.PurchaseSubscriptionEnabled)
+		require.Equal(t, "", pub.PurchaseSubscriptionURL)
+
+		injected, err := svc.GetPublicSettingsForInjection(ctx)
+		require.NoError(t, err)
+		payload, ok := injected.(*PublicSettingsInjectionPayload)
+		require.True(t, ok)
+		require.True(t, payload.PaymentEnabled)
+		require.True(t, payload.CatfkEnabled)
+		require.Equal(t, "[]", string(payload.CustomMenuItems))
+	})
+
+	t.Run("both off leaves main site unaffected", func(t *testing.T) {
+		site := &Subsite{
+			ID:                 13,
+			Status:             "active",
+			SiteName:           "Redeem Only Site",
+			PaymentEnabled:     boolPtr(false),
+			CustomMenusEnabled: boolPtr(false),
+		}
+		ctx := WithSubsiteRequestOrigin(WithSubsiteTenant(context.Background(), site), "https://redeem.example.com")
+		pub, err := svc.GetPublicSettings(ctx)
+		require.NoError(t, err)
+		require.False(t, pub.PaymentEnabled)
+		require.True(t, pub.PaymentBalanceDisabled)
+		require.False(t, pub.CatfkEnabled)
+		require.Equal(t, "[]", pub.CustomMenuItems)
+		require.False(t, pub.PurchaseSubscriptionEnabled)
+		require.Equal(t, "", pub.BalanceLowNotifyRechargeURL)
+
+		mainPub, err := svc.GetPublicSettings(context.Background())
+		require.NoError(t, err)
+		require.True(t, mainPub.PaymentEnabled)
+		require.True(t, mainPub.CatfkEnabled)
+		require.Equal(t, repo.values[SettingKeyCustomMenuItems], mainPub.CustomMenuItems)
+	})
+}
+
+func TestSubsitePaymentDisabledEnforcedInServices(t *testing.T) {
+	vals := map[string]string{
+		SettingPaymentEnabled:                 "true",
+		SettingBalancePayDisabled:             "false",
+		SettingFirstRechargeEnabled:           "true",
+		SettingKeyCatfkEnabled:                "true",
+		SettingKeyCatfkShopURL:                "https://catfk.com/shop/demo/cat1",
+		SettingKeyBalanceLowNotifyEnabled:     "true",
+		SettingKeyBalanceLowNotifyThreshold:   "10",
+		SettingKeyBalanceLowNotifyRechargeURL: "https://main.example.com/purchase",
+	}
+	settingRepo := &stubTeamSettingRepo{values: vals}
+	paymentCfgSvc := NewPaymentConfigService(nil, settingRepo, nil)
+
+	disabledSite := &Subsite{ID: 88, Status: "active", SiteName: "ClosedPay", PaymentEnabled: boolPtr(false)}
+	enabledSite := &Subsite{ID: 89, Status: "active", SiteName: "OpenPay", PaymentEnabled: boolPtr(true)}
+	disabledCtx := WithSubsiteTenant(context.Background(), disabledSite)
+	enabledCtx := WithSubsiteTenant(context.Background(), enabledSite)
+
+	require.False(t, paymentCfgSvc.IsPaymentEnabled(disabledCtx))
+	require.True(t, paymentCfgSvc.IsPaymentEnabled(enabledCtx))
+	require.True(t, paymentCfgSvc.IsPaymentEnabled(context.Background()))
+
+	cfgDisabled, err := paymentCfgSvc.GetPaymentConfig(disabledCtx)
+	require.NoError(t, err)
+	require.False(t, cfgDisabled.Enabled)
+	require.True(t, cfgDisabled.BalanceDisabled)
+	require.False(t, cfgDisabled.FirstRechargeEnabled)
+
+	cfgEnabled, err := paymentCfgSvc.GetPaymentConfig(enabledCtx)
+	require.NoError(t, err)
+	require.True(t, cfgEnabled.Enabled)
+	require.False(t, cfgEnabled.BalanceDisabled)
+
+	// Catfk shop is blocked on payment-disabled subsites.
+	catfkSvc := NewCatfkService(NewSettingService(settingRepo, &config.Config{}), nil)
+	_, err = catfkSvc.Products(disabledCtx)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "CATFK_DISABLED")
+
+	// Balance low notification strips recharge URL for users on payment-disabled subsites.
+	subRepo := &singleSubsiteRepoStub{
+		site: disabledSite,
+	}
+	subSvc := NewSubsiteService(subRepo, NewSettingService(settingRepo, &config.Config{}))
+	bnSvc := NewBalanceNotifyService(nil, settingRepo, nil)
+	bnSvc.SetSubsiteService(subSvc)
+
+	subID := disabledSite.ID
+	subUser := &User{ID: 501, SubsiteID: &subID, BalanceNotifyEnabled: true}
+	threshold, rechargeURL, ok := bnSvc.resolveUserEffectiveThreshold(context.Background(), subUser)
+	require.True(t, ok)
+	require.Equal(t, 10.0, threshold)
+	require.Equal(t, "", rechargeURL)
+
+	// Main-site user keeps the recharge URL.
+	mainUser := &User{ID: 502, SubsiteID: nil, BalanceNotifyEnabled: true}
+	_, mainRechargeURL, ok := bnSvc.resolveUserEffectiveThreshold(context.Background(), mainUser)
+	require.True(t, ok)
+	require.Equal(t, "https://main.example.com/purchase", mainRechargeURL)
+}

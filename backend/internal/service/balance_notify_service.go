@@ -48,6 +48,7 @@ type BalanceNotifyService struct {
 	settingRepo              SettingRepository
 	accountRepo              AccountQuotaReader
 	notificationEmailService *NotificationEmailService
+	subsiteService           *SubsiteService
 	balanceMu                sync.Mutex
 	balanceAttempts          map[int64]balanceNotifyAttempt
 	balanceActive            int
@@ -67,6 +68,10 @@ func NewBalanceNotifyService(emailService *EmailService, settingRepo SettingRepo
 
 func (s *BalanceNotifyService) SetNotificationEmailService(notificationEmailService *NotificationEmailService) {
 	s.notificationEmailService = notificationEmailService
+}
+
+func (s *BalanceNotifyService) SetSubsiteService(subsiteService *SubsiteService) {
+	s.subsiteService = subsiteService
 }
 
 // resolveBalanceThreshold returns the effective balance threshold.
@@ -157,7 +162,22 @@ func (s *BalanceNotifyService) resolveUserEffectiveThreshold(ctx context.Context
 	if effectiveThreshold <= 0 {
 		return 0, "", false
 	}
+	if !s.isSubsitePaymentEnabledForUser(ctx, user) {
+		rechargeURL = ""
+	}
 	return effectiveThreshold, rechargeURL, true
+}
+
+func (s *BalanceNotifyService) isSubsitePaymentEnabledForUser(ctx context.Context, user *User) bool {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok {
+		return tenant.IsPaymentEnabled()
+	}
+	if user != nil && user.SubsiteID != nil && *user.SubsiteID > 0 && s.subsiteService != nil {
+		if site, err := s.subsiteService.GetCached(ctx, *user.SubsiteID); err == nil && site != nil {
+			return site.IsPaymentEnabled()
+		}
+	}
+	return true
 }
 
 // crossedDownward returns true when oldV was at-or-above threshold but newV dropped below it.

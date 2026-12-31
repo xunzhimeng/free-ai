@@ -5,10 +5,12 @@ import SubsitesView from '../SubsitesView.vue'
 import { useAppStore } from '@/stores/app'
 import { clearAdminSiteScope } from '@/utils/adminSiteScope'
 
-const { getSettings, listSubsites, getAllGroups } = vi.hoisted(() => ({
+const { getSettings, listSubsites, getAllGroups, createSubsite, updateSubsiteBrand } = vi.hoisted(() => ({
   getSettings: vi.fn(),
   listSubsites: vi.fn(),
   getAllGroups: vi.fn(),
+  createSubsite: vi.fn(),
+  updateSubsiteBrand: vi.fn(),
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => {
@@ -25,8 +27,8 @@ vi.mock('@/api/admin', () => ({
       getSettings,
       list: listSubsites,
       saveSettings: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+      create: createSubsite,
+      updateBrand: updateSubsiteBrand,
       listDomains: vi.fn(),
       addDomain: vi.fn(),
       removeDomain: vi.fn(),
@@ -47,6 +49,8 @@ const sampleSubsites = [
     site_name: 'Alpha Site',
     site_subtitle: 'Alpha',
     status: 'active',
+    payment_enabled: true,
+    custom_menus_enabled: true,
     domains: [],
     group_count: 1,
     customer_count: 2,
@@ -56,6 +60,8 @@ const sampleSubsites = [
     site_name: 'Beta Site',
     site_subtitle: 'Beta',
     status: 'active',
+    payment_enabled: false,
+    custom_menus_enabled: false,
     domains: [],
     group_count: 0,
     customer_count: 0,
@@ -104,6 +110,58 @@ describe('SubsitesView adminSiteScope filtering', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Alpha Site')
     expect(wrapper.text()).toContain('Beta Site')
+
+    wrapper.unmount()
+  })
+
+  it('displays disabled badges and saves payment_enabled and custom_menus_enabled toggles', async () => {
+    updateSubsiteBrand.mockResolvedValue(undefined)
+    const wrapper = shallowMount(SubsitesView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          BaseDialog: {
+            props: ['show'],
+            template: '<div v-if="show"><slot /><slot name="footer" /></div>',
+          },
+          Toggle: {
+            props: ['modelValue'],
+            emits: ['update:modelValue'],
+            template: '<input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', !modelValue)" />',
+          },
+          ImageUpload: true,
+          Icon: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    // Beta Site has both switches disabled, Alpha Site has both enabled.
+    expect(wrapper.findAll('[data-testid="subsite-payment-disabled-badge"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="subsite-custom-menus-disabled-badge"]')).toHaveLength(1)
+
+    // Open Edit Brand dialog on Alpha Site and turn off payment_enabled while keeping custom_menus_enabled on.
+    const editButtons = wrapper.findAll('button').filter(btn => btn.text() === 'admin.subsites.editBrand')
+    expect(editButtons.length).toBeGreaterThanOrEqual(2)
+    await editButtons[0].trigger('click')
+    await flushPromises()
+
+    const payToggle = wrapper.get('[data-testid="subsite-payment-toggle"]')
+    const menuToggle = wrapper.get('[data-testid="subsite-custom-menus-toggle"]')
+    expect((payToggle.element as HTMLInputElement).checked).toBe(true)
+    expect((menuToggle.element as HTMLInputElement).checked).toBe(true)
+
+    await payToggle.trigger('change')
+    const saveBtn = wrapper.findAll('button').find(btn => btn.text() === 'common.save')
+    expect(saveBtn).toBeTruthy()
+    await saveBtn!.trigger('click')
+    await flushPromises()
+
+    expect(updateSubsiteBrand).toHaveBeenCalledWith(1, expect.objectContaining({
+      site_name: 'Alpha Site',
+      payment_enabled: false,
+      custom_menus_enabled: true,
+    }))
 
     wrapper.unmount()
   })

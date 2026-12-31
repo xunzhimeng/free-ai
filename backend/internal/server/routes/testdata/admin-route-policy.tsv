@@ -572,6 +572,7 @@ GET	/api/v1/admin/rankings	read	admin	none	false	true	-
 GET	/api/v1/admin/redeem-codes	read	admin	none	false	true	-
 DELETE	/api/v1/admin/redeem-codes/:id	dangerous	admin	none	false	true	-
 GET	/api/v1/admin/redeem-codes/:id	read	admin	none	false	true	-
+GET	/api/v1/admin/redeem-codes/:id/usages	read	admin	none	false	true	-
 POST	/api/v1/admin/redeem-codes/:id/expire	write	admin	none	false	true	-
 POST	/api/v1/admin/redeem-codes/batch-delete	write	admin	none	false	true	-
 POST	/api/v1/admin/redeem-codes/batch-update	write	admin	none	false	true	-

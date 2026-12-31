@@ -1207,6 +1207,8 @@ export default {
     days: ' days',
     codeRedeemSuccess: 'Code redeemed successfully!',
     failedToRedeem: 'Failed to redeem code. Please check the code and try again.',
+    alreadyUsedByUser: 'You have already used this redeem code (limit 1 per user).',
+    batchAlreadyUsedByUser: 'You have already redeemed a code from this batch (limit 1 per user).',
     historyLoadFailed: 'Failed to load activity. Please try again.',
     userRefreshFailed: 'Redeemed successfully, but failed to refresh account information.',
     subscriptionRefreshFailed: 'Redeemed successfully, but failed to refresh subscription status.',

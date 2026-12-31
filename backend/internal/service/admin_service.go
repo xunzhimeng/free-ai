@@ -641,6 +641,10 @@ type GenerateRedeemCodesInput struct {
 	GroupID      *int64 // 订阅类型专用：关联的分组ID
 	ValidityDays int    // 订阅类型专用：有效天数
 	ExpiresAt    *time.Time
+	CustomCode   string // 可选自定义兑换码（仅当 Count == 1 时允许）
+	MaxUses      int    // 0 或 1 = 单次码，>1 = 共享限量码，-1 = 共享不限次码
+	PerUserLimit int    // 0 = 不限制单用户次数，1 = 每个用户限用 1 次（按批次或按码）
+	BatchKey     string // 可选批次/活动标识，用于多码同批次限领 1 次
 }
 
 type ProxyBatchDeleteResult struct {

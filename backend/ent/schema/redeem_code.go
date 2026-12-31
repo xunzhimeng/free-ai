@@ -72,6 +72,15 @@ func (RedeemCode) Fields() []ent.Field {
 			Nillable(),
 		field.Int("validity_days").
 			Default(30),
+		field.Int("max_uses").
+			Default(1),
+		field.Int("used_count").
+			Default(0),
+		field.Int("per_user_limit").
+			Default(0),
+		field.String("batch_key").
+			MaxLen(64).
+			Default(""),
 	}
 }
 
@@ -95,5 +104,6 @@ func (RedeemCode) Indexes() []ent.Index {
 		index.Fields("used_by"),
 		index.Fields("group_id"),
 		index.Fields("expires_at"),
+		index.Fields("batch_key"),
 	}
 }

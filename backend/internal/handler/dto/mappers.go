@@ -718,9 +718,27 @@ func RedeemCodeFromServiceAdmin(rc *service.RedeemCode) *AdminRedeemCode {
 		return nil
 	}
 	return &AdminRedeemCode{
-		RedeemCode: redeemCodeFromServiceBase(rc),
-		Notes:      rc.Notes,
-		AutoCredit: rc.AutoCredit,
+		RedeemCode:   redeemCodeFromServiceBase(rc),
+		Notes:        rc.Notes,
+		MaxUses:      rc.EffectiveMaxUses(),
+		UsedCount:    rc.EffectiveUsedCount(),
+		PerUserLimit: rc.PerUserLimit,
+		BatchKey:     rc.BatchKey,
+		AutoCredit:   rc.AutoCredit,
+	}
+}
+
+func RedeemCodeUsageFromServiceAdmin(u *service.RedeemCodeUsage) *AdminRedeemCodeUsage {
+	if u == nil {
+		return nil
+	}
+	return &AdminRedeemCodeUsage{
+		ID:           u.ID,
+		RedeemCodeID: u.RedeemCodeID,
+		UserID:       u.UserID,
+		BatchKey:     u.BatchKey,
+		UsedAt:       u.UsedAt,
+		User:         UserFromServiceShallow(u.User),
 	}
 }
 

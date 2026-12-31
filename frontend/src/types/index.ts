@@ -2386,10 +2386,23 @@ export interface RedeemCode {
   expires_at?: string | null
   updated_at?: string
   notes?: string
+  max_uses?: number // 1=单次码，>1=共享限量，-1=不限次数
+  used_count?: number
+  per_user_limit?: number // 0=不限，1=每人限用一次
+  batch_key?: string
   group_id?: number | null // 订阅类型专用
   validity_days?: number // 订阅类型专用
   user?: User
   group?: Group // 关联的分组
+}
+
+export interface RedeemCodeUsage {
+  id: number
+  redeem_code_id: number
+  user_id: number
+  batch_key?: string
+  used_at: string
+  user?: User
 }
 
 export interface GenerateRedeemCodesRequest {
@@ -2400,6 +2413,10 @@ export interface GenerateRedeemCodesRequest {
   validity_days?: number // 订阅类型专用
   expires_at?: string | null
   expires_in_days?: number
+  custom_code?: string
+  max_uses?: number
+  per_user_limit?: number
+  batch_key?: string
 }
 
 export interface BatchUpdateRedeemCodeFields {

@@ -1213,6 +1213,8 @@ export default {
     days: '天',
     codeRedeemSuccess: '兑换成功！',
     failedToRedeem: '兑换失败，请检查兑换码后重试。',
+    alreadyUsedByUser: '您已使用过该兑换码，每个用户只能使用一次。',
+    batchAlreadyUsedByUser: '您已使用过该批次的兑换码，每个用户限领一次。',
     historyLoadFailed: '加载兑换记录失败，请重试。',
     userRefreshFailed: '兑换成功，但账户信息刷新失败。',
     subscriptionRefreshFailed: '兑换成功，但订阅状态刷新失败。',

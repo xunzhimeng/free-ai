@@ -170,3 +170,17 @@ func TestResolveRedeemCodeExpiresAt_RejectsConflictingInputs(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, expiresAt)
 }
+
+func TestGenerateRedeemCodes_RejectsZeroMaxUses(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewRedeemHandler(newStubAdminService(), nil)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	body := `{"count":1,"type":"balance","value":10,"max_uses":0}`
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/admin/redeem-codes/generate", bytes.NewBufferString(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+
+	h.Generate(c)
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "REDEEM_CODE_MAX_USES_INVALID")
+}

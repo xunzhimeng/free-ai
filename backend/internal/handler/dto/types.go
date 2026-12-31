@@ -588,8 +588,22 @@ type RedeemCode struct {
 type AdminRedeemCode struct {
 	RedeemCode
 
-	Notes      string                            `json:"notes"`
-	AutoCredit *service.AutoCreditBalanceHistory `json:"auto_credit,omitempty"`
+	Notes        string                            `json:"notes"`
+	MaxUses      int                               `json:"max_uses"`
+	UsedCount    int                               `json:"used_count"`
+	PerUserLimit int                               `json:"per_user_limit"`
+	BatchKey     string                            `json:"batch_key"`
+	AutoCredit   *service.AutoCreditBalanceHistory `json:"auto_credit,omitempty"`
+}
+
+// AdminRedeemCodeUsage represents one redemption event of a redeem code for admin inspection.
+type AdminRedeemCodeUsage struct {
+	ID           int64     `json:"id"`
+	RedeemCodeID int64     `json:"redeem_code_id"`
+	UserID       int64     `json:"user_id"`
+	BatchKey     string    `json:"batch_key,omitempty"`
+	UsedAt       time.Time `json:"used_at"`
+	User         *User     `json:"user,omitempty"`
 }
 
 type NullableTimeField struct {

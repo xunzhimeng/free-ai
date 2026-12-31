@@ -18,12 +18,15 @@ import (
 const InsufficientUserBalanceMessage = "Insufficient user balance. Please top up your user balance."
 
 var (
-	ErrRedeemCodeNotFound  = infraerrors.NotFound("REDEEM_CODE_NOT_FOUND", "redeem code not found")
-	ErrRedeemCodeUsed      = infraerrors.Conflict("REDEEM_CODE_USED", "redeem code already used")
-	ErrRedeemCodeExpired   = infraerrors.Conflict("REDEEM_CODE_EXPIRED", "redeem code expired")
-	ErrInsufficientBalance = infraerrors.BadRequest("INSUFFICIENT_BALANCE", InsufficientUserBalanceMessage)
-	ErrRedeemRateLimited   = infraerrors.TooManyRequests("REDEEM_RATE_LIMITED", "too many failed attempts, please try again later")
-	ErrRedeemCodeLocked    = infraerrors.Conflict("REDEEM_CODE_LOCKED", "redeem code is being processed, please try again")
+	ErrRedeemCodeNotFound            = infraerrors.NotFound("REDEEM_CODE_NOT_FOUND", "redeem code not found")
+	ErrRedeemCodeUsed                = infraerrors.Conflict("REDEEM_CODE_USED", "redeem code already used")
+	ErrRedeemCodeExpired             = infraerrors.Conflict("REDEEM_CODE_EXPIRED", "redeem code expired")
+	ErrRedeemCodeAlreadyExists       = infraerrors.Conflict("REDEEM_CODE_ALREADY_EXISTS", "redeem code already exists")
+	ErrRedeemCodeAlreadyUsedByUser   = infraerrors.Conflict("REDEEM_CODE_ALREADY_USED_BY_USER", "you have already used this redeem code")
+	ErrRedeemBatchAlreadyUsedByUser  = infraerrors.Conflict("REDEEM_BATCH_ALREADY_USED_BY_USER", "you have already used a redeem code from this batch")
+	ErrInsufficientBalance           = infraerrors.BadRequest("INSUFFICIENT_BALANCE", InsufficientUserBalanceMessage)
+	ErrRedeemRateLimited             = infraerrors.TooManyRequests("REDEEM_RATE_LIMITED", "too many failed attempts, please try again later")
+	ErrRedeemCodeLocked              = infraerrors.Conflict("REDEEM_CODE_LOCKED", "redeem code is being processed, please try again")
 )
 
 const (
@@ -80,6 +83,13 @@ type RedeemCodeRepository interface {
 // permitting generic updates to erase a committed redemption's history.
 type RedeemInvitationRestorer interface {
 	RestoreInvitation(ctx context.Context, id, userID int64, usedAt *time.Time) error
+}
+
+// RedeemCodeUsageRepository extends RedeemCodeRepository with multi-use,
+// per-user / per-batch limit enforcement, and usage ledger queries.
+type RedeemCodeUsageRepository interface {
+	UseCode(ctx context.Context, code *RedeemCode, userID int64) (usageID int64, err error)
+	ListUsages(ctx context.Context, codeID int64, params pagination.PaginationParams) ([]RedeemCodeUsage, *pagination.PaginationResult, error)
 }
 
 // GenerateCodesRequest 生成兑换码请求
@@ -507,13 +517,31 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 }
 
 func (s *RedeemService) applyRedeemTx(txCtx context.Context, userID int64, redeemCode *RedeemCode) error {
-	// 【关键】先标记兑换码为已使用，确保并发安全
-	// 利用数据库乐观锁（WHERE status = 'unused'）保证原子性
-	if err := s.redeemRepo.Use(txCtx, redeemCode.ID, userID); err != nil {
-		if errors.Is(err, ErrRedeemCodeNotFound) || errors.Is(err, ErrRedeemCodeUsed) {
-			return ErrRedeemCodeUsed
+	// 【关键】先原子扣减/标记兑换码使用并记录限次约束，确保并发安全
+	var usageID int64
+	if usageRepo, ok := s.redeemRepo.(RedeemCodeUsageRepository); ok {
+		id, err := usageRepo.UseCode(txCtx, redeemCode, userID)
+		if err != nil {
+			if errors.Is(err, ErrRedeemCodeAlreadyUsedByUser) || errors.Is(err, ErrRedeemBatchAlreadyUsedByUser) {
+				return err
+			}
+			if errors.Is(err, ErrRedeemCodeNotFound) || errors.Is(err, ErrRedeemCodeUsed) {
+				return ErrRedeemCodeUsed
+			}
+			return fmt.Errorf("mark code as used: %w", err)
 		}
-		return fmt.Errorf("mark code as used: %w", err)
+		usageID = id
+	} else {
+		if redeemCode.IsMultiUse() || redeemCode.PerUserLimit > 0 {
+			return errors.New("redeem repository does not support multi-use or per-user limit enforcement")
+		}
+		// 利用数据库乐观锁（WHERE status = 'unused'）保证原子性
+		if err := s.redeemRepo.Use(txCtx, redeemCode.ID, userID); err != nil {
+			if errors.Is(err, ErrRedeemCodeNotFound) || errors.Is(err, ErrRedeemCodeUsed) {
+				return ErrRedeemCodeUsed
+			}
+			return fmt.Errorf("mark code as used: %w", err)
+		}
 	}
 
 	// 执行兑换逻辑（兑换码已被锁定，此时可安全操作）
@@ -572,7 +600,11 @@ func (s *RedeemService) applyRedeemTx(txCtx context.Context, userID int64, redee
 	}
 
 	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 {
-		if err := s.lottery.RecordRechargeTx(txCtx, userID, "redeem", fmt.Sprint(redeemCode.ID), redeemCode.Value); err != nil {
+		lotterySourceID := fmt.Sprint(redeemCode.ID)
+		if redeemCode.IsMultiUse() && usageID > 0 {
+			lotterySourceID = fmt.Sprintf("%d:u:%d", redeemCode.ID, usageID)
+		}
+		if err := s.lottery.RecordRechargeTx(txCtx, userID, "redeem", lotterySourceID, redeemCode.Value); err != nil {
 			return fmt.Errorf("record lottery recharge: %w", err)
 		}
 	}
@@ -684,8 +716,8 @@ func (s *RedeemService) Delete(ctx context.Context, id int64) error {
 		return fmt.Errorf("get redeem code: %w", err)
 	}
 
-	// 不允许删除已使用的兑换码
-	if code.IsUsed() {
+	// 不允许删除已有使用记录的兑换码
+	if code.HasUsages() {
 		return infraerrors.Conflict("REDEEM_CODE_DELETE_USED", "cannot delete used redeem code")
 	}
 
@@ -780,4 +812,16 @@ func (s *RedeemService) reduceOrCancelSubscription(ctx context.Context, userID, 
 // GetUserHistoryPaginated returns all redemption types for the authenticated user.
 func (s *RedeemService) GetUserHistoryPaginated(ctx context.Context, userID int64, params pagination.PaginationParams) ([]RedeemCode, *pagination.PaginationResult, error) {
 	return s.redeemRepo.ListByUserPaginated(ctx, userID, params, "")
+}
+
+// ListCodeUsages returns paginated usage records for a specific redeem code (admin).
+func (s *RedeemService) ListCodeUsages(ctx context.Context, codeID int64, params pagination.PaginationParams) ([]RedeemCodeUsage, *pagination.PaginationResult, error) {
+	if _, err := s.redeemRepo.GetByID(ctx, codeID); err != nil {
+		return nil, nil, err
+	}
+	usageRepo, ok := s.redeemRepo.(RedeemCodeUsageRepository)
+	if !ok {
+		return []RedeemCodeUsage{}, &pagination.PaginationResult{Total: 0, Page: params.Page, PageSize: params.Limit(), Pages: 0}, nil
+	}
+	return usageRepo.ListUsages(ctx, codeID, params)
 }

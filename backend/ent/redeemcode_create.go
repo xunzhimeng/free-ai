@@ -170,6 +170,62 @@ func (_c *RedeemCodeCreate) SetNillableValidityDays(v *int) *RedeemCodeCreate {
 	return _c
 }
 
+// SetMaxUses sets the "max_uses" field.
+func (_c *RedeemCodeCreate) SetMaxUses(v int) *RedeemCodeCreate {
+	_c.mutation.SetMaxUses(v)
+	return _c
+}
+
+// SetNillableMaxUses sets the "max_uses" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillableMaxUses(v *int) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetMaxUses(*v)
+	}
+	return _c
+}
+
+// SetUsedCount sets the "used_count" field.
+func (_c *RedeemCodeCreate) SetUsedCount(v int) *RedeemCodeCreate {
+	_c.mutation.SetUsedCount(v)
+	return _c
+}
+
+// SetNillableUsedCount sets the "used_count" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillableUsedCount(v *int) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetUsedCount(*v)
+	}
+	return _c
+}
+
+// SetPerUserLimit sets the "per_user_limit" field.
+func (_c *RedeemCodeCreate) SetPerUserLimit(v int) *RedeemCodeCreate {
+	_c.mutation.SetPerUserLimit(v)
+	return _c
+}
+
+// SetNillablePerUserLimit sets the "per_user_limit" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillablePerUserLimit(v *int) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetPerUserLimit(*v)
+	}
+	return _c
+}
+
+// SetBatchKey sets the "batch_key" field.
+func (_c *RedeemCodeCreate) SetBatchKey(v string) *RedeemCodeCreate {
+	_c.mutation.SetBatchKey(v)
+	return _c
+}
+
+// SetNillableBatchKey sets the "batch_key" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillableBatchKey(v *string) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetBatchKey(*v)
+	}
+	return _c
+}
+
 // SetUserID sets the "user" edge to the User entity by ID.
 func (_c *RedeemCodeCreate) SetUserID(id int64) *RedeemCodeCreate {
 	_c.mutation.SetUserID(id)
@@ -249,6 +305,22 @@ func (_c *RedeemCodeCreate) defaults() {
 		v := redeemcode.DefaultValidityDays
 		_c.mutation.SetValidityDays(v)
 	}
+	if _, ok := _c.mutation.MaxUses(); !ok {
+		v := redeemcode.DefaultMaxUses
+		_c.mutation.SetMaxUses(v)
+	}
+	if _, ok := _c.mutation.UsedCount(); !ok {
+		v := redeemcode.DefaultUsedCount
+		_c.mutation.SetUsedCount(v)
+	}
+	if _, ok := _c.mutation.PerUserLimit(); !ok {
+		v := redeemcode.DefaultPerUserLimit
+		_c.mutation.SetPerUserLimit(v)
+	}
+	if _, ok := _c.mutation.BatchKey(); !ok {
+		v := redeemcode.DefaultBatchKey
+		_c.mutation.SetBatchKey(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -285,6 +357,23 @@ func (_c *RedeemCodeCreate) check() error {
 	}
 	if _, ok := _c.mutation.ValidityDays(); !ok {
 		return &ValidationError{Name: "validity_days", err: errors.New(`ent: missing required field "RedeemCode.validity_days"`)}
+	}
+	if _, ok := _c.mutation.MaxUses(); !ok {
+		return &ValidationError{Name: "max_uses", err: errors.New(`ent: missing required field "RedeemCode.max_uses"`)}
+	}
+	if _, ok := _c.mutation.UsedCount(); !ok {
+		return &ValidationError{Name: "used_count", err: errors.New(`ent: missing required field "RedeemCode.used_count"`)}
+	}
+	if _, ok := _c.mutation.PerUserLimit(); !ok {
+		return &ValidationError{Name: "per_user_limit", err: errors.New(`ent: missing required field "RedeemCode.per_user_limit"`)}
+	}
+	if _, ok := _c.mutation.BatchKey(); !ok {
+		return &ValidationError{Name: "batch_key", err: errors.New(`ent: missing required field "RedeemCode.batch_key"`)}
+	}
+	if v, ok := _c.mutation.BatchKey(); ok {
+		if err := redeemcode.BatchKeyValidator(v); err != nil {
+			return &ValidationError{Name: "batch_key", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.batch_key": %w`, err)}
+		}
 	}
 	return nil
 }
@@ -348,6 +437,22 @@ func (_c *RedeemCodeCreate) createSpec() (*RedeemCode, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ValidityDays(); ok {
 		_spec.SetField(redeemcode.FieldValidityDays, field.TypeInt, value)
 		_node.ValidityDays = value
+	}
+	if value, ok := _c.mutation.MaxUses(); ok {
+		_spec.SetField(redeemcode.FieldMaxUses, field.TypeInt, value)
+		_node.MaxUses = value
+	}
+	if value, ok := _c.mutation.UsedCount(); ok {
+		_spec.SetField(redeemcode.FieldUsedCount, field.TypeInt, value)
+		_node.UsedCount = value
+	}
+	if value, ok := _c.mutation.PerUserLimit(); ok {
+		_spec.SetField(redeemcode.FieldPerUserLimit, field.TypeInt, value)
+		_node.PerUserLimit = value
+	}
+	if value, ok := _c.mutation.BatchKey(); ok {
+		_spec.SetField(redeemcode.FieldBatchKey, field.TypeString, value)
+		_node.BatchKey = value
 	}
 	if nodes := _c.mutation.UserIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -597,6 +702,72 @@ func (u *RedeemCodeUpsert) AddValidityDays(v int) *RedeemCodeUpsert {
 	return u
 }
 
+// SetMaxUses sets the "max_uses" field.
+func (u *RedeemCodeUpsert) SetMaxUses(v int) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldMaxUses, v)
+	return u
+}
+
+// UpdateMaxUses sets the "max_uses" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdateMaxUses() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldMaxUses)
+	return u
+}
+
+// AddMaxUses adds v to the "max_uses" field.
+func (u *RedeemCodeUpsert) AddMaxUses(v int) *RedeemCodeUpsert {
+	u.Add(redeemcode.FieldMaxUses, v)
+	return u
+}
+
+// SetUsedCount sets the "used_count" field.
+func (u *RedeemCodeUpsert) SetUsedCount(v int) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldUsedCount, v)
+	return u
+}
+
+// UpdateUsedCount sets the "used_count" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdateUsedCount() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldUsedCount)
+	return u
+}
+
+// AddUsedCount adds v to the "used_count" field.
+func (u *RedeemCodeUpsert) AddUsedCount(v int) *RedeemCodeUpsert {
+	u.Add(redeemcode.FieldUsedCount, v)
+	return u
+}
+
+// SetPerUserLimit sets the "per_user_limit" field.
+func (u *RedeemCodeUpsert) SetPerUserLimit(v int) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldPerUserLimit, v)
+	return u
+}
+
+// UpdatePerUserLimit sets the "per_user_limit" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdatePerUserLimit() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldPerUserLimit)
+	return u
+}
+
+// AddPerUserLimit adds v to the "per_user_limit" field.
+func (u *RedeemCodeUpsert) AddPerUserLimit(v int) *RedeemCodeUpsert {
+	u.Add(redeemcode.FieldPerUserLimit, v)
+	return u
+}
+
+// SetBatchKey sets the "batch_key" field.
+func (u *RedeemCodeUpsert) SetBatchKey(v string) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldBatchKey, v)
+	return u
+}
+
+// UpdateBatchKey sets the "batch_key" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdateBatchKey() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldBatchKey)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -828,6 +999,83 @@ func (u *RedeemCodeUpsertOne) AddValidityDays(v int) *RedeemCodeUpsertOne {
 func (u *RedeemCodeUpsertOne) UpdateValidityDays() *RedeemCodeUpsertOne {
 	return u.Update(func(s *RedeemCodeUpsert) {
 		s.UpdateValidityDays()
+	})
+}
+
+// SetMaxUses sets the "max_uses" field.
+func (u *RedeemCodeUpsertOne) SetMaxUses(v int) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetMaxUses(v)
+	})
+}
+
+// AddMaxUses adds v to the "max_uses" field.
+func (u *RedeemCodeUpsertOne) AddMaxUses(v int) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddMaxUses(v)
+	})
+}
+
+// UpdateMaxUses sets the "max_uses" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdateMaxUses() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateMaxUses()
+	})
+}
+
+// SetUsedCount sets the "used_count" field.
+func (u *RedeemCodeUpsertOne) SetUsedCount(v int) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetUsedCount(v)
+	})
+}
+
+// AddUsedCount adds v to the "used_count" field.
+func (u *RedeemCodeUpsertOne) AddUsedCount(v int) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddUsedCount(v)
+	})
+}
+
+// UpdateUsedCount sets the "used_count" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdateUsedCount() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateUsedCount()
+	})
+}
+
+// SetPerUserLimit sets the "per_user_limit" field.
+func (u *RedeemCodeUpsertOne) SetPerUserLimit(v int) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetPerUserLimit(v)
+	})
+}
+
+// AddPerUserLimit adds v to the "per_user_limit" field.
+func (u *RedeemCodeUpsertOne) AddPerUserLimit(v int) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddPerUserLimit(v)
+	})
+}
+
+// UpdatePerUserLimit sets the "per_user_limit" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdatePerUserLimit() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdatePerUserLimit()
+	})
+}
+
+// SetBatchKey sets the "batch_key" field.
+func (u *RedeemCodeUpsertOne) SetBatchKey(v string) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetBatchKey(v)
+	})
+}
+
+// UpdateBatchKey sets the "batch_key" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdateBatchKey() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateBatchKey()
 	})
 }
 
@@ -1228,6 +1476,83 @@ func (u *RedeemCodeUpsertBulk) AddValidityDays(v int) *RedeemCodeUpsertBulk {
 func (u *RedeemCodeUpsertBulk) UpdateValidityDays() *RedeemCodeUpsertBulk {
 	return u.Update(func(s *RedeemCodeUpsert) {
 		s.UpdateValidityDays()
+	})
+}
+
+// SetMaxUses sets the "max_uses" field.
+func (u *RedeemCodeUpsertBulk) SetMaxUses(v int) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetMaxUses(v)
+	})
+}
+
+// AddMaxUses adds v to the "max_uses" field.
+func (u *RedeemCodeUpsertBulk) AddMaxUses(v int) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddMaxUses(v)
+	})
+}
+
+// UpdateMaxUses sets the "max_uses" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdateMaxUses() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateMaxUses()
+	})
+}
+
+// SetUsedCount sets the "used_count" field.
+func (u *RedeemCodeUpsertBulk) SetUsedCount(v int) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetUsedCount(v)
+	})
+}
+
+// AddUsedCount adds v to the "used_count" field.
+func (u *RedeemCodeUpsertBulk) AddUsedCount(v int) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddUsedCount(v)
+	})
+}
+
+// UpdateUsedCount sets the "used_count" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdateUsedCount() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateUsedCount()
+	})
+}
+
+// SetPerUserLimit sets the "per_user_limit" field.
+func (u *RedeemCodeUpsertBulk) SetPerUserLimit(v int) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetPerUserLimit(v)
+	})
+}
+
+// AddPerUserLimit adds v to the "per_user_limit" field.
+func (u *RedeemCodeUpsertBulk) AddPerUserLimit(v int) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddPerUserLimit(v)
+	})
+}
+
+// UpdatePerUserLimit sets the "per_user_limit" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdatePerUserLimit() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdatePerUserLimit()
+	})
+}
+
+// SetBatchKey sets the "batch_key" field.
+func (u *RedeemCodeUpsertBulk) SetBatchKey(v string) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetBatchKey(v)
+	})
+}
+
+// UpdateBatchKey sets the "batch_key" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdateBatchKey() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateBatchKey()
 	})
 }
 

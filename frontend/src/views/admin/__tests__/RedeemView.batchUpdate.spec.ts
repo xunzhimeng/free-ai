@@ -3,21 +3,32 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import RedeemView from '../RedeemView.vue'
 
-const { listRedeemCodes, batchUpdateRedeemCodes, getAllGroups, showSuccess, showError, showInfo } =
-  vi.hoisted(() => ({
-    listRedeemCodes: vi.fn(),
-    batchUpdateRedeemCodes: vi.fn(),
-    getAllGroups: vi.fn(),
-    showSuccess: vi.fn(),
-    showError: vi.fn(),
-    showInfo: vi.fn()
-  }))
+const {
+  listRedeemCodes,
+  generateRedeemCodes,
+  getRedeemCodeUsages,
+  batchUpdateRedeemCodes,
+  getAllGroups,
+  showSuccess,
+  showError,
+  showInfo
+} = vi.hoisted(() => ({
+  listRedeemCodes: vi.fn(),
+  generateRedeemCodes: vi.fn(),
+  getRedeemCodeUsages: vi.fn(),
+  batchUpdateRedeemCodes: vi.fn(),
+  getAllGroups: vi.fn(),
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn()
+}))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     redeem: {
       list: listRedeemCodes,
-      generate: vi.fn(),
+      generate: generateRedeemCodes,
+      getUsages: getRedeemCodeUsages,
       delete: vi.fn(),
       batchDelete: vi.fn(),
       batchUpdate: batchUpdateRedeemCodes,
@@ -105,6 +116,8 @@ describe('admin RedeemView batch update', () => {
     document.body.innerHTML = ''
 
     listRedeemCodes.mockReset()
+    generateRedeemCodes.mockReset()
+    getRedeemCodeUsages.mockReset()
     batchUpdateRedeemCodes.mockReset()
     getAllGroups.mockReset()
     showSuccess.mockReset()
@@ -183,5 +196,170 @@ describe('admin RedeemView batch update', () => {
       notes: 'maintenance'
     })
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
+  })
+
+  it('generates batch once-per-user codes (Scenario A) and shared multi-use codes (Scenario B)', async () => {
+    generateRedeemCodes.mockResolvedValue([
+      {
+        id: 10,
+        code: 'BATCH-1',
+        type: 'balance',
+        value: 10,
+        status: 'unused',
+        used_by: null,
+        used_at: null,
+        created_at: '2026-12-31T00:00:00Z',
+        max_uses: 1,
+        used_count: 0,
+        per_user_limit: 1,
+        batch_key: 'spring-2026'
+      }
+    ])
+
+    const wrapper = mount(RedeemView, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          TablePageLayout: {
+            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          },
+          DataTable: DataTableStub,
+          Pagination: true,
+          ConfirmDialog: true,
+          Select: SelectStub,
+          GroupBadge: true,
+          GroupOptionItem: true,
+          Icon: true,
+          Teleport: true
+        }
+      }
+    })
+    await flushPromises()
+
+    // Open generate dialog -> Scenario A: single-use batch once-per-user
+    const openBtn = wrapper.findAll('button').find((b) => b.text().includes('admin.redeem.generateCodes'))
+    expect(openBtn).toBeTruthy()
+    await openBtn!.trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-test="generate-count"]').setValue(5)
+    await wrapper.get('[data-test="generate-once-per-user"]').setValue(true)
+    await wrapper.get('[data-test="generate-batch-key"]').setValue('spring-2026')
+    await wrapper.findAll('form')[0].trigger('submit')
+    await flushPromises()
+
+    expect(generateRedeemCodes).toHaveBeenLastCalledWith(
+      5,
+      'balance',
+      10,
+      undefined,
+      undefined,
+      undefined,
+      {
+        customCode: undefined,
+        maxUses: undefined,
+        perUserLimit: 1,
+        batchKey: 'spring-2026'
+      }
+    )
+
+    // Reopen generate dialog -> Scenario B: shared multi-use code
+    await openBtn!.trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-test="generate-mode-shared"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="generate-custom-code"]').setValue('WELCOME2026')
+    await wrapper.get('[data-test="generate-max-uses"]').setValue(50)
+    await wrapper.findAll('form')[0].trigger('submit')
+    await flushPromises()
+
+    expect(generateRedeemCodes).toHaveBeenLastCalledWith(
+      1,
+      'balance',
+      10,
+      undefined,
+      undefined,
+      undefined,
+      {
+        customCode: 'WELCOME2026',
+        maxUses: 50,
+        perUserLimit: 1,
+        batchKey: undefined
+      }
+    )
+
+    wrapper.unmount()
+  })
+
+  it('opens usage records dialog for shared multi-use redeem codes', async () => {
+    listRedeemCodes.mockResolvedValue({
+      items: [
+        {
+          id: 99,
+          code: 'WELCOME2026',
+          type: 'balance',
+          value: 10,
+          status: 'unused',
+          used_by: null,
+          used_at: '2026-12-31T01:00:00Z',
+          created_at: '2026-12-31T00:00:00Z',
+          expires_at: null,
+          max_uses: 50,
+          used_count: 2,
+          per_user_limit: 1,
+          batch_key: ''
+        }
+      ],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1
+    })
+    getRedeemCodeUsages.mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          redeem_code_id: 99,
+          user_id: 12,
+          used_at: '2026-12-31T01:00:00Z',
+          user: { id: 12, email: 'alice@example.com' }
+        }
+      ],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1
+    })
+
+    const wrapper = mount(RedeemView, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          TablePageLayout: {
+            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          },
+          DataTable: DataTableStub,
+          Pagination: true,
+          ConfirmDialog: true,
+          Select: SelectStub,
+          GroupBadge: true,
+          GroupOptionItem: true,
+          Icon: true,
+          Teleport: true
+        }
+      }
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-test="view-code-usages"]').trigger('click')
+    await flushPromises()
+
+    expect(getRedeemCodeUsages).toHaveBeenCalledWith(99, 1, 20)
+    expect(wrapper.text()).toContain('alice@example.com')
+
+    wrapper.unmount()
   })
 })

@@ -87,29 +87,57 @@
             />
           </template>
 
-          <template #cell-code="{ value }">
-            <div class="flex items-center space-x-2">
-              <code class="font-mono text-sm text-gray-900 dark:text-gray-100">{{ value }}</code>
-              <button
-                @click="copyToClipboard(value)"
-                :class="[
-                  'flex items-center transition-colors',
-                  copiedCode === value
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                ]"
-                :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
+          <template #cell-code="{ value, row }">
+            <div class="space-y-1">
+              <div class="flex items-center space-x-2">
+                <code class="font-mono text-sm text-gray-900 dark:text-gray-100">{{ value }}</code>
+                <button
+                  @click="copyToClipboard(value)"
+                  :class="[
+                    'flex items-center transition-colors',
+                    copiedCode === value
+                      ? 'text-green-500'
+                      : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                  ]"
+                  :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
+                >
+                  <Icon v-if="copiedCode !== value" name="copy" size="sm" :stroke-width="2" />
+                  <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                </button>
+              </div>
+              <div
+                v-if="isSharedCode(row) || row.per_user_limit === 1 || row.batch_key"
+                class="flex flex-wrap items-center gap-1"
               >
-                <Icon v-if="copiedCode !== value" name="copy" size="sm" :stroke-width="2" />
-                <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </button>
+                <span
+                  v-if="isSharedCode(row)"
+                  class="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300"
+                >
+                  {{ t('admin.redeem.sharedBadge') }}
+                </span>
+                <span
+                  v-if="row.per_user_limit === 1"
+                  class="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                >
+                  {{ t('admin.redeem.oncePerUserBadge') }}
+                </span>
+                <button
+                  v-if="row.batch_key"
+                  type="button"
+                  @click="copyToClipboard(row.batch_key)"
+                  class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600"
+                  :title="row.batch_key"
+                >
+                  {{ t('admin.redeem.batchBadge', { key: row.batch_key }) }}
+                </button>
+              </div>
             </div>
           </template>
 
@@ -157,7 +185,16 @@
           </template>
 
           <template #cell-used_by="{ value, row }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
+            <button
+              v-if="isSharedCode(row)"
+              type="button"
+              data-test="view-code-usages"
+              @click="openUsagesDialog(row)"
+              class="inline-flex items-center gap-1 rounded-md bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
+            >
+              <span>{{ formatUsageProgress(row) }}</span>
+            </button>
+            <span v-else class="text-sm text-gray-500 dark:text-dark-400">
               {{ row.user?.email || (value ? t('admin.redeem.userPrefix', { id: value }) : '-') }}
             </span>
           </template>
@@ -184,7 +221,15 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center space-x-2">
               <button
-                v-if="row.status === 'unused'"
+                v-if="isSharedCode(row)"
+                type="button"
+                @click="openUsagesDialog(row)"
+                class="rounded-lg px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+              >
+                {{ t('admin.redeem.viewUsages') }}
+              </button>
+              <button
+                v-if="canDeleteCode(row)"
                 @click="handleDelete(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
@@ -198,7 +243,7 @@
                 </svg>
                 <span class="text-xs">{{ t('common.delete') }}</span>
               </button>
-              <span v-else class="text-gray-400 dark:text-dark-500">-</span>
+              <span v-else-if="!isSharedCode(row)" class="text-gray-400 dark:text-dark-500">-</span>
             </div>
           </template>
         </DataTable>
@@ -277,7 +322,7 @@
       <div v-if="showGenerateDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="fixed inset-0 bg-black/50" @click="showGenerateDialog = false"></div>
         <div
-          class="relative z-10 w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-dark-800"
+          class="relative z-10 max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-dark-800"
         >
           <h2 class="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
             {{ t('admin.redeem.generateCodesTitle') }}
@@ -385,7 +430,156 @@
                 :placeholder="t('admin.redeem.customExpiryDays')"
               />
             </div>
-            <div>
+            <!-- 发放模式与限次规则（非邀请码类型） -->
+            <template v-if="generateForm.type !== 'invitation'">
+              <div>
+                <label class="input-label">{{ t('admin.redeem.usageMode') }}</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-test="generate-mode-single"
+                    @click="setGenerateUsageMode('single')"
+                    :class="[
+                      'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+                      generateForm.usage_mode === 'single'
+                        ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/20 dark:text-primary-300'
+                        : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:text-gray-300 dark:hover:bg-dark-700'
+                    ]"
+                  >
+                    {{ t('admin.redeem.usageModeSingle') }}
+                  </button>
+                  <button
+                    type="button"
+                    data-test="generate-mode-shared"
+                    @click="setGenerateUsageMode('shared')"
+                    :class="[
+                      'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+                      generateForm.usage_mode === 'shared'
+                        ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/20 dark:text-primary-300'
+                        : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:text-gray-300 dark:hover:bg-dark-700'
+                    ]"
+                  >
+                    {{ t('admin.redeem.usageModeShared') }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- 场景 A：独立码（一码一用） -->
+              <template v-if="generateForm.usage_mode === 'single'">
+                <div>
+                  <label class="input-label">{{ t('admin.redeem.count') }}</label>
+                  <input
+                    v-model.number="generateForm.count"
+                    data-test="generate-count"
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    class="input"
+                  />
+                </div>
+                <div class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-dark-600">
+                  <label class="flex cursor-pointer items-start gap-2.5">
+                    <input
+                      v-model="generateForm.once_per_user"
+                      data-test="generate-once-per-user"
+                      type="checkbox"
+                      class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                    />
+                    <span class="min-w-0">
+                      <span class="block text-sm font-medium text-gray-800 dark:text-gray-200">
+                        {{ t('admin.redeem.oncePerUserBatch') }}
+                      </span>
+                      <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                        {{ t('admin.redeem.oncePerUserBatchHint') }}
+                      </span>
+                    </span>
+                  </label>
+                  <div v-if="generateForm.once_per_user">
+                    <label class="input-label">{{ t('admin.redeem.batchKey') }}</label>
+                    <input
+                      v-model="generateForm.batch_key"
+                      data-test="generate-batch-key"
+                      type="text"
+                      maxlength="64"
+                      class="input font-mono text-sm"
+                      :placeholder="t('admin.redeem.batchKeyPlaceholder')"
+                    />
+                  </div>
+                </div>
+              </template>
+
+              <!-- 场景 B：共享码（一码多用） -->
+              <template v-else>
+                <div>
+                  <label class="input-label">{{ t('admin.redeem.customCode') }}</label>
+                  <input
+                    v-model="generateForm.custom_code"
+                    data-test="generate-custom-code"
+                    type="text"
+                    maxlength="32"
+                    class="input font-mono text-sm"
+                    :placeholder="t('admin.redeem.customCodePlaceholder')"
+                  />
+                </div>
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <label class="input-label mb-0">{{ t('admin.redeem.maxUses') }}</label>
+                    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                      <input
+                        v-model="generateForm.unlimited_uses"
+                        data-test="generate-unlimited-uses"
+                        type="checkbox"
+                        class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                      />
+                      <span>{{ t('admin.redeem.unlimitedUses') }}</span>
+                    </label>
+                  </div>
+                  <input
+                    v-if="!generateForm.unlimited_uses"
+                    v-model.number="generateForm.max_uses"
+                    data-test="generate-max-uses"
+                    type="number"
+                    min="2"
+                    max="1000000"
+                    required
+                    class="input"
+                  />
+                </div>
+                <div class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-dark-600">
+                  <label class="flex cursor-pointer items-start gap-2.5">
+                    <input
+                      v-model="generateForm.once_per_user"
+                      data-test="generate-once-per-user"
+                      type="checkbox"
+                      class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                    />
+                    <span class="min-w-0">
+                      <span class="block text-sm font-medium text-gray-800 dark:text-gray-200">
+                        {{ t('admin.redeem.oncePerUserShared') }}
+                      </span>
+                      <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                        {{ t('admin.redeem.oncePerUserSharedHint') }}
+                      </span>
+                    </span>
+                  </label>
+                  <div v-if="generateForm.once_per_user">
+                    <label class="input-label">{{ t('admin.redeem.batchKey') }}</label>
+                    <input
+                      v-model="generateForm.batch_key"
+                      data-test="generate-batch-key"
+                      type="text"
+                      maxlength="64"
+                      class="input font-mono text-sm"
+                      :placeholder="t('admin.redeem.batchKeyPlaceholder')"
+                    />
+                  </div>
+                </div>
+              </template>
+            </template>
+
+            <!-- 邀请码仅支持独立码数量 -->
+            <div v-else>
               <label class="input-label">{{ t('admin.redeem.count') }}</label>
               <input
                 v-model.number="generateForm.count"
@@ -567,7 +761,23 @@
             </button>
           </div>
           <!-- Content -->
-          <div class="p-5">
+          <div class="space-y-3 p-5">
+            <div
+              v-if="generatedBatchKey"
+              class="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+            >
+              <span class="truncate">
+                {{ t('admin.redeem.batchKeyResult') }}:
+                <code class="ml-1 font-mono font-semibold">{{ generatedBatchKey }}</code>
+              </span>
+              <button
+                type="button"
+                @click="copyToClipboard(generatedBatchKey)"
+                class="shrink-0 font-medium underline hover:no-underline"
+              >
+                {{ t('admin.redeem.copyCode') }}
+              </button>
+            </div>
             <div class="relative">
               <textarea
                 readonly
@@ -607,6 +817,66 @@
         </div>
       </div>
     </Teleport>
+    <!-- Usage Records Dialog (Shared Multi-Use Codes) -->
+    <Teleport to="body">
+      <div v-if="showUsagesDialog" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/50" @click="closeUsagesDialog"></div>
+        <div class="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-xl dark:bg-dark-800">
+          <div
+            class="flex items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-dark-600"
+          >
+            <div class="min-w-0">
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('admin.redeem.usagesTitle') }}
+              </h2>
+              <p v-if="activeUsageCode" class="mt-0.5 truncate font-mono text-xs text-gray-500 dark:text-gray-400">
+                {{ activeUsageCode.code }} · {{ formatUsageProgress(activeUsageCode) }}
+              </p>
+            </div>
+            <button
+              type="button"
+              @click="closeUsagesDialog"
+              class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
+            >
+              <Icon name="x" size="md" :stroke-width="2" />
+            </button>
+          </div>
+          <div class="max-h-[60vh] overflow-y-auto p-5">
+            <div v-if="loadingUsages" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              {{ t('common.loading') }}
+            </div>
+            <div v-else-if="codeUsages.length === 0" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              {{ t('admin.redeem.noUsages') }}
+            </div>
+            <div v-else class="divide-y divide-gray-100 dark:divide-dark-700">
+              <div
+                v-for="item in codeUsages"
+                :key="item.id"
+                class="flex items-center justify-between gap-3 py-2.5 text-sm"
+              >
+                <span class="truncate text-gray-900 dark:text-gray-100">
+                  {{ item.user?.email || t('admin.redeem.userPrefix', { id: item.user_id }) }}
+                </span>
+                <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+                  {{ formatDateTime(item.used_at) }}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div
+            v-if="usagesPagination.total > usagesPagination.page_size"
+            class="border-t border-gray-200 px-5 py-3 dark:border-dark-600"
+          >
+            <Pagination
+              :total="usagesPagination.total"
+              :page="usagesPagination.page"
+              :page-size="usagesPagination.page_size"
+              @update:page="handleUsagesPageChange"
+            />
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </AppLayout>
 </template>
 
@@ -625,6 +895,7 @@ import {
 } from '@/utils/format'
 import type {
   RedeemCode,
+  RedeemCodeUsage,
   RedeemCodeType,
   Group,
   GroupPlatform,
@@ -683,6 +954,76 @@ const batchGroupOptions = computed(() => [
 const generatedCodesText = computed(() => {
   return generatedCodes.value.map((code) => code.code).join('\n')
 })
+
+const generatedBatchKey = computed(() => {
+  return generatedCodes.value.find((c) => c.batch_key)?.batch_key || ''
+})
+
+const isSharedCode = (code: RedeemCode) => {
+  const maxUses = code.max_uses ?? 1
+  return maxUses < 0 || maxUses > 1
+}
+
+const canDeleteCode = (code: RedeemCode) => {
+  return code.status === 'unused' && (code.used_count ?? 0) === 0
+}
+
+const formatUsageProgress = (code: RedeemCode) => {
+  const used = code.used_count ?? 0
+  const maxUses = code.max_uses ?? 1
+  const maxLabel = maxUses < 0 ? t('admin.redeem.unlimitedShort') : String(maxUses)
+  return t('admin.redeem.usageProgress', { used, max: maxLabel })
+}
+
+// Usage records dialog for shared codes
+const showUsagesDialog = ref(false)
+const loadingUsages = ref(false)
+const activeUsageCode = ref<RedeemCode | null>(null)
+const codeUsages = ref<RedeemCodeUsage[]>([])
+const usagesPagination = reactive({
+  page: 1,
+  page_size: 20,
+  total: 0
+})
+
+const loadCodeUsages = async () => {
+  if (!activeUsageCode.value) return
+  loadingUsages.value = true
+  try {
+    const resp = await adminAPI.redeem.getUsages(
+      activeUsageCode.value.id,
+      usagesPagination.page,
+      usagesPagination.page_size
+    )
+    codeUsages.value = resp.items
+    usagesPagination.total = resp.total
+  } catch (error) {
+    appStore.showError(t('admin.redeem.failedToLoadUsages'))
+    console.error('Error loading redeem code usages:', error)
+  } finally {
+    loadingUsages.value = false
+  }
+}
+
+const openUsagesDialog = (code: RedeemCode) => {
+  activeUsageCode.value = code
+  usagesPagination.page = 1
+  usagesPagination.total = 0
+  codeUsages.value = []
+  showUsagesDialog.value = true
+  loadCodeUsages()
+}
+
+const closeUsagesDialog = () => {
+  showUsagesDialog.value = false
+  activeUsageCode.value = null
+  codeUsages.value = []
+}
+
+const handleUsagesPageChange = (page: number) => {
+  usagesPagination.page = page
+  loadCodeUsages()
+}
 
 const textareaHeight = computed(() => {
   const lineCount = generatedCodes.value.length
@@ -839,18 +1180,39 @@ const generateForm = reactive({
   type: 'balance' as RedeemCodeType,
   value: 10,
   count: 1,
+  usage_mode: 'single' as 'single' | 'shared',
+  custom_code: '',
+  max_uses: 50,
+  unlimited_uses: false,
+  once_per_user: false,
+  batch_key: '',
   group_id: null as number | null,
   validity_days: 30,
   expiry_option: 'never' as RedeemCodeExpiryOption,
   custom_expiry_days: 7
 })
 
-// 监听类型变化，邀请码类型时自动设置 value 为 0
+const setGenerateUsageMode = (mode: 'single' | 'shared') => {
+  generateForm.usage_mode = mode
+  if (mode === 'shared') {
+    generateForm.count = 1
+    generateForm.once_per_user = true
+  } else {
+    generateForm.custom_code = ''
+    generateForm.unlimited_uses = false
+  }
+}
+
+// 监听类型变化，邀请码类型时自动设置 value 为 0 并强制单次码
 watch(
   () => generateForm.type,
   (newType) => {
     if (newType === 'invitation') {
       generateForm.value = 0
+      generateForm.usage_mode = 'single'
+      generateForm.once_per_user = false
+      generateForm.batch_key = ''
+      generateForm.custom_code = ''
     } else if (generateForm.value === 0) {
       generateForm.value = 10
     }
@@ -1038,15 +1400,45 @@ const handleGenerateCodes = async () => {
     return
   }
 
+  const isShared = generateForm.type !== 'invitation' && generateForm.usage_mode === 'shared'
+  let maxUses: number | undefined
+  if (isShared) {
+    if (generateForm.unlimited_uses) {
+      maxUses = -1
+    } else {
+      if (!Number.isFinite(generateForm.max_uses) || generateForm.max_uses < 2) {
+        appStore.showError(t('admin.redeem.maxUsesInvalid'))
+        return
+      }
+      maxUses = Math.floor(generateForm.max_uses)
+    }
+  }
+
+  const perUserLimit =
+    generateForm.type !== 'invitation' && generateForm.once_per_user ? 1 : 0
+  const batchKey =
+    generateForm.type !== 'invitation' && generateForm.once_per_user
+      ? generateForm.batch_key.trim()
+      : ''
+  const customCode = isShared ? generateForm.custom_code.trim() : ''
+
   generating.value = true
   try {
     const result = await adminAPI.redeem.generate(
-      generateForm.count,
+      isShared ? 1 : generateForm.count,
       generateForm.type,
       generateForm.value,
       generateForm.type === 'subscription' ? generateForm.group_id : undefined,
       generateForm.type === 'subscription' ? generateForm.validity_days : undefined,
-      expiresInDays
+      expiresInDays,
+      isShared || perUserLimit > 0 || batchKey
+        ? {
+            customCode: customCode || undefined,
+            maxUses,
+            perUserLimit: perUserLimit || undefined,
+            batchKey: batchKey || undefined
+          }
+        : undefined
     )
     showGenerateDialog.value = false
     generatedCodes.value = result
@@ -1056,9 +1448,19 @@ const handleGenerateCodes = async () => {
     generateForm.validity_days = 30
     generateForm.expiry_option = 'never'
     generateForm.custom_expiry_days = 7
+    generateForm.usage_mode = 'single'
+    generateForm.custom_code = ''
+    generateForm.max_uses = 50
+    generateForm.unlimited_uses = false
+    generateForm.once_per_user = false
+    generateForm.batch_key = ''
     loadCodes()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.redeem.failedToGenerate'))
+    appStore.showError(
+      error.response?.data?.detail ||
+        error.response?.data?.message ||
+        t('admin.redeem.failedToGenerate')
+    )
     console.error('Error generating codes:', error)
   } finally {
     generating.value = false
@@ -1120,7 +1522,9 @@ const confirmDeleteUnused = async () => {
   try {
     // Get all unused codes and delete them
     const unusedCodesResponse = await adminAPI.redeem.list(1, 1000, { status: 'unused' })
-    const unusedCodeIds = unusedCodesResponse.items.map((code) => code.id)
+    const unusedCodeIds = unusedCodesResponse.items
+      .filter((code) => canDeleteCode(code))
+      .map((code) => code.id)
 
     if (unusedCodeIds.length === 0) {
       appStore.showInfo(t('admin.redeem.noUnusedCodes'))

@@ -248,4 +248,16 @@ describe('RedeemView refresh after redemption', () => {
     expect(showWarning).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it.each([
+    ['REDEEM_CODE_ALREADY_USED_BY_USER', 'redeem.alreadyUsedByUser'],
+    ['REDEEM_BATCH_ALREADY_USED_BY_USER', 'redeem.batchAlreadyUsedByUser']
+  ])('maps %s to localized once-per-user message', async (reason, expectedKey) => {
+    redeem.mockRejectedValue({ response: { data: { reason, message: 'already used' } } })
+    const wrapper = await submitCode()
+
+    expect(showError).toHaveBeenCalledWith('redeem.redeemFailed')
+    expect(wrapper.text()).toContain(expectedKey)
+    wrapper.unmount()
+  })
 })

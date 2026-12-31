@@ -6,6 +6,7 @@
 import { apiClient } from '../client'
 import type {
   RedeemCode,
+  RedeemCodeUsage,
   GenerateRedeemCodesRequest,
   BatchUpdateRedeemCodeFields,
   RedeemCodeType,
@@ -64,13 +65,21 @@ export async function getById(id: number): Promise<RedeemCode> {
  * @param expiresInDays - Days before the code itself expires
  * @returns Array of generated redeem codes
  */
+export interface GenerateRedeemCodesOptions {
+  customCode?: string
+  maxUses?: number
+  perUserLimit?: number
+  batchKey?: string
+}
+
 export async function generate(
   count: number,
   type: RedeemCodeType,
   value: number,
   groupId?: number | null,
   validityDays?: number,
-  expiresInDays?: number | null
+  expiresInDays?: number | null,
+  options?: GenerateRedeemCodesOptions
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,
@@ -88,8 +97,35 @@ export async function generate(
   if (expiresInDays && expiresInDays > 0) {
     payload.expires_in_days = expiresInDays
   }
+  if (options?.customCode && options.customCode.trim()) {
+    payload.custom_code = options.customCode.trim()
+  }
+  if (typeof options?.maxUses === 'number' && options.maxUses !== 0) {
+    payload.max_uses = options.maxUses
+  }
+  if (typeof options?.perUserLimit === 'number' && options.perUserLimit > 0) {
+    payload.per_user_limit = options.perUserLimit
+  }
+  if (options?.batchKey && options.batchKey.trim()) {
+    payload.batch_key = options.batchKey.trim()
+  }
 
   const { data } = await apiClient.post<RedeemCode[]>('/admin/redeem-codes/generate', payload)
+  return data
+}
+
+/**
+ * List paginated usage records for a redeem code
+ */
+export async function getUsages(
+  id: number,
+  page: number = 1,
+  pageSize: number = 20
+): Promise<PaginatedResponse<RedeemCodeUsage>> {
+  const { data } = await apiClient.get<PaginatedResponse<RedeemCodeUsage>>(
+    `/admin/redeem-codes/${id}/usages`,
+    { params: { page, page_size: pageSize } }
+  )
   return data
 }
 
@@ -195,6 +231,7 @@ export const redeemAPI = {
   list,
   getById,
   generate,
+  getUsages,
   delete: deleteCode,
   batchDelete,
   batchUpdate,

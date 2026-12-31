@@ -2113,6 +2113,24 @@ func init() {
 	redeemcodeDescValidityDays := redeemcodeFields[10].Descriptor()
 	// redeemcode.DefaultValidityDays holds the default value on creation for the validity_days field.
 	redeemcode.DefaultValidityDays = redeemcodeDescValidityDays.Default.(int)
+	// redeemcodeDescMaxUses is the schema descriptor for max_uses field.
+	redeemcodeDescMaxUses := redeemcodeFields[11].Descriptor()
+	// redeemcode.DefaultMaxUses holds the default value on creation for the max_uses field.
+	redeemcode.DefaultMaxUses = redeemcodeDescMaxUses.Default.(int)
+	// redeemcodeDescUsedCount is the schema descriptor for used_count field.
+	redeemcodeDescUsedCount := redeemcodeFields[12].Descriptor()
+	// redeemcode.DefaultUsedCount holds the default value on creation for the used_count field.
+	redeemcode.DefaultUsedCount = redeemcodeDescUsedCount.Default.(int)
+	// redeemcodeDescPerUserLimit is the schema descriptor for per_user_limit field.
+	redeemcodeDescPerUserLimit := redeemcodeFields[13].Descriptor()
+	// redeemcode.DefaultPerUserLimit holds the default value on creation for the per_user_limit field.
+	redeemcode.DefaultPerUserLimit = redeemcodeDescPerUserLimit.Default.(int)
+	// redeemcodeDescBatchKey is the schema descriptor for batch_key field.
+	redeemcodeDescBatchKey := redeemcodeFields[14].Descriptor()
+	// redeemcode.DefaultBatchKey holds the default value on creation for the batch_key field.
+	redeemcode.DefaultBatchKey = redeemcodeDescBatchKey.Default.(string)
+	// redeemcode.BatchKeyValidator is a validator for the "batch_key" field. It is called by the builders before save.
+	redeemcode.BatchKeyValidator = redeemcodeDescBatchKey.Validators[0].(func(string) error)
 	securitysecretMixin := schema.SecuritySecret{}.Mixin()
 	securitysecretMixinFields0 := securitysecretMixin[0].Fields()
 	_ = securitysecretMixinFields0

@@ -532,7 +532,17 @@ const handleRedeem = async () => {
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
   } catch (error: any) {
-    errorMessage.value = error.response?.data?.detail || t('redeem.failedToRedeem')
+    const reason = error?.reason || error?.response?.data?.reason
+    if (reason === 'REDEEM_CODE_ALREADY_USED_BY_USER') {
+      errorMessage.value = t('redeem.alreadyUsedByUser')
+    } else if (reason === 'REDEEM_BATCH_ALREADY_USED_BY_USER') {
+      errorMessage.value = t('redeem.batchAlreadyUsedByUser')
+    } else {
+      errorMessage.value =
+        error.response?.data?.detail ||
+        error.response?.data?.message ||
+        t('redeem.failedToRedeem')
+    }
 
     appStore.showError(t('redeem.redeemFailed'))
   } finally {

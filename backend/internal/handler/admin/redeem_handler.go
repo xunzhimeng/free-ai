@@ -12,6 +12,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -41,6 +42,10 @@ type GenerateRedeemCodesRequest struct {
 	ValidityDays  int        `json:"validity_days"` // 订阅类型使用，正数增加/负数退款扣减
 	ExpiresAt     *time.Time `json:"expires_at"`
 	ExpiresInDays *int       `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`
+	CustomCode    string     `json:"custom_code"`    // 可选自定义兑换码（仅当 count=1 时允许）
+	MaxUses       *int       `json:"max_uses"`       // nil 或 1=单次码，>1=多人共享限量，-1=不限总次数
+	PerUserLimit  int        `json:"per_user_limit"` // 0=不限单用户次数，1=每人限用一次（按码或按批次）
+	BatchKey      string     `json:"batch_key"`      // 可选批次标识
 }
 
 // CreateAndRedeemCodeRequest represents creating a fixed code and redeeming it for a target user.
@@ -142,6 +147,15 @@ func (h *RedeemHandler) Generate(c *gin.Context) {
 		return
 	}
 
+	maxUses := 1
+	if req.MaxUses != nil {
+		if *req.MaxUses == 0 {
+			response.ErrorFrom(c, infraerrors.BadRequest("REDEEM_CODE_MAX_USES_INVALID", "max_uses must be -1 (unlimited) or between 1 and 1000000"))
+			return
+		}
+		maxUses = *req.MaxUses
+	}
+
 	executeAdminIdempotentJSON(c, "admin.redeem_codes.generate", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		codes, execErr := h.adminService.GenerateRedeemCodes(ctx, &service.GenerateRedeemCodesInput{
 			Count:        req.Count,
@@ -150,6 +164,10 @@ func (h *RedeemHandler) Generate(c *gin.Context) {
 			GroupID:      req.GroupID,
 			ValidityDays: req.ValidityDays,
 			ExpiresAt:    expiresAt,
+			CustomCode:   req.CustomCode,
+			MaxUses:      maxUses,
+			PerUserLimit: req.PerUserLimit,
+			BatchKey:     req.BatchKey,
 		})
 		if execErr != nil {
 			return nil, execErr
@@ -161,6 +179,38 @@ func (h *RedeemHandler) Generate(c *gin.Context) {
 		}
 		return out, nil
 	})
+}
+
+// GetUsages returns paginated usage records for a redeem code.
+// GET /api/v1/admin/redeem-codes/:id/usages
+func (h *RedeemHandler) GetUsages(c *gin.Context) {
+	if h.redeemService == nil {
+		response.InternalError(c, "redeem service not configured")
+		return
+	}
+	codeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || codeID <= 0 {
+		response.BadRequest(c, "Invalid redeem code ID")
+		return
+	}
+	page, pageSize := response.ParsePagination(c)
+	usages, result, err := h.redeemService.ListCodeUsages(c.Request.Context(), codeID, pagination.PaginationParams{
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	out := make([]dto.AdminRedeemCodeUsage, 0, len(usages))
+	for i := range usages {
+		out = append(out, *dto.RedeemCodeUsageFromServiceAdmin(&usages[i]))
+	}
+	var total int64
+	if result != nil {
+		total = result.Total
+	}
+	response.Paginated(c, out, total, page, pageSize)
 }
 
 // CreateAndRedeem creates a fixed redeem code and redeems it for a target user in one step.
@@ -412,7 +462,7 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 	writer := csv.NewWriter(&buf)
 
 	// Write header
-	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_by", "used_by_email", "used_at", "expires_at", "created_at"}); err != nil {
+	if err := writer.Write([]string{"id", "code", "type", "value", "status", "max_uses", "used_count", "per_user_limit", "batch_key", "used_by", "used_by_email", "used_at", "expires_at", "created_at"}); err != nil {
 		response.InternalError(c, "Failed to export redeem codes: "+err.Error())
 		return
 	}
@@ -441,6 +491,10 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 			code.Type,
 			fmt.Sprintf("%.2f", code.Value),
 			code.Status,
+			fmt.Sprintf("%d", code.EffectiveMaxUses()),
+			fmt.Sprintf("%d", code.EffectiveUsedCount()),
+			fmt.Sprintf("%d", code.PerUserLimit),
+			code.BatchKey,
 			usedBy,
 			usedByEmail,
 			usedAt,

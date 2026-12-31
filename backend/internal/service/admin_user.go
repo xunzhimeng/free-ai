@@ -1429,6 +1429,47 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 		return nil, ErrRedeemCodeExpired
 	}
 
+	maxUses := input.MaxUses
+	if maxUses == 0 {
+		maxUses = 1
+	}
+	if maxUses != RedeemCodeMaxUsesUnlimited && (maxUses < 1 || maxUses > RedeemCodeMaxUsesLimit) {
+		return nil, infraerrors.BadRequest("REDEEM_CODE_MAX_USES_INVALID", "max_uses must be -1 (unlimited) or between 1 and 1000000")
+	}
+	if input.PerUserLimit < 0 || input.PerUserLimit > 1 {
+		return nil, infraerrors.BadRequest("REDEEM_CODE_PER_USER_LIMIT_INVALID", "per_user_limit must be 0 or 1")
+	}
+
+	customCode := strings.TrimSpace(input.CustomCode)
+	if customCode != "" {
+		if input.Count != 1 {
+			return nil, infraerrors.BadRequest("REDEEM_CODE_CUSTOM_CODE_COUNT_INVALID", "custom_code is only supported when count is 1")
+		}
+		if !ValidCustomRedeemCode(customCode) {
+			return nil, infraerrors.BadRequest("REDEEM_CODE_CUSTOM_CODE_INVALID", "custom_code must be 3-32 characters of letters, digits, '-' or '_'")
+		}
+	}
+
+	batchKey := strings.TrimSpace(input.BatchKey)
+	if batchKey != "" && !ValidRedeemBatchKey(batchKey) {
+		return nil, infraerrors.BadRequest("REDEEM_CODE_BATCH_KEY_INVALID", "batch_key must be 1-64 characters of letters, digits, '.', '_', ':', or '-'")
+	}
+
+	if input.Type == RedeemTypeInvitation {
+		if maxUses != 1 || input.PerUserLimit != 0 || batchKey != "" {
+			return nil, infraerrors.BadRequest("REDEEM_CODE_INVITATION_SINGLE_USE_ONLY", "invitation codes only support single use without per-user batch limits")
+		}
+	}
+
+	// 场景 A：批量/单次码开启「每人限用 1 次」且未指定自定义批次标识时，自动生成同一批次标识
+	if maxUses == 1 && input.PerUserLimit == 1 && batchKey == "" {
+		generatedKey, err := GenerateRedeemBatchKey()
+		if err != nil {
+			return nil, err
+		}
+		batchKey = generatedKey
+	}
+
 	// 如果是订阅类型，验证必须有 GroupID
 	if input.Type == RedeemTypeSubscription {
 		if input.GroupID == nil {
@@ -1446,16 +1487,24 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 
 	codes := make([]RedeemCode, 0, input.Count)
 	for i := 0; i < input.Count; i++ {
-		codeValue, err := GenerateRedeemCode()
-		if err != nil {
-			return nil, err
+		codeValue := customCode
+		if codeValue == "" {
+			var err error
+			codeValue, err = GenerateRedeemCode()
+			if err != nil {
+				return nil, err
+			}
 		}
 		code := RedeemCode{
-			Code:      codeValue,
-			Type:      input.Type,
-			Value:     input.Value,
-			Status:    StatusUnused,
-			ExpiresAt: input.ExpiresAt,
+			Code:         codeValue,
+			Type:         input.Type,
+			Value:        input.Value,
+			Status:       StatusUnused,
+			ExpiresAt:    input.ExpiresAt,
+			MaxUses:      maxUses,
+			UsedCount:    0,
+			PerUserLimit: input.PerUserLimit,
+			BatchKey:     batchKey,
 		}
 		// 订阅类型专用字段
 		if input.Type == RedeemTypeSubscription {
@@ -1478,7 +1527,7 @@ func (s *adminServiceImpl) DeleteRedeemCode(ctx context.Context, id int64) error
 	if err != nil {
 		return err
 	}
-	if code.IsUsed() {
+	if code.HasUsages() {
 		return infraerrors.Conflict("REDEEM_CODE_DELETE_USED", "cannot delete used redeem code")
 	}
 	return s.redeemCodeRepo.Delete(ctx, id)
@@ -1488,7 +1537,7 @@ func (s *adminServiceImpl) BatchDeleteRedeemCodes(ctx context.Context, ids []int
 	var deleted int64
 	for _, id := range ids {
 		code, err := s.redeemCodeRepo.GetByID(ctx, id)
-		if err != nil || code == nil || code.IsUsed() {
+		if err != nil || code == nil || code.HasUsages() {
 			continue
 		}
 		if err := s.redeemCodeRepo.Delete(ctx, id); err == nil {

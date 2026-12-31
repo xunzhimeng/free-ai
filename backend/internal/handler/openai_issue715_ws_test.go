@@ -30,12 +30,13 @@ import (
 // A real socket oracle, not a provider encryption implementation. Only the
 // producer account recognizes this reference and the complete task/tool context.
 type issue715WSOracle struct {
-	mu     sync.Mutex
-	ids    []int64
-	frames [][]byte
-	ws     int
-	http   int
-	fail   bool
+	mu        sync.Mutex
+	ids       []int64
+	frames    [][]byte
+	ws        int
+	http      int
+	fail      bool
+	failEvent []byte
 }
 
 func (u *issue715WSOracle) response(r *http.Request, body []byte) []byte {
@@ -46,8 +47,11 @@ func (u *issue715WSOracle) response(r *http.Request, body []byte) []byte {
 	u.mu.Lock()
 	u.ids = append(u.ids, id)
 	u.frames = append(u.frames, append([]byte(nil), body...))
-	n, fail := len(u.ids), u.fail
+	n, fail, failEvent := len(u.ids), u.fail, append([]byte(nil), u.failEvent...)
 	u.mu.Unlock()
+	if len(failEvent) > 0 {
+		return failEvent
+	}
 	if fail {
 		return nil // ambiguous execution/EOF: never automatic replay
 	}
@@ -355,6 +359,7 @@ func TestIssue715WSAmbiguousToolSubmissionIsNotReplayed(t *testing.T) {
 				_, event, err := h.clientConn.Read(ctx)
 				if err != nil {
 					require.NotErrorIs(t, err, context.DeadlineExceeded, "failed turn must release the handler")
+					require.NotEqual(t, coderws.StatusPolicyViolation, coderws.CloseStatus(err), "upstream failover no-replay close must not emit 1008 policy violation")
 					break
 				}
 				require.NotEqual(t, "response.completed", gjson.GetBytes(event, "type").String(), "ambiguous tool result must never become fabricated success")
@@ -366,6 +371,54 @@ func TestIssue715WSAmbiguousToolSubmissionIsNotReplayed(t *testing.T) {
 			require.Equal(t, []int64{1, 1}, ids, "one generation plus one possibly executed result submission; no automatic replay")
 		})
 	}
+}
+
+func TestIssue715WSUpstream503NoReplayClosesWithTryAgainLaterNot1008(t *testing.T) {
+	u := &issue715WSOracle{}
+	srv := u.server(t)
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	cache := repository.NewGatewayCache(client)
+
+	// Producer connection completes turn 1 so the opaque agent item has an owner.
+	producer := issue715WSNode(t, service.OpenAIWSIngressModeCtxPool, srv.URL, cache, false)
+	issue715WSSend(t, producer.clientConn, issue715WSCreate("", false))
+	first := issue715WSRead(t, producer.clientConn)
+	require.Contains(t, string(first), "update_ledger")
+
+	// A new WS connection (e.g. Codex Desktop subagent turn 1) sends a turn
+	// carrying the opaque agent item, and the upstream returns 503 no_available_provider.
+	// sub2api enters handleWSFailover with OpenAIWSAgentRecoveryCanRetry(ctx)==false:
+	// it must refuse automatic replay AND close with 1013 (Try Again Later),
+	// never 1008 (Policy Violation), so downstream proxies do not misclassify it
+	// as a content policy violation.
+	u.mu.Lock()
+	u.failEvent = []byte(`{"type":"error","status":503,"error":{"type":"server_error","code":"no_available_provider","message":"The gateway found no eligible account for this request."}}`)
+	u.mu.Unlock()
+	subagent := issue715WSNode(t, service.OpenAIWSIngressModeCtxPool, srv.URL, cache, false)
+	issue715WSSend(t, subagent.clientConn, issue715WSCreate("", true))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	var closeErr coderws.CloseError
+	for {
+		_, event, err := subagent.clientConn.Read(ctx)
+		if err != nil {
+			require.ErrorAs(t, err, &closeErr)
+			require.Equal(t, coderws.StatusTryAgainLater, closeErr.Code)
+			require.NotEqual(t, coderws.StatusPolicyViolation, closeErr.Code)
+			require.Contains(t, closeErr.Reason, "agent task was not replayed")
+			break
+		}
+		require.NotEqual(t, "response.completed", gjson.GetBytes(event, "type").String())
+	}
+	issue600Finish(t, subagent, http.Header{"Session_id": {"fixture-ws715-session"}, "Thread-Id": {"fixture-ws715-thread"}})
+	issue600Finish(t, producer, http.Header{"Session_id": {"fixture-ws715-session"}, "Thread-Id": {"fixture-ws715-thread"}})
+	u.mu.Lock()
+	ids := append([]int64(nil), u.ids...)
+	u.mu.Unlock()
+	require.Equal(t, []int64{1, 1}, ids, "must not automatically replay agent turn onto another account")
 }
 
 func TestIssue715WSPreviousResponseMustBelongToTaskOwner(t *testing.T) {

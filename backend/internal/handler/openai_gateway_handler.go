@@ -4065,7 +4065,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	}
 	handleWSFailover := func(account *service.Account, failoverErr *service.UpstreamFailoverError) bool {
 		if !service.OpenAIWSAgentRecoveryCanRetry(ctx) {
-			closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "agent task was not replayed; original context was preserved")
+			intendedStatus := http.StatusBadGateway
+			if failoverErr != nil && failoverErr.StatusCode >= http.StatusBadRequest {
+				intendedStatus = failoverErr.StatusCode
+			}
+			service.MarkOpsStreamFailure(c, "upstream_error", "agent_task_not_replayed", "agent task was not replayed; original context was preserved", intendedStatus)
+			closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "agent task was not replayed; original context was preserved")
 			return false
 		}
 		if ctx.Err() != nil {
@@ -6040,7 +6045,7 @@ func closeOpenAIWSFailoverExhausted(c *gin.Context, conn *coderws.Conn, failover
 				intendedStatus = failoverErr.StatusCode
 				errorType = "authentication_error"
 				message = "upstream websocket authentication failed"
-				closeStatus = coderws.StatusPolicyViolation
+				closeStatus = coderws.StatusTryAgainLater
 			}
 		}
 	}

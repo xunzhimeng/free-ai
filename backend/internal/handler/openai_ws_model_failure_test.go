@@ -44,3 +44,31 @@ func TestIssue907WSExhaustionPreservesModelError(t *testing.T) {
 	_, _, err = client.Read(ctx)
 	require.Equal(t, coderws.StatusTryAgainLater, coderws.CloseStatus(err))
 }
+
+func TestCloseOpenAIWSFailoverExhaustedUpstreamAuthUsesTryAgainLater(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				conn, err := coderws.Accept(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer func() { _ = conn.CloseNow() }()
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = r
+				closeOpenAIWSFailoverExhausted(c, conn, &service.UpstreamFailoverError{
+					StatusCode: status,
+				})
+			}))
+			defer server.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+			require.NoError(t, err)
+			defer func() { _ = client.CloseNow() }()
+			_, _, err = client.Read(ctx)
+			require.Equal(t, coderws.StatusTryAgainLater, coderws.CloseStatus(err))
+			require.NotEqual(t, coderws.StatusPolicyViolation, coderws.CloseStatus(err))
+		})
+	}
+}

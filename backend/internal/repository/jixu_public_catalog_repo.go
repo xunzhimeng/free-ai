@@ -905,6 +905,10 @@ func (m jixuModel) familyLabel() string {
 		return "Seedance 2.5"
 	case "seedance 2.5 flash":
 		return "Seedance 2.5 Flash"
+	case "seedance 2.6":
+		return "Seedance 2.6"
+	case "seedance 2.6 flash":
+		return "Seedance 2.6 Flash"
 	case "minimax h3", "minimax h3 瞬映(reelbox)", "minimax h3(其他)":
 		return "MiniMax H3"
 	case "muse", "muse video":
@@ -933,6 +937,26 @@ func (m jixuModel) familyLabel() string {
 	return "Video"
 }
 
+func jixuASCIIFamilySlug(label string) string {
+	var b strings.Builder
+	prevDash := false
+	for _, r := range strings.ToLower(label) {
+		isAlnum := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
+		if isAlnum || r == '.' {
+			b.WriteRune(r)
+			prevDash = false
+		} else if b.Len() > 0 && !prevDash {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	slug := strings.Trim(b.String(), "-.")
+	if slug == "" {
+		return "video"
+	}
+	return slug
+}
+
 func (m jixuModel) autoID() string {
 	if (m.Provider == jixuProviderMindSpace || m.Provider == jixuProviderXingQiPan) && jixuValidIDRe.MatchString(m.ID) {
 		return m.ID
@@ -944,7 +968,7 @@ func (m jixuModel) autoID() string {
 		return "minimax-h3-" + scene
 	}
 	sum := sha256.Sum256([]byte(m.ID))
-	return fmt.Sprintf("%s-%x", strings.ReplaceAll(strings.ToLower(m.familyLabel()), " ", "-"), sum[:5])
+	return fmt.Sprintf("%s-%x", jixuASCIIFamilySlug(m.familyLabel()), sum[:5])
 }
 
 func (e jixuEntry) publicName() string {
@@ -1000,6 +1024,8 @@ func jixuMindSpacePublicTail(id string) string {
 		s = strings.TrimSuffix(s, suf)
 	}
 	for _, pref := range []string{
+		"seedance-2.6-flash-",
+		"seedance-2.6-",
 		"seedance-2.5-flash-",
 		"seedance-2.5-",
 		"seedance-2.0-",
@@ -1047,6 +1073,8 @@ func jixuMindSpacePublicTail(id string) string {
 
 func jixuXQPPublicTail(id string) string {
 	s := strings.TrimPrefix(strings.ToLower(id), "happywan-")
+	s = strings.TrimPrefix(s, "seedance-2.6-flash-")
+	s = strings.TrimPrefix(s, "seedance-2.6-")
 	s = strings.TrimPrefix(s, "seedance-2.5-flash-")
 	s = strings.TrimPrefix(s, "seedance-2.5-")
 	s = strings.TrimPrefix(s, "seedance-2.0-")

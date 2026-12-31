@@ -447,4 +447,11 @@ func TestJixuRetailModels_UnifiedH3AutoAndDisabledProviders(t *testing.T) {
 	noJixu := cfg.retailModels(all)
 	require.Len(t, noJixu, 1)
 	require.Equal(t, "happywan-480p-45s", noJixu[0].ID)
+
+	// Non-ASCII upstream family (e.g. "娱乐") produces an ASCII video-* ID, and Seedance 2.6 tail strips cleanly.
+	nonASCII := jixuModel{ID: "sargas-wan-3.0", Family: "娱乐"}
+	require.True(t, strings.HasPrefix(nonASCII.autoID(), "video-"))
+	require.True(t, jixuValidIDRe.MatchString(nonASCII.autoID()))
+	require.Equal(t, "720P 满参", jixuMindSpacePublicTail("ms-seedance-2.6-720p-pro-sec"))
+	require.Equal(t, "720P", jixuMindSpacePublicTail("ms-seedance-2.6-flash-720p-sec"))
 }

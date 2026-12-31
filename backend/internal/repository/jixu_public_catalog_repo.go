@@ -140,6 +140,7 @@ var jixuPublicWords = map[string]string{
 }
 
 var jixuH3AutoTargetIDs = []string{
+	"lumen-h3-reference",
 	"lumen-h3-15s",
 	"lumen-h3-15s-portrait",
 	"lumen-h3-20s-stitch",
@@ -147,6 +148,80 @@ var jixuH3AutoTargetIDs = []string{
 	"lumen-h3-30s-stitch",
 	"lumen-h3-30s-stitch-portrait",
 	"lumen-h3-first-last-frame",
+}
+
+type jixuH3RuleMeta struct {
+	Ratios    []string `json:"supportedAspectRatios"`
+	Durations []int    `json:"supportedDurationSeconds"`
+	Min       int      `json:"minimumDurationSeconds"`
+	Max       int      `json:"maximumDurationSeconds"`
+	MaxAudios *int     `json:"maximumAudioCount"`
+}
+
+func jixuH3PrimaryRule(e jixuEntry) (jixuH3RuleMeta, bool) {
+	var rules map[string]jixuH3RuleMeta
+	if json.Unmarshal(e.Constraints, &rules) != nil {
+		return jixuH3RuleMeta{}, false
+	}
+	if r, ok := rules[jixuRefMode]; ok {
+		return r, true
+	}
+	if r, ok := rules[jixuTextMode]; ok {
+		return r, true
+	}
+	return jixuH3RuleMeta{}, false
+}
+
+func jixuH3LocksAspectRatio(e jixuEntry) bool {
+	var params struct {
+		Locked []string `json:"lockedSettings"`
+	}
+	if json.Unmarshal(e.Parameters, &params) == nil && slices.Contains(params.Locked, "aspectRatio") {
+		return true
+	}
+	if r, ok := jixuH3PrimaryRule(e); ok {
+		return len(r.Ratios) == 0
+	}
+	return true
+}
+
+func jixuH3SupportedRatios(e jixuEntry) []string {
+	if jixuH3LocksAspectRatio(e) {
+		return nil
+	}
+	r, ok := jixuH3PrimaryRule(e)
+	if !ok {
+		return nil
+	}
+	return r.Ratios
+}
+
+func jixuH3SupportsDuration(e jixuEntry, sec int) bool {
+	r, ok := jixuH3PrimaryRule(e)
+	if !ok {
+		return false
+	}
+	if len(r.Durations) > 0 {
+		return slices.Contains(r.Durations, sec)
+	}
+	if r.Min > 0 && sec < r.Min {
+		return false
+	}
+	if r.Max > 0 && sec > r.Max {
+		return false
+	}
+	return r.Min > 0 || r.Max > 0
+}
+
+func jixuH3MaxAudios(e jixuEntry) int {
+	var rules map[string]jixuH3RuleMeta
+	if json.Unmarshal(e.Constraints, &rules) != nil {
+		return 0
+	}
+	if r, ok := rules[jixuRefMode]; ok && r.MaxAudios != nil && *r.MaxAudios > 0 {
+		return *r.MaxAudios
+	}
+	return 0
 }
 
 var jixuStandardModes = []string{
@@ -391,6 +466,7 @@ type jixuSettings struct {
 	XingQiPanMultiplierSecond     string      `json:"xingqipan_multiplier_second,omitempty"`
 	XingQiPanMultiplierGeneration string      `json:"xingqipan_multiplier_generation,omitempty"`
 	Families                      []string    `json:"families"`
+	DisabledProviders             []string    `json:"disabled_providers,omitempty"`
 	Models                        []jixuEntry `json:"models"`
 }
 
@@ -443,8 +519,25 @@ func (s jixuSettings) familyAllowed(m jixuModel) bool {
 	return false
 }
 
+func jixuProviderKey(provider string) string {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "", "jixu":
+		return "jixu"
+	case jixuProviderMindSpace:
+		return jixuProviderMindSpace
+	case jixuProviderXingQiPan:
+		return jixuProviderXingQiPan
+	default:
+		return strings.ToLower(strings.TrimSpace(provider))
+	}
+}
+
+func (s jixuSettings) providerDisabled(provider string) bool {
+	return slices.Contains(s.DisabledProviders, jixuProviderKey(provider))
+}
+
 func (s jixuSettings) visible(m jixuEntry) bool {
-	return m.Enabled && m.Available && s.familyAllowed(m.jixuModel)
+	return m.Enabled && m.Available && !s.providerDisabled(m.Provider) && s.familyAllowed(m.jixuModel)
 }
 
 func (s jixuSettings) effectiveMultiplier(m jixuEntry) string {
@@ -547,6 +640,7 @@ func (s jixuSettings) h3AutoTargets(allowed func(string) bool) map[string]jixuEn
 	}
 	hasRoute := false
 	for _, id := range []string{
+		"lumen-h3-reference",
 		"lumen-h3-15s", "lumen-h3-15s-portrait",
 		"lumen-h3-20s-stitch", "lumen-h3-20s-stitch-portrait",
 		"lumen-h3-30s-stitch", "lumen-h3-30s-stitch-portrait",
@@ -569,6 +663,7 @@ func (s jixuSettings) h3AutoRetailModel(allowed func(string) bool) *service.Vide
 	}
 	baseEntry, ok := jixuFirstTarget(
 		targets,
+		"lumen-h3-reference",
 		"lumen-h3-15s", "lumen-h3-15s-portrait",
 		"lumen-h3-20s-stitch", "lumen-h3-20s-stitch-portrait",
 		"lumen-h3-30s-stitch", "lumen-h3-30s-stitch-portrait",
@@ -581,17 +676,41 @@ func (s jixuSettings) h3AutoRetailModel(allowed func(string) bool) *service.Vide
 		return nil
 	}
 
-	hasLandscape := jixuHasAnyKey(targets, "lumen-h3-15s", "lumen-h3-20s-stitch", "lumen-h3-30s-stitch")
-	hasPortrait := jixuHasAnyKey(targets, "lumen-h3-15s-portrait", "lumen-h3-20s-stitch-portrait", "lumen-h3-30s-stitch-portrait")
-	ratios := make([]string, 0, 2)
-	if hasLandscape {
-		ratios = append(ratios, "16:9")
+	routeIDs := []string{
+		"lumen-h3-reference",
+		"lumen-h3-15s", "lumen-h3-15s-portrait",
+		"lumen-h3-20s-stitch", "lumen-h3-20s-stitch-portrait",
+		"lumen-h3-30s-stitch", "lumen-h3-30s-stitch-portrait",
 	}
-	if hasPortrait {
-		ratios = append(ratios, "9:16")
+	ratioSet := map[string]bool{}
+	maxAudios := 0
+	for _, id := range routeIDs {
+		e, ok := targets[id]
+		if !ok {
+			continue
+		}
+		maxAudios = max(maxAudios, jixuH3MaxAudios(e))
+		if supported := jixuH3SupportedRatios(e); len(supported) > 0 {
+			for _, r := range supported {
+				ratioSet[r] = true
+			}
+			continue
+		}
+		if strings.HasSuffix(id, "-portrait") {
+			ratioSet["9:16"] = true
+		} else {
+			ratioSet["16:9"] = true
+		}
 	}
-	has15 := jixuHasAnyKey(targets, "lumen-h3-15s", "lumen-h3-15s-portrait")
-	has20 := jixuHasAnyKey(targets, "lumen-h3-20s-stitch", "lumen-h3-20s-stitch-portrait")
+	ratios := make([]string, 0, 5)
+	for _, r := range []string{"16:9", "9:16", "1:1", "4:3", "3:4"} {
+		if ratioSet[r] {
+			ratios = append(ratios, r)
+		}
+	}
+	stitch30, hasStitch30 := targets["lumen-h3-30s-stitch"]
+	has15 := jixuHasAnyKey(targets, "lumen-h3-reference", "lumen-h3-15s", "lumen-h3-15s-portrait")
+	has20 := jixuHasAnyKey(targets, "lumen-h3-20s-stitch", "lumen-h3-20s-stitch-portrait") || (hasStitch30 && jixuH3SupportsDuration(stitch30, 16))
 	has30 := jixuHasAnyKey(targets, "lumen-h3-30s-stitch", "lumen-h3-30s-stitch-portrait")
 	minDur, maxDur := 30, 0
 	var durs []int
@@ -618,6 +737,20 @@ func (s jixuSettings) h3AutoRetailModel(allowed func(string) bool) *service.Vide
 	}
 
 	caps := []string{jixuTextMode, jixuRefMode}
+	refConstraint := service.VideoPlazaConstraint{
+		Ratios:    append([]string(nil), ratios...),
+		Durations: append([]int(nil), durs...),
+		Min:       jixuIntPtr(minDur),
+		Max:       jixuIntPtr(maxDur),
+		MinImages: jixuIntPtr(0),
+		MaxImages: jixuIntPtr(9),
+		MinVideos: jixuIntPtr(0),
+		MaxVideos: jixuIntPtr(3),
+	}
+	if maxAudios > 0 {
+		refConstraint.MinAudios = jixuIntPtr(0)
+		refConstraint.MaxAudios = jixuIntPtr(maxAudios)
+	}
 	constraints := map[string]service.VideoPlazaConstraint{
 		jixuTextMode: {
 			Ratios:    append([]string(nil), ratios...),
@@ -629,16 +762,7 @@ func (s jixuSettings) h3AutoRetailModel(allowed func(string) bool) *service.Vide
 			MinVideos: jixuIntPtr(0),
 			MaxVideos: jixuIntPtr(0),
 		},
-		jixuRefMode: {
-			Ratios:    append([]string(nil), ratios...),
-			Durations: append([]int(nil), durs...),
-			Min:       jixuIntPtr(minDur),
-			Max:       jixuIntPtr(maxDur),
-			MinImages: jixuIntPtr(0),
-			MaxImages: jixuIntPtr(9),
-			MinVideos: jixuIntPtr(0),
-			MaxVideos: jixuIntPtr(3),
-		},
+		jixuRefMode: refConstraint,
 	}
 
 	rows, chargeRef := jixuRetailTable(baseEntry, s.Unit, s.mindspaceRate(), rate)
@@ -665,7 +789,7 @@ func (s jixuSettings) h3AutoRetailModel(allowed func(string) bool) *service.Vide
 		ID:                      jixuH3AutoPublicID,
 		Name:                    "MiniMax H3 · 自动模式 · 按条",
 		Family:                  "MiniMax H3",
-		Description:             "智能自动路由：按画幅自动匹配横屏/竖屏，按时长自动选择 2–15 秒单段直出、16–20 秒或 21–30 秒两段拼接（自动补全两段分隔与素材引用）；传入首尾帧自动切换首尾帧过渡。按条固定计费，生成失败自动退费。",
+		Description:             "智能自动路由：支持横/竖/方全画幅与参考图/视频/音频，按时长自动选择 2–15 秒单段直出或 16–30 秒两段拼接（自动补全两段分隔与素材引用）；传入首尾帧自动切换首尾帧过渡。按条固定计费，生成失败自动退费。",
 		Capabilities:            caps,
 		BillingUnit:             "generation",
 		Resolutions:             []string{"720p"},

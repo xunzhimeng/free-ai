@@ -356,3 +356,95 @@ func TestJixuSanitizeDescription_PreservesFullModalText(t *testing.T) {
 	require.True(t, strings.HasSuffix(gotOver, "…"))
 	require.Len(t, []rune(gotOver), 1201)
 }
+
+func TestJixuRetailModels_UnifiedH3AutoAndDisabledProviders(t *testing.T) {
+	cfg := jixuSettings{
+		Enabled:    true,
+		Configured: true,
+		Group:      30,
+		Unit:       "0.01",
+		Multiplier: "1.3",
+		Models: []jixuEntry{
+			{
+				jixuModel: jixuModel{
+					ID:           "lumen-h3-reference",
+					Provider:     jixuProviderJixu,
+					Name:         "Lumen · H3 · 贴合参考图",
+					Family:       "Minimax H3 瞬映(ReelBox)",
+					Capabilities: []string{jixuTextMode, jixuRefMode, "audio-input"},
+					Pricing:      json.RawMessage(`{"video":{"billingUnit":"generation","modePrices":{"text-to-video":{"720p":20},"reference-to-video":{"720p":20}}}}`),
+					Constraints:  json.RawMessage(`{"text-to-video":{"supportedAspectRatios":["16:9","9:16","1:1","4:3","3:4"],"supportedDurationSeconds":[2,3,4,5,6,7,8,9,10,11,12,13,14,15],"minimumDurationSeconds":2,"maximumDurationSeconds":15},"reference-to-video":{"supportedAspectRatios":["16:9","9:16","1:1","4:3","3:4"],"supportedDurationSeconds":[2,3,4,5,6,7,8,9,10,11,12,13,14,15],"minimumDurationSeconds":2,"maximumDurationSeconds":15,"maximumAudioCount":3}}`),
+					Parameters:   json.RawMessage(`{"resolutions":["720p"],"lockedSettings":["resolution"],"promptMaxLength":20000}`),
+				},
+				Available: true,
+				Enabled:   true,
+			},
+			{
+				jixuModel: jixuModel{
+					ID:           "lumen-h3-30s-stitch",
+					Provider:     jixuProviderJixu,
+					Name:         "Lumen · H3 · 30 秒长片",
+					Family:       "Minimax H3 瞬映(ReelBox)",
+					Capabilities: []string{jixuTextMode, jixuRefMode, "audio-input"},
+					Pricing:      json.RawMessage(`{"video":{"billingUnit":"generation","modePrices":{"text-to-video":{"720p":20},"reference-to-video":{"720p":20}}}}`),
+					Constraints:  json.RawMessage(`{"text-to-video":{"supportedAspectRatios":["16:9","9:16","1:1","4:3","3:4"],"supportedDurationSeconds":[16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"minimumDurationSeconds":16,"maximumDurationSeconds":30},"reference-to-video":{"supportedAspectRatios":["16:9","9:16","1:1","4:3","3:4"],"supportedDurationSeconds":[16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"minimumDurationSeconds":16,"maximumDurationSeconds":30,"maximumAudioCount":3}}`),
+					Parameters:   json.RawMessage(`{"resolutions":["720p"],"lockedSettings":["resolution"],"promptMaxLength":20000}`),
+				},
+				Available: true,
+				Enabled:   true,
+			},
+			{
+				jixuModel: jixuModel{
+					ID:           "lumen-h3-first-last-frame",
+					Provider:     jixuProviderJixu,
+					Name:         "Lumen · H3 · 首尾过渡",
+					Family:       "Minimax H3 瞬映(ReelBox)",
+					Capabilities: []string{jixuFrameMode},
+					Pricing:      json.RawMessage(`{"video":{"billingUnit":"generation","modePrices":{"first-last-frame-to-video":{"720p":20}}}}`),
+					Constraints:  json.RawMessage(`{"first-last-frame-to-video":{"supportedAspectRatios":["16:9","9:16","1:1","4:3","3:4"],"supportedDurationSeconds":[2,3,4,5,6,7,8],"minimumDurationSeconds":2,"maximumDurationSeconds":8}}`),
+					Parameters:   json.RawMessage(`{"resolutions":["720p"]}`),
+				},
+				Available: true,
+				Enabled:   true,
+			},
+			{
+				jixuModel: jixuModel{
+					ID:           "happywan-480p-45s",
+					Provider:     jixuProviderXingQiPan,
+					Name:         "HappyWan-480p-45s",
+					Family:       "HappyWan",
+					Capabilities: []string{jixuImageMode},
+					Pricing:      json.RawMessage(`{"video":{"billingUnit":"generation","modePrices":{"image-to-video":{"480p":18500}}}}`),
+					Constraints:  json.RawMessage(`{"image-to-video":{"supportedAspectRatios":["9:16"]}}`),
+					Parameters:   json.RawMessage(`{"resolutions":["480p"]}`),
+				},
+				Available: true,
+				Enabled:   true,
+			},
+		},
+	}
+	all := func(string) bool { return true }
+	models := cfg.retailModels(all)
+	require.Equal(t, jixuH3AutoPublicID, models[0].ID)
+	ref := models[0].Constraints[jixuRefMode]
+	require.Equal(t, []string{"16:9", "9:16", "1:1", "4:3", "3:4"}, ref.Ratios)
+	require.Len(t, ref.Durations, 29)
+	require.Equal(t, 2, *ref.Min)
+	require.Equal(t, 30, *ref.Max)
+	require.NotNil(t, ref.MaxAudios)
+	require.Equal(t, 3, *ref.MaxAudios)
+
+	// Disabling xingqipan removes only xingqipan models, keeping jixu & minimax-h3-auto.
+	cfg.DisabledProviders = []string{"xingqipan"}
+	noXQP := cfg.retailModels(all)
+	require.Len(t, noXQP, 4)
+	for _, m := range noXQP {
+		require.NotEqual(t, "happywan-480p-45s", m.ID)
+	}
+
+	// Disabling jixu removes jixu models and minimax-h3-auto, leaving only xingqipan.
+	cfg.DisabledProviders = []string{"jixu"}
+	noJixu := cfg.retailModels(all)
+	require.Len(t, noJixu, 1)
+	require.Equal(t, "happywan-480p-45s", noJixu[0].ID)
+}

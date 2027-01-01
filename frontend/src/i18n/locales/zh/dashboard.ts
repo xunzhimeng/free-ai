@@ -419,7 +419,27 @@ export default {
       inactive: '已停用',
       quota_exhausted: '额度耗尽',
       expired: '已过期'
-    }
+    },
+    fastSectionTitle: 'OpenAI 加速档位（Fast / UltraFast）',
+    forceOpenaiFast: '强制 Fast 模式',
+    forceOpenaiFastHint: '开启后，该密钥下的 OpenAI 请求强制使用 service_tier=priority（Fast 加速档位）。',
+    forceOpenaiUltrafast: '强制 UltraFast 模式',
+    forceOpenaiUltrafastHint: '对支持 UltraFast 的模型强制使用 service_tier=ultrafast（优先于 Fast；若同时开启 Fast，不支持 UltraFast 的模型自动回退为 Fast）。',
+    modelFilterTitle: '模型过滤（按所选分组）',
+    modelFilterHint: '默认允许所选分组内的全部模型。点击下方分组模型标签可快速禁用/恢复，也可输入通配符规则（如 *astra*）屏蔽某类模型。',
+    modelFilterSelectGroupFirst: '请先选择分组以加载该分组的可用模型列表',
+    modelFilterLoading: '正在加载分组模型...',
+    modelFilterSearchPlaceholder: '搜索分组模型或输入关键词（如 astra）...',
+    modelFilterWildcardBtn: '一键禁用 *{keyword}*',
+    modelFilterBlockMatchedBtn: '禁用匹配的 {count} 个模型',
+    modelFilterAllowAllBtn: '恢复全部可用',
+    modelFilterDeniedCount: '已设 {count} 条禁用规则',
+    modelFilterGroupCount: '当前分组共 {total} 个模型，可用 {allowed} 个',
+    modelFilterCustomPlaceholder: '手动输入禁用模型或通配符（如 *astra*），回车添加',
+    modelFilterNoMatch: '未找到匹配的分组模型，可点击上方通配禁用或在下方手动添加规则',
+    badgeFast: 'Fast',
+    badgeUltrafast: 'UltraFast',
+    badgeModelFiltered: '过滤 {count}'
   },
 
   // Usage

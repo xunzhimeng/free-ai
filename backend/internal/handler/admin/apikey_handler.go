@@ -26,14 +26,17 @@ func NewAdminAPIKeyHandler(adminService service.AdminService, settings *service.
 
 // AdminUpdateAPIKeyGroupRequest represents the request to update an API key.
 type AdminUpdateAPIKeyGroupRequest struct {
-	GroupIDs            *[]int64           `json:"group_ids"`
-	GroupID             *int64             `json:"group_id"`               // nil=不修改, 0=解绑, >0=绑定到目标分组
-	ResetRateLimitUsage *bool              `json:"reset_rate_limit_usage"` // true=重置 5h/1d/7d 限速用量
-	ModelMapping        *map[string]string `json:"model_mapping"`
-	ReasoningEffort     *string            `json:"reasoning_effort"`
-	ContextTokenLimit   *int               `json:"context_token_limit"`
-	AllowLongContext    *bool              `json:"allow_long_context"`
-	AllowedAccountIDs   *[]int64           `json:"allowed_account_ids"`
+	GroupIDs             *[]int64           `json:"group_ids"`
+	GroupID              *int64             `json:"group_id"`               // nil=不修改, 0=解绑, >0=绑定到目标分组
+	ResetRateLimitUsage  *bool              `json:"reset_rate_limit_usage"` // true=重置 5h/1d/7d 限速用量
+	ModelMapping         *map[string]string `json:"model_mapping"`
+	ReasoningEffort      *string            `json:"reasoning_effort"`
+	ContextTokenLimit    *int               `json:"context_token_limit"`
+	AllowLongContext     *bool              `json:"allow_long_context"`
+	AllowedAccountIDs    *[]int64           `json:"allowed_account_ids"`
+	ForceOpenAIFast      *bool              `json:"force_openai_fast"`
+	ForceOpenAIUltrafast *bool              `json:"force_openai_ultrafast"`
+	DeniedModels         *[]string          `json:"denied_models"`
 }
 
 // UpdateGroup handles updating an API key's admin-managed fields.
@@ -75,15 +78,25 @@ func (h *AdminAPIKeyHandler) UpdateGroup(c *gin.Context) {
 		}
 	}
 	input := service.AdminUpdateAPIKeySettingsInput{
-		GroupID:             req.GroupID,
-		AllowedAccountIDs:   req.AllowedAccountIDs,
-		ModelMapping:        req.ModelMapping,
-		ReasoningEffort:     req.ReasoningEffort,
-		AllowLongContext:    req.AllowLongContext,
-		ContextTokenLimit:   req.ContextTokenLimit,
-		ResetRateLimitUsage: req.ResetRateLimitUsage != nil && *req.ResetRateLimitUsage,
+		GroupID:              req.GroupID,
+		AllowedAccountIDs:    req.AllowedAccountIDs,
+		ModelMapping:         req.ModelMapping,
+		ReasoningEffort:      req.ReasoningEffort,
+		AllowLongContext:     req.AllowLongContext,
+		ContextTokenLimit:    req.ContextTokenLimit,
+		ForceOpenAIFast:      req.ForceOpenAIFast,
+		ForceOpenAIUltrafast: req.ForceOpenAIUltrafast,
+		DeniedModels:         req.DeniedModels,
+		ResetRateLimitUsage:  req.ResetRateLimitUsage != nil && *req.ResetRateLimitUsage,
 	}
-	hasPolicy := req.AllowedAccountIDs != nil || req.ContextTokenLimit != nil || req.ModelMapping != nil || req.ReasoningEffort != nil || req.AllowLongContext != nil
+	hasPolicy := req.AllowedAccountIDs != nil ||
+		req.ContextTokenLimit != nil ||
+		req.ModelMapping != nil ||
+		req.ReasoningEffort != nil ||
+		req.AllowLongContext != nil ||
+		req.ForceOpenAIFast != nil ||
+		req.ForceOpenAIUltrafast != nil ||
+		req.DeniedModels != nil
 	if err := input.Validate(); err != nil {
 		response.ErrorFrom(c, err)
 		return

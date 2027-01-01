@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
@@ -87,10 +88,62 @@ func FilterUserGroupDeniedModelIDs(modelIDs []string, denied []string) []string 
 	return out
 }
 
-// DeniedModelsInGroup 返回 API Key 所属用户在该 Key 分组内被禁用的模型（来自认证快照）。
+// NormalizeAPIKeyDeniedModels 归一化单个 API Key 的禁用模型清单：支持精确模型名及任意位置的 `*` 通配符（如 `*astra*`）。
+func NormalizeAPIKeyDeniedModels(models []string) ([]string, error) {
+	if len(models) == 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, len(models))
+	seen := make(map[string]struct{}, len(models))
+	for _, model := range models {
+		model = strings.TrimSpace(model)
+		if model == "" {
+			continue
+		}
+		if len(model) > maxUserGroupDeniedModelLength || strings.IndexFunc(model, func(r rune) bool {
+			return unicode.IsSpace(r) || unicode.IsControl(r)
+		}) != -1 {
+			return nil, infraerrors.BadRequest(
+				"INVALID_API_KEY_DENIED_MODELS",
+				fmt.Sprintf("model patterns must be 1..%d bytes without whitespace or control characters", maxUserGroupDeniedModelLength),
+			)
+		}
+		key := strings.ToLower(model)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, model)
+		if len(out) > maxUserGroupDeniedModels {
+			return nil, infraerrors.BadRequest(
+				"INVALID_API_KEY_DENIED_MODELS",
+				fmt.Sprintf("at most %d denied model patterns can be configured per API key", maxUserGroupDeniedModels),
+			)
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
+}
+
+// DeniedModelsInGroup 返回 API Key 在当前分组下生效的全部禁用模型（合并用户级分组禁用与 Key 级禁用）。
 func (k *APIKey) DeniedModelsInGroup() []string {
-	if k == nil || k.User == nil {
+	if k == nil {
 		return nil
 	}
-	return k.User.UserGroupDeniedModels
+	var userDenied []string
+	if k.User != nil {
+		userDenied = k.User.UserGroupDeniedModels
+	}
+	if len(k.DeniedModels) == 0 {
+		return userDenied
+	}
+	if len(userDenied) == 0 {
+		return k.DeniedModels
+	}
+	out := make([]string, 0, len(userDenied)+len(k.DeniedModels))
+	out = append(out, userDenied...)
+	out = append(out, k.DeniedModels...)
+	return out
 }

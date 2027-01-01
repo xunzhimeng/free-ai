@@ -120,6 +120,16 @@ func ContextTokenLimit(v int) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldContextTokenLimit, v))
 }
 
+// ForceOpenaiFast applies equality check predicate on the "force_openai_fast" field. It's identical to ForceOpenaiFastEQ.
+func ForceOpenaiFast(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldForceOpenaiFast, v))
+}
+
+// ForceOpenaiUltrafast applies equality check predicate on the "force_openai_ultrafast" field. It's identical to ForceOpenaiUltrafastEQ.
+func ForceOpenaiUltrafast(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldForceOpenaiUltrafast, v))
+}
+
 // LastUsedAt applies equality check predicate on the "last_used_at" field. It's identical to LastUsedAtEQ.
 func LastUsedAt(v time.Time) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldLastUsedAt, v))
@@ -763,6 +773,26 @@ func ContextTokenLimitLT(v int) predicate.APIKey {
 // ContextTokenLimitLTE applies the LTE predicate on the "context_token_limit" field.
 func ContextTokenLimitLTE(v int) predicate.APIKey {
 	return predicate.APIKey(sql.FieldLTE(FieldContextTokenLimit, v))
+}
+
+// ForceOpenaiFastEQ applies the EQ predicate on the "force_openai_fast" field.
+func ForceOpenaiFastEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldForceOpenaiFast, v))
+}
+
+// ForceOpenaiFastNEQ applies the NEQ predicate on the "force_openai_fast" field.
+func ForceOpenaiFastNEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldForceOpenaiFast, v))
+}
+
+// ForceOpenaiUltrafastEQ applies the EQ predicate on the "force_openai_ultrafast" field.
+func ForceOpenaiUltrafastEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldForceOpenaiUltrafast, v))
+}
+
+// ForceOpenaiUltrafastNEQ applies the NEQ predicate on the "force_openai_ultrafast" field.
+func ForceOpenaiUltrafastNEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldForceOpenaiUltrafast, v))
 }
 
 // LastUsedAtEQ applies the EQ predicate on the "last_used_at" field.

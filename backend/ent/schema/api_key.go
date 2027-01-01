@@ -69,6 +69,15 @@ func (APIKey) Fields() []ent.Field {
 		field.JSON("allowed_account_ids", []int64{}).
 			Default([]int64{}).
 			Comment("Administrator-managed account allowlist; empty uses normal scheduling"),
+		field.Bool("force_openai_fast").
+			Default(false).
+			Comment("Force OpenAI requests using this API key onto service_tier=priority"),
+		field.Bool("force_openai_ultrafast").
+			Default(false).
+			Comment("Force eligible OpenAI models using this API key onto service_tier=ultrafast"),
+		field.JSON("denied_models", []string{}).
+			Default([]string{}).
+			Comment("Per-API-key denied model IDs or wildcard patterns; empty allows all group models"),
 		field.Time("last_used_at").
 			Optional().
 			Nillable().

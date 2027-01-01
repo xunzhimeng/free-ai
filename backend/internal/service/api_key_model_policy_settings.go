@@ -12,13 +12,16 @@ import (
 // AdminUpdateAPIKeySettingsInput contains only administrator-managed settings.
 // Nil means preserve; an empty list, map or effort explicitly clears the setting.
 type AdminUpdateAPIKeySettingsInput struct {
-	GroupID             *int64
-	AllowedAccountIDs   *[]int64
-	ModelMapping        *map[string]string
-	ReasoningEffort     *string
-	ContextTokenLimit   *int
-	AllowLongContext    *bool
-	ResetRateLimitUsage bool
+	GroupID              *int64
+	AllowedAccountIDs    *[]int64
+	ModelMapping         *map[string]string
+	ReasoningEffort      *string
+	ContextTokenLimit    *int
+	AllowLongContext     *bool
+	ForceOpenAIFast      *bool
+	ForceOpenAIUltrafast *bool
+	DeniedModels         *[]string
+	ResetRateLimitUsage  bool
 }
 
 // invalidateAdminAPIKeySettingsCaches runs only after the complete update commits.
@@ -67,6 +70,11 @@ func (in AdminUpdateAPIKeySettingsInput) Validate() error {
 		case "", "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra":
 		default:
 			return infraerrors.BadRequest("INVALID_API_KEY_REASONING_EFFORT", "reasoning_effort must be empty, none, minimal, low, medium, high, xhigh, max, or ultra")
+		}
+	}
+	if in.DeniedModels != nil {
+		if _, err := NormalizeAPIKeyDeniedModels(*in.DeniedModels); err != nil {
+			return err
 		}
 	}
 	return nil

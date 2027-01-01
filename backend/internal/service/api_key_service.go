@@ -75,17 +75,20 @@ const (
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
 	// Administrator-only policy fields have independent masks to preserve concurrent edits.
-	AllowedAccountIDs bool
-	ModelMapping      bool
-	ReasoningEffort   bool
-	ContextTokenLimit bool
-	AllowLongContext  bool
-	ConcurrencyLimit  bool
-	Name              bool
-	Status            bool
-	Quota             bool
-	GroupID           bool
-	ExpiresAt         bool
+	AllowedAccountIDs    bool
+	ModelMapping         bool
+	ReasoningEffort      bool
+	ContextTokenLimit    bool
+	AllowLongContext     bool
+	ForceOpenAIFast      bool
+	ForceOpenAIUltrafast bool
+	DeniedModels         bool
+	ConcurrencyLimit     bool
+	Name                 bool
+	Status               bool
+	Quota                bool
+	GroupID              bool
+	ExpiresAt            bool
 	// QuotaUsed 仅供"重置配额用量"路径声明；常规计费走 IncrementQuotaUsed。
 	QuotaUsed bool
 	// RateLimits 覆盖 rate_limit_5h / _1d / _7d 三个阈值。
@@ -250,17 +253,25 @@ type CreateAPIKeyRequest struct {
 	RateLimit5h float64 `json:"rate_limit_5h"`
 	RateLimit1d float64 `json:"rate_limit_1d"`
 	RateLimit7d float64 `json:"rate_limit_7d"`
+
+	// Per-key OpenAI tier & model filtering
+	ForceOpenAIFast      bool     `json:"force_openai_fast"`
+	ForceOpenAIUltrafast bool     `json:"force_openai_ultrafast"`
+	DeniedModels         []string `json:"denied_models"`
 }
 
 // UpdateAPIKeyRequest 更新API Key请求
 type UpdateAPIKeyRequest struct {
-	ConcurrencyLimit *int      `json:"concurrency_limit"` // nil = no change, 0 = no additional limit
-	Name             *string   `json:"name"`
-	GroupIDs         *[]int64  `json:"group_ids"`
-	GroupID          *int64    `json:"group_id"`
-	Status           *string   `json:"status"`
-	IPWhitelist      *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
-	IPBlacklist      *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
+	ConcurrencyLimit     *int      `json:"concurrency_limit"` // nil = no change, 0 = no additional limit
+	Name                 *string   `json:"name"`
+	GroupIDs             *[]int64  `json:"group_ids"`
+	GroupID              *int64    `json:"group_id"`
+	Status               *string   `json:"status"`
+	IPWhitelist          *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
+	IPBlacklist          *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
+	ForceOpenAIFast      *bool     `json:"force_openai_fast"`
+	ForceOpenAIUltrafast *bool     `json:"force_openai_ultrafast"`
+	DeniedModels         *[]string `json:"denied_models"`
 
 	// Quota fields
 	Quota           *float64   `json:"quota"`       // Quota limit in USD (nil = no change, 0 = unlimited)
@@ -557,6 +568,10 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 	if err := validateCreateAPIKeyRequest(req); err != nil {
 		return nil, err
 	}
+	deniedModels, err := NormalizeAPIKeyDeniedModels(req.DeniedModels)
+	if err != nil {
+		return nil, err
+	}
 	// 验证用户存在
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
@@ -646,22 +661,25 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		key = teamStoredKey(rawTeamKey)
 	}
 	apiKey := &APIKey{
-		TeamID:           teamID,
-		UserID:           userID,
-		Key:              key,
-		Name:             html.EscapeString(req.Name),
-		GroupIDs:         groupIDs,
-		GroupID:          req.GroupID,
-		Status:           StatusActive,
-		AllowLongContext: true,
-		IPWhitelist:      req.IPWhitelist,
-		IPBlacklist:      req.IPBlacklist,
-		Quota:            req.Quota,
-		QuotaUsed:        0,
-		ConcurrencyLimit: req.ConcurrencyLimit,
-		RateLimit5h:      req.RateLimit5h,
-		RateLimit1d:      req.RateLimit1d,
-		RateLimit7d:      req.RateLimit7d,
+		TeamID:               teamID,
+		UserID:               userID,
+		Key:                  key,
+		Name:                 html.EscapeString(req.Name),
+		GroupIDs:             groupIDs,
+		GroupID:              req.GroupID,
+		Status:               StatusActive,
+		AllowLongContext:     true,
+		ForceOpenAIFast:      req.ForceOpenAIFast,
+		ForceOpenAIUltrafast: req.ForceOpenAIUltrafast,
+		DeniedModels:         deniedModels,
+		IPWhitelist:          req.IPWhitelist,
+		IPBlacklist:          req.IPBlacklist,
+		Quota:                req.Quota,
+		QuotaUsed:            0,
+		ConcurrencyLimit:     req.ConcurrencyLimit,
+		RateLimit5h:          req.RateLimit5h,
+		RateLimit1d:          req.RateLimit1d,
+		RateLimit7d:          req.RateLimit7d,
 	}
 
 	// Set expiration time if specified
@@ -1171,6 +1189,23 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		fields.IPBlacklist = true
 	}
 
+	if req.ForceOpenAIFast != nil {
+		apiKey.ForceOpenAIFast = *req.ForceOpenAIFast
+		fields.ForceOpenAIFast = true
+	}
+	if req.ForceOpenAIUltrafast != nil {
+		apiKey.ForceOpenAIUltrafast = *req.ForceOpenAIUltrafast
+		fields.ForceOpenAIUltrafast = true
+	}
+	if req.DeniedModels != nil {
+		normalizedDenied, err := NormalizeAPIKeyDeniedModels(*req.DeniedModels)
+		if err != nil {
+			return nil, err
+		}
+		apiKey.DeniedModels = normalizedDenied
+		fields.DeniedModels = true
+	}
+
 	// Update rate limit configuration
 	if req.ConcurrencyLimit != nil {
 		apiKey.ConcurrencyLimit = *req.ConcurrencyLimit
@@ -1362,9 +1397,12 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 	}
 
 	// 获取用户的所有有效订阅
-	activeSubscriptions, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list active subscriptions: %w", err)
+	var activeSubscriptions []UserSubscription
+	if s.userSubRepo != nil {
+		activeSubscriptions, err = s.userSubRepo.ListActiveByUserID(ctx, userID)
+		if err != nil {
+			return nil, fmt.Errorf("list active subscriptions: %w", err)
+		}
 	}
 
 	// 构建订阅分组 ID 集合
@@ -1597,4 +1635,67 @@ func (s *APIKeyService) UpdateRateLimitUsage(ctx context.Context, apiKeyID int64
 		return nil
 	}
 	return s.apiKeyRepo.IncrementRateLimitUsage(ctx, apiKeyID, cost)
+}
+
+// ResolveAuthorizedGroupsForModels validates group access for userID (or admin)
+// and returns the authorized Group definitions plus any (user, group) denied models.
+func (s *APIKeyService) ResolveAuthorizedGroupsForModels(
+	ctx context.Context,
+	userID int64,
+	isAdmin bool,
+	groupIDs []int64,
+) ([]Group, map[int64][]string, error) {
+	if len(groupIDs) == 0 {
+		return nil, nil, nil
+	}
+	groups := make([]Group, 0, len(groupIDs))
+	if isAdmin && s.groupRepo != nil {
+		for _, gid := range groupIDs {
+			if gid <= 0 {
+				continue
+			}
+			g, err := s.groupRepo.GetByID(ctx, gid)
+			if err != nil {
+				if errors.Is(err, ErrGroupNotFound) {
+					continue
+				}
+				return nil, nil, err
+			}
+			if g != nil {
+				groups = append(groups, *g)
+			}
+		}
+	} else {
+		available, err := s.GetAvailableGroups(ctx, userID)
+		if err != nil {
+			return nil, nil, err
+		}
+		allowedByID := make(map[int64]Group, len(available))
+		for _, g := range available {
+			allowedByID[g.ID] = g
+		}
+		for _, gid := range groupIDs {
+			if gid <= 0 {
+				continue
+			}
+			g, ok := allowedByID[gid]
+			if !ok {
+				return nil, nil, ErrGroupNotAllowed
+			}
+			groups = append(groups, g)
+		}
+	}
+	userDenied := make(map[int64][]string, len(groups))
+	if !isAdmin && s.userGroupRateRepo != nil {
+		for _, g := range groups {
+			denied, err := s.userGroupRateRepo.GetDeniedModelsByUserAndGroup(ctx, userID, g.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(denied) > 0 {
+				userDenied[g.ID] = denied
+			}
+		}
+	}
+	return groups, userDenied, nil
 }

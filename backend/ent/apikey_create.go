@@ -195,6 +195,40 @@ func (_c *APIKeyCreate) SetAllowedAccountIds(v []int64) *APIKeyCreate {
 	return _c
 }
 
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (_c *APIKeyCreate) SetForceOpenaiFast(v bool) *APIKeyCreate {
+	_c.mutation.SetForceOpenaiFast(v)
+	return _c
+}
+
+// SetNillableForceOpenaiFast sets the "force_openai_fast" field if the given value is not nil.
+func (_c *APIKeyCreate) SetNillableForceOpenaiFast(v *bool) *APIKeyCreate {
+	if v != nil {
+		_c.SetForceOpenaiFast(*v)
+	}
+	return _c
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (_c *APIKeyCreate) SetForceOpenaiUltrafast(v bool) *APIKeyCreate {
+	_c.mutation.SetForceOpenaiUltrafast(v)
+	return _c
+}
+
+// SetNillableForceOpenaiUltrafast sets the "force_openai_ultrafast" field if the given value is not nil.
+func (_c *APIKeyCreate) SetNillableForceOpenaiUltrafast(v *bool) *APIKeyCreate {
+	if v != nil {
+		_c.SetForceOpenaiUltrafast(*v)
+	}
+	return _c
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (_c *APIKeyCreate) SetDeniedModels(v []string) *APIKeyCreate {
+	_c.mutation.SetDeniedModels(v)
+	return _c
+}
+
 // SetLastUsedAt sets the "last_used_at" field.
 func (_c *APIKeyCreate) SetLastUsedAt(v time.Time) *APIKeyCreate {
 	_c.mutation.SetLastUsedAt(v)
@@ -493,6 +527,18 @@ func (_c *APIKeyCreate) defaults() error {
 		v := apikey.DefaultAllowedAccountIds
 		_c.mutation.SetAllowedAccountIds(v)
 	}
+	if _, ok := _c.mutation.ForceOpenaiFast(); !ok {
+		v := apikey.DefaultForceOpenaiFast
+		_c.mutation.SetForceOpenaiFast(v)
+	}
+	if _, ok := _c.mutation.ForceOpenaiUltrafast(); !ok {
+		v := apikey.DefaultForceOpenaiUltrafast
+		_c.mutation.SetForceOpenaiUltrafast(v)
+	}
+	if _, ok := _c.mutation.DeniedModels(); !ok {
+		v := apikey.DefaultDeniedModels
+		_c.mutation.SetDeniedModels(v)
+	}
 	if _, ok := _c.mutation.Quota(); !ok {
 		v := apikey.DefaultQuota
 		_c.mutation.SetQuota(v)
@@ -595,6 +641,15 @@ func (_c *APIKeyCreate) check() error {
 	}
 	if _, ok := _c.mutation.AllowedAccountIds(); !ok {
 		return &ValidationError{Name: "allowed_account_ids", err: errors.New(`ent: missing required field "APIKey.allowed_account_ids"`)}
+	}
+	if _, ok := _c.mutation.ForceOpenaiFast(); !ok {
+		return &ValidationError{Name: "force_openai_fast", err: errors.New(`ent: missing required field "APIKey.force_openai_fast"`)}
+	}
+	if _, ok := _c.mutation.ForceOpenaiUltrafast(); !ok {
+		return &ValidationError{Name: "force_openai_ultrafast", err: errors.New(`ent: missing required field "APIKey.force_openai_ultrafast"`)}
+	}
+	if _, ok := _c.mutation.DeniedModels(); !ok {
+		return &ValidationError{Name: "denied_models", err: errors.New(`ent: missing required field "APIKey.denied_models"`)}
 	}
 	if _, ok := _c.mutation.Quota(); !ok {
 		return &ValidationError{Name: "quota", err: errors.New(`ent: missing required field "APIKey.quota"`)}
@@ -701,6 +756,18 @@ func (_c *APIKeyCreate) createSpec() (*APIKey, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AllowedAccountIds(); ok {
 		_spec.SetField(apikey.FieldAllowedAccountIds, field.TypeJSON, value)
 		_node.AllowedAccountIds = value
+	}
+	if value, ok := _c.mutation.ForceOpenaiFast(); ok {
+		_spec.SetField(apikey.FieldForceOpenaiFast, field.TypeBool, value)
+		_node.ForceOpenaiFast = value
+	}
+	if value, ok := _c.mutation.ForceOpenaiUltrafast(); ok {
+		_spec.SetField(apikey.FieldForceOpenaiUltrafast, field.TypeBool, value)
+		_node.ForceOpenaiUltrafast = value
+	}
+	if value, ok := _c.mutation.DeniedModels(); ok {
+		_spec.SetField(apikey.FieldDeniedModels, field.TypeJSON, value)
+		_node.DeniedModels = value
 	}
 	if value, ok := _c.mutation.LastUsedAt(); ok {
 		_spec.SetField(apikey.FieldLastUsedAt, field.TypeTime, value)
@@ -1065,6 +1132,42 @@ func (u *APIKeyUpsert) SetAllowedAccountIds(v []int64) *APIKeyUpsert {
 // UpdateAllowedAccountIds sets the "allowed_account_ids" field to the value that was provided on create.
 func (u *APIKeyUpsert) UpdateAllowedAccountIds() *APIKeyUpsert {
 	u.SetExcluded(apikey.FieldAllowedAccountIds)
+	return u
+}
+
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (u *APIKeyUpsert) SetForceOpenaiFast(v bool) *APIKeyUpsert {
+	u.Set(apikey.FieldForceOpenaiFast, v)
+	return u
+}
+
+// UpdateForceOpenaiFast sets the "force_openai_fast" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateForceOpenaiFast() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldForceOpenaiFast)
+	return u
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (u *APIKeyUpsert) SetForceOpenaiUltrafast(v bool) *APIKeyUpsert {
+	u.Set(apikey.FieldForceOpenaiUltrafast, v)
+	return u
+}
+
+// UpdateForceOpenaiUltrafast sets the "force_openai_ultrafast" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateForceOpenaiUltrafast() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldForceOpenaiUltrafast)
+	return u
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (u *APIKeyUpsert) SetDeniedModels(v []string) *APIKeyUpsert {
+	u.Set(apikey.FieldDeniedModels, v)
+	return u
+}
+
+// UpdateDeniedModels sets the "denied_models" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateDeniedModels() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldDeniedModels)
 	return u
 }
 
@@ -1618,6 +1721,48 @@ func (u *APIKeyUpsertOne) SetAllowedAccountIds(v []int64) *APIKeyUpsertOne {
 func (u *APIKeyUpsertOne) UpdateAllowedAccountIds() *APIKeyUpsertOne {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateAllowedAccountIds()
+	})
+}
+
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (u *APIKeyUpsertOne) SetForceOpenaiFast(v bool) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetForceOpenaiFast(v)
+	})
+}
+
+// UpdateForceOpenaiFast sets the "force_openai_fast" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateForceOpenaiFast() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateForceOpenaiFast()
+	})
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (u *APIKeyUpsertOne) SetForceOpenaiUltrafast(v bool) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetForceOpenaiUltrafast(v)
+	})
+}
+
+// UpdateForceOpenaiUltrafast sets the "force_openai_ultrafast" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateForceOpenaiUltrafast() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateForceOpenaiUltrafast()
+	})
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (u *APIKeyUpsertOne) SetDeniedModels(v []string) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetDeniedModels(v)
+	})
+}
+
+// UpdateDeniedModels sets the "denied_models" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateDeniedModels() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateDeniedModels()
 	})
 }
 
@@ -2382,6 +2527,48 @@ func (u *APIKeyUpsertBulk) SetAllowedAccountIds(v []int64) *APIKeyUpsertBulk {
 func (u *APIKeyUpsertBulk) UpdateAllowedAccountIds() *APIKeyUpsertBulk {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateAllowedAccountIds()
+	})
+}
+
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (u *APIKeyUpsertBulk) SetForceOpenaiFast(v bool) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetForceOpenaiFast(v)
+	})
+}
+
+// UpdateForceOpenaiFast sets the "force_openai_fast" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateForceOpenaiFast() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateForceOpenaiFast()
+	})
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (u *APIKeyUpsertBulk) SetForceOpenaiUltrafast(v bool) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetForceOpenaiUltrafast(v)
+	})
+}
+
+// UpdateForceOpenaiUltrafast sets the "force_openai_ultrafast" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateForceOpenaiUltrafast() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateForceOpenaiUltrafast()
+	})
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (u *APIKeyUpsertBulk) SetDeniedModels(v []string) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetDeniedModels(v)
+	})
+}
+
+// UpdateDeniedModels sets the "denied_models" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateDeniedModels() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateDeniedModels()
 	})
 }
 

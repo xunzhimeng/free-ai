@@ -61,7 +61,11 @@ func (r *apiKeyRepository) createTeamAPIKey(ctx context.Context, key *service.AP
 	if count >= limit {
 		return service.ErrTeamLimitReached
 	}
-	saved, err := tc.APIKey.Create().SetUserID(key.UserID).SetTeamID(*key.TeamID).SetKey(key.Key).SetName(key.Name).SetStatus(key.Status).SetNillableGroupID(key.GroupID).SetQuota(key.Quota).SetConcurrencyLimit(key.ConcurrencyLimit).SetRateLimit5h(key.RateLimit5h).SetRateLimit1d(key.RateLimit1d).SetRateLimit7d(key.RateLimit7d).SetIPWhitelist(key.IPWhitelist).SetIPBlacklist(key.IPBlacklist).SetNillableExpiresAt(key.ExpiresAt).Save(ctx)
+	deniedModels := key.DeniedModels
+	if deniedModels == nil {
+		deniedModels = []string{}
+	}
+	saved, err := tc.APIKey.Create().SetUserID(key.UserID).SetTeamID(*key.TeamID).SetKey(key.Key).SetName(key.Name).SetStatus(key.Status).SetNillableGroupID(key.GroupID).SetQuota(key.Quota).SetConcurrencyLimit(key.ConcurrencyLimit).SetRateLimit5h(key.RateLimit5h).SetRateLimit1d(key.RateLimit1d).SetRateLimit7d(key.RateLimit7d).SetForceOpenaiFast(key.ForceOpenAIFast).SetForceOpenaiUltrafast(key.ForceOpenAIUltrafast).SetDeniedModels(deniedModels).SetIPWhitelist(key.IPWhitelist).SetIPBlacklist(key.IPBlacklist).SetNillableExpiresAt(key.ExpiresAt).Save(ctx)
 	if err != nil {
 		return err
 	}

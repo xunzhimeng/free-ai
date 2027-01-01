@@ -217,6 +217,13 @@ func ProvideAdminSettingHandler(settingService *service.SettingService, emailSer
 	return h
 }
 
+// ProvideAPIKeyHandler wires live group model catalog discovery into APIKeyHandler.
+func ProvideAPIKeyHandler(apiKeyService *service.APIKeyService, gatewayService *service.GatewayService) *APIKeyHandler {
+	h := NewAPIKeyHandler(apiKeyService)
+	h.SetGatewayService(gatewayService)
+	return h
+}
+
 // ProvideUserHandler wires the read-only customer auto-credit view.
 func ProvideUserHandler(userService *service.UserService, authService *service.AuthService,
 	emailService *service.EmailService, emailCache service.EmailCache,
@@ -313,7 +320,7 @@ var ProviderSet = wire.NewSet(
 	NewAuthHandler,
 	ProvideUserHandler,
 	NewMCPOAuthHandler,
-	NewAPIKeyHandler,
+	ProvideAPIKeyHandler,
 	NewUsageHandler,
 	ProvideVideoTaskHandler,
 	ratelimit.NewRateLimiter,

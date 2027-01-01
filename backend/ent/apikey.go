@@ -50,6 +50,12 @@ type APIKey struct {
 	ContextTokenLimit int `json:"context_token_limit,omitempty"`
 	// Administrator-managed account allowlist; empty uses normal scheduling
 	AllowedAccountIds []int64 `json:"allowed_account_ids,omitempty"`
+	// Force OpenAI requests using this API key onto service_tier=priority
+	ForceOpenaiFast bool `json:"force_openai_fast,omitempty"`
+	// Force eligible OpenAI models using this API key onto service_tier=ultrafast
+	ForceOpenaiUltrafast bool `json:"force_openai_ultrafast,omitempty"`
+	// Per-API-key denied model IDs or wildcard patterns; empty allows all group models
+	DeniedModels []string `json:"denied_models,omitempty"`
 	// Last usage time of this API key
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	// Allowed IPs/CIDRs, e.g. ["192.168.1.100", "10.0.0.0/8"]
@@ -135,9 +141,9 @@ func (*APIKey) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case apikey.FieldModelMapping, apikey.FieldAllowedAccountIds, apikey.FieldIPWhitelist, apikey.FieldIPBlacklist:
+		case apikey.FieldModelMapping, apikey.FieldAllowedAccountIds, apikey.FieldDeniedModels, apikey.FieldIPWhitelist, apikey.FieldIPBlacklist:
 			values[i] = new([]byte)
-		case apikey.FieldAllowLongContext:
+		case apikey.FieldAllowLongContext, apikey.FieldForceOpenaiFast, apikey.FieldForceOpenaiUltrafast:
 			values[i] = new(sql.NullBool)
 		case apikey.FieldQuota, apikey.FieldQuotaUsed, apikey.FieldRateLimit5h, apikey.FieldRateLimit1d, apikey.FieldRateLimit7d, apikey.FieldUsage5h, apikey.FieldUsage1d, apikey.FieldUsage7d:
 			values[i] = new(sql.NullFloat64)
@@ -263,6 +269,26 @@ func (_m *APIKey) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.AllowedAccountIds); err != nil {
 					return fmt.Errorf("unmarshal field allowed_account_ids: %w", err)
+				}
+			}
+		case apikey.FieldForceOpenaiFast:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field force_openai_fast", values[i])
+			} else if value.Valid {
+				_m.ForceOpenaiFast = value.Bool
+			}
+		case apikey.FieldForceOpenaiUltrafast:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field force_openai_ultrafast", values[i])
+			} else if value.Valid {
+				_m.ForceOpenaiUltrafast = value.Bool
+			}
+		case apikey.FieldDeniedModels:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field denied_models", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.DeniedModels); err != nil {
+					return fmt.Errorf("unmarshal field denied_models: %w", err)
 				}
 			}
 		case apikey.FieldLastUsedAt:
@@ -465,6 +491,15 @@ func (_m *APIKey) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("allowed_account_ids=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowedAccountIds))
+	builder.WriteString(", ")
+	builder.WriteString("force_openai_fast=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ForceOpenaiFast))
+	builder.WriteString(", ")
+	builder.WriteString("force_openai_ultrafast=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ForceOpenaiUltrafast))
+	builder.WriteString(", ")
+	builder.WriteString("denied_models=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DeniedModels))
 	builder.WriteString(", ")
 	if v := _m.LastUsedAt; v != nil {
 		builder.WriteString("last_used_at=")

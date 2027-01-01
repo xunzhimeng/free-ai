@@ -126,6 +126,7 @@ func (s *APIKeyService) PinAPIKeyGroup(ctx context.Context, key *APIKey, id int6
 func (s *APIKeyService) apiKeyWithGroup(ctx context.Context, key *APIKey, group *Group) (*APIKey, error) {
 	copyKey := *key
 	copyKey.ModelMapping = maps.Clone(key.ModelMapping)
+	copyKey.DeniedModels = append([]string(nil), key.DeniedModels...)
 	copyUser := *key.User
 	copyKey.User = &copyUser
 	id := group.ID

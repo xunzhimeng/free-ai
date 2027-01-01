@@ -418,10 +418,10 @@ type InflightEstimateRequest struct {
 
 // inflightEstimateDeps 两种网关 service 共用的估算依赖。
 type inflightEstimateDeps struct {
-	cfg            *config.Config
-	billing        *BillingService
-	resolver       *ModelPricingResolver
-	resolveMapping func(ctx context.Context, groupID int64, model string) ChannelMappingResult
+	cfg                *config.Config
+	billing            *BillingService
+	resolver           *ModelPricingResolver
+	resolveMapping     func(ctx context.Context, groupID int64, model string) ChannelMappingResult
 	userGroupRate      func(ctx context.Context, userID, groupID int64, groupDefault float64) float64
 	userGroupRateGroup func(ctx context.Context, userID int64, group *Group, at time.Time) float64
 	// accountMappedModels 返回调度器可选账号对 model 的账号级映射结果（去重，不含 model 本身）。
@@ -637,10 +637,13 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 			effectiveTier = "priority"
 		}
 	}
-	if (req.Turns > 1 || req.ExtraTurnBodyBytes > 0) && apiKey != nil && apiKey.Group != nil {
-		if apiKey.Group.ForceOpenAIUltrafast && openAIModelSupportsUltrafast(model) {
+	if (req.Turns > 1 || req.ExtraTurnBodyBytes > 0) && apiKey != nil {
+		groupForceUltra := apiKey.Group != nil && apiKey.Group.ForceOpenAIUltrafast
+		groupForceFast := apiKey.Group != nil && apiKey.Group.ForceOpenAIFast
+		freeFast := apiKey.Group != nil && apiKey.Group.FreeOpenAIFast
+		if (apiKey.ForceOpenAIUltrafast || groupForceUltra) && openAIModelSupportsUltrafast(model) {
 			effectiveTier = "ultrafast"
-		} else if effectiveTier == "" && apiKey.Group.ForceOpenAIFast && !apiKey.Group.FreeOpenAIFast {
+		} else if effectiveTier == "" && (apiKey.ForceOpenAIFast || groupForceFast) && !freeFast {
 			effectiveTier = "priority"
 		}
 	}

@@ -254,22 +254,25 @@ func newAPIKeyAuthRevalidatorWithService(apiKeyService *service.APIKeyService, l
 // value when the revalidator is installed. It deliberately excludes everything
 // that may legitimately change without affecting this request's permissions.
 type apiKeyQueueInitialIdentity struct {
-	keyID              int64
-	userID             int64
-	groupID            *int64
-	platform           string
-	subscriptionType   string
-	codexCLIOnly       bool
-	blockSubagents     bool
-	maxReasoningEffort string
-	reasoningOverLimit string
-	reasoningMappings  []service.ReasoningEffortMapping
-	modelMapping       map[string]string
-	forcedReasoning    string
-	contextTokenLimit  int
-	allowLongContext   bool
-	primaryOnlyGroupID int64
-	allowedAccountIDs  []int64
+	keyID                int64
+	userID               int64
+	groupID              *int64
+	platform             string
+	subscriptionType     string
+	codexCLIOnly         bool
+	blockSubagents       bool
+	maxReasoningEffort   string
+	reasoningOverLimit   string
+	reasoningMappings    []service.ReasoningEffortMapping
+	modelMapping         map[string]string
+	forcedReasoning      string
+	contextTokenLimit    int
+	allowLongContext     bool
+	forceOpenAIFast      bool
+	forceOpenAIUltrafast bool
+	deniedModels         []string
+	primaryOnlyGroupID   int64
+	allowedAccountIDs    []int64
 }
 
 func captureAPIKeyQueueIdentity(initial *service.APIKey) apiKeyQueueInitialIdentity {
@@ -285,6 +288,9 @@ func captureAPIKeyQueueIdentity(initial *service.APIKey) apiKeyQueueInitialIdent
 	identity.forcedReasoning = initial.ReasoningEffort
 	identity.allowLongContext = initial.AllowLongContext
 	identity.contextTokenLimit = initial.ContextTokenLimit
+	identity.forceOpenAIFast = initial.ForceOpenAIFast
+	identity.forceOpenAIUltrafast = initial.ForceOpenAIUltrafast
+	identity.deniedModels = slices.Clone(initial.DeniedModels)
 	if initial.GroupID != nil {
 		groupID := *initial.GroupID
 		identity.groupID = &groupID
@@ -315,7 +321,13 @@ func apiKeyQueueCoreIdentityChanged(initial apiKeyQueueInitialIdentity, latest *
 	// A queued request or persistent socket has already resolved its route
 	// and request policy. Re-enter authentication after an administrator changes
 	// any setting rather than forwarding an old policy under a fresh key.
-	if initial.contextTokenLimit != latest.ContextTokenLimit || initial.forcedReasoning != latest.ReasoningEffort || initial.allowLongContext != latest.AllowLongContext || !maps.Equal(initial.modelMapping, latest.ModelMapping) {
+	if initial.contextTokenLimit != latest.ContextTokenLimit ||
+		initial.forcedReasoning != latest.ReasoningEffort ||
+		initial.allowLongContext != latest.AllowLongContext ||
+		initial.forceOpenAIFast != latest.ForceOpenAIFast ||
+		initial.forceOpenAIUltrafast != latest.ForceOpenAIUltrafast ||
+		!slices.Equal(initial.deniedModels, latest.DeniedModels) ||
+		!maps.Equal(initial.modelMapping, latest.ModelMapping) {
 		return true
 	}
 	if initial.userID != 0 && latest.UserID != initial.userID {

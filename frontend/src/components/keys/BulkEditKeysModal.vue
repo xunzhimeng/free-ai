@@ -48,6 +48,50 @@
           />
         </div>
 
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 text-sm font-medium">
+            <input v-model="enabled.force_openai_fast" type="checkbox" class="checkbox" data-test="enable-force-openai-fast" />
+            {{ t('keys.forceOpenaiFast') }}
+          </label>
+          <Select
+            v-if="enabled.force_openai_fast"
+            v-model="forceOpenaiFast"
+            :options="booleanOptions"
+            :disabled="submitting"
+            :aria-label="t('keys.forceOpenaiFast')"
+            data-test="force-openai-fast-input"
+          />
+        </div>
+
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 text-sm font-medium">
+            <input v-model="enabled.force_openai_ultrafast" type="checkbox" class="checkbox" data-test="enable-force-openai-ultrafast" />
+            {{ t('keys.forceOpenaiUltrafast') }}
+          </label>
+          <Select
+            v-if="enabled.force_openai_ultrafast"
+            v-model="forceOpenaiUltrafast"
+            :options="booleanOptions"
+            :disabled="submitting"
+            :aria-label="t('keys.forceOpenaiUltrafast')"
+            data-test="force-openai-ultrafast-input"
+          />
+        </div>
+
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 text-sm font-medium">
+            <input v-model="enabled.denied_models" type="checkbox" class="checkbox" data-test="enable-denied-models" />
+            {{ t('keys.modelFilterTitle') }}
+          </label>
+          <div v-if="enabled.denied_models">
+            <ModelTagInput
+              v-model="deniedModels"
+              :placeholder="t('keys.modelFilterCustomPlaceholder')"
+            />
+            <p class="input-hint">{{ t('keys.modelFilterHint') }}</p>
+          </div>
+        </div>
+
         <div v-for="field in limitFields" :key="field.key" class="space-y-2">
           <label class="flex items-center gap-2 text-sm font-medium">
             <input
@@ -156,12 +200,21 @@ import { keysAPI } from '@/api'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import ModelTagInput from '@/components/admin/group/ModelTagInput.vue'
 import type { ApiKey, Group, UpdateApiKeyRequest } from '@/types'
 
 type SelectedKey = Pick<ApiKey, 'id' | 'name'>
 type LimitField = 'concurrency_limit' | 'quota' | 'rate_limit_5h' | 'rate_limit_1d' | 'rate_limit_7d'
 type IPField = 'ip_whitelist' | 'ip_blacklist'
-type EditableField = LimitField | IPField | 'group_id' | 'status' | 'expires_at'
+type EditableField =
+  | LimitField
+  | IPField
+  | 'group_id'
+  | 'status'
+  | 'expires_at'
+  | 'force_openai_fast'
+  | 'force_openai_ultrafast'
+  | 'denied_models'
 
 const props = defineProps<{
   show: boolean
@@ -181,6 +234,9 @@ const failures = ref<Array<{ id: number; name: string; message: string }>>([])
 const enabled = reactive<Record<EditableField, boolean>>({
   group_id: false,
   status: false,
+  force_openai_fast: false,
+  force_openai_ultrafast: false,
+  denied_models: false,
   quota: false,
   concurrency_limit: false,
   rate_limit_5h: false,
@@ -192,6 +248,9 @@ const enabled = reactive<Record<EditableField, boolean>>({
 })
 const groupId = ref<number | null>(null)
 const status = ref<'active' | 'inactive'>('active')
+const forceOpenaiFast = ref<'true' | 'false'>('true')
+const forceOpenaiUltrafast = ref<'true' | 'false'>('true')
+const deniedModels = ref<string[]>([])
 const limits = reactive<Record<LimitField, string | number>>({
   concurrency_limit: '', quota: '', rate_limit_5h: '', rate_limit_1d: '', rate_limit_7d: ''
 })
@@ -213,6 +272,10 @@ const groupOptions = computed(() => props.groups.map((group) => ({ value: group.
 const statusOptions = computed(() => [
   { value: 'active', label: t('keys.enable') },
   { value: 'inactive', label: t('keys.disable') }
+])
+const booleanOptions = computed(() => [
+  { value: 'true', label: t('keys.enable') },
+  { value: 'false', label: t('keys.disable') }
 ])
 
 const validationError = computed(() => {
@@ -248,6 +311,9 @@ watch(() => props.show, (show) => {
   for (const { key } of ipFields) ipLists[key] = ''
   groupId.value = null
   status.value = 'active'
+  forceOpenaiFast.value = 'true'
+  forceOpenaiUltrafast.value = 'true'
+  deniedModels.value = []
   neverExpires.value = false
   expirationDate.value = ''
 }, { immediate: true })
@@ -266,6 +332,9 @@ const submit = async () => {
   const updates: UpdateApiKeyRequest = {}
   if (enabled.group_id) updates.group_id = groupId.value
   if (enabled.status) updates.status = status.value
+  if (enabled.force_openai_fast) updates.force_openai_fast = forceOpenaiFast.value === 'true'
+  if (enabled.force_openai_ultrafast) updates.force_openai_ultrafast = forceOpenaiUltrafast.value === 'true'
+  if (enabled.denied_models) updates.denied_models = [...deniedModels.value]
   for (const { key } of limitFields) {
     if (enabled[key]) updates[key] = Number(limits[key])
   }

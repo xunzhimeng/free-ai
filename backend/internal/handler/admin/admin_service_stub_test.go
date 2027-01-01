@@ -850,6 +850,19 @@ func (s *stubAdminService) AdminUpdateAPIKeySettings(ctx context.Context, keyID 
 	if input.AllowLongContext != nil {
 		result.APIKey.AllowLongContext = *input.AllowLongContext
 	}
+	if input.ForceOpenAIFast != nil {
+		result.APIKey.ForceOpenAIFast = *input.ForceOpenAIFast
+	}
+	if input.ForceOpenAIUltrafast != nil {
+		result.APIKey.ForceOpenAIUltrafast = *input.ForceOpenAIUltrafast
+	}
+	if input.DeniedModels != nil {
+		normalized, err := service.NormalizeAPIKeyDeniedModels(*input.DeniedModels)
+		if err != nil {
+			return nil, err
+		}
+		result.APIKey.DeniedModels = normalized
+	}
 	if input.ResetRateLimitUsage {
 		result.APIKey.Usage5h, result.APIKey.Usage1d, result.APIKey.Usage7d = 0, 0, 0
 		result.APIKey.Window5hStart, result.APIKey.Window1dStart, result.APIKey.Window7dStart = nil, nil, nil

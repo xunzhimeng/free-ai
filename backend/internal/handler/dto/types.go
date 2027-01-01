@@ -10,26 +10,26 @@ import (
 )
 
 type User struct {
-	ID               int64      `json:"id"`
-	Email            string     `json:"email"`
-	Username         string     `json:"username"`
-	Role                   string     `json:"role"`
-	Balance                float64    `json:"balance"`
-	FrozenBalance          float64    `json:"frozen_balance"`
+	ID                     int64                              `json:"id"`
+	Email                  string                             `json:"email"`
+	Username               string                             `json:"username"`
+	Role                   string                             `json:"role"`
+	Balance                float64                            `json:"balance"`
+	FrozenBalance          float64                            `json:"frozen_balance"`
 	RebateBalance          float64                            `json:"rebate_balance"`
 	RebateBalanceBreakdown service.RebateBalanceBreakdown     `json:"rebate_balance_breakdown"`
 	RebateFrozenBalance    float64                            `json:"rebate_frozen_balance"`
 	RebateNextExpireAmount float64                            `json:"rebate_next_expire_amount"`
 	RebateNextExpireAt     *time.Time                         `json:"rebate_next_expire_at"`
 	FirstRechargePromo     *service.FirstRechargePromoSummary `json:"first_recharge_promo,omitempty"`
-	Concurrency            int        `json:"concurrency"`
-	Status           string     `json:"status"`
-	AllowedGroups    []int64    `json:"allowed_groups"`
-	ObserverGroupIDs []int64    `json:"observer_group_ids"`
-	LastActiveAt     *time.Time `json:"last_active_at,omitempty"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
-	DeletedAt        *time.Time `json:"deleted_at,omitempty"`
+	Concurrency            int                                `json:"concurrency"`
+	Status                 string                             `json:"status"`
+	AllowedGroups          []int64                            `json:"allowed_groups"`
+	ObserverGroupIDs       []int64                            `json:"observer_group_ids"`
+	LastActiveAt           *time.Time                         `json:"last_active_at,omitempty"`
+	CreatedAt              time.Time                          `json:"created_at"`
+	UpdatedAt              time.Time                          `json:"updated_at"`
+	DeletedAt              *time.Time                         `json:"deleted_at,omitempty"`
 
 	// 余额不足通知
 	BalanceNotifyEnabled       bool               `json:"balance_notify_enabled"`
@@ -84,10 +84,13 @@ type APIKey struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 
-	ModelMapping      map[string]string `json:"model_mapping"`
-	ReasoningEffort   string            `json:"reasoning_effort"`
-	ContextTokenLimit int               `json:"context_token_limit"`
-	AllowLongContext  bool              `json:"allow_long_context"`
+	ModelMapping         map[string]string `json:"model_mapping"`
+	ReasoningEffort      string            `json:"reasoning_effort"`
+	ContextTokenLimit    int               `json:"context_token_limit"`
+	AllowLongContext     bool              `json:"allow_long_context"`
+	ForceOpenAIFast      bool              `json:"force_openai_fast"`
+	ForceOpenAIUltrafast bool              `json:"force_openai_ultrafast"`
+	DeniedModels         []string          `json:"denied_models"`
 
 	// CurrentConcurrency is the real-time active request count for this API key.
 	CurrentConcurrency int `json:"current_concurrency"`

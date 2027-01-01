@@ -49,10 +49,13 @@ type APIKey struct {
 
 	// Model, reasoning effort and long context policies are managed only by administrators.
 	// Mapping is an exact, single-step rewrite; empty policy preserves the request.
-	ModelMapping      map[string]string
-	ReasoningEffort   string
-	AllowLongContext  bool // Administrator-managed; new and migrated keys default to true.
-	ContextTokenLimit int  // Positive overrides the legacy policy; zero inherits it.
+	ModelMapping         map[string]string
+	ReasoningEffort      string
+	AllowLongContext     bool     // Administrator-managed; new and migrated keys default to true.
+	ContextTokenLimit    int      // Positive overrides the legacy policy; zero inherits it.
+	ForceOpenAIFast      bool     // Force OpenAI requests on this key onto service_tier=priority.
+	ForceOpenAIUltrafast bool     // Force eligible OpenAI models on this key onto service_tier=ultrafast.
+	DeniedModels         []string // Per-API-key denied model IDs or wildcard patterns (e.g. *astra*).
 
 	// 预编译的 IP 规则，用于认证热路径避免重复 ParseIP/ParseCIDR。
 	CompiledIPWhitelist *ip.CompiledIPRules `json:"-"`

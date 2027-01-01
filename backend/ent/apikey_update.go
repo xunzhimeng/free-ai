@@ -249,6 +249,46 @@ func (_u *APIKeyUpdate) AppendAllowedAccountIds(v []int64) *APIKeyUpdate {
 	return _u
 }
 
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (_u *APIKeyUpdate) SetForceOpenaiFast(v bool) *APIKeyUpdate {
+	_u.mutation.SetForceOpenaiFast(v)
+	return _u
+}
+
+// SetNillableForceOpenaiFast sets the "force_openai_fast" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableForceOpenaiFast(v *bool) *APIKeyUpdate {
+	if v != nil {
+		_u.SetForceOpenaiFast(*v)
+	}
+	return _u
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (_u *APIKeyUpdate) SetForceOpenaiUltrafast(v bool) *APIKeyUpdate {
+	_u.mutation.SetForceOpenaiUltrafast(v)
+	return _u
+}
+
+// SetNillableForceOpenaiUltrafast sets the "force_openai_ultrafast" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableForceOpenaiUltrafast(v *bool) *APIKeyUpdate {
+	if v != nil {
+		_u.SetForceOpenaiUltrafast(*v)
+	}
+	return _u
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (_u *APIKeyUpdate) SetDeniedModels(v []string) *APIKeyUpdate {
+	_u.mutation.SetDeniedModels(v)
+	return _u
+}
+
+// AppendDeniedModels appends value to the "denied_models" field.
+func (_u *APIKeyUpdate) AppendDeniedModels(v []string) *APIKeyUpdate {
+	_u.mutation.AppendDeniedModels(v)
+	return _u
+}
+
 // SetLastUsedAt sets the "last_used_at" field.
 func (_u *APIKeyUpdate) SetLastUsedAt(v time.Time) *APIKeyUpdate {
 	_u.mutation.SetLastUsedAt(v)
@@ -764,6 +804,20 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			sqljson.Append(u, apikey.FieldAllowedAccountIds, value)
 		})
 	}
+	if value, ok := _u.mutation.ForceOpenaiFast(); ok {
+		_spec.SetField(apikey.FieldForceOpenaiFast, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ForceOpenaiUltrafast(); ok {
+		_spec.SetField(apikey.FieldForceOpenaiUltrafast, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DeniedModels(); ok {
+		_spec.SetField(apikey.FieldDeniedModels, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDeniedModels(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apikey.FieldDeniedModels, value)
+		})
+	}
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(apikey.FieldLastUsedAt, field.TypeTime, value)
 	}
@@ -1201,6 +1255,46 @@ func (_u *APIKeyUpdateOne) SetAllowedAccountIds(v []int64) *APIKeyUpdateOne {
 // AppendAllowedAccountIds appends value to the "allowed_account_ids" field.
 func (_u *APIKeyUpdateOne) AppendAllowedAccountIds(v []int64) *APIKeyUpdateOne {
 	_u.mutation.AppendAllowedAccountIds(v)
+	return _u
+}
+
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (_u *APIKeyUpdateOne) SetForceOpenaiFast(v bool) *APIKeyUpdateOne {
+	_u.mutation.SetForceOpenaiFast(v)
+	return _u
+}
+
+// SetNillableForceOpenaiFast sets the "force_openai_fast" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableForceOpenaiFast(v *bool) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetForceOpenaiFast(*v)
+	}
+	return _u
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (_u *APIKeyUpdateOne) SetForceOpenaiUltrafast(v bool) *APIKeyUpdateOne {
+	_u.mutation.SetForceOpenaiUltrafast(v)
+	return _u
+}
+
+// SetNillableForceOpenaiUltrafast sets the "force_openai_ultrafast" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableForceOpenaiUltrafast(v *bool) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetForceOpenaiUltrafast(*v)
+	}
+	return _u
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (_u *APIKeyUpdateOne) SetDeniedModels(v []string) *APIKeyUpdateOne {
+	_u.mutation.SetDeniedModels(v)
+	return _u
+}
+
+// AppendDeniedModels appends value to the "denied_models" field.
+func (_u *APIKeyUpdateOne) AppendDeniedModels(v []string) *APIKeyUpdateOne {
+	_u.mutation.AppendDeniedModels(v)
 	return _u
 }
 
@@ -1747,6 +1841,20 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	if value, ok := _u.mutation.AppendedAllowedAccountIds(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, apikey.FieldAllowedAccountIds, value)
+		})
+	}
+	if value, ok := _u.mutation.ForceOpenaiFast(); ok {
+		_spec.SetField(apikey.FieldForceOpenaiFast, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ForceOpenaiUltrafast(); ok {
+		_spec.SetField(apikey.FieldForceOpenaiUltrafast, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DeniedModels(); ok {
+		_spec.SetField(apikey.FieldDeniedModels, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDeniedModels(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apikey.FieldDeniedModels, value)
 		})
 	}
 	if value, ok := _u.mutation.LastUsedAt(); ok {

@@ -123,6 +123,7 @@ func RegisterUserRoutes(
 			// 必须在动态 /:id 路由之前注册，避免被参数路由吞掉。
 			keys.GET("/concurrency", h.APIKey.GetConcurrencyQueue)
 			keys.GET("/batch-image-access", h.APIKey.GetBatchImageAccess)
+			keys.GET("/group-models", h.APIKey.GetGroupModels)
 			keys.GET("/:id", h.APIKey.GetByID)
 			keys.POST("", h.APIKey.Create)
 			keys.PUT("/:id", h.APIKey.Update)

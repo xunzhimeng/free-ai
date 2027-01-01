@@ -75,6 +75,36 @@ func (s *APIKeyService) applyGroupPolicy(ctx context.Context, key *APIKey) (*API
 
 type apiKeyGroupConstraintKey struct{}
 type apiKeyAccountConstraintKey struct{}
+type apiKeyForcedOpenAITiersKey struct{}
+
+type apiKeyForcedOpenAITiers struct {
+	fast      bool
+	ultrafast bool
+}
+
+// WithAPIKeyForcedOpenAITiers attaches per-key OpenAI Fast / UltraFast tier overrides to ctx.
+func WithAPIKeyForcedOpenAITiers(ctx context.Context, key *APIKey) context.Context {
+	if ctx == nil || key == nil || (!key.ForceOpenAIFast && !key.ForceOpenAIUltrafast) {
+		return ctx
+	}
+	current, _ := ctx.Value(apiKeyForcedOpenAITiersKey{}).(apiKeyForcedOpenAITiers)
+	next := apiKeyForcedOpenAITiers{
+		fast:      current.fast || key.ForceOpenAIFast,
+		ultrafast: current.ultrafast || key.ForceOpenAIUltrafast,
+	}
+	if next == current {
+		return ctx
+	}
+	return context.WithValue(ctx, apiKeyForcedOpenAITiersKey{}, next)
+}
+
+func apiKeyForcedOpenAITiersFromContext(ctx context.Context) (fast bool, ultrafast bool) {
+	if ctx == nil {
+		return false, false
+	}
+	tiers, _ := ctx.Value(apiKeyForcedOpenAITiersKey{}).(apiKeyForcedOpenAITiers)
+	return tiers.fast, tiers.ultrafast
+}
 
 func apiKeyAllowsAccountID(ctx context.Context, id int64) bool {
 	ids := apiKeyAccountIDs(ctx)
@@ -105,6 +135,7 @@ func WithAPIKeyGroupConstraint(ctx context.Context, key *APIKey) context.Context
 	if key == nil {
 		return ctx
 	}
+	ctx = WithAPIKeyForcedOpenAITiers(ctx, key)
 	if len(key.AllowedAccountIDs) != 0 && len(apiKeyAccountIDs(ctx)) == 0 {
 		ids := slices.Clone(key.AllowedAccountIDs)
 		slices.Sort(ids)

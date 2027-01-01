@@ -71,7 +71,12 @@ export async function create(
   expiresInDays?: number,
   rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number },
   concurrencyLimit: number = 0,
-  groupIds?: number[]
+  groupIds?: number[],
+  advancedOptions?: {
+    force_openai_fast?: boolean
+    force_openai_ultrafast?: boolean
+    denied_models?: string[]
+  }
 ): Promise<ApiKey> {
   const payload: CreateApiKeyRequest = { name, concurrency_limit: concurrencyLimit }
   if (groupIds !== undefined) payload.group_ids = groupIds
@@ -101,6 +106,15 @@ export async function create(
   }
   if (rateLimitData?.rate_limit_7d && rateLimitData.rate_limit_7d > 0) {
     payload.rate_limit_7d = rateLimitData.rate_limit_7d
+  }
+  if (advancedOptions?.force_openai_fast) {
+    payload.force_openai_fast = true
+  }
+  if (advancedOptions?.force_openai_ultrafast) {
+    payload.force_openai_ultrafast = true
+  }
+  if (advancedOptions?.denied_models && advancedOptions.denied_models.length > 0) {
+    payload.denied_models = advancedOptions.denied_models
   }
 
   const { data } = await apiClient.post<ApiKey>('/keys', payload)
@@ -181,9 +195,29 @@ export async function getBatchImageAccess(options?: { signal?: AbortSignal }): P
   return data
 }
 
+/** Fetch available models for the selected group IDs so users can filter models per key. */
+export async function getGroupModels(
+  groupIds: number[],
+  options?: { signal?: AbortSignal }
+): Promise<{ models: string[]; by_group: Record<string, string[]> }> {
+  const validIds = [...new Set(groupIds.filter((id) => Number.isInteger(id) && id > 0))]
+  if (validIds.length === 0) {
+    return { models: [], by_group: {} }
+  }
+  const { data } = await apiClient.get<{ models: string[]; by_group: Record<string, string[]> }>(
+    '/keys/group-models',
+    {
+      params: { group_ids: validIds.join(',') },
+      signal: options?.signal
+    }
+  )
+  return data
+}
+
 export const keysAPI = {
   getBatchImageAccess,
   getConcurrency,
+  getGroupModels,
   list,
   getById,
   create,

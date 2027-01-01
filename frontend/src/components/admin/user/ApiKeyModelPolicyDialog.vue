@@ -26,6 +26,15 @@
         />
       </ApiKeyAccountPicker>
 
+      <KeyFastAndModelFilter
+        :group-ids="policyGroupIds"
+        :platforms="policyGroupPlatforms"
+        v-model:force-openai-fast="forceOpenaiFast"
+        v-model:force-openai-ultrafast="forceOpenaiUltrafast"
+        v-model:denied-models="deniedModels"
+        :disabled="saving"
+      />
+
       <fieldset :disabled="saving" class="space-y-3">
         <legend class="input-label">{{ t('apiKeyModelPolicy.modelMapping') }}</legend>
         <p class="text-sm text-gray-500 dark:text-dark-300">{{ t('apiKeyModelPolicy.mappingHint') }}</p>
@@ -117,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
@@ -127,6 +136,7 @@ import type { ApiKey } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
+import KeyFastAndModelFilter from '@/components/keys/KeyFastAndModelFilter.vue'
 import ApiKeyAccountPicker from './ApiKeyAccountPicker.vue'
 
 const props = defineProps<{ show: boolean; apiKey: ApiKey | null }>()
@@ -140,10 +150,26 @@ const reasoningEffort = ref('')
 const allowedAccountIDs = ref<number[]>([])
 const allowLongContext = ref(true)
 const contextTokenLimit = ref<number | string>('')
+const forceOpenaiFast = ref(false)
+const forceOpenaiUltrafast = ref(false)
+const deniedModels = ref<string[]>([])
 const saving = ref(false)
 const error = ref('')
 let nextRowID = 0
 let generation = 0
+
+const policyGroupIds = computed(() => {
+  const ids = new Set<number>()
+  if (props.apiKey?.group_id) ids.add(props.apiKey.group_id)
+  for (const gid of props.apiKey?.group_ids ?? []) {
+    if (gid > 0) ids.add(gid)
+  }
+  return [...ids]
+})
+
+const policyGroupPlatforms = computed(() =>
+  props.apiKey?.group?.platform ? [props.apiKey.group.platform] : ['openai']
+)
 
 watch(() => [props.show, props.apiKey?.id] as const, () => {
   generation++
@@ -154,6 +180,9 @@ watch(() => [props.show, props.apiKey?.id] as const, () => {
   allowedAccountIDs.value = [...(props.apiKey?.allowed_account_ids ?? [])]
   allowLongContext.value = props.apiKey?.allow_long_context ?? true
   contextTokenLimit.value = props.apiKey?.context_token_limit || ''
+  forceOpenaiFast.value = Boolean(props.apiKey?.force_openai_fast)
+  forceOpenaiUltrafast.value = Boolean(props.apiKey?.force_openai_ultrafast)
+  deniedModels.value = [...(props.apiKey?.denied_models ?? [])]
 }, { immediate: true })
 
 onUnmounted(() => { generation++ })
@@ -212,11 +241,19 @@ async function save() {
   const initialAccounts = props.apiKey.allowed_account_ids ?? []
   const accountsChanged = initialAccounts.length !== allowedAccountIDs.value.length ||
     initialAccounts.some(id => !allowedAccountIDs.value.includes(id))
+  const fastChanged = Boolean(props.apiKey.force_openai_fast) !== forceOpenaiFast.value
+  const ultrafastChanged = Boolean(props.apiKey.force_openai_ultrafast) !== forceOpenaiUltrafast.value
+  const initialDenied = props.apiKey.denied_models ?? []
+  const deniedChanged = initialDenied.length !== deniedModels.value.length ||
+    initialDenied.some((item, idx) => item !== deniedModels.value[idx])
   const currentGeneration = generation
   saving.value = true
   try {
     const result = await adminAPI.apiKeys.updateApiKeyModelPolicy(keyID, {
       ...(accountsChanged && { allowed_account_ids: allowedAccountIDs.value }),
+      ...(fastChanged && { force_openai_fast: forceOpenaiFast.value }),
+      ...(ultrafastChanged && { force_openai_ultrafast: forceOpenaiUltrafast.value }),
+      ...(deniedChanged && { denied_models: deniedModels.value }),
       model_mapping: Object.fromEntries(mappings),
       reasoning_effort: reasoningEffort.value,
       allow_long_context: allowLongContext.value,

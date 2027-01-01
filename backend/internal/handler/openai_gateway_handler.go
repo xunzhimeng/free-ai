@@ -3302,7 +3302,11 @@ func refreshOpenAIWSTurnBillingAPIKey(ctx context.Context, lookup openAIWSTurnAP
 // withOpenAIWSTurnBillingGroup 把本 turn 的计费分组换进认证分组上下文，使利润门
 // 的售价与本 turn 计费同源。上下文里没有同 ID 的认证分组时不改动。
 func withOpenAIWSTurnBillingGroup(ctx context.Context, turnKey *service.APIKey) context.Context {
-	if turnKey == nil || turnKey.Group == nil {
+	if turnKey == nil {
+		return ctx
+	}
+	ctx = service.WithAPIKeyForcedOpenAITiers(ctx, turnKey)
+	if turnKey.Group == nil {
 		return ctx
 	}
 	current, ok := ctx.Value(ctxkey.Group).(*service.Group)

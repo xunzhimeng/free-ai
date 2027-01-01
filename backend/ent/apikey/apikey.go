@@ -45,6 +45,12 @@ const (
 	FieldContextTokenLimit = "context_token_limit"
 	// FieldAllowedAccountIds holds the string denoting the allowed_account_ids field in the database.
 	FieldAllowedAccountIds = "allowed_account_ids"
+	// FieldForceOpenaiFast holds the string denoting the force_openai_fast field in the database.
+	FieldForceOpenaiFast = "force_openai_fast"
+	// FieldForceOpenaiUltrafast holds the string denoting the force_openai_ultrafast field in the database.
+	FieldForceOpenaiUltrafast = "force_openai_ultrafast"
+	// FieldDeniedModels holds the string denoting the denied_models field in the database.
+	FieldDeniedModels = "denied_models"
 	// FieldLastUsedAt holds the string denoting the last_used_at field in the database.
 	FieldLastUsedAt = "last_used_at"
 	// FieldIPWhitelist holds the string denoting the ip_whitelist field in the database.
@@ -124,6 +130,9 @@ var Columns = []string{
 	FieldAllowLongContext,
 	FieldContextTokenLimit,
 	FieldAllowedAccountIds,
+	FieldForceOpenaiFast,
+	FieldForceOpenaiUltrafast,
+	FieldDeniedModels,
 	FieldLastUsedAt,
 	FieldIPWhitelist,
 	FieldIPBlacklist,
@@ -191,6 +200,12 @@ var (
 	ContextTokenLimitValidator func(int) error
 	// DefaultAllowedAccountIds holds the default value on creation for the "allowed_account_ids" field.
 	DefaultAllowedAccountIds []int64
+	// DefaultForceOpenaiFast holds the default value on creation for the "force_openai_fast" field.
+	DefaultForceOpenaiFast bool
+	// DefaultForceOpenaiUltrafast holds the default value on creation for the "force_openai_ultrafast" field.
+	DefaultForceOpenaiUltrafast bool
+	// DefaultDeniedModels holds the default value on creation for the "denied_models" field.
+	DefaultDeniedModels []string
 	// DefaultQuota holds the default value on creation for the "quota" field.
 	DefaultQuota float64
 	// DefaultQuotaUsed holds the default value on creation for the "quota_used" field.
@@ -280,6 +295,16 @@ func ByAllowLongContext(opts ...sql.OrderTermOption) OrderOption {
 // ByContextTokenLimit orders the results by the context_token_limit field.
 func ByContextTokenLimit(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldContextTokenLimit, opts...).ToFunc()
+}
+
+// ByForceOpenaiFast orders the results by the force_openai_fast field.
+func ByForceOpenaiFast(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldForceOpenaiFast, opts...).ToFunc()
+}
+
+// ByForceOpenaiUltrafast orders the results by the force_openai_ultrafast field.
+func ByForceOpenaiUltrafast(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldForceOpenaiUltrafast, opts...).ToFunc()
 }
 
 // ByLastUsedAt orders the results by the last_used_at field.

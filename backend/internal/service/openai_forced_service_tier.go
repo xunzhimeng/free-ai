@@ -38,13 +38,17 @@ func openAIGroupForcedServiceTier(ctx context.Context, account *Account, model s
 	if ctx == nil || account == nil || account.Platform != PlatformOpenAI {
 		return ""
 	}
+	keyForceFast, keyForceUltrafast := apiKeyForcedOpenAITiersFromContext(ctx)
 	group, _ := ctx.Value(ctxkey.Group).(*Group)
-	if !IsGroupContextValid(group) || !groupSupportsOpenAIFast(group.Platform) {
-		return ""
-	}
-	if group.ForceOpenAIUltrafast &&
-		(!group.ForceOpenAIUltrafastOAuthOnly || account.IsOpenAIOAuth()) &&
-		openAIModelSupportsUltrafast(model) {
+	groupValid := IsGroupContextValid(group) && groupSupportsOpenAIFast(group.Platform)
+	groupForceUltrafast := groupValid &&
+		group.ForceOpenAIUltrafast &&
+		(!group.ForceOpenAIUltrafastOAuthOnly || account.IsOpenAIOAuth())
+	groupForceFast := groupValid &&
+		group.ForceOpenAIFast &&
+		(!group.ForceOpenAIFastOAuthOnly || account.IsOpenAIOAuth())
+
+	if (keyForceUltrafast || groupForceUltrafast) && openAIModelSupportsUltrafast(model) {
 		// Resolve the published Pro entitlement first, then account-specific grants.
 		if base := openai.GPT62ModelID(model); base != "" && account.IsOpenAIOAuthLike() {
 			if gpt62PlanIncludesUltrafast(account, base) {
@@ -58,7 +62,7 @@ func openAIGroupForcedServiceTier(ctx context.Context, account *Account, model s
 			return OpenAIFastTierUltrafast
 		}
 	}
-	if group.ForceOpenAIFast && (!group.ForceOpenAIFastOAuthOnly || account.IsOpenAIOAuth()) {
+	if keyForceFast || groupForceFast {
 		return OpenAIFastTierPriority
 	}
 	return ""

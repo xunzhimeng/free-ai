@@ -19,6 +19,9 @@ export interface ApiKeyModelPolicy {
   allow_long_context?: boolean
   context_token_limit?: number
   allowed_account_ids?: number[]
+  force_openai_fast?: boolean
+  force_openai_ultrafast?: boolean
+  denied_models?: string[]
 }
 
 /** Update only this key's administrator-managed model policy. */

@@ -144,6 +144,10 @@ type APIKeyMutation struct {
 	addcontext_token_limit    *int
 	allowed_account_ids       *[]int64
 	appendallowed_account_ids []int64
+	force_openai_fast         *bool
+	force_openai_ultrafast    *bool
+	denied_models             *[]string
+	appenddenied_models       []string
 	last_used_at              *time.Time
 	ip_whitelist              *[]string
 	appendip_whitelist        []string
@@ -933,6 +937,129 @@ func (m *APIKeyMutation) AppendedAllowedAccountIds() ([]int64, bool) {
 func (m *APIKeyMutation) ResetAllowedAccountIds() {
 	m.allowed_account_ids = nil
 	m.appendallowed_account_ids = nil
+}
+
+// SetForceOpenaiFast sets the "force_openai_fast" field.
+func (m *APIKeyMutation) SetForceOpenaiFast(b bool) {
+	m.force_openai_fast = &b
+}
+
+// ForceOpenaiFast returns the value of the "force_openai_fast" field in the mutation.
+func (m *APIKeyMutation) ForceOpenaiFast() (r bool, exists bool) {
+	v := m.force_openai_fast
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldForceOpenaiFast returns the old "force_openai_fast" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldForceOpenaiFast(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldForceOpenaiFast is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldForceOpenaiFast requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldForceOpenaiFast: %w", err)
+	}
+	return oldValue.ForceOpenaiFast, nil
+}
+
+// ResetForceOpenaiFast resets all changes to the "force_openai_fast" field.
+func (m *APIKeyMutation) ResetForceOpenaiFast() {
+	m.force_openai_fast = nil
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (m *APIKeyMutation) SetForceOpenaiUltrafast(b bool) {
+	m.force_openai_ultrafast = &b
+}
+
+// ForceOpenaiUltrafast returns the value of the "force_openai_ultrafast" field in the mutation.
+func (m *APIKeyMutation) ForceOpenaiUltrafast() (r bool, exists bool) {
+	v := m.force_openai_ultrafast
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldForceOpenaiUltrafast returns the old "force_openai_ultrafast" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldForceOpenaiUltrafast(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldForceOpenaiUltrafast is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldForceOpenaiUltrafast requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldForceOpenaiUltrafast: %w", err)
+	}
+	return oldValue.ForceOpenaiUltrafast, nil
+}
+
+// ResetForceOpenaiUltrafast resets all changes to the "force_openai_ultrafast" field.
+func (m *APIKeyMutation) ResetForceOpenaiUltrafast() {
+	m.force_openai_ultrafast = nil
+}
+
+// SetDeniedModels sets the "denied_models" field.
+func (m *APIKeyMutation) SetDeniedModels(s []string) {
+	m.denied_models = &s
+	m.appenddenied_models = nil
+}
+
+// DeniedModels returns the value of the "denied_models" field in the mutation.
+func (m *APIKeyMutation) DeniedModels() (r []string, exists bool) {
+	v := m.denied_models
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeniedModels returns the old "denied_models" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldDeniedModels(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeniedModels is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeniedModels requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeniedModels: %w", err)
+	}
+	return oldValue.DeniedModels, nil
+}
+
+// AppendDeniedModels adds s to the "denied_models" field.
+func (m *APIKeyMutation) AppendDeniedModels(s []string) {
+	m.appenddenied_models = append(m.appenddenied_models, s...)
+}
+
+// AppendedDeniedModels returns the list of values that were appended to the "denied_models" field in this mutation.
+func (m *APIKeyMutation) AppendedDeniedModels() ([]string, bool) {
+	if len(m.appenddenied_models) == 0 {
+		return nil, false
+	}
+	return m.appenddenied_models, true
+}
+
+// ResetDeniedModels resets all changes to the "denied_models" field.
+func (m *APIKeyMutation) ResetDeniedModels() {
+	m.denied_models = nil
+	m.appenddenied_models = nil
 }
 
 // SetLastUsedAt sets the "last_used_at" field.
@@ -1900,7 +2027,7 @@ func (m *APIKeyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APIKeyMutation) Fields() []string {
-	fields := make([]string, 0, 30)
+	fields := make([]string, 0, 33)
 	if m.created_at != nil {
 		fields = append(fields, apikey.FieldCreatedAt)
 	}
@@ -1945,6 +2072,15 @@ func (m *APIKeyMutation) Fields() []string {
 	}
 	if m.allowed_account_ids != nil {
 		fields = append(fields, apikey.FieldAllowedAccountIds)
+	}
+	if m.force_openai_fast != nil {
+		fields = append(fields, apikey.FieldForceOpenaiFast)
+	}
+	if m.force_openai_ultrafast != nil {
+		fields = append(fields, apikey.FieldForceOpenaiUltrafast)
+	}
+	if m.denied_models != nil {
+		fields = append(fields, apikey.FieldDeniedModels)
 	}
 	if m.last_used_at != nil {
 		fields = append(fields, apikey.FieldLastUsedAt)
@@ -2029,6 +2165,12 @@ func (m *APIKeyMutation) Field(name string) (ent.Value, bool) {
 		return m.ContextTokenLimit()
 	case apikey.FieldAllowedAccountIds:
 		return m.AllowedAccountIds()
+	case apikey.FieldForceOpenaiFast:
+		return m.ForceOpenaiFast()
+	case apikey.FieldForceOpenaiUltrafast:
+		return m.ForceOpenaiUltrafast()
+	case apikey.FieldDeniedModels:
+		return m.DeniedModels()
 	case apikey.FieldLastUsedAt:
 		return m.LastUsedAt()
 	case apikey.FieldIPWhitelist:
@@ -2098,6 +2240,12 @@ func (m *APIKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldContextTokenLimit(ctx)
 	case apikey.FieldAllowedAccountIds:
 		return m.OldAllowedAccountIds(ctx)
+	case apikey.FieldForceOpenaiFast:
+		return m.OldForceOpenaiFast(ctx)
+	case apikey.FieldForceOpenaiUltrafast:
+		return m.OldForceOpenaiUltrafast(ctx)
+	case apikey.FieldDeniedModels:
+		return m.OldDeniedModels(ctx)
 	case apikey.FieldLastUsedAt:
 		return m.OldLastUsedAt(ctx)
 	case apikey.FieldIPWhitelist:
@@ -2241,6 +2389,27 @@ func (m *APIKeyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAllowedAccountIds(v)
+		return nil
+	case apikey.FieldForceOpenaiFast:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetForceOpenaiFast(v)
+		return nil
+	case apikey.FieldForceOpenaiUltrafast:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetForceOpenaiUltrafast(v)
+		return nil
+	case apikey.FieldDeniedModels:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeniedModels(v)
 		return nil
 	case apikey.FieldLastUsedAt:
 		v, ok := value.(time.Time)
@@ -2638,6 +2807,15 @@ func (m *APIKeyMutation) ResetField(name string) error {
 		return nil
 	case apikey.FieldAllowedAccountIds:
 		m.ResetAllowedAccountIds()
+		return nil
+	case apikey.FieldForceOpenaiFast:
+		m.ResetForceOpenaiFast()
+		return nil
+	case apikey.FieldForceOpenaiUltrafast:
+		m.ResetForceOpenaiUltrafast()
+		return nil
+	case apikey.FieldDeniedModels:
+		m.ResetDeniedModels()
 		return nil
 	case apikey.FieldLastUsedAt:
 		m.ResetLastUsedAt()

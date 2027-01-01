@@ -1530,13 +1530,16 @@ func (s *adminServiceImpl) AdminUpdateAPIKeySettings(ctx context.Context, keyID 
 		return nil, ErrInsufficientPerms
 	}
 	fields := APIKeyUpdateFields{
-		GroupID:           groupID != nil,
-		AllowedAccountIDs: input.AllowedAccountIDs != nil,
-		ModelMapping:      input.ModelMapping != nil,
-		ReasoningEffort:   input.ReasoningEffort != nil,
-		AllowLongContext:  input.AllowLongContext != nil,
-		ContextTokenLimit: input.ContextTokenLimit != nil,
-		RateLimitUsage:    input.ResetRateLimitUsage,
+		GroupID:              groupID != nil,
+		AllowedAccountIDs:    input.AllowedAccountIDs != nil,
+		ModelMapping:         input.ModelMapping != nil,
+		ReasoningEffort:      input.ReasoningEffort != nil,
+		AllowLongContext:     input.AllowLongContext != nil,
+		ContextTokenLimit:    input.ContextTokenLimit != nil,
+		ForceOpenAIFast:      input.ForceOpenAIFast != nil,
+		ForceOpenAIUltrafast: input.ForceOpenAIUltrafast != nil,
+		DeniedModels:         input.DeniedModels != nil,
+		RateLimitUsage:       input.ResetRateLimitUsage,
 	}
 	if fields.IsEmpty() {
 		return &AdminUpdateAPIKeyGroupIDResult{APIKey: apiKey}, nil
@@ -1561,6 +1564,19 @@ func (s *adminServiceImpl) AdminUpdateAPIKeySettings(ctx context.Context, keyID 
 	}
 	if input.AllowLongContext != nil {
 		apiKey.AllowLongContext = *input.AllowLongContext
+	}
+	if input.ForceOpenAIFast != nil {
+		apiKey.ForceOpenAIFast = *input.ForceOpenAIFast
+	}
+	if input.ForceOpenAIUltrafast != nil {
+		apiKey.ForceOpenAIUltrafast = *input.ForceOpenAIUltrafast
+	}
+	if input.DeniedModels != nil {
+		normalizedDenied, err := NormalizeAPIKeyDeniedModels(*input.DeniedModels)
+		if err != nil {
+			return nil, err
+		}
+		apiKey.DeniedModels = normalizedDenied
 	}
 	if input.ResetRateLimitUsage {
 		apiKey.Usage5h, apiKey.Usage1d, apiKey.Usage7d = 0, 0, 0

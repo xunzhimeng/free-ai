@@ -67,7 +67,13 @@ func (r *apiKeyRepository) create(ctx context.Context, key *service.APIKey) erro
 		SetNillableExpiresAt(key.ExpiresAt).
 		SetRateLimit5h(key.RateLimit5h).
 		SetRateLimit1d(key.RateLimit1d).
-		SetRateLimit7d(key.RateLimit7d)
+		SetRateLimit7d(key.RateLimit7d).
+		SetForceOpenaiFast(key.ForceOpenAIFast).
+		SetForceOpenaiUltrafast(key.ForceOpenAIUltrafast)
+
+	if len(key.DeniedModels) > 0 {
+		builder.SetDeniedModels(key.DeniedModels)
+	}
 
 	if len(key.IPWhitelist) > 0 {
 		builder.SetIPWhitelist(key.IPWhitelist)
@@ -82,6 +88,9 @@ func (r *apiKeyRepository) create(ctx context.Context, key *service.APIKey) erro
 		key.AllowLongContext = created.AllowLongContext
 		key.ContextTokenLimit = created.ContextTokenLimit
 		key.AllowedAccountIDs = created.AllowedAccountIds
+		key.ForceOpenAIFast = created.ForceOpenaiFast
+		key.ForceOpenAIUltrafast = created.ForceOpenaiUltrafast
+		key.DeniedModels = created.DeniedModels
 		key.LastUsedAt = created.LastUsedAt
 		key.CreatedAt = created.CreatedAt
 		key.UpdatedAt = created.UpdatedAt
@@ -157,6 +166,9 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 			apikey.FieldAllowLongContext,
 			apikey.FieldContextTokenLimit,
 			apikey.FieldAllowedAccountIds,
+			apikey.FieldForceOpenaiFast,
+			apikey.FieldForceOpenaiUltrafast,
+			apikey.FieldDeniedModels,
 			apikey.FieldIPWhitelist,
 			apikey.FieldIPBlacklist,
 			apikey.FieldQuota,
@@ -343,6 +355,19 @@ func (r *apiKeyRepository) update(ctx context.Context, key *service.APIKey, fiel
 	}
 	if fields.AllowLongContext {
 		builder.SetAllowLongContext(key.AllowLongContext)
+	}
+	if fields.ForceOpenAIFast {
+		builder.SetForceOpenaiFast(key.ForceOpenAIFast)
+	}
+	if fields.ForceOpenAIUltrafast {
+		builder.SetForceOpenaiUltrafast(key.ForceOpenAIUltrafast)
+	}
+	if fields.DeniedModels {
+		denied := key.DeniedModels
+		if denied == nil {
+			denied = []string{}
+		}
+		builder.SetDeniedModels(denied)
 	}
 	if fields.Status {
 		builder.SetStatus(key.Status)
@@ -1142,36 +1167,39 @@ func apiKeyEntityToService(m *dbent.APIKey) *service.APIKey {
 		return nil
 	}
 	out := &service.APIKey{
-		ID:                m.ID,
-		UserID:            m.UserID,
-		TeamID:            m.TeamID,
-		Key:               m.Key,
-		Name:              m.Name,
-		Status:            m.Status,
-		ModelMapping:      m.ModelMapping,
-		ReasoningEffort:   m.ReasoningEffort,
-		AllowLongContext:  m.AllowLongContext,
-		ContextTokenLimit: m.ContextTokenLimit,
-		AllowedAccountIDs: m.AllowedAccountIds,
-		IPWhitelist:       m.IPWhitelist,
-		IPBlacklist:       m.IPBlacklist,
-		LastUsedAt:        m.LastUsedAt,
-		CreatedAt:         m.CreatedAt,
-		UpdatedAt:         m.UpdatedAt,
-		GroupID:           m.GroupID,
-		Quota:             m.Quota,
-		QuotaUsed:         m.QuotaUsed,
-		ExpiresAt:         m.ExpiresAt,
-		RateLimit5h:       m.RateLimit5h,
-		ConcurrencyLimit:  m.ConcurrencyLimit,
-		RateLimit1d:       m.RateLimit1d,
-		RateLimit7d:       m.RateLimit7d,
-		Usage5h:           m.Usage5h,
-		Usage1d:           m.Usage1d,
-		Usage7d:           m.Usage7d,
-		Window5hStart:     m.Window5hStart,
-		Window1dStart:     m.Window1dStart,
-		Window7dStart:     m.Window7dStart,
+		ID:                   m.ID,
+		UserID:               m.UserID,
+		TeamID:               m.TeamID,
+		Key:                  m.Key,
+		Name:                 m.Name,
+		Status:               m.Status,
+		ModelMapping:         m.ModelMapping,
+		ReasoningEffort:      m.ReasoningEffort,
+		AllowLongContext:     m.AllowLongContext,
+		ContextTokenLimit:    m.ContextTokenLimit,
+		AllowedAccountIDs:    m.AllowedAccountIds,
+		ForceOpenAIFast:      m.ForceOpenaiFast,
+		ForceOpenAIUltrafast: m.ForceOpenaiUltrafast,
+		DeniedModels:         m.DeniedModels,
+		IPWhitelist:          m.IPWhitelist,
+		IPBlacklist:          m.IPBlacklist,
+		LastUsedAt:           m.LastUsedAt,
+		CreatedAt:            m.CreatedAt,
+		UpdatedAt:            m.UpdatedAt,
+		GroupID:              m.GroupID,
+		Quota:                m.Quota,
+		QuotaUsed:            m.QuotaUsed,
+		ExpiresAt:            m.ExpiresAt,
+		RateLimit5h:          m.RateLimit5h,
+		ConcurrencyLimit:     m.ConcurrencyLimit,
+		RateLimit1d:          m.RateLimit1d,
+		RateLimit7d:          m.RateLimit7d,
+		Usage5h:              m.Usage5h,
+		Usage1d:              m.Usage1d,
+		Usage7d:              m.Usage7d,
+		Window5hStart:        m.Window5hStart,
+		Window1dStart:        m.Window1dStart,
+		Window7dStart:        m.Window7dStart,
 	}
 	if m.Edges.User != nil {
 		out.User = userEntityToService(m.Edges.User)

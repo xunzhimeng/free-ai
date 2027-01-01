@@ -162,15 +162,41 @@
           </template>
 
           <template #cell-name="{ value, row }">
-            <div class="flex max-w-[140px] items-start gap-1 whitespace-normal break-words text-xs leading-snug">
-              <span class="font-semibold text-slate-900 dark:text-white">{{ value }}</span>
-              <Icon
-                v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
-                name="shield"
-                size="sm"
-                class="mt-0.5 shrink-0 text-blue-500"
-                :title="t('keys.ipRestrictionEnabled')"
-              />
+            <div class="flex max-w-[160px] flex-col gap-1 whitespace-normal break-words text-xs leading-snug">
+              <div class="flex items-start gap-1">
+                <span class="font-semibold text-slate-900 dark:text-white">{{ value }}</span>
+                <Icon
+                  v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
+                  name="shield"
+                  size="sm"
+                  class="mt-0.5 shrink-0 text-blue-500"
+                  :title="t('keys.ipRestrictionEnabled')"
+                />
+              </div>
+              <div
+                v-if="row.force_openai_ultrafast || row.force_openai_fast || (row.denied_models?.length ?? 0) > 0"
+                class="flex flex-wrap items-center gap-1"
+              >
+                <span
+                  v-if="row.force_openai_ultrafast"
+                  class="inline-flex items-center rounded bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-700 ring-1 ring-amber-600/20 dark:bg-amber-900/25 dark:text-amber-300"
+                >
+                  {{ t('keys.badgeUltrafast') }}
+                </span>
+                <span
+                  v-if="row.force_openai_fast"
+                  class="inline-flex items-center rounded bg-emerald-50 px-1.5 py-px text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-900/25 dark:text-emerald-300"
+                >
+                  {{ t('keys.badgeFast') }}
+                </span>
+                <span
+                  v-if="(row.denied_models?.length ?? 0) > 0"
+                  :title="row.denied_models?.join(', ')"
+                  class="inline-flex items-center rounded bg-rose-50 px-1.5 py-px text-[10px] font-medium text-rose-700 ring-1 ring-rose-600/20 dark:bg-rose-900/25 dark:text-rose-300"
+                >
+                  {{ t('keys.badgeModelFiltered', { count: row.denied_models?.length ?? 0 }) }}
+                </span>
+              </div>
             </div>
           </template>
 
@@ -737,6 +763,15 @@
           />
           <p v-if="!multiGroupEnabled" class="input-hint" data-testid="key-single-group-hint">{{ t('keys.singleGroupHint') }}</p>
         </div>
+
+        <KeyFastAndModelFilter
+          :group-ids="selectedFormGroupIDsList"
+          :platforms="selectedFormGroupPlatforms"
+          v-model:force-openai-fast="formData.force_openai_fast"
+          v-model:force-openai-ultrafast="formData.force_openai_ultrafast"
+          v-model:denied-models="formData.denied_models"
+          :disabled="submitting"
+        />
 
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
@@ -1421,6 +1456,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 import KeyAdditionalGroups from '@/components/keys/KeyAdditionalGroups.vue'
+import KeyFastAndModelFilter from '@/components/keys/KeyFastAndModelFilter.vue'
 import ApiKeyModelPolicyDialog from '@/components/admin/user/ApiKeyModelPolicyDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
@@ -1810,7 +1846,10 @@ const formData = ref({
   rate_limit_7d: null as number | null,
   enable_expiration: false,
   expiration_preset: '30' as '7' | '30' | '90' | 'custom',
-  expiration_date: ''
+  expiration_date: '',
+  force_openai_fast: false,
+  force_openai_ultrafast: false,
+  denied_models: [] as string[]
 })
 
 const concurrencyLimitError = computed(() => {
@@ -2131,6 +2170,20 @@ const selectedFormGroupIDs = (): number[] => [...new Set([
   ...formData.value.group_ids.filter(id => id !== formData.value.group_id)
 ])]
 
+const selectedFormGroupIDsList = computed(() => selectedFormGroupIDs())
+
+const selectedFormGroupPlatforms = computed(() => {
+  const ids = new Set(selectedFormGroupIDsList.value)
+  const platforms = groups.value.filter((g) => ids.has(g.id)).map((g) => g.platform)
+  if (platforms.length === 0 && !showEditModal.value && createProvider.value === 'openai') {
+    return ['openai']
+  }
+  if (platforms.length === 0 && selectedKey.value?.group?.platform) {
+    return [selectedKey.value.group.platform]
+  }
+  return platforms
+})
+
 const editKey = (key: ApiKey) => {
   selectedKey.value = key
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
@@ -2154,14 +2207,22 @@ const editKey = (key: ApiKey) => {
     rate_limit_7d: key.rate_limit_7d || null,
     enable_expiration: hasExpiration,
     expiration_preset: 'custom',
-    expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : ''
+    expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : '',
+    force_openai_fast: Boolean(key.force_openai_fast),
+    force_openai_ultrafast: Boolean(key.force_openai_ultrafast),
+    denied_models: [...(key.denied_models ?? [])]
   }
   showEditModal.value = true
 }
 
 const handleModelPolicyUpdated = (key: ApiKey) => {
-  // Preserve unsaved name/group edits in the main key form.
-  if (selectedKey.value?.id === key.id) selectedKey.value = key
+  // Preserve unsaved name/group edits in the main key form, while syncing policy toggles if updated via policy dialog.
+  if (selectedKey.value?.id === key.id) {
+    selectedKey.value = key
+    formData.value.force_openai_fast = Boolean(key.force_openai_fast)
+    formData.value.force_openai_ultrafast = Boolean(key.force_openai_ultrafast)
+    formData.value.denied_models = [...(key.denied_models ?? [])]
+  }
   const index = apiKeys.value.findIndex(item => item.id === key.id)
   if (index !== -1) apiKeys.value[index] = key
 }
@@ -2325,22 +2386,60 @@ const handleSubmit = async () => {
       if (shouldSubmitEditStatus(selectedKey.value, formData.value.status)) {
         updates.status = formData.value.status
       }
+      const prevFast = Boolean(selectedKey.value.force_openai_fast)
+      const prevUltrafast = Boolean(selectedKey.value.force_openai_ultrafast)
+      const prevDenied = selectedKey.value.denied_models ?? []
+      const nextDenied = formData.value.denied_models
+      const deniedChanged =
+        prevDenied.length !== nextDenied.length ||
+        prevDenied.some((item, idx) => item !== nextDenied[idx])
+      if (formData.value.force_openai_fast !== prevFast) {
+        updates.force_openai_fast = formData.value.force_openai_fast
+      }
+      if (formData.value.force_openai_ultrafast !== prevUltrafast) {
+        updates.force_openai_ultrafast = formData.value.force_openai_ultrafast
+      }
+      if (deniedChanged) {
+        updates.denied_models = nextDenied
+      }
       await keysAPI.update(selectedKey.value.id, updates)
       appStore.showSuccess(t('keys.keyUpdatedSuccess'))
     } else {
       const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
-      const createdKey = await keysAPI.create(
-        formData.value.name,
-        formData.value.group_id,
-        customKey,
-        ipWhitelist,
-        ipBlacklist,
-        quota,
-        expiresInDays,
-        rateLimitData,
-        concurrencyLimit,
-        multiGroupEnabled.value ? selectedFormGroupIDs() : undefined
-      )
+      const hasAdvancedKeyOptions =
+        formData.value.force_openai_fast ||
+        formData.value.force_openai_ultrafast ||
+        formData.value.denied_models.length > 0
+      const createdKey = hasAdvancedKeyOptions
+        ? await keysAPI.create(
+            formData.value.name,
+            formData.value.group_id,
+            customKey,
+            ipWhitelist,
+            ipBlacklist,
+            quota,
+            expiresInDays,
+            rateLimitData,
+            concurrencyLimit,
+            multiGroupEnabled.value ? selectedFormGroupIDs() : undefined,
+            {
+              force_openai_fast: formData.value.force_openai_fast,
+              force_openai_ultrafast: formData.value.force_openai_ultrafast,
+              denied_models: formData.value.denied_models
+            }
+          )
+        : await keysAPI.create(
+            formData.value.name,
+            formData.value.group_id,
+            customKey,
+            ipWhitelist,
+            ipBlacklist,
+            quota,
+            expiresInDays,
+            rateLimitData,
+            concurrencyLimit,
+            multiGroupEnabled.value ? selectedFormGroupIDs() : undefined
+          )
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
       if (returnToConnect) {
         closeModals()
@@ -2407,7 +2506,10 @@ const closeModals = () => {
     rate_limit_7d: null,
     enable_expiration: false,
     expiration_preset: '30',
-    expiration_date: ''
+    expiration_date: '',
+    force_openai_fast: false,
+    force_openai_ultrafast: false,
+    denied_models: []
   }
 }
 

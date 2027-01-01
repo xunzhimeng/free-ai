@@ -932,6 +932,9 @@ export interface ApiKey {
   allow_long_context?: boolean
   context_token_limit?: number
   allowed_account_ids?: number[]
+  force_openai_fast?: boolean
+  force_openai_ultrafast?: boolean
+  denied_models?: string[]
 }
 
 export interface ApiKeyConcurrencySnapshot {
@@ -959,6 +962,9 @@ export interface CreateApiKeyRequest {
   rate_limit_1d?: number
   rate_limit_7d?: number
   group_ids?: number[]
+  force_openai_fast?: boolean
+  force_openai_ultrafast?: boolean
+  denied_models?: string[]
 }
 
 export interface UpdateApiKeyRequest {
@@ -976,6 +982,9 @@ export interface UpdateApiKeyRequest {
   rate_limit_7d?: number
   reset_rate_limit_usage?: boolean
   group_ids?: number[]
+  force_openai_fast?: boolean
+  force_openai_ultrafast?: boolean
+  denied_models?: string[]
 }
 
 export interface CreateGroupRequest {

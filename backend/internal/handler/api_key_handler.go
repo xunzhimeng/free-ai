@@ -6,6 +6,8 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -21,13 +23,21 @@ import (
 
 // APIKeyHandler handles API key-related requests
 type APIKeyHandler struct {
-	apiKeyService *service.APIKeyService
+	apiKeyService  *service.APIKeyService
+	gatewayService *service.GatewayService
 }
 
 // NewAPIKeyHandler creates a new APIKeyHandler
 func NewAPIKeyHandler(apiKeyService *service.APIKeyService) *APIKeyHandler {
 	return &APIKeyHandler{
 		apiKeyService: apiKeyService,
+	}
+}
+
+// SetGatewayService wires optional live group model catalog discovery for key editors.
+func (h *APIKeyHandler) SetGatewayService(gatewayService *service.GatewayService) {
+	if h != nil {
+		h.gatewayService = gatewayService
 	}
 }
 
@@ -47,20 +57,28 @@ type CreateAPIKeyRequest struct {
 	RateLimit5h *float64 `json:"rate_limit_5h"`
 	RateLimit1d *float64 `json:"rate_limit_1d"`
 	RateLimit7d *float64 `json:"rate_limit_7d"`
+
+	// Per-key OpenAI tier & model filtering
+	ForceOpenAIFast      bool     `json:"force_openai_fast"`
+	ForceOpenAIUltrafast bool     `json:"force_openai_ultrafast"`
+	DeniedModels         []string `json:"denied_models"`
 }
 
 // UpdateAPIKeyRequest represents the update API key request payload
 type UpdateAPIKeyRequest struct {
-	ConcurrencyLimit *int      `json:"concurrency_limit" binding:"omitempty,gte=0"`
-	Name             string    `json:"name"`
-	GroupIDs         *[]int64  `json:"group_ids"`
-	GroupID          *int64    `json:"group_id"`
-	Status           string    `json:"status" binding:"omitempty,oneof=active inactive"`
-	IPWhitelist      *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
-	IPBlacklist      *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
-	Quota            *float64  `json:"quota"`        // 配额限制 (USD), 0=无限制
-	ExpiresAt        *string   `json:"expires_at"`   // 过期时间 (ISO 8601)
-	ResetQuota       *bool     `json:"reset_quota"`  // 重置已用配额
+	ConcurrencyLimit     *int      `json:"concurrency_limit" binding:"omitempty,gte=0"`
+	Name                 string    `json:"name"`
+	GroupIDs             *[]int64  `json:"group_ids"`
+	GroupID              *int64    `json:"group_id"`
+	Status               string    `json:"status" binding:"omitempty,oneof=active inactive"`
+	IPWhitelist          *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
+	IPBlacklist          *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
+	Quota                *float64  `json:"quota"`        // 配额限制 (USD), 0=无限制
+	ExpiresAt            *string   `json:"expires_at"`   // 过期时间 (ISO 8601)
+	ResetQuota           *bool     `json:"reset_quota"`  // 重置已用配额
+	ForceOpenAIFast      *bool     `json:"force_openai_fast"`
+	ForceOpenAIUltrafast *bool     `json:"force_openai_ultrafast"`
+	DeniedModels         *[]string `json:"denied_models"`
 
 	// Rate limit fields (nil = no change, 0 = unlimited)
 	RateLimit5h         *float64 `json:"rate_limit_5h"`
@@ -219,14 +237,17 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 	}
 
 	svcReq := service.CreateAPIKeyRequest{
-		ConcurrencyLimit: req.ConcurrencyLimit,
-		Name:             req.Name,
-		GroupIDs:         req.GroupIDs,
-		GroupID:          req.GroupID,
-		CustomKey:        req.CustomKey,
-		IPWhitelist:      req.IPWhitelist,
-		IPBlacklist:      req.IPBlacklist,
-		ExpiresInDays:    req.ExpiresInDays,
+		ConcurrencyLimit:     req.ConcurrencyLimit,
+		Name:                 req.Name,
+		GroupIDs:             req.GroupIDs,
+		GroupID:              req.GroupID,
+		CustomKey:            req.CustomKey,
+		IPWhitelist:          req.IPWhitelist,
+		IPBlacklist:          req.IPBlacklist,
+		ExpiresInDays:        req.ExpiresInDays,
+		ForceOpenAIFast:      req.ForceOpenAIFast,
+		ForceOpenAIUltrafast: req.ForceOpenAIUltrafast,
+		DeniedModels:         req.DeniedModels,
 	}
 	if req.Quota != nil {
 		svcReq.Quota = *req.Quota
@@ -276,15 +297,18 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 	}
 
 	svcReq := service.UpdateAPIKeyRequest{
-		ConcurrencyLimit:    req.ConcurrencyLimit,
-		IPWhitelist:         req.IPWhitelist,
-		IPBlacklist:         req.IPBlacklist,
-		Quota:               req.Quota,
-		ResetQuota:          req.ResetQuota,
-		RateLimit5h:         req.RateLimit5h,
-		RateLimit1d:         req.RateLimit1d,
-		RateLimit7d:         req.RateLimit7d,
-		ResetRateLimitUsage: req.ResetRateLimitUsage,
+		ConcurrencyLimit:     req.ConcurrencyLimit,
+		IPWhitelist:          req.IPWhitelist,
+		IPBlacklist:          req.IPBlacklist,
+		Quota:                req.Quota,
+		ResetQuota:           req.ResetQuota,
+		RateLimit5h:          req.RateLimit5h,
+		RateLimit1d:          req.RateLimit1d,
+		RateLimit7d:          req.RateLimit7d,
+		ResetRateLimitUsage:  req.ResetRateLimitUsage,
+		ForceOpenAIFast:      req.ForceOpenAIFast,
+		ForceOpenAIUltrafast: req.ForceOpenAIUltrafast,
+		DeniedModels:         req.DeniedModels,
 	}
 	if req.Name != "" {
 		svcReq.Name = &req.Name
@@ -363,6 +387,105 @@ func (h *APIKeyHandler) GetAvailableGroups(c *gin.Context) {
 		out = append(out, *dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language")))
 	}
 	response.Success(c, out)
+}
+
+// GetGroupModels 获取指定分组对当前用户可见的候选模型列表，用于按分组过滤模型。
+// GET /api/v1/keys/group-models?group_ids=1,2
+func (h *APIKeyHandler) GetGroupModels(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	rawIDs := strings.TrimSpace(c.Query("group_ids"))
+	if rawIDs == "" {
+		rawIDs = strings.TrimSpace(c.Query("group_id"))
+	}
+	if rawIDs == "" {
+		response.Success(c, gin.H{"models": []string{}, "by_group": map[string][]string{}})
+		return
+	}
+	parts := strings.Split(rawIDs, ",")
+	groupIDs := make([]int64, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		gid, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || gid <= 0 {
+			response.BadRequest(c, "Invalid group_ids")
+			return
+		}
+		if !slices.Contains(groupIDs, gid) {
+			groupIDs = append(groupIDs, gid)
+		}
+		if len(groupIDs) > 20 {
+			response.BadRequest(c, "At most 20 group_ids can be queried at once")
+			return
+		}
+	}
+	role, _ := middleware2.GetUserRoleFromContext(c)
+	isAdmin := role == service.RoleAdmin
+	groups, userDenied, err := h.apiKeyService.ResolveAuthorizedGroupsForModels(c.Request.Context(), subject.UserID, isAdmin, groupIDs)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	unionSeen := make(map[string]struct{})
+	unionModels := make([]string, 0)
+	byGroup := make(map[string][]string, len(groups))
+	for i := range groups {
+		g := &groups[i]
+		var models []string
+		if h.gatewayService != nil {
+			models, _ = h.gatewayService.GetGroupModelCatalog(c.Request.Context(), g.ID, g.Platform)
+		}
+		if len(models) == 0 && !g.ModelAllowlistEnabled() {
+			models = append([]string(nil), service.DefaultModelIDsForPlatform(g.Platform)...)
+		}
+		if g.ModelAllowlistEnabled() {
+			filtered := make([]string, 0, len(models))
+			for _, m := range models {
+				if g.ModelAllowlist.Allows(m) {
+					filtered = append(filtered, m)
+				}
+			}
+			for _, allowEntry := range g.ModelAllowlist.Models {
+				allowEntry = strings.TrimSpace(allowEntry)
+				if allowEntry != "" && !strings.Contains(allowEntry, "*") && !slices.Contains(filtered, allowEntry) {
+					filtered = append(filtered, allowEntry)
+				}
+			}
+			models = filtered
+		}
+		if denied := userDenied[g.ID]; len(denied) > 0 {
+			models = service.FilterUserGroupDeniedModelIDs(models, denied)
+		}
+		groupSeen := make(map[string]struct{}, len(models))
+		cleanGroupModels := make([]string, 0, len(models))
+		for _, m := range models {
+			m = strings.TrimSpace(m)
+			if m == "" {
+				continue
+			}
+			if _, exists := groupSeen[m]; !exists {
+				groupSeen[m] = struct{}{}
+				cleanGroupModels = append(cleanGroupModels, m)
+			}
+			if _, exists := unionSeen[m]; !exists {
+				unionSeen[m] = struct{}{}
+				unionModels = append(unionModels, m)
+			}
+		}
+		sort.Strings(cleanGroupModels)
+		byGroup[strconv.FormatInt(g.ID, 10)] = cleanGroupModels
+	}
+	sort.Strings(unionModels)
+	response.Success(c, gin.H{
+		"models":   unionModels,
+		"by_group": byGroup,
+	})
 }
 
 const (

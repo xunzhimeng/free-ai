@@ -1,4 +1,27 @@
 export default {
+    spending: {
+      title: 'Spending Dashboard',
+      allUsers: 'All users',
+      selected: '{count} users selected',
+      searchUsers: 'Search username or email',
+      compare: 'Compare {name}',
+      limit: 'Compare up to {count} users at once',
+      loadUsersFailed: 'Failed to load users',
+      loadGroupsFailed: 'Failed to load groups',
+      loadFailed: 'Failed to load spending data',
+      invalidRange: 'Choose a valid range of up to 366 days',
+      firstRecord: 'Usage records start on {date}. Only site-wide totals may be available before then.',
+      noRecords: 'No usage records are available for the current site.',
+      unknownCoverage: 'Usage history coverage is unknown. Older spending may be incomplete.',
+      total: 'Actual spend',
+      average: 'Daily average',
+      peak: 'Daily peak',
+      daily: 'Daily spending',
+      date: 'Date',
+      history: 'Spending details',
+      records: 'View usage records'
+    },
+
     // Dashboard
     dashboard: {
       title: 'Admin Dashboard',

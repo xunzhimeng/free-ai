@@ -961,6 +961,7 @@ const adminNavItems = computed((): NavItem[] => {
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: OpsMonitoringIcon, featureFlag: flagOpsMonitoring },
+    { path: '/admin/spending', label: t('admin.spending.title'), icon: CreditCardIcon, featureFlag: () => isAdmin.value && authStore.user?.subsite_id == null },
     { path: '/admin/usage', label: t('nav.usage'), icon: ChartIcon },
     { path: '/admin/rankings', label: t('nav.rankings'), icon: ChartIcon, hideInSimpleMode: true, featureFlag: flagRankings },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },

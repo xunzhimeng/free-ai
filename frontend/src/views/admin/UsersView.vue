@@ -244,6 +244,15 @@
               </button>
             </div>
 
+            <RouterLink
+              v-if="selectedCount > 0 && selectedCount <= MAX_SPENDING_USERS"
+              class="btn btn-secondary flex-1 md:flex-initial"
+              :to="{ path: '/admin/spending', query: { user_id: selectedIds } }"
+            >
+              <Icon name="chartBar" size="sm" class="mr-2" />
+              {{ t('admin.spending.title') }}
+            </RouterLink>
+
             <button
               v-if="selectedCount > 0"
               class="btn btn-secondary flex-1 md:flex-initial"
@@ -579,11 +588,21 @@
           </template>
 
           <template #cell-usage="{ row }">
-            <PlatformUsageBreakdown
-              :today="usageStats[row.id]?.today_actual_cost ?? 0"
-              :total="usageStats[row.id]?.total_actual_cost ?? 0"
-              :by-platform="usageStats[row.id]?.by_platform"
-            />
+            <div class="flex items-center gap-2">
+              <PlatformUsageBreakdown
+                :today="usageStats[row.id]?.today_actual_cost ?? 0"
+                :total="usageStats[row.id]?.total_actual_cost ?? 0"
+                :by-platform="usageStats[row.id]?.by_platform"
+              />
+              <RouterLink
+                :to="{ path: '/admin/spending', query: { user_id: row.id } }"
+                :title="t('admin.spending.title')"
+                :aria-label="`${t('admin.spending.title')} · ${row.email}`"
+                class="rounded-lg p-1 text-primary-600 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
+              >
+                <Icon name="chartBar" size="sm" />
+              </RouterLink>
+            </div>
           </template>
 
           <template #cell-usage_anthropic="{ row }">
@@ -861,6 +880,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useTableSelection } from '@/composables/useTableSelection'
+import { MAX_SPENDING_USERS } from './spending/spending'
 import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
 

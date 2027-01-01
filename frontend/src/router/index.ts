@@ -877,6 +877,28 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/spending',
+    name: 'AdminSpending',
+    component: () => import('@/views/admin/spending/SpendingAccess.vue'),
+    // A restored local role may be stale. Validate it before loading any report.
+    beforeEnter: async () => {
+      const auth = useAuthStore()
+      try {
+        const current = await auth.refreshUser()
+        if (current.role === 'admin' && current.subsite_id == null && auth.isAdmin) return true
+      } catch {
+        // Fail closed if this session cannot be verified.
+      }
+      return auth.isAuthenticated ? '/dashboard' : '/login'
+    },
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Spending Dashboard',
+      titleKey: 'admin.spending.title'
+    }
+  },
+  {
     path: '/admin/usage',
     name: 'AdminUsage',
     component: () => import('@/views/admin/UsageView.vue'),
@@ -1004,6 +1026,8 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   scrollBehavior(to, _from, savedPosition) {
+    // Switching a spending filter updates the URL, not the user's scroll position.
+    if (to.name === 'AdminSpending' && _from.name === to.name) return false
     // SettingsView waits for its async form and reveals the target tab first.
     if (to.path === '/admin/settings' && settingsLocation(to.query.tab, to.hash).linked) return false
     // Scroll to saved position when using browser back/forward

@@ -201,6 +201,28 @@ const trendBucketIntervals = (label: string, ctx: UsageTrendRateContext): Interv
   return null
 }
 
+/** Calendar label used by the trend endpoint, not the browser's day. */
+export function serverDayLabel(date: Date, zone?: string, offset?: string) {
+  const formatter = zone && zoneFormatter(zone)
+  if (formatter) return new Date(date.getTime() + zoneOffsetAt(formatter, date.getTime())).toISOString().slice(0, 10)
+  const match = UTC_OFFSET.exec(offset ?? '')
+  if (!match) return localDate(date)
+  const minutes = (Number(match[2]) * 60 + Number(match[3])) * (match[1] === '-' ? -1 : 1)
+  return new Date(date.getTime() + minutes * 60_000).toISOString().slice(0, 10)
+}
+
+/** Request whole server-day buckets even when the browser is in another zone. */
+export function serverDayBounds(start: string, end: string, serverTimezone?: string, serverUTCOffset?: string) {
+  const calendar = { start_date: start, end_date: end }
+  if (serverTimezone === Intl.DateTimeFormat().resolvedOptions().timeZone) return calendar
+  const ctx = { granularity: 'day', window: { now: Date.now() }, serverTimezone, serverUTCOffset }
+  const first = trendBucketIntervals(start, ctx)?.[0]
+  const intervals = trendBucketIntervals(end, ctx)
+  const last = intervals?.[intervals.length - 1]
+  if (!first || !last) return calendar
+  return { start_date: new Date(first.start).toISOString(), end_date: new Date(last.end).toISOString() }
+}
+
 /**
  * Minutes a trend bucket covers within the requested range, up to when the
  * trend was requested: the first hour of a rolling range or the hour in

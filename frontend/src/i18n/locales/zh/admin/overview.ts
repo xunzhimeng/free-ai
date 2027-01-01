@@ -1,4 +1,27 @@
 export default {
+    spending: {
+      title: '消费大屏',
+      allUsers: '全部用户',
+      selected: '已选 {count} 人',
+      searchUsers: '搜索用户名或邮箱',
+      compare: '对比 {name}',
+      limit: '最多同时对比 {count} 人',
+      loadUsersFailed: '用户列表加载失败',
+      loadGroupsFailed: '分组加载失败',
+      loadFailed: '消费数据加载失败',
+      invalidRange: '请选择不超过 366 天的有效日期范围',
+      firstRecord: '最早可查明细为 {date}，此前仅可能保留全站汇总。',
+      noRecords: '当前站点没有可查的使用明细。',
+      unknownCoverage: '无法确认明细保留范围，较早的消费可能不完整。',
+      total: '实际消费',
+      average: '日均消费',
+      peak: '单日峰值',
+      daily: '每日消费',
+      date: '日期',
+      history: '消费明细',
+      records: '查看使用记录'
+    },
+
     // Dashboard
     dashboard: {
       title: '管理控制台',

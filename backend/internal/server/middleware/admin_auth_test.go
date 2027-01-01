@@ -298,6 +298,37 @@ func (s *stubUserRepo) GetByIDIncludeDeleted(ctx context.Context, id int64) (*se
 	panic("unexpected GetByIDIncludeDeleted call")
 }
 
+func TestAdminAuthSpendingDashboard(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{JWT: config.JWTConfig{Secret: t.Name(), ExpireHour: 1}}
+	auth := service.NewAuthService(nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil, nil, nil, nil)
+	user := &service.User{ID: 42, Role: service.RoleAdmin, Status: service.StatusActive}
+	repo := &stubUserRepo{getByID: func(context.Context, int64) (*service.User, error) { return user, nil }}
+	router := gin.New()
+	router.Use(gin.HandlerFunc(NewAdminAuthMiddleware(auth, service.NewUserService(repo, nil, nil, nil), nil, nil)))
+	paths := []string{"/api/v1/admin/dashboard/trend", "/api/v1/admin/usage", "/api/v1/admin/users", "/api/v1/admin/users/:id"}
+	for _, path := range paths {
+		router.GET(path, func(c *gin.Context) { c.Status(http.StatusOK) })
+	}
+	// The current role, not the role when the session was issued, controls access.
+	token, err := auth.GenerateToken(context.Background(), user)
+	require.NoError(t, err)
+	for _, role := range []string{service.RoleAdmin, service.RoleUser, service.RoleObserver} {
+		user.Role = role
+		for _, path := range paths {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			want := http.StatusForbidden
+			if role == service.RoleAdmin {
+				want = http.StatusOK
+			}
+			require.Equal(t, want, w.Code, "%s %s", role, path)
+		}
+	}
+}
+
 func TestAdminAuthRejectsObserverUsageAndCleanup(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cfg := &config.Config{JWT: config.JWTConfig{Secret: "observer-usage-test", ExpireHour: 1}}

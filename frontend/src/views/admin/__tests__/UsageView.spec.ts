@@ -342,6 +342,31 @@ describe('admin UsageView route filters', () => {
     wrapper.unmount()
   })
 
+  it('keeps spending dashboard filters when drilling into a user day', async () => {
+    const filters = { platform: 'openai', group_id: 7, user_id: 42, start_date: '2026-12-31', end_date: '2026-12-31' }
+    Object.assign(routeQuery, { ...filters, from: 'spending', user_id: '42', group_id: '7' })
+    getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })
+    const wrapper = mountRouteFilteredUsageView()
+    await flushPromises()
+    expect(list).toHaveBeenCalledWith(expect.objectContaining(filters), expect.anything())
+    wrapper.unmount()
+  })
+
+  it('shows a fixed server day rather than a rolling preset for cross-zone spending links', async () => {
+    const range = { start_date: '2026-09-29T16:00:00.000Z', end_date: '2026-09-30T16:00:00.000Z' }
+    Object.assign(routeQuery, { ...range, from: 'spending', day: '2026-09-30' })
+    const wrapper = mountRouteFilteredUsageView(true)
+    await flushPromises()
+    expect(wrapper.getComponent(DateRangePicker).props('startDate')).toBe('2026-09-30')
+    expect(wrapper.getComponent(DateRangePicker).props('endDate')).toBe('2026-09-30')
+    list.mockClear()
+    await wrapper.get('.date-picker-trigger').trigger('click')
+    await wrapper.get('.date-picker-apply').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenCalledWith(expect.objectContaining(range), expect.anything())
+    wrapper.unmount()
+  })
+
   it('shows the routed user while applying user_id to usage requests', async () => {
     routeQuery.user_id = '42'
     getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })

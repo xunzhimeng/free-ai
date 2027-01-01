@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -313,10 +314,32 @@ func (r *usageLogRepository) GetUsageTrendWithUsageFilters(ctx context.Context, 
 }
 
 func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, startTime, endTime time.Time, granularity string, userID, apiKeyID, accountID, groupID int64, model string, modelSource string, requestType *int16, stream *bool, billingType *int8, billingMode string, upstreamModelMismatch *bool, nativeCompactionV2 *bool, platform string) (results []TrendDataPoint, err error) {
-	if platform == "" && r.trendRangeMatchesAggregateBuckets(startTime, endTime, granularity) && shouldUsePreaggregatedTrend(granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, billingType, billingMode, upstreamModelMismatch, nativeCompactionV2) {
+	var completeDays []TrendDataPoint
+	conditions, args := appendAdminSubsiteUsageCondition(ctx, nil, []any{startTime, endTime}, "usage_logs")
+	conditions, args = appendUsageLogPlatformCondition(conditions, args, platform, "")
+	if len(conditions) == 0 && r.trendRangeMatchesAggregateBuckets(startTime, endTime, granularity) && shouldUsePreaggregatedTrend(granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, billingType, billingMode, upstreamModelMismatch, nativeCompactionV2) {
 		aggregated, aggregatedErr := r.getUsageTrendFromAggregates(ctx, startTime, endTime, granularity)
 		if aggregatedErr == nil && len(aggregated) > 0 {
-			return aggregated, nil
+			if granularity != "day" {
+				return aggregated, nil
+			}
+			// The open day may lag behind individual users, and historical
+			// backfills may be sparse. Only scan logs for uncovered intervals.
+			loc := r.timezoneLocation()
+			var gaps [][2]time.Time
+			completeDays, gaps = splitDailyTrend(aggregated, startTime.In(loc), endTime.In(loc), time.Now().In(loc))
+			if len(gaps) == 0 {
+				return completeDays, nil
+			}
+			args[0], args[1] = gaps[0][0], gaps[len(gaps)-1][1]
+			if len(gaps) > 1 {
+				ranges := make([]string, 0, len(gaps))
+				for _, gap := range gaps {
+					ranges = append(ranges, fmt.Sprintf("(created_at >= $%d AND created_at < $%d)", len(args)+1, len(args)+2))
+					args = append(args, gap[0], gap[1])
+				}
+				conditions = append(conditions, "("+strings.Join(ranges, " OR ")+")")
+			}
 		}
 	}
 
@@ -337,10 +360,8 @@ func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, start
 		WHERE created_at >= $1 AND created_at < $2
 	`, dateFormat)
 
-	args := []any{startTime, endTime}
-	platformConditions, args := appendUsageLogPlatformCondition(nil, args, platform, "")
-	if len(platformConditions) > 0 {
-		query += " AND " + platformConditions[0]
+	if len(conditions) > 0 {
+		query += " AND " + strings.Join(conditions, " AND ")
 	}
 	if userID > 0 {
 		query += fmt.Sprintf(" AND user_id = $%d", len(args)+1)
@@ -389,7 +410,33 @@ func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, start
 	if err != nil {
 		return nil, err
 	}
+	if len(completeDays) > 0 {
+		results = append(results, completeDays...)
+		sort.Slice(results, func(i, j int) bool { return results[i].Date < results[j].Date })
+	}
 	return results, nil
+}
+
+// All bounds use the server calendar. Keep closed buckets even when their
+// original logs are no longer retained; coalesce consecutive gaps for SQL.
+func splitDailyTrend(points []TrendDataPoint, start, end, now time.Time) ([]TrendDataPoint, [][2]time.Time) {
+	byDay := make(map[string]TrendDataPoint, len(points))
+	for _, point := range points {
+		byDay[point.Date] = point
+	}
+	var complete []TrendDataPoint
+	var gaps [][2]time.Time
+	for day := start; day.Before(end); day = day.AddDate(0, 0, 1) {
+		next := day.AddDate(0, 0, 1)
+		if point, ok := byDay[day.Format(time.DateOnly)]; ok && !next.After(now) {
+			complete = append(complete, point)
+		} else if n := len(gaps); n > 0 && gaps[n-1][1].Equal(day) {
+			gaps[n-1][1] = next
+		} else {
+			gaps = append(gaps, [2]time.Time{day, next})
+		}
+	}
+	return complete, gaps
 }
 
 // Aggregates are generated in the configured server timezone. Only fixed

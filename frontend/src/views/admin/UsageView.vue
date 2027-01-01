@@ -16,8 +16,8 @@
             <div class="flex items-center gap-2">
               <span class="text-xs font-semibold text-[#334155] dark:text-[#E2E8F4]">{{ t('admin.dashboard.timeRange') }}</span>
               <DateRangePicker
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
+                :start-date="spendingDay || startDate"
+                :end-date="spendingDay || endDate"
                 :rolling24-hours="!props.observerMode"
                 @change="onDateRangeChange"
               />
@@ -355,6 +355,14 @@ const cleanupUsesCalendarDates = computed(() =>
   /^\d{4}-\d{2}-\d{2}$/.test(startDate.value) && /^\d{4}-\d{2}-\d{2}$/.test(endDate.value)
 )
 const datePreset = ref<string | null>('last24Hours')
+// A server day in another zone uses exact instants for querying. Show the
+// fixed day in the picker rather than misidentifying it as a rolling 24h.
+const spendingDay = computed(() => {
+  const day = route.query.day
+  return !props.observerMode && route.query.from === 'spending' && typeof day === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day) && startDate.value === route.query.start_date && endDate.value === route.query.end_date
+    ? day : null
+})
 const filters = ref<AdminUsageQueryParams>({ user_id: undefined, model: undefined, group_id: undefined, request_type: undefined, native_compaction_v2: null, billing_type: null, start_date: startDate.value, end_date: endDate.value })
 const pagination = reactive({ page: 1, page_size: getPersistedPageSize(), total: 0 })
 const sortState = reactive({
@@ -399,6 +407,10 @@ const applyRouteQueryFilters = () => {
   filters.value = {
     ...filters.value,
     user_id: queryUserId,
+    ...(!props.observerMode && route.query.from === 'spending' && {
+      platform: getSingleQueryValue(route.query.platform),
+      group_id: getNumericQueryValue(route.query.group_id)
+    }),
     start_date: startDate.value,
     end_date: endDate.value
   }
@@ -434,6 +446,10 @@ const loadRouteUserFilterLabel = async () => {
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
+  if (spendingDay.value && range.startDate === spendingDay.value && range.endDate === spendingDay.value) {
+    applyFilters()
+    return
+  }
   datePreset.value = range.preset
   startDate.value = range.startDate
   endDate.value = range.endDate

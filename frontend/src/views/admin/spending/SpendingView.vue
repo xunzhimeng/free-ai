@@ -15,6 +15,16 @@
           <Select v-else :model-value="group" :options="groupOptions" searchable :aria-label="t('admin.usage.group')"
             @update:model-value="value => update({ group_id: value || undefined })" />
         </div>
+        <label class="flex cursor-pointer select-none items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:text-gray-200 dark:hover:bg-dark-700">
+          <input
+            type="checkbox"
+            class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 dark:border-dark-500 dark:bg-dark-700"
+            :checked="excludeAdmin"
+            data-test="spending-exclude-admin"
+            @change="update({ exclude_admin: ($event.target as HTMLInputElement).checked ? 'true' : undefined })"
+          />
+          <span class="whitespace-nowrap">{{ t('admin.spending.excludeAdmin') }}</span>
+        </label>
         <div class="ml-auto flex gap-2">
           <button class="btn btn-secondary" @click="router.replace({ path: route.path })">{{ t('common.reset') }}</button>
           <button class="btn btn-primary" :disabled="!validRange || (dates.length > 0 && !report && !failed)" @click="reload">
@@ -136,6 +146,7 @@ const end = computed(() => String(route.query.end_date || today.value))
 const validRange = computed(() => spendingDays(start.value, end.value).length > 0)
 const platform = computed(() => typeof route.query.platform === 'string' ? route.query.platform : null)
 const group = computed(() => Number(route.query.group_id) || null)
+const excludeAdmin = computed(() => route.query.exclude_admin === 'true' || route.query.exclude_admin === '1')
 const update = (changes: LocationQueryRaw) => router.replace({ query: { ...route.query, ...changes } })
 const platformOptions = computed(() => [
   { value: null, label: t('admin.usage.allPlatforms') },
@@ -178,14 +189,14 @@ watch(userIds, ids => {
 }, { immediate: true })
 const labels = computed(() => users.value.length
   ? users.value.map(user => `${user.username || user.email || ''} #${user.id}`.trim())
-  : [t('admin.spending.allUsers')])
+  : [excludeAdmin.value ? t('admin.spending.allUsersExcludeAdmin') : t('admin.spending.allUsers')])
 const scopeLabel = computed(() => users.value.length > 1 ? t('admin.spending.selected', { count: users.value.length }) : labels.value[0])
 // Daily rollups may outlive usage logs. Probe the first retained record once
 // per site rather than treating purged history as zero spend for every user.
 const oldest = ref<Date | null>()
 const coverageFailed = ref(false)
 const firstRecord = computed(() => oldest.value && serverDayLabel(oldest.value, zone.value, offset.value))
-const needsLogs = computed(() => Boolean(userIds.value.length || platform.value || group.value || (app.adminSiteScope && app.adminSiteScope !== 'all')))
+const needsLogs = computed(() => Boolean(userIds.value.length || platform.value || group.value || excludeAdmin.value || (app.adminSiteScope && app.adminSiteScope !== 'all')))
 const coverageNotice = computed(() => {
   if (coverageFailed.value) return t('admin.spending.unknownCoverage')
   if (firstRecord.value === null) return t('admin.spending.noRecords')
@@ -214,7 +225,8 @@ onMounted(loadCoverage)
 const filters = computed(() => ({
   ...(dates.value.length && serverDayBounds(effectiveStart.value, end.value, zone.value, offset.value)),
   platform: platform.value ?? undefined,
-  group_id: group.value ?? undefined
+  group_id: group.value ?? undefined,
+  ...(excludeAdmin.value && { exclude_admin: true })
 }))
 const { report, failed, refresh } = useSpendingReport(dates, filters, userIds)
 function reload() {
@@ -234,8 +246,14 @@ const cards = computed(() => {
 })
 const history = computed(() => report.value?.rows.slice().reverse())
 function openUsage(date: string, id?: number) {
+  const { exclude_admin: _, ...queryFilters } = filters.value
   void router.push({ path: '/admin/usage', query: {
-    ...filters.value, ...serverDayBounds(date, date, zone.value, offset.value), from: 'spending', day: date, user_id: id
+    ...queryFilters,
+    ...(excludeAdmin.value && { exclude_admin: 'true' }),
+    ...serverDayBounds(date, date, zone.value, offset.value),
+    from: 'spending',
+    day: date,
+    user_id: id
   } })
 }
 </script>

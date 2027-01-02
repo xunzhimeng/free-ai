@@ -81,3 +81,53 @@ func TestUsageTrendAdminScope(t *testing.T) {
 		})
 	}
 }
+
+func TestUsageTrendExcludeAdmin(t *testing.T) {
+	tz := useGroupUsageRepositoryTestTimezone(t, "UTC")
+	start := time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 0, 1)
+	main := service.AdminSubsiteScope{Kind: service.AdminSubsiteScopeMain}
+
+	for _, tc := range []struct {
+		name      string
+		scope     service.AdminSubsiteScope
+		filters   UsageLogFilters
+		predicate string
+		args      []driver.Value
+	}{
+		{
+			name:      "global_exclude_admin",
+			filters:   UsageLogFilters{ExcludeAdmin: true},
+			predicate: "NOT EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.role = $3)",
+			args:      []driver.Value{start, end, service.RoleAdmin},
+		},
+		{
+			name:      "main_scope_and_platform_exclude_admin",
+			scope:     main,
+			filters:   UsageLogFilters{ExcludeAdmin: true, Platform: "openai"},
+			predicate: "EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.subsite_id IS NULL) AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND u.role = $3) AND platform = $4",
+			args:      []driver.Value{start, end, service.RoleAdmin, "openai"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherFunc(func(expected, actual string) error {
+				calls++
+				return sqlmock.QueryMatcherRegexp.Match(expected, actual)
+			})))
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			repo := &usageLogRepository{sql: db, configuredTimezone: tz}
+			ctx := context.Background()
+			if tc.scope.Kind != "" {
+				ctx = service.WithAdminSubsiteScope(ctx, tc.scope)
+			}
+			where := "FROM usage_logs WHERE created_at >= $1 AND created_at < $2 AND " + tc.predicate
+			mock.ExpectQuery(regexp.QuoteMeta(where)).WithArgs(tc.args...).WillReturnRows(sqlmock.NewRows([]string{"date"}))
+			_, err = repo.GetUsageTrendWithUsageFilters(ctx, start, end, "day", tc.filters)
+			require.NoError(t, err)
+			require.Equal(t, 1, calls)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}

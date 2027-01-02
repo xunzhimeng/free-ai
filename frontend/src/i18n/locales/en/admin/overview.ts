@@ -2,6 +2,8 @@ export default {
     spending: {
       title: 'Spending Dashboard',
       allUsers: 'All users',
+      allUsersExcludeAdmin: 'All users (excl. admins)',
+      excludeAdmin: 'Exclude admin spend',
       selected: '{count} users selected',
       searchUsers: 'Search username or email',
       compare: 'Compare {name}',

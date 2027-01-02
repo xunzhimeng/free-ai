@@ -82,6 +82,7 @@ export interface CreateUsageCleanupTaskRequest {
 
 export interface AdminUsageQueryParams extends UsageQueryParams {
   platform?: string
+  exclude_admin?: boolean
   request_id?: string
   user_id?: number
   exact_total?: boolean

@@ -214,6 +214,7 @@ func (h *DashboardHandler) buildSnapshotV2Response(
 			filters.BillingType,
 			filters.UpstreamModelMismatch,
 			filters.Platform,
+			false,
 		)
 		if err != nil {
 			return nil, errors.New("failed to get usage trend")

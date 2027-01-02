@@ -337,3 +337,34 @@ func TestDashboardUsersRankingLimitAndCache(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec2.Code)
 	require.Equal(t, "hit", rec2.Header().Get("X-Snapshot-Cache"))
 }
+
+func TestDashboardTrendExcludeAdminFilterAndCache(t *testing.T) {
+	dashboardTrendCache = newSnapshotCache(5 * time.Minute)
+	repo := &dashboardUsageRepoCapture{}
+	router := newDashboardRequestTypeTestRouter(repo)
+
+	req1 := httptest.NewRequest(http.MethodGet, "/admin/dashboard/trend?start_date=2026-09-01&end_date=2026-09-02&granularity=day", nil)
+	rec1 := httptest.NewRecorder()
+	router.ServeHTTP(rec1, req1)
+	require.Equal(t, http.StatusOK, rec1.Code)
+	require.False(t, repo.trendFilters.ExcludeAdmin)
+	require.Equal(t, "miss", rec1.Header().Get("X-Snapshot-Cache"))
+
+	req2 := httptest.NewRequest(http.MethodGet, "/admin/dashboard/trend?start_date=2026-09-01&end_date=2026-09-02&granularity=day&exclude_admin=true", nil)
+	rec2 := httptest.NewRecorder()
+	router.ServeHTTP(rec2, req2)
+	require.Equal(t, http.StatusOK, rec2.Code)
+	require.True(t, repo.trendFilters.ExcludeAdmin)
+	require.Equal(t, "miss", rec2.Header().Get("X-Snapshot-Cache"))
+
+	req3 := httptest.NewRequest(http.MethodGet, "/admin/dashboard/trend?start_date=2026-09-01&end_date=2026-09-02&granularity=day&exclude_admin=true", nil)
+	rec3 := httptest.NewRecorder()
+	router.ServeHTTP(rec3, req3)
+	require.Equal(t, http.StatusOK, rec3.Code)
+	require.Equal(t, "hit", rec3.Header().Get("X-Snapshot-Cache"))
+
+	reqBad := httptest.NewRequest(http.MethodGet, "/admin/dashboard/trend?exclude_admin=invalid", nil)
+	recBad := httptest.NewRecorder()
+	router.ServeHTTP(recBad, reqBad)
+	require.Equal(t, http.StatusBadRequest, recBad.Code)
+}

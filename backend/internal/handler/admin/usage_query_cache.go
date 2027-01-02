@@ -12,6 +12,7 @@ var usageStatsCache = newSnapshotCache(30 * time.Second)
 
 type usageStatsCacheKeyData struct {
 	Platform              string `json:"platform"`
+	ExcludeAdmin          bool   `json:"exclude_admin,omitempty"`
 	StartTime             string `json:"start_time"`
 	EndTime               string `json:"end_time"`
 	UserID                int64  `json:"user_id"`
@@ -38,6 +39,7 @@ func usageStatsCacheKey(filters usagestats.UsageLogFilters) string {
 	}
 	return mustMarshalDashboardCacheKey(usageStatsCacheKeyData{
 		Platform:              filters.Platform,
+		ExcludeAdmin:          filters.ExcludeAdmin,
 		StartTime:             start,
 		EndTime:               end,
 		UserID:                filters.UserID,

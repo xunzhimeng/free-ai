@@ -409,7 +409,8 @@ const applyRouteQueryFilters = () => {
     user_id: queryUserId,
     ...(!props.observerMode && route.query.from === 'spending' && {
       platform: getSingleQueryValue(route.query.platform),
-      group_id: getNumericQueryValue(route.query.group_id)
+      group_id: getNumericQueryValue(route.query.group_id),
+      exclude_admin: ['true', '1'].includes(getSingleQueryValue(route.query.exclude_admin) ?? '') ? true : undefined
     }),
     start_date: startDate.value,
     end_date: endDate.value

@@ -343,8 +343,8 @@ describe('admin UsageView route filters', () => {
   })
 
   it('keeps spending dashboard filters when drilling into a user day', async () => {
-    const filters = { platform: 'openai', group_id: 7, user_id: 42, start_date: '2026-12-31', end_date: '2026-12-31' }
-    Object.assign(routeQuery, { ...filters, from: 'spending', user_id: '42', group_id: '7' })
+    const filters = { platform: 'openai', group_id: 7, user_id: 42, exclude_admin: true, start_date: '2026-12-31', end_date: '2026-12-31' }
+    Object.assign(routeQuery, { ...filters, from: 'spending', user_id: '42', group_id: '7', exclude_admin: 'true' })
     getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })
     const wrapper = mountRouteFilteredUsageView()
     await flushPromises()

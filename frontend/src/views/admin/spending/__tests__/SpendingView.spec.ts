@@ -196,4 +196,27 @@ describe('SpendingView', () => {
       start_date: '2026-03-08T05:00:00.000Z', end_date: '2026-03-09T04:00:00.000Z'
     })
   })
+
+  it('toggles exclude_admin filter, respects log cutoff, and forwards it to usage records', async () => {
+    api.logs.mockResolvedValue({ items: [{ created_at: '2026-12-31T12:00:00Z' }] })
+    api.trend.mockImplementation(async ({ exclude_admin }) => ({
+      trend: exclude_admin ? [point(range.end_date, 5)] : [point(range.start_date, 18)]
+    }))
+    const { wrapper, router } = await render()
+    expect(api.trend.mock.lastCall?.[0]).not.toHaveProperty('exclude_admin')
+    await wrapper.get('[data-test="spending-exclude-admin"]').setValue(true)
+    await flushPromises()
+    expect(router.currentRoute.value.query.exclude_admin).toBe('true')
+    expect(api.trend.mock.lastCall?.[0]).toMatchObject({
+      start_date: '2026-12-31',
+      end_date: range.end_date,
+      exclude_admin: true,
+      granularity: 'day'
+    })
+    expect(wrapper.text()).toContain('全部用户（不含管理员）')
+    await wrapper.get('tbody button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/admin/usage')
+    expect(router.currentRoute.value.query.exclude_admin).toBe('true')
+  })
 })

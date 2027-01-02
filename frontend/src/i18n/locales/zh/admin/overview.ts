@@ -2,6 +2,8 @@ export default {
     spending: {
       title: '消费大屏',
       allUsers: '全部用户',
+      allUsersExcludeAdmin: '全部用户（不含管理员）',
+      excludeAdmin: '去掉管理员消费',
       selected: '已选 {count} 人',
       searchUsers: '搜索用户名或邮箱',
       compare: '对比 {name}',

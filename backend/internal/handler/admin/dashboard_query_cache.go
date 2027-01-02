@@ -21,6 +21,7 @@ var (
 type dashboardTrendCacheKey struct {
 	SubsiteScope          string `json:"subsite_scope"`
 	Platform              string `json:"platform"`
+	ExcludeAdmin          bool   `json:"exclude_admin,omitempty"`
 	StartTime             string `json:"start_time"`
 	EndTime               string `json:"end_time"`
 	Granularity           string `json:"granularity"`
@@ -57,10 +58,10 @@ type dashboardModelGroupCacheKey struct {
 type dashboardEntityTrendCacheKey struct {
 	SubsiteScope string `json:"subsite_scope"`
 	StartTime    string `json:"start_time"`
-	EndTime     string `json:"end_time"`
-	Granularity string `json:"granularity"`
-	Limit       int    `json:"limit"`
-	Metric      string `json:"metric,omitempty"`
+	EndTime      string `json:"end_time"`
+	Granularity  string `json:"granularity"`
+	Limit        int    `json:"limit"`
+	Metric       string `json:"metric,omitempty"`
 }
 
 func cacheStatusValue(hit bool) string {
@@ -99,6 +100,7 @@ func (h *DashboardHandler) getUsageTrendCached(
 	billingType *int8,
 	upstreamModelMismatch *bool,
 	platform string,
+	excludeAdmin bool,
 ) ([]usagestats.TrendDataPoint, bool, error) {
 	key := mustMarshalDashboardCacheKey(dashboardTrendCacheKey{
 		SubsiteScope:          service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
@@ -116,6 +118,7 @@ func (h *DashboardHandler) getUsageTrendCached(
 		BillingType:           billingType,
 		UpstreamModelMismatch: upstreamModelMismatch,
 		Platform:              platform,
+		ExcludeAdmin:          excludeAdmin,
 	})
 	entry, hit, err := dashboardTrendCache.GetOrLoad(key, func() (any, error) {
 		return h.dashboardService.GetUsageTrendWithUsageFilters(ctx, startTime, endTime, granularity, usagestats.UsageLogFilters{
@@ -123,6 +126,7 @@ func (h *DashboardHandler) getUsageTrendCached(
 			Model: model, ModelFilterSource: usagestats.ModelSourceRequested, RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
 			UpstreamModelMismatch: upstreamModelMismatch,
 			Platform:              platform,
+			ExcludeAdmin:          excludeAdmin,
 		})
 	})
 	if err != nil {
@@ -226,9 +230,9 @@ func (h *DashboardHandler) getAPIKeyUsageTrendCached(ctx context.Context, startT
 	key := mustMarshalDashboardCacheKey(dashboardEntityTrendCacheKey{
 		SubsiteScope: service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
 		StartTime:    startTime.UTC().Format(time.RFC3339Nano),
-		EndTime:     endTime.UTC().Format(time.RFC3339Nano),
-		Granularity: granularity,
-		Limit:       limit,
+		EndTime:      endTime.UTC().Format(time.RFC3339Nano),
+		Granularity:  granularity,
+		Limit:        limit,
 	})
 	entry, hit, err := dashboardAPIKeysTrendCache.GetOrLoad(key, func() (any, error) {
 		return h.dashboardService.GetAPIKeyUsageTrend(ctx, startTime, endTime, granularity, limit)
@@ -244,10 +248,10 @@ func (h *DashboardHandler) getUserUsageTrendCached(ctx context.Context, startTim
 	key := mustMarshalDashboardCacheKey(dashboardEntityTrendCacheKey{
 		SubsiteScope: service.AdminSubsiteScopeFromContext(ctx).CacheKey(),
 		StartTime:    startTime.UTC().Format(time.RFC3339Nano),
-		EndTime:     endTime.UTC().Format(time.RFC3339Nano),
-		Granularity: granularity,
-		Limit:       limit,
-		Metric:      metric,
+		EndTime:      endTime.UTC().Format(time.RFC3339Nano),
+		Granularity:  granularity,
+		Limit:        limit,
+		Metric:       metric,
 	})
 	entry, hit, err := dashboardUsersTrendCache.GetOrLoad(key, func() (any, error) {
 		return h.dashboardService.GetUserUsageTrend(ctx, startTime, endTime, granularity, limit, metric)

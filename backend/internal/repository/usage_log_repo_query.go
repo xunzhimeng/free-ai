@@ -113,11 +113,25 @@ func appendAdminSubsiteUsageCondition(ctx context.Context, conditions []string, 
 	return conditions, args
 }
 
+func appendExcludeAdminUsageCondition(conditions []string, args []any, excludeAdmin bool, alias string) ([]string, []any) {
+	if !excludeAdmin {
+		return conditions, args
+	}
+	col := "user_id"
+	if alias != "" {
+		col = alias + ".user_id"
+	}
+	conditions = append(conditions, fmt.Sprintf("NOT EXISTS (SELECT 1 FROM users u WHERE u.id = %s AND u.role = $%d)", col, len(args)+1))
+	args = append(args, service.RoleAdmin)
+	return conditions, args
+}
+
 // ListWithFilters lists usage logs with optional filters (for admin)
 func (r *usageLogRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, filters UsageLogFilters) ([]service.UsageLog, *pagination.PaginationResult, error) {
 	conditions := make([]string, 0, 10)
 	args := make([]any, 0, 10)
 	conditions, args = appendAdminSubsiteUsageCondition(ctx, conditions, args, "")
+	conditions, args = appendExcludeAdminUsageCondition(conditions, args, filters.ExcludeAdmin, "")
 	conditions, args = appendUsageLogPlatformCondition(conditions, args, filters.Platform, "")
 
 	if filters.UserID > 0 {

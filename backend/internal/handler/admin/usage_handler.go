@@ -164,6 +164,13 @@ func (h *UsageHandler) List(c *gin.Context) {
 		upstreamModelMismatch = &value
 	}
 
+	excludeAdminFilter, err := parseOptionalBoolDashboardFilter(c, "exclude_admin")
+	if err != nil {
+		response.BadRequest(c, "Invalid exclude_admin value, use true or false")
+		return
+	}
+	excludeAdmin := excludeAdminFilter != nil && *excludeAdminFilter
+
 	// Parse date range
 	var startTime, endTime *time.Time
 	userTZ := c.Query("timezone") // Get user's timezone from request
@@ -198,6 +205,7 @@ func (h *UsageHandler) List(c *gin.Context) {
 	}
 	filters := usagestats.UsageLogFilters{
 		Platform:              platform,
+		ExcludeAdmin:          excludeAdmin,
 		UserID:                userID,
 		APIKeyID:              apiKeyID,
 		AccountID:             accountID,
@@ -320,6 +328,13 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		upstreamModelMismatch = &value
 	}
 
+	excludeAdminFilter, err := parseOptionalBoolDashboardFilter(c, "exclude_admin")
+	if err != nil {
+		response.BadRequest(c, "Invalid exclude_admin value, use true or false")
+		return
+	}
+	excludeAdmin := excludeAdminFilter != nil && *excludeAdminFilter
+
 	// Parse date range
 	userTZ := c.Query("timezone")
 	now := timezone.NowInUserLocation(userTZ)
@@ -363,6 +378,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	// Build filters and call GetStatsWithFilters
 	filters := usagestats.UsageLogFilters{
 		Platform:              platform,
+		ExcludeAdmin:          excludeAdmin,
 		UserID:                userID,
 		APIKeyID:              apiKeyID,
 		AccountID:             accountID,

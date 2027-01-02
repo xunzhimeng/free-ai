@@ -276,8 +276,14 @@ func (h *DashboardHandler) GetUsageTrend(c *gin.Context) {
 		response.BadRequest(c, "Invalid upstream_model_mismatch value, use true or false")
 		return
 	}
+	excludeAdminFilter, err := parseOptionalBoolDashboardFilter(c, "exclude_admin")
+	if err != nil {
+		response.BadRequest(c, "Invalid exclude_admin value, use true or false")
+		return
+	}
+	excludeAdmin := excludeAdminFilter != nil && *excludeAdminFilter
 
-	trend, hit, err := h.getUsageTrendCached(c.Request.Context(), startTime, endTime, granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, nativeCompactionV2, billingType, upstreamModelMismatch, platform)
+	trend, hit, err := h.getUsageTrendCached(c.Request.Context(), startTime, endTime, granularity, userID, apiKeyID, accountID, groupID, model, requestType, stream, nativeCompactionV2, billingType, upstreamModelMismatch, platform, excludeAdmin)
 	if err != nil {
 		response.Error(c, 500, "Failed to get usage trend")
 		return

@@ -735,6 +735,7 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 	conditions := make([]string, 0, 10)
 	args := make([]any, 0, 10)
 	conditions, args = appendAdminSubsiteUsageCondition(ctx, conditions, args, "")
+	conditions, args = appendExcludeAdminUsageCondition(conditions, args, filters.ExcludeAdmin, "")
 	conditions, args = appendUsageLogPlatformCondition(conditions, args, filters.Platform, "")
 
 	if filters.UserID > 0 {
